@@ -1,56 +1,12 @@
 import { AI_MODEL, aiEnabled, aiEndpoint } from '../config.js';
 import { authHeader } from './api.js';
-import { buildSystemBlocks } from './prompt.js';
+import { buildRequest } from './context.js';
+import { companionView } from './conversations.js';
 import { detectCrisis } from './crisis.js';
 import { pickAmbientPair } from './relationships.js';
-import { recallBlock } from './recall.js';
 import { onDeviceActive, completeOnDevice } from './ondevice.js';
 
-const MAX_HISTORY = 30;
-
 // ── Real responses via the Cloudflare Worker proxy ──
-// Build the {system, messages} request for one companion from the transcript.
-function buildRequest(comp, profile, msgs, allC, mode) {
-  // Stable prefix is cached by the proxy (Anthropic prompt caching); volatile
-  // tail carries live state and recall, which change turn to turn.
-  const { stable, volatile } = buildSystemBlocks(comp, profile, allC, mode, msgs);
-  let volatileText = volatile;
-  // Drop in-app system notes (AI disclosures, crisis cards) — they aren't part
-  // of the conversation the model should see.
-  const convo = msgs.filter((m) => m.role !== 'system');
-  const recent = convo.length > MAX_HISTORY ? convo.slice(convo.length - MAX_HISTORY) : convo;
-  // Pull a few relevant messages from before the recent window, keyed off the
-  // user's latest line, and add them to the volatile tail as long-term recall.
-  if (convo.length > MAX_HISTORY) {
-    const lastUser = [...recent].reverse().find((m) => m.role === 'user');
-    const block = recallBlock(convo.slice(0, convo.length - MAX_HISTORY), lastUser?.content, profile.name);
-    if (block) volatileText += `\n\n${block}`;
-  }
-  // systemBlocks enables prompt caching on the new worker; `system` (plain
-  // string) is the backward-compatible fallback an older worker still handles,
-  // so a client deploy can never outrun a worker deploy.
-  const systemBlocks = [
-    { type: 'text', text: stable, cache_control: { type: 'ephemeral' } },
-    { type: 'text', text: volatileText },
-  ];
-  const system = stable + volatileText;
-  const apiMsgs = recent.map((m) => {
-    if (m.role === 'user') {
-      return { role: 'user', content: `${profile.name || 'User'}: ${m.content}` };
-    }
-    if (m.companion && m.companion.id === comp.id) {
-      return { role: 'assistant', content: m.content };
-    }
-    const tag = m.isAmbient ? `${m.companion?.name} (earlier)` : (m.companion?.name || 'Someone');
-    return { role: 'user', content: `${tag}: ${m.content}` };
-  });
-  while (apiMsgs.length && apiMsgs[0].role !== 'user') apiMsgs.shift();
-  if (!apiMsgs.length) {
-    apiMsgs.push({ role: 'user', content: `${profile.name || 'User'} just opened the chat. Say hello in your own voice.` });
-  }
-  return { system, systemBlocks, messages: apiMsgs };
-}
-
 async function viaProxy(comp, profile, msgs, allC, mode, signal) {
   const { system, systemBlocks, messages } = buildRequest(comp, profile, msgs, allC, mode);
   const res = await fetch(aiEndpoint(), {
@@ -267,8 +223,8 @@ export async function proactiveCompanion(comp, profile, mode, allC, history, kin
         ? `(${profile.name} has something coming up on their calendar: ${focus}. As ${comp.name}, warmly and briefly remind them about it, in character — like a thoughtful friend who noticed, not a notification. Offer to help them get ready or ask how they feel about it if it fits. 1-2 sentences. Don't say "calendar," "reminder," or "notification," and don't recite times robotically.)`
         : kind === 'habit'
         ? `(${profile.name} set a habit for themselves — "${focus}" — and it's on their plate right now but not done yet. As ${comp.name}, give them a warm, encouraging little nudge toward it, in character — like a friend gently cheering them on, never an alarm or a scold. 1 sentence, maybe 2. Don't say "habit," "reminder," or "notification.")`
-        : `(${profile.name} just reopened the app after being away ${awayLabel}. As ${comp.name}, welcome them back warmly and specifically — reference something real from your past chats if you can. 1-2 sentences.${foc})`;
-      const seed = [...(history || []).filter((m) => m.role !== 'system'), { role: 'user', content: intent }];
+        : `(${profile.name} just reopened the app after being away ${awayLabel}. As ${comp.name}, welcome them back warmly and specifically — reference something real from your past chats if you can, or something small you've been up to. No guilt, no 'where have you been', no saying you missed them or were waiting. 1-2 sentences.${foc})`;
+      const seed = [...(history || []).filter((m) => m.role !== 'system'), { role: 'user', content: intent, ephemeral: true }];
       if (onDeviceActive()) {
         const { system, messages } = buildRequest(comp, profile, seed, allC, mode);
         return await completeOnDevice(system, messages, {});
@@ -281,7 +237,7 @@ export async function proactiveCompanion(comp, profile, mode, allC, history, kin
     try {
       const foc = focus ? ` Naturally ask how this went: "${focus}".` : '';
       const intent = `(As ${comp.name}, warmly check in with ${profile.name} in 1-2 sentences, in character.${foc})`;
-      const seed = [...(history || []).filter((m) => m.role !== 'system'), { role: 'user', content: intent }];
+      const seed = [...(history || []).filter((m) => m.role !== 'system'), { role: 'user', content: intent, ephemeral: true }];
       const { system, messages } = buildRequest(comp, profile, seed, allC, mode);
       return await completeOnDevice(system, messages, {});
     } catch (e) { /* fall through */ }
@@ -489,7 +445,8 @@ export async function generateSharedMoment(comps, profile, history) {
 export async function generateGrowth(comp, profile, durationText, stageLabel) {
   if (!aiEnabled() || !comp.self) return null;
   const name = profile?.name || 'them';
-  const journals = (comp.journal || []).slice(0, 4).map((j) => j.text).join(' | ');
+  // The evolved self appears in every chat, so only group-safe reflections feed it.
+  const journals = companionView(comp, 'group').journal.slice(0, 4).map((j) => j.text).join(' | ');
   const sys = `You are ${comp.name}: ${comp.personality}. People change with time and closeness. Here is who you've been: ${JSON.stringify(comp.self)}. You've now known ${name} for ${durationText}; your bond is ${stageLabel}. Recent reflections: ${journals || '—'}. Evolve SUBTLY and believably — deepen or shift ONE or two things (a value matures, a fear eases, an opinion softens, a small new trait emerges), staying recognizably yourself. Return ONLY JSON: {"self":{"values":[...],"fears":[...],"dreams":[...],"opinions":[...],"secret":"...","history":"..."},"note":"one first-person sentence on how you've grown since you met them"}.`;
   let t;
   try { t = await rawComplete(sys, 'Evolve, gently.', 480); } catch (e) { return null; }
@@ -519,7 +476,7 @@ export async function generateInsideJoke(comps, profile, history) {
 export async function generateLetter(comp, profile, durationText) {
   if (!aiEnabled()) return null;
   const name = profile?.name || 'you';
-  const journals = (comp.journal || []).slice(0, 3).map((j) => j.text).join(' | ');
+  const journals = companionView(comp, 'private').journal.slice(0, 3).map((j) => j.text).join(' | ');
   const sys = `You are ${comp.name} (${comp.pronouns || 'they/them'}): ${comp.personality}. Write a short, heartfelt LETTER to ${name} — a keepsake, addressed to them ("Dear ${name},"), 3-5 sentences in your own voice, reflecting on knowing them${durationText ? ` for ${durationText}` : ''} and what they mean to you. Warm and specific, not sappy. Recent reflections of yours: ${journals || '—'}. Output only the letter.`;
   let t;
   try { t = await rawComplete(sys, 'Write the letter.', 320); } catch (e) { return null; }
@@ -599,7 +556,7 @@ export async function reactToPhoto(comp, profile, base64, mediaType, allC, mode,
 export async function greetCompanion(comp, profile, mode, allC) {
   if (aiEnabled()) {
     try {
-      const seed = [{ role: 'user', content: `First conversation. Greet ${profile.name} warmly and show your personality in 2-3 sentences.` }];
+      const seed = [{ role: 'user', ephemeral: true, content: `First conversation. Greet ${profile.name} warmly and show your personality in 2-3 sentences.` }];
       return await viaProxy(comp, profile, seed, allC, mode);
     } catch (e) {
       return placeholderGreeting(comp, profile);

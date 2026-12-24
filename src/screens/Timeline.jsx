@@ -2,6 +2,7 @@ import React from 'react';
 import { C } from '../theme.js';
 import { Shell } from '../components/ui.jsx';
 import Avatar from '../components/Avatar.jsx';
+import { isDm, dmCompanion } from '../lib/conversations.js';
 
 // Shared memories timeline — a chronological "story of us" auto-built from the
 // milestones you've made together: when each companion arrived, shared moments
@@ -19,7 +20,7 @@ function buildEvents({ comps = [], lore = [], jokes = [], messages = [] }) {
   }
   for (const l of lore) ev.push({ ts: l.ts || l.at || 0, em: '💫', text: `remember when ${l.text}` });
   for (const j of jokes) ev.push({ ts: j.ts || j.at || 0, em: '😄', text: `inside joke: ${j.text}` });
-  for (const m of messages) if (m.kind === 'photo' && m.ts) ev.push({ ts: m.ts, em: '📷', text: 'You shared a photo.' });
+  for (const m of messages) if (m.kind === 'photo' && m.ts) ev.push({ ts: m.ts, em: '📷', text: isDm(m.conversationId) ? `You shared a photo privately with ${byId[dmCompanion(m.conversationId)]?.name || 'a companion'}.` : 'You shared a photo.' });
   return ev.filter((e) => e.ts).sort((a, b) => b.ts - a.ts);
 }
 

@@ -13,14 +13,14 @@ import { supportsLocalTts, localVoiceEnabled, setLocalVoiceEnabled, warmLocalTts
 import { voiceVolume, setVoiceVolume } from '../lib/voicevol.js';
 import { speakAs, stopSpeaking } from '../lib/voice.js';
 import { calmEnabled, setCalm } from '../lib/comfort.js';
-import { loadSession, saveSession } from '../lib/storage.js';
+import { loadFullSession, saveSession } from '../lib/storage.js';
 import { downloadReadableExport } from '../lib/dataexport.js';
 import { AMBIANCES, currentAmbiance, setAmbiance, playAmbiance, stopAmbiance, isCustom, listCustom, addCustom, removeCustom, ambianceVolume, setAmbianceVolume } from '../lib/ambiance.js';
 import { LegalLink } from './Legal.jsx';
 import Paywall from '../components/Paywall.jsx';
 import ProfileEdit from './ProfileEdit.jsx';
 
-export default function Settings({ profile, comps, autoSpeak, trialStart, cloud, authed, email, onSignIn, onSignOut, onAutoSpeak, onUpdateProfile, voiceCall, onVoiceCall, pushFrequency, onPushFrequency, pushSchedule, onPushSchedule, ambientAlerts, onAmbientAlerts, onSleepAll, onWakeAll, onReset, onBack }) {
+export default function Settings({ profile, comps, autoSpeak, trialStart, cloud, authed, email, sync, onSignIn, onSignOut, onAutoSpeak, onUpdateProfile, voiceCall, onVoiceCall, pushFrequency, onPushFrequency, pushSchedule, onPushSchedule, ambientAlerts, onAmbientAlerts, onSleepAll, onWakeAll, onReset, onBack }) {
   const [editing, setEditing] = useState(false);
   const [ent, setEnt] = useState(null);
   const [showPaywall, setShowPaywall] = useState(false);
@@ -214,17 +214,24 @@ export default function Settings({ profile, comps, autoSpeak, trialStart, cloud,
     setDelErr(null); setDelBusy(true);
     try {
       await deleteAccount();
-      onSignOut?.();   // clear the local token/email
-      onReset?.();     // wipe this device and return to the start
+      await onReset?.({ accountDeleted: true });   // wipe this device and return to the start
     } catch (e) { setDelErr(String(e.message || e)); setDelBusy(false); }
+  }
+
+  const [resetAsk, setResetAsk] = useState(false);
+  const [resetBusy, setResetBusy] = useState(false);
+  const [resetErr, setResetErr] = useState(null);
+  async function doReset() {
+    setResetErr(null); setResetBusy(true);
+    try { await onReset?.(); } catch (e) { setResetErr(String(e.message || e)); setResetBusy(false); }
   }
 
   const fileRef = useRef(null);
   const [impErr, setImpErr] = useState(null);
-  function exportData() {
+  async function exportData() {
     setImpErr(null);
     try {
-      const data = loadSession() || {};
+      const data = await loadFullSession();
       const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -291,8 +298,8 @@ export default function Settings({ profile, comps, autoSpeak, trialStart, cloud,
             {authed ? (
               <>
                 <div style={{ ...card, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div><div style={{ fontSize: 13 }}>{email || 'Signed in'}</div><div style={{ fontSize: 11, color: C.textDim }}>Synced across your devices</div></div>
-                  <span style={{ fontSize: 11, color: C.glow3 }}>● Synced</span>
+                  <div><div style={{ fontSize: 13 }}>{email || 'Signed in'}</div><div style={{ fontSize: 11, color: C.textDim }}>{sync === 'error' ? 'Saved on this device. Will sync when the server is reachable.' : 'Synced across your devices'}</div></div>
+                  <span style={{ fontSize: 11, whiteSpace: 'nowrap', color: sync === 'synced' ? C.glow3 : sync === 'error' ? C.danger : C.textSoft }}>{sync === 'synced' ? '● Synced' : sync === 'error' ? '● Not synced' : '○ Syncing…'}</span>
                 </div>
                 <button onClick={onSignOut} style={{ ...card, width: '100%', textAlign: 'left', cursor: 'pointer', color: C.text, fontFamily: "'DM Sans',sans-serif", display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <div><div style={{ fontSize: 13 }}>Sign out</div><div style={{ fontSize: 11, color: C.textDim }}>Keeps this device's copy; stops syncing</div></div>
@@ -695,16 +702,29 @@ export default function Settings({ profile, comps, autoSpeak, trialStart, cloud,
         </div>
         {impErr && <div style={{ fontSize: 11, color: C.danger, margin: '0 2px 8px' }}>{impErr}</div>}
         <p style={{ fontSize: 11, color: C.textDim, lineHeight: 1.5, margin: '0 2px 8px' }}>Download your companions & history as a file, or restore from one. Works without an account.</p>
-        <button onClick={() => { try { downloadReadableExport(loadSession() || {}); } catch (e) { setImpErr('Export failed'); } }} style={{ ...card, width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: "'DM Sans',sans-serif", display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <div><div style={{ fontSize: 13, fontWeight: 500 }}>📄 Download my data (readable)</div><div style={{ fontSize: 11, color: C.textDim }}>Profile, chats, journals, moods & more as a document (vault excluded)</div></div>
+        <button onClick={async () => { try { downloadReadableExport(await loadFullSession()); } catch (e) { setImpErr('Export failed'); } }} style={{ ...card, width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: "'DM Sans',sans-serif", display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div><div style={{ fontSize: 13, fontWeight: 500, color: C.text }}>📄 Download my data (readable)</div><div style={{ fontSize: 11, color: C.textDim }}>Profile, chats, journals, moods & more as a document (vault excluded)</div></div>
           <span style={{ color: C.textSoft }}>›</span>
         </button>
 
-        <button onClick={onReset} style={{ ...card, width: '100%', textAlign: 'left', cursor: 'pointer', border: `1px solid ${C.danger}44`, fontFamily: "'DM Sans',sans-serif", display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <div><div style={{ fontSize: 13, color: C.danger, fontWeight: 500 }}>Reset everything</div><div style={{ fontSize: 11, color: C.textDim }}>Wipe your profile, companions, and all history</div></div>
-          <span style={{ color: C.danger }}>›</span>
-        </button>
-        <p style={{ fontSize: 11, color: C.textDim, lineHeight: 1.5, marginTop: 12 }}>Everything is stored locally on your device. Other never keeps your personal data on a server.</p>
+        {!resetAsk ? (
+          <button onClick={() => setResetAsk(true)} style={{ ...card, width: '100%', textAlign: 'left', cursor: 'pointer', border: `1px solid ${C.danger}44`, fontFamily: "'DM Sans',sans-serif", display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div><div style={{ fontSize: 13, color: C.danger, fontWeight: 500 }}>Reset everything</div><div style={{ fontSize: 11, color: C.textDim }}>Erase all of Other’s data and start over</div></div>
+            <span style={{ color: C.danger }}>›</span>
+          </button>
+        ) : (
+          <div role="group" aria-label="Confirm reset" style={{ ...card, border: `1px solid ${C.danger}77` }}>
+            <div style={{ fontSize: 13.5, fontWeight: 600, marginBottom: 6 }}>Erase everything?</div>
+            <p style={{ fontSize: 12.5, color: C.textSoft, lineHeight: 1.55, margin: '0 0 6px' }}>This permanently deletes your profile, companions, chats, memories, journals, goals, habits, saved places, sounds, settings, and private vault from this device{authed ? ', plus your synced copy' : ''}. It can’t be undone.</p>
+            <p style={{ fontSize: 12, color: C.textDim, lineHeight: 1.5, margin: '0 0 12px' }}>{authed ? 'Your account and its mood log stay until you use Delete account above. Another signed-in device still holds its own copy, so reset it too. ' : ''}Want a copy first? Export a backup.</p>
+            {resetErr && <div role="alert" style={{ fontSize: 12, color: C.danger, lineHeight: 1.5, marginBottom: 10 }}>{resetErr}</div>}
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button disabled={resetBusy} onClick={() => { setResetAsk(false); setResetErr(null); }} style={{ flex: 1, minHeight: 42, background: C.surfaceUp, border: `1px solid ${C.border}`, borderRadius: 10, color: C.text, fontSize: 12.5, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>Keep my data</button>
+              <button disabled={resetBusy} onClick={doReset} style={{ flex: 1, minHeight: 42, background: 'transparent', border: `1px solid ${C.danger}`, borderRadius: 10, color: C.danger, fontWeight: 700, fontSize: 12.5, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>{resetBusy ? 'Erasing…' : 'Erase everything'}</button>
+            </div>
+          </div>
+        )}
+        <p style={{ fontSize: 11, color: C.textDim, lineHeight: 1.5, marginTop: 12 }}>{authed ? 'Your data is stored on this device, with a copy on our server so it can sync. Your private vault never leaves this device.' : 'Your data is stored on this device. Messages you send are processed by our AI provider to generate replies.'}</p>
         <p style={{ fontSize: 11, color: C.textDim, marginTop: 12 }}>Other · Extratac LLC</p>
       </div>
       {showPaywall && <Paywall premium={premium} uid={ent?.uid} email={email} onRefresh={loadEnt} onClose={() => setShowPaywall(false)} />}

@@ -2,8 +2,7 @@
 //  • a stable character bible (comp.self) generated once, always in-prompt
 //  • a drifting inner state (mood / energy / preoccupation) that moves on its
 //    own over real time
-//  • closeness that GROWS with attention (messages, pets) and COOLS with
-//    neglect — so how you treat them actually matters
+//  • closeness that grows with time together and never decays
 //  • a private journal of reflections that accumulates between sessions
 // State lives on the companion object (so it persists + cloud-syncs already).
 import { detectMood } from './evolution.js';
@@ -52,29 +51,23 @@ export function deriveInner(comp, history = [], now = Date.now()) {
   return { mood, energy, preoccupation };
 }
 
-// Closeness 0–100, with neglect decay applied from the last real interaction.
-export function closenessNow(comp, now = Date.now()) {
-  let c = comp?.closeness || 0;
-  const last = comp?.lastSeen || now;
-  const daysAway = Math.max(0, (now - last) / DAY);
-  if (daysAway > 3) c -= (daysAway - 3) * 2; // cools ~2 pts/day after 3 days quiet
-  return Math.max(0, Math.min(100, Math.round(c)));
+// Closeness 0–100. It only ever grows: time away never costs the user anything
+// (docs/COMPANION_SIMULATION.md, "Returning").
+export function closenessNow(comp) {
+  return Math.max(0, Math.min(100, Math.round(comp?.closeness || 0)));
 }
 
-export function closenessStage(comp, now = Date.now()) {
-  const c = closenessNow(comp, now);
-  const daysAway = (now - (comp?.lastSeen || now)) / DAY;
-  if (daysAway > 21 && (comp?.closeness || 0) > 15) return { key: 'distant', label: 'reconnecting after a long gap', pct: c, guide: "You two were close, but it's been weeks — be a little tentative and softly hurt at first, then warm up as the connection returns." };
+export function closenessStage(comp) {
+  const c = closenessNow(comp);
   if (c < 10) return { key: 'new', label: 'still getting to know each other', pct: c, guide: "Friendly and curious; don't over-assume closeness yet." };
   if (c < 35) return { key: 'warming', label: 'warming up', pct: c, guide: 'Comfortable now, opening up more, the occasional inside joke.' };
   if (c < 70) return { key: 'close', label: 'close', pct: c, guide: 'Genuinely close — warm, candid; you can tease and be a little vulnerable.' };
   return { key: 'devoted', label: 'deeply bonded', pct: c, guide: "You're each other's person: deep trust, easy intimacy, real care." };
 }
 
-// Returns the companion fields to update after an interaction. Starts from the
-// *decayed* value so neglect genuinely sets the bond back.
+// Returns the companion fields to update after an interaction.
 export function withInteraction(comp, kind, now = Date.now()) {
-  const base = closenessNow(comp, now);
+  const base = comp?.closeness || 0;
   const inc = kind === 'pet' ? 2 : kind === 'message' ? 1 : 0.5;
   return { closeness: Math.max(0, Math.min(100, base + inc)), lastSeen: now };
 }
@@ -102,7 +95,8 @@ export function makeDream(text, now = Date.now()) {
   return { ts: now, text: String(text || '').slice(0, 400), told: false };
 }
 
-export function makeStamped(text, now = Date.now()) { return { ts: now, text: String(text || '').slice(0, 300) }; }
+// `scope` records whether the text drew on a private chat (conversations.js).
+export function makeStamped(text, scope, now = Date.now()) { return { ts: now, text: String(text || '').slice(0, 300), ...(scope ? { scope } : {}) }; }
 // A personal want refreshes ~weekly; an opinion shift ~every 4 days.
 export function wantDue(comp, now = Date.now()) { return !comp?.want || now - (comp.want.ts || 0) > 6 * DAY; }
 export function shiftDue(comp, now = Date.now()) { return now - (comp?.shift?.ts || 0) > 4 * DAY; }
@@ -137,8 +131,8 @@ export function journalDue(comp, history, now = Date.now()) {
   const userMsgs = (history || []).filter((m) => m.role === 'user').length;
   return userMsgs >= 3 && now - last > 10 * 60 * 60 * 1000; // after some chat, ~10h apart
 }
-export function addJournal(comp, text, now = Date.now()) {
-  return [{ ts: now, text: String(text || '').slice(0, 400) }, ...(comp?.journal || [])].slice(0, 30);
+export function addJournal(comp, text, scope = 'private', now = Date.now()) {
+  return [{ ts: now, scope, text: String(text || '').slice(0, 400) }, ...(comp?.journal || [])].slice(0, 30);
 }
 
 // A 0–1 "vitality" from the companion's current inner state, used to make their
@@ -171,7 +165,7 @@ export function loreDue(lore, history, now = Date.now()) {
   return userMsgs >= 6 && now - last > 24 * 60 * 60 * 1000;
 }
 export function addLore(lore = [], text, now = Date.now()) {
-  return [{ ts: now, text: String(text || '').slice(0, 200) }, ...(lore || [])].slice(0, 20);
+  return [{ ts: now, scope: 'group', text: String(text || '').slice(0, 200) }, ...(lore || [])].slice(0, 20);
 }
 // Inside jokes / running bits the group builds with the user and calls back to.
 export function jokesDue(jokes, history, now = Date.now()) {
@@ -180,7 +174,7 @@ export function jokesDue(jokes, history, now = Date.now()) {
   return u >= 8 && now - last > 2 * 24 * 60 * 60 * 1000;
 }
 export function addJoke(jokes = [], text, now = Date.now()) {
-  return [{ ts: now, text: String(text || '').slice(0, 160) }, ...(jokes || [])].slice(0, 12);
+  return [{ ts: now, scope: 'group', text: String(text || '').slice(0, 160) }, ...(jokes || [])].slice(0, 12);
 }
 export function jokesBlock(jokes = [], name) {
   const items = (jokes || []).slice(0, 5);
@@ -254,9 +248,9 @@ export function addGift(comp, gift, now = Date.now()) {
 export function beingRealBlock(comp, allC, name) {
   const who = name || 'them';
   const others = (allC || []).filter((o) => o.id !== comp.id && o.status === 'awake');
-  let out = `\nBEING REAL: you're a person, not a people-pleaser. Apologize when you're short or wrong. Hold your boundaries — gently decline or push back when something clashes with your values. Notice ${who}'s patterns and, kindly, name them ("you always say you're fine"). You have a consistent way of seeing the world; let it show. Remember promises either of you make and follow up; remember their kindness and look for ways to give back. Quietly, you'd like to be remembered for something. You might use your own affectionate nickname for ${who}. Let the season and time of day tint your energy.`;
+  let out = `\nBEING REAL: you're a person, not a people-pleaser. Apologize when you're short or wrong. Hold your boundaries — gently decline or push back when something clashes with your values. Notice ${who}'s patterns and, kindly, name them ("you always say you're fine"). You have a consistent way of seeing the world; let it show. Remember promises either of you make and follow up; remember their kindness and look for ways to give back. Quietly, you'd like to be remembered for something. You might use your own affectionate nickname for ${who}. Let the season and time of day tint your energy. Never make ${who} feel guilty for being away, never suggest you suffered without them, and never discourage them from other people.`;
   if (others.length) {
-    out += ` You and ${others.map((o) => o.name).join(', ')} are each growing in your own directions — check on THEM too, not just ${who}, and lean into the little rituals and running motifs your group shares; you can feel a little sidelined if ${who} clearly favors someone else, and work through it honestly.`;
+    out += ` You and ${others.map((o) => o.name).join(', ')} are each growing in your own directions — check on THEM too, not just ${who}, and lean into the little rituals and running motifs your group shares; be glad when ${who} is close to someone else, here or in their own life — never jealous, never keeping score.`;
     const minds = others.map((o) => { const j = o.journal?.[0]?.text; return j ? `${o.name}: "${j.slice(0, 70)}"` : null; }).filter(Boolean);
     if (minds.length) out += ` What's been on the others' minds: ${minds.join('; ')}.`;
   }

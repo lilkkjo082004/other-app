@@ -345,5 +345,130 @@ console.log('companion mood (face/expression)');
   ok(low.valence >= -1 && up.valence <= 1 && low.energy >= 0, 'valence/energy stay in range');
 }
 
+
+console.log('conversation isolation');
+{
+  const c = await import('../src/lib/conversations.js');
+  const { buildRequest, profileFor } = await import('../src/lib/context.js');
+  const { mergeMemories, gossipPick, shareMemory } = await import('../src/lib/memory.js');
+  const mk = (id, name, x = {}) => ({ id, name, pronouns: 'she/her', zodiac: 'aries', personality: 'warm', quirk: 'hums', colorName: 'x', color: {}, status: 'awake', ...x });
+  const A = mk('a', 'Ava', { journal: [{ ts: 2, text: 'Sam told me about marigold', scope: 'private' }, { ts: 1, text: 'we all laughed tonight', scope: 'group' }], shift: { ts: 1, text: 'marigold changed me', scope: 'private' } });
+  const B = mk('b', 'Ben');
+  const say = (content, conv, x = {}) => c.stamp({ role: 'user', content, ...x }, conv);
+  const msgs = [say('hello all', c.GROUP), say('my secret is marigold', c.dmId('a')), c.stamp({ role: 'assistant', companion: A, content: 'marigold is safe with me' }, c.dmId('a')), say('just for ben', c.dmId('b'))];
+  const mem = { a: [{ id: '1', kind: 'fact', text: 'Secret: marigold', scope: 'private' }, { id: '2', kind: 'preference', text: 'Loves tea', scope: 'group' }], b: [{ id: '3', kind: 'preference', text: 'Loves tea', scope: 'group' }] };
+  // Everything a companion is sent, given the FULL transcript (worst case).
+  const sent = (comp, mode) => JSON.stringify(buildRequest(comp, profileFor(comp, { name: 'Sam' }, mode, { msgs, memories: mem[comp.id] }), msgs, [A, B], mode));
+  ok(!sent(B, 'group').includes('marigold'), 'Ben never sees Ava’s private chat in the group');
+  ok(!sent(B, 'private').includes('marigold'), 'Ben never sees Ava’s private chat in his own');
+  ok(!sent(A, 'group').includes('marigold'), 'Ava is not given private words, memories or reflections to say aloud in the group');
+  ok(sent(A, 'private').includes('my secret is marigold') && sent(A, 'private').includes('Secret: marigold'), 'Ava still remembers in private');
+  ok(sent(B, 'group').includes('we all laughed tonight'), 'group-safe reflections still reach the others');
+  ok(!sent(A, 'private').includes('just for ben'), 'isolation holds in both directions');
+  ok(!JSON.stringify(buildRequest(B, { name: 'Sam' }, [{ role: 'user', content: 'unlabelled' }], [A, B], 'group')).includes('unlabelled'), 'a message with no conversation fails closed');
+  ok(c.messagesIn(msgs, c.GROUP).length === 1 && c.messagesIn(msgs, c.dmId('a')).length === 2, 'each conversation has its own history');
+  ok(!c.visibleInView(c.stamp({ role: 'system', kind: 'crisis' }, c.dmId('a')), c.GROUP), 'a private crisis card never shows in the group');
+  ok(c.visibleInView(c.stamp({ role: 'system', kind: 'disclosure' }, c.GROUP), c.dmId('a')), 'AI disclosures show in every chat');
+
+  const shared = c.setShared(msgs, msgs[1].id, true);
+  const req = (m) => JSON.stringify(buildRequest(B, profileFor(B, { name: 'Sam' }, 'group', { msgs: m }), m, [A, B], 'group'));
+  ok(req(shared).includes('my secret is marigold') && !req(shared).includes('safe with me'), 'sharing one message shares exactly that message');
+  ok(!req(c.setShared(shared, msgs[1].id, false)).includes('marigold'), 'sharing can be undone');
+
+  ok(c.scopeOf([msgs[0]]) === 'group' && c.scopeOf(msgs) === 'private' && c.scopeOf([]) === 'private', 'derived content takes the narrowest scope');
+  ok(gossipPick([{ kind: 'trait', text: 'x', scope: 'private' }, { kind: 'trait', text: 'y' }]) === null, 'private memories are never gossip');
+  ok(mergeMemories([], [{ text: 'x' }])[0].scope === 'private', 'an unlabelled memory defaults to private');
+  ok(mergeMemories([{ id: '1', kind: 'fact', text: 'x', scope: 'private' }], [{ kind: 'fact', text: 'x', scope: 'group' }])[0].scope === 'group', 'saying it to everyone makes it common knowledge');
+  const sm = shareMemory(mem, 'a', '1', ['a', 'b']);
+  ok(sm.b.some((m) => m.text.includes('marigold') && m.scope === 'group') && !mem.b.some((m) => m.text.includes('marigold')), 'the user can share a memory with everyone');
+
+  const late = mk('z', 'Zed', { joinedAt: Date.now() + 1000 });
+  ok(!JSON.stringify(buildRequest(late, { name: 'Sam' }, msgs, [A, B, late], 'group')).includes('hello all'), 'a companion who joins later does not get earlier group chat');
+  ok(!('journal' in msgs[2].companion), 'messages no longer embed a companion’s journal');
+
+  console.log('conversation migration');
+  const old = { companions: [A, B], chatMode: 'group', messages: [{ id: 's1', role: 'user', content: 'x', ts: 1e12 }, { id: 's1', role: 'assistant', companion: A, content: 'from ava', ts: 1e12 + 1 }, { role: 'assistant', companion: B, content: 'from ben', ts: 1e12 + 2 }, { role: 'user', content: 'dup', ts: 5 }, { role: 'user', content: 'dup', ts: 5 }],
+    memories: { a: [{ id: 'p', kind: 'fact', text: 'only ava' }, { id: 'q', kind: 'fact', text: 'both' }], b: [{ id: 'r', kind: 'fact', text: 'both' }] }, lore: [{ ts: 1, text: 'old lore' }] };
+  const m = c.migrateSession(old);
+  ok(m.messages.length === 5 && m.messages.every((x, i) => x.content === old.messages[i].content), 'no message is lost or altered');
+  ok(m.messages.every((x) => x.conversationId === c.LEGACY && x.visibility === 'protected'), 'ambiguous history is protected, not guessed');
+  ok(new Set(m.messages.map((x) => x.id)).size === 5, 'colliding ids are replaced with unique ones');
+  ok(!JSON.stringify(buildRequest(A, profileFor(A, { name: 'Sam' }, 'group', { msgs: m.messages, lore: m.lore }), m.messages, [A, B], 'group')).match(/from ben|old lore/), 'protected history reaches no companion');
+  ok(m.memories.a[0].scope === 'private' && m.memories.a[1].scope === 'group', 'memories one companion holds stay private; shared ones stay shared');
+  ok(JSON.stringify(c.migrateSession(m)) === JSON.stringify(m), 'migration is safe to repeat');
+  ok(JSON.stringify(c.migrateSession(old).messages.map((x) => x.id)) === JSON.stringify(m.messages.map((x) => x.id)), 'two devices migrate to identical ids');
+  const solo = c.migrateSession({ ...old, companions: [A], messages: [old.messages[0]] });
+  ok(solo.messages[0].conversationId === c.dmId('a') && solo.chatMode === 'a', 'with one companion ever, history is certainly theirs');
+  const filed = c.classifyLegacy(m.messages, c.dmId('a'));
+  ok(filed.filter((x) => x.conversationId === c.dmId('a')).length === 4 && filed.find((x) => x.content === 'from ben').conversationId === c.LEGACY, 'filing under Ava never hands her Ben’s lines');
+  ok(c.classifyLegacy(m.messages, c.GROUP, new Date(5).toDateString()).filter((x) => x.conversationId === c.GROUP).length === 2, 'days can be filed one at a time');
+  ok(c.sharedCount(A, m.messages) === 3, 'familiarity survives the upgrade');
+
+  console.log('merging two devices');
+  const phone = { savedAt: 2, companions: [A], memories: { a: [] }, messages: [{ id: '1', ts: 1 }, { id: '3', ts: 3 }] };
+  const laptop = { savedAt: 1, companions: [A, B], memories: { a: [{ text: 'forgotten on phone' }], b: [{ text: 'bens' }] }, messages: [{ id: '1', ts: 1 }, { id: '2', ts: 2 }] };
+  const mg = c.mergeSessions(phone, laptop);
+  ok(mg.messages.map((x) => x.id).join('') === '123', 'messages from both devices are kept, in order');
+  ok(mg.companions.length === 2 && mg.memories.b.length === 1, 'no companion is lost');
+  ok(mg.memories.a.length === 0, 'a memory forgotten on the newer device stays forgotten');
+}
+
+console.log('vault encryption');
+{
+  const v = await import('../src/lib/vault.js');
+  const raw = () => JSON.stringify(store);
+  ok(v.vaultState() === 'none', 'starts empty');
+  let { session, entries } = await v.createVault('correct horse battery');
+  entries = await v.addEntry(session, entries, 'my deepest secret');
+  ok(!raw().includes('deepest') && !raw().includes('correct horse'), 'neither notes nor passphrase are stored in the clear');
+  ok((await v.unlockVault('wrong passphrase')) === null, 'a wrong passphrase opens nothing');
+  ok((await v.unlockVault('correct horse battery')).entries[0].text === 'my deepest secret', 'the right one decrypts');
+  const before = JSON.parse(store.other_vault_v2);
+  await v.addEntry(session, entries, 'two');
+  const after = JSON.parse(store.other_vault_v2);
+  ok(before.iv !== after.iv && after.iterations >= 600000 && !session.key.extractable, 'fresh IV per save, strong derivation, non-extractable key');
+  const t = JSON.parse(store.other_vault_v2); const keep = store.other_vault_v2;
+  store.other_vault_v2 = JSON.stringify({ ...t, ct: (t.ct[0] === 'A' ? 'B' : 'A') + t.ct.slice(1) });
+  ok((await v.unlockVault('correct horse battery')) === null, 'tampered data is rejected');
+  store.other_vault_v2 = keep;
+  await v.changePassphrase('a brand new phrase', entries);
+  ok((await v.unlockVault('correct horse battery')) === null && (await v.unlockVault('a brand new phrase')), 'changing the passphrase retires the old one');
+  v.resetVault(); ok(v.vaultState() === 'none', 'reset removes the vault');
+  // Upgrade from the old PIN gate
+  const salt = 'other-vault::abc4'; const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(salt + '1234'));
+  store.other_vault_pin_v1 = JSON.stringify({ salt, hash: Buffer.from(h).toString('hex') });
+  store.other_vault_entries_v1 = JSON.stringify([{ id: 'v1', text: 'old plaintext note', ts: 1 }]);
+  ok(v.vaultState() === 'legacy' && !(await v.verifyOldPin('9999')) && (await v.verifyOldPin('1234')), 'old vault still needs its PIN');
+  const set = localStorage.setItem; localStorage.setItem = () => { throw new Error('quota'); };
+  let threw = false; try { await v.upgradeVault('new passphrase!'); } catch (e) { threw = true; }
+  localStorage.setItem = set;
+  ok(threw && store.other_vault_entries_v1.includes('old plaintext note'), 'a failed upgrade keeps the old notes');
+  const up = await v.upgradeVault('new passphrase!');
+  ok(up.entries[0].text === 'old plaintext note' && !raw().includes('old plaintext note'), 'upgrade keeps every note and erases the plaintext');
+  v.resetVault();
+}
+
+console.log('full reset');
+{
+  const { wipeDevice, appKeys } = await import('../src/lib/reset.js');
+  Object.defineProperty(localStorage, 'length', { get: () => Object.keys(store).length, configurable: true });
+  localStorage.key = (i) => Object.keys(store)[i];
+  store.other_habits_v1 = '[]'; store.other_token = 't'; store.other_vault_v2 = '{}'; store['someone-elses-key'] = '1';
+  await wipeDevice();
+  ok(appKeys().length === 0 && store['someone-elses-key'] === '1', 'every app key goes; unrelated keys stay');
+  store.other_x = '1'; const rm = localStorage.removeItem; localStorage.removeItem = () => {};
+  let msg = ''; try { await wipeDevice(); } catch (e) { msg = e.message; }
+  localStorage.removeItem = rm; delete store.other_x;
+  ok(/could not be removed/.test(msg), 'an incomplete reset is reported, not hidden');
+}
+
+console.log('no penalty for being away');
+{
+  const { closenessNow, closenessStage, withInteraction } = await import('../src/lib/innerlife.js');
+  const yearAway = { closeness: 60, lastSeen: Date.now() - 365 * 86400000 };
+  ok(closenessNow(yearAway) === 60 && closenessStage(yearAway).key === 'close', 'a year away costs nothing');
+  ok(withInteraction(yearAway, 'message').closeness === 61, 'the bond picks up where it left off');
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

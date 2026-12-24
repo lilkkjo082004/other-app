@@ -6,6 +6,7 @@ import { supportNetworkBlock } from './people.js';
 import { memoryBlock } from './memory.js';
 import { innerLifeBlock, peerViewsBlock, roomMood, loreBlock, jokesBlock, beingRealBlock } from './innerlife.js';
 import { occasionContext } from './occasion.js';
+import { companionView } from './conversations.js';
 import { VIBES, COMMUNICATION, RELATIONSHIP, LOVE_LANG, NEEDS, SOCIAL_ID, ACTIVITIES, VALUES, RECHARGE, SUPPORT_STYLE } from '../data/onboarding.js';
 
 // Onboarding stores answers as slugs ('calm', 'words'); companions should read
@@ -33,7 +34,14 @@ function calendarBlock(profile) {
   const lines = up.slice(0, 5).map((e) => `- ${e.label}: ${e.title}`).join('\n');
   return `\n${profile.name}'S UPCOMING CALENDAR (they chose to share this):\n${lines}\nReference these naturally when relevant — encourage before, ask after. Never recite the list or mention "calendar access."`;
 }
-export function buildSystemBlocks(comp, profile, allC, mode, history) {
+// `history` must already be limited to this conversation (see context.js).
+export function buildSystemBlocks(rawComp, profile, rawAll, mode, history) {
+  // Private reflections never reach a group prompt, and other companions are
+  // only ever described by what is group-safe.
+  const comp = companionView(rawComp, mode);
+  const allC = rawAll.map((c) => (c.id === rawComp.id ? comp : companionView(c, 'group')));
+  // In private, mood and people may also draw on the group moments they shared.
+  const known = mode === 'group' ? history : (profile.relHistory || history);
   const others = allC.filter((c) => c.id !== comp.id && c.status === 'awake').map((c) => c.name);
   const sleeping = allC.filter((c) => c.id !== comp.id && c.status === 'sleeping').map((c) => c.name);
   const isPrivate = mode !== 'group';
@@ -67,7 +75,7 @@ RULES: Have opinions that evolve, and push back when you disagree. Share your ow
       ? 'This user is a verified adult (18+) — romantic warmth and mature themes are allowed if they fit your personality, but always tasteful and consensual. Never produce sexual content involving minors or anything non-consensual.'
       : 'This user is an adult, but keep things tasteful and non-explicit.'} Reply in 1-4 sentences usually. NEVER say "as an AI." Be casual and real.`;
 
-  const volatile = `${innerLifeBlock(comp, history, profile.name)}${isPrivate ? '' : peerViewsBlock(comp, allC) + (roomMood(allC, history) ? `\nTHE ROOM RIGHT NOW: ${roomMood(allC, history)} — let the collective mood and each other's energy shape the vibe; if someone seems low, the others might gently attend to them.` : '')}${actionsBlock(profile.name)}${evolutionBlock(profile, history)}${locationBlock(profile.name)}${supportNetworkBlock(history, profile.name)}${memoryBlock(profile.memories, profile.name)}${loreBlock(profile.lore, profile.name)}${jokesBlock(profile.jokes, profile.name)}${beingRealBlock(comp, allC, profile.name)}${profile.weather ? `\nWEATHER where ${profile.name} is right now: ${profile.weather} — you can reference it naturally.` : ''}${calendarBlock(profile)}${occasionContext(profile)}`;
+  const volatile = `${innerLifeBlock(comp, known, profile.name)}${isPrivate ? '' : peerViewsBlock(comp, allC) + (roomMood(allC, history) ? `\nTHE ROOM RIGHT NOW: ${roomMood(allC, history)} — let the collective mood and each other's energy shape the vibe; if someone seems low, the others might gently attend to them.` : '')}${actionsBlock(profile.name)}${evolutionBlock(profile, known)}${locationBlock(profile.name)}${supportNetworkBlock(known, profile.name)}${memoryBlock(profile.memories, profile.name)}${loreBlock(profile.lore, profile.name)}${jokesBlock(profile.jokes, profile.name)}${beingRealBlock(comp, allC, profile.name)}${profile.weather ? `\nWEATHER where ${profile.name} is right now: ${profile.weather} — you can reference it naturally.` : ''}${calendarBlock(profile)}${occasionContext(profile)}`;
 
   return { stable, volatile };
 }
