@@ -16,7 +16,9 @@ for (const [label, make] of [['memory', memoryStore], ['sqlite', sqliteStore]]) 
     const call = async (method, path, body, token, ip = '1.1.1.1', extra = {}) => { const r = await handle(new Request('http://evil.example' + path, { method, headers: { 'cf-connecting-ip': ip, ...(token ? { authorization: 'Bearer ' + token } : {}), ...extra }, body: body ? JSON.stringify(body) : undefined }), env); return { status: r.status, d: await r.json().catch(() => ({})) }; };
     const flush = async () => { while (pending.length) await pending.shift(); };
     const last = (word) => { const m = [...mail].reverse().find((z) => z.text.includes(`#${word}=`)); return m && m.text.match(new RegExp(`#${word}=([\\w-]+)`))[1]; };
-    const token = (await call('POST', '/auth/signup', { email: 'a@b.co', password: 'first password' })).d.token; await flush();
+    // An account from before account email was switched on: not confirmed yet.
+    const key = env.RESEND_API_KEY; env.RESEND_API_KEY = '';
+    const token = (await call('POST', '/auth/signup', { email: 'a@b.co', password: 'first password' })).d.token; env.RESEND_API_KEY = key;
     return { env, call, flush, last, mail, x, token, uid: (await env.store.getUserByEmail('a@b.co')).id };
   };
   const me = async (t, tok) => (await t.call('GET', '/account', null, tok)).status;
@@ -59,7 +61,7 @@ for (const [label, make] of [['memory', memoryStore], ['sqlite', sqliteStore]]) 
 
   console.log(`account email (${label})`);
   {
-    const t = await boot(); ok(/Confirm/.test(t.mail[0].subject) && (await t.call('GET', '/account', null, t.token)).d.verified === false, 'signing up sends a confirmation');
+    const t = await boot(); await t.call('POST', '/auth/verify/send', null, t.token); await t.flush(); ok(/Confirm/.test(t.mail[0].subject) && (await t.call('GET', '/account', null, t.token)).d.verified === false, 'someone can ask for a confirmation email');
     const v = t.last('verify'); ok((await t.call('POST', '/auth/reset', { token: v, password: 'another password' })).status === 400, 'a confirmation link can’t reset a password');
     ok((await t.call('POST', '/auth/verify', { token: v })).status === 200 && (await t.call('GET', '/account', null, t.token)).d.verified && (await t.call('POST', '/auth/verify', { token: v })).status === 400, 'confirming works, once');
     const n = t.mail.length; await t.call('POST', '/auth/verify/send', null, t.token); await t.flush(); ok(t.mail.length === n, 'a confirmed address isn’t asked again');
@@ -73,13 +75,69 @@ for (const [label, make] of [['memory', memoryStore], ['sqlite', sqliteStore]]) 
     t.x.mode = 'ok'; ok((await t.call('POST', '/admin/test-email', { email: 'x@y.co' }, ADMIN)).status === 200, 'and can send a real test');
     ok(!logs.join().match(/a@b\.co|x@y\.co|#reset|#verify/) && !JSON.stringify((await t.call('GET', '/admin/usage', null, ADMIN)).d.email).includes('a@b.co'), 'logs and reports never hold an address or link');
     for (let i = 0; i < 150; i++) await t.call('POST', '/auth/signup', { email: `s${i}@b.co`, password: 'some password' }, null, `8.8.${i}.1`); await t.flush();
-    const m = t.mail.length; await t.call('POST', '/auth/forgot', { email: 's1@b.co' }, null, '9.9.9.9'); await t.flush(); ok(t.mail.length === m + 1 && t.mail.filter((z) => /Confirm/.test(z.subject)).length <= 50, 'a flood of sign-ups can’t use up the emails kept for resets');
+    const m = t.mail.length; await t.call('POST', '/auth/forgot', { email: 'a@b.co' }, null, '9.9.9.9'); await t.flush(); ok(t.mail.length === m + 1 && t.mail.filter((z) => /Confirm|Finish/.test(z.subject)).length <= 50, 'a flood of sign-ups can’t use up the emails kept for resets');
     ok(!emailReady({ RESEND_API_KEY: 'k', EMAIL_FROM: 'Other <a@b.co>', APP_URL: 'http://plain.example' }), 'links must be https');
-    for (const kind of ['verify', 'reset', 'changed', 'signed_out', 'deleted']) { const e = compose(kind, /verify|reset/.test(kind) ? 'https://a/#x' : null); if (/<img|companion|chat|http:\/\//i.test(e.html + e.text)) ok(false, kind + ' has something it shouldn’t'); }
+    for (const kind of ['verify', 'reset', 'changed', 'signed_out', 'deleted', 'finish', 'exists', 'move', 'moving', 'moved']) { const e = compose(kind, /verify|reset/.test(kind) ? 'https://a/#x' : null); if (/<img|companion|chat|http:\/\//i.test(e.html + e.text)) ok(false, kind + ' has something it shouldn’t'); }
     ok(true, 'no email mentions companions or chats, or loads an image');
     const mine = (await t.call('GET', '/account/export', null, all)).d; ok(mine.account.email === 'a@b.co' && Array.isArray(mine.moods) && !JSON.stringify(mine).match(/pw_hash|pw_salt/) && (await t.call('GET', '/account/export')).status === 401, 'people can download what the server holds, without password data');
     await t.call('DELETE', '/account', null, all); await t.flush(); ok(/deleted/.test(t.mail.at(-1).subject) && t.mail.at(-1).to[0] === 'a@b.co', 'deleting an account sends a last notice');
     const off = await boot({ RESEND_API_KEY: '' }); ok((await off.call('POST', '/auth/forgot', { email: 'a@b.co' })).d.code === 'no_email' && (await off.call('POST', '/auth/forgot', { email: 'nobody@b.co' })).status === 503 && off.x.calls === 0, 'with no key, it says so, the same for everyone');
+  }
+
+  console.log(`private sign-up (${label})`);
+  {
+    const t = await boot(); let ip = 0; const from = () => `12.0.0.${++ip}`, up = (email, password = 'some password') => t.call('POST', '/auth/signup', { email, password }, null, from()), done = (token, password = 'some password') => t.call('POST', '/auth/signup/finish', { token, password }, null, from());
+    const taken = await up('A@b.co '), fresh = await up('new@b.co'); await t.flush();
+    ok(taken.status === 200 && JSON.stringify(taken).replace('a@b.co', '') === JSON.stringify(fresh).replace('new@b.co', ''), 'sign-up answers the same for a taken and a free address');
+    ok(/already have/.test(t.mail.find((m) => m.to[0] === 'a@b.co').subject) && /Finish/.test(t.mail.find((m) => m.to[0] === 'new@b.co').subject), 'only the mailbox owner learns which');
+    ok(!(await t.env.store.getUserByEmail('new@b.co')) && (await t.call('POST', '/auth/login', { email: 'new@b.co', password: 'some password' })).status === 401, 'no account exists until the link is used');
+    const link = t.last('finish'); ok((await done(link, 'not that one')).d.code === 'wrong_password', 'the link alone isn’t enough: it needs the password');
+    const race = await Promise.all([done(link), done(link)]), won = race.find((r) => r.status === 200); ok(race.filter((r) => r.status === 200).length === 1 && await me(t, won.d.token) === 200 && (await t.call('GET', '/account', null, won.d.token)).d.verified, 'it works once, signs in, and the address counts as confirmed');
+    await up('victim@b.co', 'planted password'); await t.flush(); const planted = t.last('finish'); await up('victim@b.co', 'their own password'); await t.flush(); const own = t.last('finish');
+    ok((await done(planted, 'their own password')).status === 403 && (await done(own, 'their own password')).status === 200 && (await done(planted, 'planted password')).status === 400, 'nobody can plant an account under someone else’s address');
+    await up('slow@b.co'); await t.flush(); const guess = t.last('finish'); let r; for (let i = 0; i < 6; i++) r = await done(guess, 'guess ' + i); ok(r.d.code === 'bad_link' && (await done(guess)).status === 400, 'five wrong passwords end a link');
+    await up('late@b.co'); await t.flush(); const old = t.last('finish'), real = Date.now; Date.now = () => real() + 25 * 3_600_000; r = await done(old); Date.now = real; ok(r.status === 400, 'a link stops working after a day');
+    const n = t.mail.length; for (let i = 0; i < 6; i++) r = await up('flood@b.co'); await t.flush(); ok(t.mail.length === n + 3 && r.status === 200, 'one address gets at most 3 an hour, and the reply doesn’t show it');
+    if (t.env.store._db) { await up('raw@b.co'); await t.flush(); ok(!JSON.stringify(t.env.store._db.prepare('SELECT * FROM email_requests').all()).includes(t.last('finish')), 'only a hash of the link is stored'); }
+    const store = t.env.store.emailFree; t.env.store.emailFree = async () => { throw new Error('db down'); }; r = await up('x@b.co'); await t.flush(); t.env.store.emailFree = store; ok(r.status === 200, 'a hidden failure doesn’t show either');
+    const off = await boot({ RESEND_API_KEY: '' }), dup = await off.call('POST', '/auth/signup', { email: 'a@b.co', password: 'some password' }); ok(dup.status === 409 && !/exists|taken/i.test(dup.d.error) && off.x.calls === 0, 'with email off, a refusal doesn’t state that an account exists');
+    const few = await boot({ RESEND_API_KEY: '', SIGNUP_DAILY: '3' }); for (let i = 0; i < 4; i++) r = await few.call('POST', '/auth/signup', { email: 'a@b.co', password: 'some password' }); ok(r.status === 429, 'and one network can’t keep testing addresses');
+  }
+
+  console.log(`changing the email on an account (${label})`);
+  {
+    const off = await boot({ RESEND_API_KEY: '' }), move = (t, email, password = 'first password', tok = t.token) => t.call('POST', '/auth/email', { email, password }, tok);
+    await off.call('PUT', '/state', { schema: 2, base: { rev: 0 }, state: { schema: 2, companions: [{ id: 'a' }], messages: [] } }, off.token);
+    ok((await off.call('POST', '/auth/email', { email: 'x@b.co', password: 'first password' })).status === 401 && (await move(off, 'x@b.co', 'guess')).status === 403 && (await move(off, 'nonsense')).status === 400 && (await move(off, ' A@B.co')).status === 400, 'needs a sign-in, the password, and a different, real-looking address');
+    const phone = (await off.call('POST', '/auth/login', { email: 'a@b.co', password: 'first password' })).d.token, fixed = await move(off, 'Right@b.co');
+    ok(fixed.status === 200 && fixed.d.email === 'right@b.co' && await me(off, fixed.d.token) === 200 && await me(off, phone) === 401, 'with email off, a mistyped address can be corrected at once; other devices are signed out');
+    ok((await off.env.store.getUserById(off.uid)).email === 'right@b.co' && !(await off.env.store.isVerified(off.uid)) && (await off.env.store.getState(off.uid)).blob.includes('"a"') && (await off.call('POST', '/auth/login', { email: 'a@b.co', password: 'first password' })).status === 401, 'same account, same data, still unconfirmed, and the old address no longer signs in');
+    await off.call('POST', '/auth/signup', { email: 'other@b.co', password: 'some password' }); const clash = await move(off, 'other@b.co', undefined, fixed.d.token); ok(clash.d.code === 'cannot_use' && (await off.env.store.getUserById(off.uid)).email === 'right@b.co', 'an address in use is refused in neutral words, and nothing changes');
+    await off.env.store.setVerified(off.uid); ok((await move(off, 'y@b.co', undefined, fixed.d.token)).d.code === 'no_email', 'a confirmed address can’t be changed while email is off');
+
+    const t = await boot(); await t.env.store.setVerified(t.uid); await t.call('POST', '/auth/signup', { email: 'taken@b.co', password: 'some password' }); await t.flush(); await t.call('POST', '/auth/signup/finish', { token: t.last('finish'), password: 'some password' });
+    const confirm = (token, password = 'first password', ip = '1.1.1.1') => t.call('POST', '/auth/email/confirm', { token, password }, null, ip);
+    const a = await move(t, 'taken@b.co'), b = await move(t, 'next@b.co'); await t.flush(); ok(JSON.stringify(a).replace('taken', '') === JSON.stringify(b).replace('next', '') && /already have/.test(t.mail.findLast((m) => m.to[0] === 'taken@b.co').subject), 'with email on, the answer never says whether an address is taken');
+    ok((await t.env.store.getUserById(t.uid)).email === 'a@b.co' && t.mail.some((m) => m.to[0] === 'a@b.co' && /asked to change/.test(m.subject)), 'nothing changes yet, and the current address gets a warning');
+    const link = t.last('move'); ok((await confirm(link, 'guess')).status === 403 && await me(t, t.token) === 200, 'a stranger who gets a misaddressed link can’t use it without the password');
+    ok((await confirm(link)).d.email === 'next@b.co' && await me(t, t.token) === 401 && await t.env.store.isVerified(t.uid), 'confirming moves the account and ends every sign-in'); await t.flush();
+    ok((await confirm(link)).status === 400, 'the link works once');
+    const undo = t.last('undo'), told = t.mail.find((m) => /was changed/.test(m.subject)); ok(told.to[0] === 'a@b.co' && !told.text.includes('next@b.co'), 'the old address is told, with a way back, but not the new address');
+    await t.call('POST', '/auth/signup', { email: 'a@b.co', password: 'squatter pass' }, null, '20.0.0.1'); await t.flush(); ok(/already have/.test(t.mail.at(-1).subject), 'nobody else can claim the old address meanwhile');
+    // Suppose it was a thief: they change the password and move again.
+    let tok = (await t.call('POST', '/auth/login', { email: 'next@b.co', password: 'first password' })).d.token; tok = (await t.call('POST', '/auth/password', { current: 'first password', password: 'thief password' }, tok)).d.token;
+    await move(t, 'third@b.co', 'thief password', tok); await t.flush(); ok((await confirm(t.last('move'), 'thief password', '20.0.0.2')).status === 200, '(a second change goes through)'); await t.flush(); const undo2 = t.last('undo');
+    const thief = (await t.call('POST', '/auth/login', { email: 'third@b.co', password: 'thief password' })).d.token;
+    ok((await t.call('POST', '/auth/email/undo', { token: undo }, null, '20.0.0.3')).status === 200 && (await t.env.store.getUserById(t.uid)).email === 'a@b.co' && await me(t, thief) === 401, 'the owner’s undo link still works, and signs the thief out'); await t.flush();
+    ok((await t.call('POST', '/auth/email/undo', { token: undo2 }, null, '20.0.0.4')).status === 400, 'the thief’s own undo link is dead');
+    ok((await t.call('POST', '/auth/reset', { token: t.last('reset'), password: 'safe again now' }, null, '20.0.0.5')).status === 200 && (await t.call('POST', '/auth/login', { email: 'a@b.co', password: 'safe again now' })).status === 200, 'and a reset link follows, so the owner is back in');
+
+    const u = await boot(); await move(u, 'mine@b.co'); await u.flush(); ok(!u.mail.some((m) => m.to[0] === 'a@b.co'), 'an address never confirmed may be a stranger’s, so it gets no email');
+    const stale = u.last('move'); await move(u, 'mine2@b.co'); await u.flush(); ok((await u.call('POST', '/auth/email/confirm', { token: stale, password: 'first password' })).status === 400, 'only the newest link works');
+    const live = u.last('move'), np = (await u.call('POST', '/auth/password', { current: 'first password', password: 'second password' }, u.token)).d.token; ok((await u.call('POST', '/auth/email/confirm', { token: live, password: 'second password' })).status === 400, 'changing the password cancels a pending change');
+    await move(u, 'mine3@b.co', 'second password', np); await u.flush(); ok((await u.call('GET', '/account/export', null, np)).d.email_changes[0].email === 'mine3@b.co', 'a pending change is in the person’s own download');
+    const gone = u.last('move'); await u.call('DELETE', '/account', null, np); ok((await u.call('POST', '/auth/email/confirm', { token: gone, password: 'second password' })).status === 400 && (!u.env.store._db || !u.env.store._db.prepare('SELECT COUNT(*) AS n FROM email_requests').get().n), 'and is erased with the account');
+    ok(!logs.join().match(/next@|mine|#undo|#move|#finish/), 'logs never hold an address or link');
   }
 
   console.log(`erasure and legal holds (${label})`);
@@ -97,7 +155,7 @@ for (const [label, make] of [['memory', memoryStore], ['sqlite', sqliteStore]]) 
     const h = await setup({ LEGAL_HOLD_KEY: 'h'.repeat(40) }), H = (b) => h.call('POST', '/admin/hold', { email: 'a@b.co', ...b }, ADMIN);
     ok((await H({ days: 30 })).status === 400 && (await H({ reference: 'Letter from counsel, 5 Jan', days: 400 })).status === 400, 'even when enabled, a hold needs a written authorization and a review date within 90 days');
     ok((await H({ reference: 'Letter from counsel, 5 Jan', days: 5 })).status === 200, 'then it covers one account');
-    const other = (await h.call('POST', '/auth/signup', { email: 'c@d.co', password: 'some password' })).d.token; await h.call('PUT', '/state', { schema: 2, base: { rev: 0 }, state: s('bystander') }, other); await h.call('DELETE', '/account', null, other);
+    const other = ((await h.call('POST', '/auth/signup', { email: 'c@d.co', password: 'some password' })) && await h.flush(), (await h.call('POST', '/auth/signup/finish', { token: h.last('finish'), password: 'some password' })).d.token); await h.call('PUT', '/state', { schema: 2, base: { rev: 0 }, state: s('bystander') }, other); await h.call('DELETE', '/account', null, other);
     ok((await h.env.store.listHolds())[0].copies === 1 && (await h.env.store.listHolds()).length === 1, 'nobody else’s data is kept');
     await h.call('DELETE', '/account', null, h.token);
     ok(!(await h.env.store.getState(h.uid)) && !(await h.env.store.getBackup(h.uid)) && (await h.env.store.listHolds())[0].copies === 2, 'their deletion still empties every active system; one locked copy is set aside');

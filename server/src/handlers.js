@@ -1,4 +1,4 @@
-import { hashPassword, signToken, verifyToken } from './crypto.js';
+import { signToken, verifyToken } from './crypto.js';
 import { importVapid, sendPush } from './webpush.js';
 import { cleanRequest, worstCase, actualCost, priceOf, isBackground, GUEST_MAX_BYTES, reserve, settle, later, MICRO } from './budget.js';
 import { admin } from './admin.js';
@@ -9,6 +9,7 @@ import { applyBillingEvent, sameSecret } from './billing.js';
 import { freeModel, fallbackFor, settingsFor, worthRetrying } from './models.js';
 import { sendToOwner } from './budget.js';
 import * as account from './account.js';
+import * as address from './address.js';
 import { sendLater, emailReady } from './email.js';
 import { beforeErasing } from './holds.js';
 
@@ -62,7 +63,8 @@ async function guestPass(request, env) {
   const limited = await rateLimited(env, `guest:${clientIp(request)}`, numEnv(env.GUEST_PASS_DAILY, 10), 86_400_000);
   return limited || json({ token: await signToken(GUEST + crypto.randomUUID(), env.SECRET) }, 200, env);
 }
-const emailOk = (e) => typeof e === 'string' && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e);
+// Sign-in for an account this request just proved.
+const answer = async (r, env) => json(r.uid ? { ...r.body, token: await newSignIn(r.uid, env) } : r.body, r.status, env);
 const hostOf = (u) => { try { return new URL(u).host; } catch (e) { return 'invalid'; } };
 
 function clientIp(request) {
@@ -138,13 +140,19 @@ async function route(request, env) {
       return json({ ok: true, token: await newSignIn(who.uid, env) }, 200, env);   // this device stays signed in
     }
     // Forgotten and changed passwords, and confirming an email: account.js.
-    if (['/auth/forgot', '/auth/reset', '/auth/verify'].includes(p) && request.method === 'POST') {
+    if (['/auth/forgot', '/auth/reset', '/auth/verify', '/auth/signup/finish', '/auth/email/confirm', '/auth/email/undo'].includes(p) && request.method === 'POST') {
       const limited = await rateLimited(env, `recover:${clientIp(request)}`, 10, 900_000) || await rateLimited(env, `recover:day:${clientIp(request)}`, 40, 86_400_000);
       if (limited) return limited;
       const b = await body(request) || {};
-      if (p === '/auth/forgot' && !emailOk(account.tidyEmail(b.email))) return json({ error: 'valid email required' }, 400, env);
-      const r = p === '/auth/forgot' ? account.forgot(env, b.email) : p === '/auth/reset' ? await account.reset(env, b.token, b.password) : await account.verify(env, b.token);
+      if (p === '/auth/forgot' && !address.emailOk(account.tidyEmail(b.email))) return json({ error: 'valid email required' }, 400, env);
+      if (p === '/auth/signup/finish') return env.SECRET ? answer(await address.finish(env, b.token, b.password), env) : json({ error: 'auth not configured' }, 503, env);
+      const r = p === '/auth/forgot' ? account.forgot(env, b.email) : p === '/auth/reset' ? await account.reset(env, b.token, b.password) : p === '/auth/verify' ? await account.verify(env, b.token)
+        : p === '/auth/email/undo' ? await address.undoMove(env, b.token) : await address.confirmMove(env, b.token, b.password);
       return json(r.body, r.status, env);
+    }
+    if (p === '/auth/email' && request.method === 'POST') {
+      const uid = await authUid(request, env), b = await body(request) || {};
+      return uid ? answer(await address.requestMove(env, uid, b.password, b.email), env) : json({ error: 'unauthorized' }, 401, env);
     }
     if (p === '/auth/password' && request.method === 'POST') {
       const uid = await authUid(request, env), b = await body(request) || {};
@@ -447,16 +455,7 @@ async function signup(request, env) {
   const crowded = await rateLimited(env, `signup:${clientIp(request)}`, numEnv(env.SIGNUP_DAILY, 10), 86_400_000);
   if (crowded) return crowded;
   const b = await body(request);
-  const email = (b?.email || '').trim().toLowerCase();
-  const password = b?.password || '';
-  if (!emailOk(email)) return json({ error: 'valid email required' }, 400, env);
-  const weak = account.passwordProblem(password, email);
-  if (weak) return json({ error: weak }, 400, env);
-  if (await env.store.getUserByEmail(email)) return json({ error: 'an account with that email already exists' }, 409, env);
-  const { hash, salt } = await hashPassword(password);
-  const user = await env.store.createUser(email, hash, salt);
-  account.askToVerify(env, user);
-  return json({ token: await newSignIn(user.id, env), email }, 200, env);
+  return answer(await address.signup(env, b?.email, b?.password), env);
 }
 
 async function login(request, env) {

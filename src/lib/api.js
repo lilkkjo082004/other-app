@@ -37,6 +37,7 @@ async function call(path, { method = 'GET', body } = {}) {
 
 export async function signup(email, password) {
   const d = await call('/auth/signup', { method: 'POST', body: { email, password } });
+  if (d.pending) return d;                                  // finished from the emailed link
   setToken(d.token); setEmail(d.email || email);
   return d;
 }
@@ -93,13 +94,18 @@ export const resetPassword = (token, password) => call('/auth/reset', { method: 
 export const confirmEmail = (token) => call('/auth/verify', { method: 'POST', body: { token } });
 export const sendConfirmation = () => call('/auth/verify/send', { method: 'POST' });
 export async function changePassword(current, password) { setToken((await call('/auth/password', { method: 'POST', body: { current, password } })).token); }
-export const accountInfo = () => call('/account');
+export const accountInfo = async () => { const d = await call('/account'); if (d.email) setEmail(d.email); return d; };
+export async function finishSignup(token, password) { const d = await call('/auth/signup/finish', { method: 'POST', body: { token, password } }); setToken(d.token); setEmail(d.email); return d; }
+// Either done at once (d.token), or waiting for the new address to confirm.
+export async function changeEmail(password, email) { const d = await call('/auth/email', { method: 'POST', body: { password, email } }); if (d.token) { setToken(d.token); setEmail(d.email); } return d; }
+export const confirmNewEmail = (token, password) => call('/auth/email/confirm', { method: 'POST', body: { token, password } });
+export const undoNewEmail = (token) => call('/auth/email/undo', { method: 'POST', body: { token } });
 export const serverData = () => call('/account/export');
 
-// A link from an email: '#reset=…' or '#verify=…'. Taken out of the address bar
+// A link from an email: '#reset=…', '#finish=…' and so on. Taken out of the address bar
 // at once, so it isn't left in history, screenshots, or a shared address.
 export function takeEmailLink() {
-  const m = /^#(reset|verify)=([A-Za-z0-9_-]{20,90})$/.exec(window.location.hash);
+  const m = /^#(reset|verify|finish|move|undo)=([A-Za-z0-9_-]{20,90})$/.exec(window.location.hash);
   if (m) window.history.replaceState(null, '', window.location.pathname + window.location.search);
   return m ? { kind: m[1], token: m[2] } : null;
 }

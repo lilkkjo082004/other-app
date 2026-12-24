@@ -65,7 +65,7 @@ import ChatInput from '../components/ChatInput.jsx';
 import { googleConnected, listUpcoming, insertEvent, upcomingLabel } from '../lib/gcal.js';
 import WakingUp from './WakingUp.jsx';
 
-export default function Chat({ companions: init, profile, trialStart, restored, onPersist, onReset, onUpdateProfile, storageWarn, onDismissStorageWarn, cloud, authed, email, sync, onSyncAgain, onEraseCopies, incoming, onSignIn, onSignOut, onSignOutAll, onEraseCloud }) {
+export default function Chat({ companions: init, profile, trialStart, restored, onPersist, onReset, onUpdateProfile, storageWarn, onDismissStorageWarn, cloud, authed, email, onEmail, sync, onSyncAgain, onEraseCopies, incoming, onSignIn, onSignOut, onSignOutAll, onEraseCloud }) {
   const [comps, setComps] = useState(init.map((c) => ({ ...c, status: c.status || 'awake' })));
   const [msgs, setMsgs] = useState(restored ? restored.messages || [] : []);
   // Every message enters the transcript through here, so each one always has a
@@ -1451,7 +1451,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
     return (
       <Settings
         profile={profile} comps={comps} autoSpeak={autoSpeak} trialStart={trialStart}
-        cloud={cloud} authed={authed} email={email} sync={sync} onSignIn={onSignIn} onSignOut={onSignOut} onSignOutAll={onSignOutAll} onEraseCloud={onEraseCloud}
+        cloud={cloud} authed={authed} email={email} onEmail={onEmail} sync={sync} onSignIn={onSignIn} onSignOut={onSignOut} onSignOutAll={onSignOutAll} onEraseCloud={onEraseCloud}
         onAutoSpeak={setAutoSpeak} onUpdateProfile={onUpdateProfile}
         voiceCall={voiceCall} onVoiceCall={setVoiceCall}
         pushFrequency={pushFreq} onPushFrequency={setPushFreq}

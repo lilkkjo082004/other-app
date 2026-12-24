@@ -23,8 +23,9 @@ Also done: password change and recovery, email confirmation and security notices
 
 1. Owner: set up Resend and test real delivery (`EMAIL_SETUP.md`)
 2. Owner: run the model comparison (`MODEL_COMPARISON.md`)
-3. Changing the email address on an account. Until then, a mistyped address can only be fixed by making a new account
-4. Then M3: split up `Chat.jsx` and `Settings.jsx`
+Owner items are deferred (`OWNER_DECISIONS.md`) and tracked in `release-blockers.json`. Also done: correcting and changing an account's email, and sign-up that doesn't reveal who has an account.
+
+3. M3: split up `Chat.jsx` and `Settings.jsx`
 
 ## Visual work
 

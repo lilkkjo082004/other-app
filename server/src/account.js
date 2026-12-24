@@ -28,20 +28,21 @@ export function passwordProblem(password, email = '') {
   return null;
 }
 
-async function mailLink(env, user, kind) {
+export const newToken = () => b64url(crypto.getRandomValues(new Uint8Array(32)));
+export async function mailLink(env, user, kind) {
   const recent = await env.store.rateLimit(`${kind}:${user.id}`, PER_ACCOUNT_HOURLY, 3_600_000);
   if (!recent.allowed) return;
-  const token = b64url(crypto.getRandomValues(new Uint8Array(32)));
+  const token = newToken();
   await env.store.addEmailToken(await digest(token), user.id, kind, Date.now() + TTL[kind]);
   await sendLater(env, kind, user.email, linkTo(env, kind, token));
 }
 export const askToVerify = (env, user) => (emailReady(env) ? later(env, mailLink(env, user, 'verify').catch((e) => console.error('verification email failed', e))) : null);
 
-const NO_EMAIL = { status: 503, body: { error: 'Password reset by email isn’t available yet.', code: 'no_email' } };
-const DEAD_LINK = { status: 400, body: { error: 'This link has expired or was already used. Ask for a new one.', code: 'bad_link' } };
+export const NO_EMAIL = (error) => ({ status: 503, body: { error, code: 'no_email' } });
+export const DEAD_LINK = { status: 400, body: { error: 'This link has expired or was already used. Ask for a new one.', code: 'bad_link' } };
 
 export function forgot(env, email) {
-  if (!emailReady(env)) return NO_EMAIL;
+  if (!emailReady(env)) return NO_EMAIL('Password reset by email isn’t available yet.');
   later(env, (async () => { const user = await env.store.getUserByEmail(tidyEmail(email)); if (user) await mailLink(env, user, 'reset'); })().catch((e) => console.error('reset email failed', e)));
   return { status: 200, body: { ok: true } };
 }

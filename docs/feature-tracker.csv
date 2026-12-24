@@ -244,8 +244,8 @@ Data/Privacy,Earlier chats review,Pre-separation messages are protected from com
 Data/Privacy,Share a private message or memory,The user can deliberately share one message or memory with everyone,Verified,P1,NEW; sharing a message can be undone
 Backend,Built-in reply labels,"Prewritten replies are labelled, and a notice explains when cloud AI is paused",Verified,P0,NEW; lib/aistatus.js
 Quality,CI and gated releases,Tests on every pull request; production only from main with owner approval,Testing,P0,"NEW; needs GitHub settings, docs/RELEASE_CHECKLIST.md"
-Visual/UI,Isometric Space: foundation,"Projection, depth sorting, placement rules, reachability, routes, asset manifests",Verified,P1,"lib/space; behind VITE_NEW_VISUALS"
-Visual/UI,Isometric Space: rooms and decorating,"Celestial Retreat (approved) plus five themes in review; zoom, immersive view, names, activities, furniture placement with undo",Implemented,P1,"screens/RoomSpace.jsx; not released: docs/SPACE_INTEGRATION_PLAN.md"
+Visual/UI,Isometric Space: foundation,"Projection, depth sorting, placement rules, reachability, routes, asset manifests",Verified,P1,lib/space; behind VITE_NEW_VISUALS
+Visual/UI,Isometric Space: rooms and decorating,"Celestial Retreat (approved) plus five themes in review; zoom, immersive view, names, activities, furniture placement with undo",Implemented,P1,screens/RoomSpace.jsx; not released: docs/SPACE_INTEGRATION_PLAN.md
 Visual/UI,Persistent companion looks,"Lasting shape, material and movement per companion, separate from mood; existing companions choose",Implemented,P1,"lib/space/look.js, components/JellyBlob.jsx; behind VITE_NEW_VISUALS"
 Backend,Guest AI access,"Limited AI without an account, inside the global budget, with a sign-in path",Verified,P0,"NEW; POST /guest, lib/aifetch.js"
 Compliance,Honest about being AI,Truthful answers when asked; false claims to be human are replaced,Testing,P0,"NEW; lib/honesty.js, server/src/safety.js; needs a check with the live model"
@@ -257,3 +257,6 @@ Backend,Password recovery and account emails,"Forgot, reset, change, confirm ema
 Data/Privacy,Download server data,A person can download everything the server holds about them,Verified,P1,"GET /account/export, Settings > Account"
 Data/Privacy,Erasure from old backups,Exports are flagged and cleaned of people who erased their data,Verified,P1,"backup.mjs clean, docs/BACKUP_INVENTORY.md; subject to legal review"
 Compliance,Legal holds,"One account, written authorization, 90-day review",Deferred,P2,"Built and tested, OFF. docs/LEGAL_HOLDS.md"
+Backend,Change or correct account email,Password plus a link to the new address; undo link to the old one; typo fix while email is off,Testing,P0,server/src/address.js; email paths need a real delivery test
+Backend,Sign-up that keeps accounts private,Same answer for a new and a taken address,Testing,P0,"Active once account email is on. While off, a refusal still reveals it (TECHNICAL_AUDIT B15)"
+Compliance,Release blockers,"Release workflow refuses while the contact domain, owner setup or legal review is open",Verified,P0,"docs/release-blockers.json, test/release.mjs"

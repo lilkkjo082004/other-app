@@ -8,7 +8,8 @@ import { later } from './budget.js';
 
 export const EMAIL_DAILY = 90;           // Resend's free plan stops at 100
 const RESERVED = 40;                     // of those, kept for resets and warnings
-const HOURS = { reset: '30 minutes', verify: '24 hours' };
+const HOURS = { reset: '30 minutes', verify: '24 hours', undo: '3 days' };
+const ROUTINE = new Set(['verify', 'finish', 'exists', 'move']);   // anything a stranger can cause
 
 export function emailReady(env) {
   return !!env.RESEND_API_KEY && /<[^@\s]+@[^@\s]+>$|^[^@\s<]+@[^@\s]+$/.test(env.EMAIL_FROM || '') && /^https:\/\/|^http:\/\/localhost/.test(env.APP_URL || '');
@@ -23,6 +24,11 @@ const TEXT = {
   changed: { subject: 'Your Other password was changed', lines: ['The password for your Other account was just changed, and every other device was signed out.'], after: ['If it wasn’t you, open Other, choose “Forgot your password?”, and set a new one right away.'] },
   signed_out: { subject: 'Your other devices were signed out of Other', lines: ['Someone signed in to your account just ended every other sign-in.'], after: ['If it wasn’t you, open Other, choose “Forgot your password?”, and set a new one right away.'] },
   deleted: { subject: 'Your Other account was deleted', lines: ['Your Other account and the data stored with it have been deleted from our active systems.'], after: ['If it wasn’t you, please change the password on your email account.'] },
+  finish: { subject: 'Finish creating your Other account', lines: ['Open the link and enter the password you chose, and your account is ready.'], button: 'Finish signing up', after: [`This link works once, for ${HOURS.verify}.`, 'If you didn’t sign up for Other, ignore this email. No account is created without that password.'] },
+  exists: { subject: 'You already have an Other account', lines: ['Someone tried to use this address for an Other account, but it already belongs to one.'], button: 'Open Other', after: ['If it was you, sign in, or choose “Forgot your password?”.', 'If it wasn’t, you don’t need to do anything. Nothing has changed.'] },
+  move: { subject: 'Confirm your new email for Other', lines: ['Someone asked to use this address for their Other account.'], button: 'Use this email', after: [`This link works once, for ${HOURS.verify}, and asks for the account’s password.`, 'If it wasn’t you, ignore this email. Nothing changes.'] },
+  moving: { subject: 'Someone asked to change your Other email', lines: ['Someone signed in to your Other account asked to change its email address. It changes only if they confirm from the new address.'], after: ['If it wasn’t you, open Other and change your password now. That cancels it.'] },
+  moved: { subject: 'Your Other email was changed', lines: ['Your Other account now uses a different email address, and every device was signed out.'], button: 'Undo this change', after: [`If it was you, there’s nothing to do. If it wasn’t, use the button within ${HOURS.undo}. It brings this address back and sends you a link to choose a new password.`] },
   test: { subject: 'Test email from Other', lines: ['This is a test from your owner page. Account emails are working.'], after: [] },
 };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -38,10 +44,10 @@ export function compose(kind, link) {
 export async function sendEmail(env, kind, to, link = null) {
   if (!emailReady(env)) return { ok: false, why: 'off' };
   const day = new Date().toISOString().slice(0, 10), id = crypto.randomUUID();   // Resend counts UTC days
-  // Confirmations have their own smaller count, and refused ones don't touch the
+  // Emails a stranger can cause have their own smaller count, and refused ones don't touch the
   // total, so a flood of sign-ups can't block password resets.
   const window = 172_800_000;
-  let count = kind === 'verify' ? await env.store.rateLimit(`mail:verify:${day}`, EMAIL_DAILY - RESERVED, window) : { allowed: true };
+  let count = ROUTINE.has(kind) ? await env.store.rateLimit(`mail:verify:${day}`, EMAIL_DAILY - RESERVED, window) : { allowed: true };
   if (count.allowed) count = await env.store.rateLimit(`mail:${day}`, EMAIL_DAILY, window);
   let r = { ok: false, status: 0, why: 'daily limit' };
   if (count.allowed) {

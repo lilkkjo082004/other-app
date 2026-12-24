@@ -5,6 +5,7 @@ name: Release to production
 #   1. Someone starts it by hand (Actions > Release to production > Run
 #      workflow, on main) and types RELEASE.
 #   2. The commit must already be on main, and every test runs again on it.
+#      Open items in docs/release-blockers.json stop it there.
 #   3. It waits for the owner's approval on the "production" environment. That
 #      pause exists only once a required reviewer is set there:
 #      Settings > Environments > production > Required reviewers.
@@ -70,6 +71,7 @@ jobs:
           # keep readable backups, so they can never be released
           # (docs/ROLLBACK_PLAN.md).
           git cat-file -e "$sha:docs/BACKUP_INVENTORY.md" 2>/dev/null || { echo "::error::$sha is from before private conversations were protected. See docs/ROLLBACK_PLAN.md."; exit 1; }
+          git show "$sha:docs/release-blockers.json" | node scripts/release-blockers.mjs
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
           echo "Releasing $(git log -1 --format='%h' "$sha")" >> "$GITHUB_STEP_SUMMARY"
 

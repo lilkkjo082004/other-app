@@ -2,6 +2,15 @@
 
 Approved amendments to the development directive. These override anything older in this repository. Newest first.
 
+## 2026-12-24: Owner setup deferred; the domain blocks release
+
+- Setup that needs the owner's credentials, domain, money or production access waits until a later date. Development continues without it.
+- **Ownership of `other-app.com` and its email addresses is unverified until the owner confirms it. This blocks any production release.**
+- Next: correcting and securely changing an account's email, splitting up Chat and Settings, the Memory Center, and a sign-up that doesn't reveal who has an account.
+- Resend stays inactive until configured. Haiku 4.5 stays the production model. No billing, no production deployment.
+
+*As built:* `release-blockers.json` lists what blocks a release, and the release workflow refuses to run while anything on it is open.
+
 ## 2026-12-24: Deletion, backups and legal holds
 
 - People's own deletions stay as they are, subject to legal review: their data leaves active systems and backups wherever technically possible.
@@ -116,5 +125,5 @@ How it works and how to set it up: `AI_BUDGET.md`.
 
 ## Still open
 
-- Which domain sends account emails, and whether the owner controls `other-app.com`, which the legal pages list for contact (`TECHNICAL_AUDIT.md`).
+- Which domain sends account emails, and whether the owner controls `other-app.com`. **Release blocker** (`release-blockers.json`).
 - Which model answers free replies, once the comparison has run.

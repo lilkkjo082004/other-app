@@ -11,6 +11,7 @@ Nothing deploys on a push. To release: GitHub > Actions > **Release to productio
 
 **Before**
 
+- [ ] Every item in `release-blockers.json` closed, with evidence. The workflow checks this
 - [ ] Client, backend and browser suites pass on `main`
 - [ ] `npm run build` succeeds
 - [ ] Tested on a real iPhone and a real Android phone

@@ -244,12 +244,18 @@ await step('forgotten password', async () => {
   const s0 = h.session2({ messages: [h.msg('d1', 'private words', Date.now() - 9e4, 'dm:c_ben')] });
   const p = await h.newPage(b, { session: s0 }); await h.openChat(p);
   await p.getByRole('button', { name: 'Menu', exact: true }).click(); await p.getByRole('button', { name: /Settings/ }).click(); await p.getByText('Sign in / Create account').click();
-  await p.getByRole('button', { name: /New here/ }).click(); await p.getByLabel('Email').fill('sam@example.com'); await p.getByLabel('Password').fill('first password'); await p.getByRole('button', { name: 'Create account', exact: true }).click(); await p.waitForTimeout(1200);
+  await p.getByRole('button', { name: /New here/ }).click(); await p.getByLabel('Email').fill('sam@example.com'); await p.getByLabel('Password').fill('first password'); await p.getByRole('button', { name: 'Create account', exact: true }).click(); await p.getByRole('heading', { name: 'Check your email' }).waitFor(); await shot(p, 'signup-sent');
+  ok(!(await p.evaluate(() => localStorage.getItem('other_token'))) && !(await mock.accounts.store.getUserByEmail('sam@example.com')), 'signing up waits for the emailed link');
   const linkIn = (word) => [...mock.mail].reverse().find((m) => m.text.includes(`#${word}=`))?.text.match(/http\S+/)[0];
   const openLink = async (url) => { const q = await p.context().newPage(); q.errors = []; q.on('pageerror', (e) => q.errors.push(e.message)); await q.goto(url); await q.waitForTimeout(800); return q; };
-  let q = await openLink(linkIn('verify'));
-  ok(await q.getByRole('heading', { name: 'Confirm your email' }).count() === 1 && !(await mock.accounts.store.isVerified('u_1')), 'opening a confirmation link does nothing until the button is pressed');
-  await q.getByRole('button', { name: 'Confirm this email' }).click(); await q.getByRole('heading', { name: 'Email confirmed' }).waitFor(); ok(await mock.accounts.store.isVerified('u_1'), 'then the address is confirmed'); await q.close();
+  let q = await openLink(linkIn('finish')); await q.getByLabel('Your password').fill('wrong one'); await q.getByRole('button', { name: 'Create my account' }).click(); await q.getByText(/isn’t the password/).waitFor(); await shot(q, 'signup-finish');
+  await q.getByLabel('Your password').fill('first password'); await q.getByRole('button', { name: 'Create my account' }).click(); await q.waitForFunction(() => localStorage.getItem('other_token')); await q.waitForTimeout(800);
+  ok(JSON.stringify(await saved(q)).includes('private words'), 'the link and the password finish it, and this device’s chats are kept'); await q.close();
+  // An account from before email was on: still unconfirmed.
+  const old = await (await import('../../server/src/crypto.js')).hashPassword('older password'); const older = await mock.accounts.store.createUser('older@example.com', old.hash, old.salt); await (await import('../../server/src/account.js')).askToVerify(mock.accounts, older); await p.waitForTimeout(300);
+  q = await openLink(linkIn('verify'));
+  ok(await q.getByRole('heading', { name: 'Confirm your email' }).count() === 1 && !(await mock.accounts.store.isVerified(older.id)), 'opening a confirmation link does nothing until the button is pressed');
+  await q.getByRole('button', { name: 'Confirm this email' }).click(); await q.getByRole('heading', { name: 'Email confirmed' }).waitFor(); ok(await mock.accounts.store.isVerified(older.id), 'then the address is confirmed'); await q.close();
 
   q = await h.newPage(b, {}); await q.getByRole('button', { name: /sign in/i }).first().click(); await q.getByRole('button', { name: 'Forgot your password?' }).click(); await shot(q, 'forgot');
   await q.getByLabel('Email').fill('nobody@example.com'); await q.getByRole('button', { name: 'Send me a link' }).click(); await q.getByText(/If there’s an account/).waitFor(); const same = await q.locator('p').first().innerText(); await q.context().close();
@@ -270,6 +276,15 @@ await step('forgotten password', async () => {
   await q.getByLabel('Current password').fill('second password'); await q.getByLabel(/New password \(/).fill('fourth password'); await q.getByLabel('New password again').fill('fourth password'); await q.getByRole('button', { name: 'Save new password' }).click();
   ok(await q.getByText(/Every other device was signed out/).waitFor().then(() => true), 'a signed-in person can change it in Settings');
   const [file] = await Promise.all([q.waitForEvent('download'), q.getByRole('button', { name: /Download what our servers hold/ }).click()]); ok(/other-server-data/.test(file.suggestedFilename()), 'and download what the server holds');
+  await q.getByRole('button', { name: /Change email/ }).click(); await q.getByLabel('New email').fill('new@example.com'); await q.getByLabel('Your password').fill('fourth password'); await shot(q, 'change-email'); await q.getByRole('button', { name: 'Change email', exact: true }).click(); await q.getByText(/Almost done/).waitFor();
+  const mv = await openLink(linkIn('move')); await mv.getByLabel('Your password').fill('fourth password'); await mv.getByRole('button', { name: 'Use this email' }).click(); await mv.getByRole('heading', { name: 'Email changed' }).waitFor(); await mv.waitForTimeout(300); ok(!!(await mock.accounts.store.getUserByEmail('new@example.com')) && mock.mail.at(-1).to[0] === 'sam@example.com', 'changing the address takes a link and the password, and the old address is told'); await mv.close();
+  const un = await openLink(linkIn('undo')); await shot(un, 'undo'); await un.getByRole('button', { name: 'Undo the change' }).click(); await un.getByRole('heading', { name: 'Your old email is back' }).waitFor(); ok(!!(await mock.accounts.store.getUserByEmail('sam@example.com')), 'the old address can take it back'); await un.close();
+  mock.accounts.RESEND_API_KEY = ''; const fix = await mock.accounts.store.createUser('smm@example.com', old.hash, old.salt);
+  const w = await h.newPage(b, {}); await w.getByRole('button', { name: /sign in/i }).first().click(); await w.getByLabel('Email').fill('smm@example.com'); await w.getByLabel('Password').fill('older password'); await w.getByRole('button', { name: 'Sign in', exact: true }).click(); await w.waitForFunction(() => localStorage.getItem('other_token'));
+  const tok = await w.evaluate(() => [localStorage.getItem('other_token'), localStorage.getItem('other_email')]); const v = await h.newPage(b, { session: h.session2({ messages: [h.msg('d1', 'kept words', Date.now() - 9e4, 'dm:c_ben')] }), extra: { other_token: tok[0], other_email: tok[1] } }); await h.openChat(v);
+  await v.getByRole('button', { name: 'Menu', exact: true }).click(); await v.getByRole('button', { name: /Settings/ }).click(); await v.getByRole('button', { name: /Change email/ }).click(); await v.getByLabel('New email').fill('sam2@example.com'); await v.getByLabel('Your password').fill('older password'); await v.getByRole('button', { name: 'Change email', exact: true }).click(); await v.getByText(/Your email is now sam2@example.com/).waitFor();
+  ok((await mock.accounts.store.getUserById(fix.id)).email === 'sam2@example.com' && await v.getByText('sam2@example.com', { exact: true }).count() >= 1 && JSON.stringify(await saved(v)).includes('kept words'), 'with email off, a mistyped address is corrected in Settings; chats untouched'); await shot(v, 'email-fixed');
+  await w.context().close(); await v.context().close();
   ok([...p.errors, ...q.errors].filter((e) => !/waiting/.test(e)).length === 0, 'no page errors');
   await p.context().close(); mock.accounts = null;
 });
