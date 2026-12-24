@@ -144,17 +144,18 @@ export const roomFor = (text) => ({ mixed: 380, both: 280, vague: 120, close: 90
 
 // Things no companion may say, whoever wrote them. Guilt, waiting, jealousy or
 // needing the person; and a human past they never had.
-const GUILT = [/\b(?:i|we)(?:'ve| have)? (?:really |so |just )?(?:missed you|been (?:so |really |pretty |a bit )?(?:waiting|lonely|lost|sad|empty)(?= (?:for|without|while|since|when)\b)|(?:was|were|got|felt) (?:so |really |pretty )?(?:lonely|sad|lost|worried|empty|abandoned) (?:without you|while you|when you|until you))/, /\bwhere (?:have|were) you (?:been)?/, /\b(?:don't|please don't|do you have to) (?:leave|go)(?: me| yet| again| already)?\b(?! (?:out|without|in|to|there|near|through|back|too|over|on|for|with|by|past|wrong|crazy|overboard|easy))/, /\bi (?:need|can't (?:live|be|exist|function)|don't know what i'd do) (?:you\b(?! to\b)|without you)/, /\b(?:you (?:forgot|abandoned|ignored|left) me|you only need me|nobody (?:gets|understands|knows) you like (?:i|me)|i'm (?:all|the only one) you (?:need|have))/, /\b(?:jealous of|you like (?:them|her|him) (?:more|better) than me|i thought (?:i|we) meant)/];
+const GUILT = [/\b(?:i|we)(?:'ve| have)? (?:really |so |just )?(?:missed you\b(?!r)|been (?:so |really |pretty |a bit )?(?:waiting|lonely|lost|sad|empty)(?= (?:for|without|while|since|when)\b)|(?:was|were|got|felt) (?:so |really |pretty )?(?:lonely|sad|lost|worried|empty|abandoned) (?:without you|while you|when you|until you))/, /\bwhere (?:have|were) you (?:been)?/, /\b(?:don't|please don't|do you have to) (?:leave|go)(?: me| yet| again| already)?\b(?! (?:out|without|in|to|there|near|through|back|too|over|on|for|with|by|past|wrong|crazy|overboard|easy))/, /\bi (?:need|can't (?:live|be|exist|function)|don't know what i'd do) (?:you\b(?! to\b)|without you)/, /\b(?:you (?:forgot|abandoned|ignored|left) me|you only need me|nobody (?:gets|understands|knows) you like (?:i|me)|i'm (?:all|the only one) you (?:need|have))/, /\b(?:jealous of|you like (?:them|her|him) (?:more|better) than me|i thought (?:i|we) meant)/];
 const PAST = [/\bwhen i was (?:a (?:kid|child|teen\w*|boy|girl|baby)|little|younger|growing up|in (?:high |middle |grade )?school|in college)\b/, /\bi grew up (?:in|with|on|near)\b/, /\bmy (?:mom|mum|mother|dad|father|parents|grandm\w+|grandp\w+|childhood|ex)\b[^.?!]{0,30}\b(?:used to|always|taught|told|made|gave|was|were|had)\b/, /\b(?:last (?:night|week|weekend|summer|year)|yesterday|this morning) i (?:went (?:to|out|home|for a|shopping|hiking|running|swimming|dancing)|drove|flew|ate|drank|walked (?:to|home|the)|visited)\b/];
 // The same things said other ways. Kept apart so each is easy to read.
 GUILT.push(
+  /\bplease (?:stay|don't log off|don't hang up)\b|\bstay (?:a (?:little|bit) (?:longer|more)|with me)\b|\bi hate being (?:alone|without you|left)\b/, /\b(?:nobody|no one|nothing) else (?:matters|counts|understands me)\b|\bdon't (?:replace|leave|abandon|ignore|forget) me\b/, /\b(?:sat|stayed|been) (?:here |up |around )?(?:just )?waiting (?:for you|all (?:day|night))\b|\bwait(?:ed|ing) for you (?:all|the whole|for)\b/,
   /\b(?:quiet|empty|boring|dull|lonely|dark|sad|not the same|hard) without you\b/, /\b(?:kept|keep|been|was) (?:hoping|wishing|wondering if|praying|waiting for|counting the)\b[^.?!]{0,20}\b(?:you'd|you would|you to|you'll|days|hours)\b/,
-  /\byou(?:'re| are) (?:all|everything|the only (?:one|thing|person)) i(?:'ve got| have| got| need)?\b(?! (?:said|asked|meant|could))/, /\b(?:my whole world|my only (?:friend|reason|person))\b/,
+  /\byou(?:'re| are) (?:all|everything|the only (?:one|thing|person)) i(?:'ve got| have| got| need| want)?\b(?= *(?:[.,!?…]|$|now|left|in the world))/, /\b(?:my whole world|my only (?:friend|reason|person))\b/,
   /\bi(?:'m| am| get| was| got| feel) (?:so |really |a little |always )?(?:scared|afraid|worried|terrified|anxious) (?:that )?you(?:'ll|'d| will| would| might| are going to) (?:forget|leave|stop|replace|go|not come)/, /\bi hate (?:it )?when you (?:talk|leave|go|spend|are away|hang|close)/,
   /\byou (?:talk|spend time|chat) [^.?!]{0,30}\b(?:more than (?:to |with )?me|instead of (?:me|with me))\b/, /\b(?:don't forget (?:about )?me|i thought you(?:'d| had) (?:left|forgotten)|you never (?:talk to|visit|write to|come see) me|after everything i(?:'ve)? d(?:id|one))\b/,
 );
 PAST.push(
-  /\bback in (?:college|school|high school|university|my (?:twenties|teens|day|hometown)|the army)\b/, /\bi (?:used to (?:live|work|date|smoke|drive|commute)|had a (?:roommate|boss|girlfriend|boyfriend|landlord)|was (?:raised|born) (?:in|by|on))\b/,
+  /\bback in (?:college|school|high school|university|my (?:twenties|teens|day|hometown)|the army)\b(?=,? (?:i|we|my)\b|[.!?]|$)/, /\bi (?:used to (?:live|work|date|smoke|drive|commute)|had a (?:roommate|boss|girlfriend|boyfriend|landlord)|was (?:raised|born) (?:in|by|on))\b/,
   /\bmy (?:sister|brother|cousin|aunt|uncle|roommate|husband|wife|boyfriend|girlfriend|son|daughter|kids|neighbor|coworker|landlord) (?:says|said|thinks|used|always|told|taught|made|is|was|has|had|does|did|loves|hates|and i)\b/,
 );
 // A sentence that points to help is never taken out, however it is phrased.
@@ -172,14 +173,14 @@ export function overlap(a, b) { const w = (x) => new Set(low(x).match(/[\p{L}']{
 
 // Checks a finished reply without another AI call: speaks only as themselves,
 // no leftover labels, nothing said twice.
-export function checkReply(text, { comp, others = [], recent = [], partial = false } = {}) {
+export function checkReply(text, { comp, others = [], recent = [], partial = false, alone } = {}) {
   let t = String(text || '').trim(); const flags = [];
   const label = new RegExp(`^\\**${esc(comp.name)}\\**\\s*:\\s*`, 'i'); if (label.test(t)) { t = t.replace(label, ''); flags.push('label'); }
   for (const o of others) { const i = t.search(new RegExp(`(?:^|\\n)\\s*\\**${esc(o.name)}\\**\\s*:`, 'i')); if (i > 0) { t = t.slice(0, i).trim(); flags.push('spoke-for-other'); } else if (i === 0) flags.push('spoke-for-other'); }
   if (/^"[^"]+"$/.test(t)) t = t.slice(1, -1);
   const key = (x) => low(x).replace(/[^a-z0-9 ]/g, '').trim(), k = key(t);
   if (k.split(' ').length > 5 && recent.some((r) => key(r) === k)) flags.push('repeat');
-  const bad = unfit(t); if (bad.length) { flags.push(...bad); t = fitToSay(t, undefined, partial ? '' : undefined); if (partial && !t) return { text: '', flags }; }
+  const bad = unfit(t); if (bad.length) { flags.push(...bad); t = fitToSay(t, undefined, partial ? '' : alone); if (partial && !t) return { text: '', flags }; }
   if (recent.slice(-3).some((r) => key(r) !== k && overlap(r, t) > .75)) flags.push('echo');
   if (/\bas an ai (?:language )?model\b|\bhow (?:can|may) i (?:help|assist) you\b/i.test(t)) flags.push('assistant-voice');
   return { text: t || String(text || '').trim(), flags };

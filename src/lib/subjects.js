@@ -8,7 +8,7 @@ export const SUBJECTS = {
   'mental health': W("mental health|depress\\w+|anxiety|panic attacks?|bipolar|adhd|autis\\w+|ocd|ptsd|trauma\\w*|suicid\\w+|self[- ]harm\\w*|eating disorder|anorexi\\w+|bulimi\\w+|psychiatr\\w+|psycholog\\w+|therapist|counsel(?:l)?ing|counsel(?:l)?or|antidepressants?|medicated"),
   pregnancy: W("pregnan\\w+|miscarr\\w+|abortion\\w*|fertility|ivf|trying for a baby"),
   addiction: W("addict\\w*|alcoholi\\w+|sober|sobriety|rehab|relaps\\w+|in recovery|drug use|overdos\\w+|gambling"),
-  money: W("salar(?:y|ies)|income|debts?|bankrupt\\w*|mortgage|savings|owes?|loans?|credit score|evict\\w+|foreclos\\w+|(?:is|am|are|was|flat|totally|completely|always) broke(?! (?:up|down|a|the|my|her|his))|can't afford|net worth|paycheck|unemployment|earns?"),
+  money: W("salar(?:y|ies)|income|debts?|bankrupt\\w*|mortgage|savings|owes?|loans?|credit score|evict\\w+|foreclos\\w+|(?:is|am|are|was|flat|totally|completely|always) broke(?! (?:up|down|a |the|my|her|his))|can't afford|net worth|paycheck|unemployment|earns?"),
   sexuality: W("gay|lesbian|bisexual|bi(?![ -]?(?:weekly|monthly|annual|yearly|lingual))|queer|trans|transgender|nonbinary|non-binary|asexual|pansexual|sexual\\w*|sex life|sex|coming out|came out|closeted|affair|hiv"),
   religion: W("religio\\w+|christian\\w*|catholic\\w*|muslim\\w*|islam\\w*|jew(?:ish|s)?|hindu\\w*|buddhis\\w+|atheis\\w+|mormon\\w*|church|mosque|synagogue|temple|faith|converted"),
   politics: W("politic\\w*|vot(?:e|es|ed|ing)|democrat\\w*|republican\\w*|conservative|liberal|socialist|election\\w*|union member\\w*|protest\\w*"),

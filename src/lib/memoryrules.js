@@ -55,7 +55,10 @@ const oldClaim = (block, have) => (block.gone || []).length > 0 && share(block.g
 const hits = (block, text) => { const have = print(saltOf(block), text); return block.fix && block.gone?.length ? oldClaim(block, have) : alike(have, block.fp); };
 // Does a longer text bring it up? Every name in it, or half of its words.
 const some = (block, have) => { if (block.fix) return oldClaim(block, have); const n = block.fp.filter((x) => have.includes(x)).length; return n / block.fp.length >= 0.5 && n >= Math.min(2, block.fp.length); };
-const touches = (block, text) => { if (block.fix) return oldClaim(block, print(saltOf(block), text)); const have = print(saltOf(block), text), names = block.names || []; return have.length > 0 && ((names.length > 0 && names.every((x) => have.includes(x))) || some(block, have)); };
+// The telling words of something sensitive, by their first letters, so that
+// "pregnant" also covers "pregnancy".
+const roots = (salt, text, only = () => true) => words(text).filter((w) => w.length > 3 && only(w)).map((w) => mix(`${salt}|^${w.slice(0, 5)}`));
+const touches = (block, text) => { if (block.key?.length && roots(saltOf(block), text).some((x) => block.key.includes(x))) return true; if (block.fix) return oldClaim(block, print(saltOf(block), text)); const have = print(saltOf(block), text), names = block.names || []; return have.length > 0 && ((names.length > 0 && names.every((x) => have.includes(x))) || some(block, have)); };
 const DATES = /^(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day$|^(?:January|February|March|April|May|June|July|August|September|October|November|December|I|I'm|AI|English|Spanish|French|German)$/;
 const FIRST = /^(?!(?:Sister|Brother|Mother|Father|Mom|Mum|Dad|Partner|Wife|Husband|Friend|Boss|Son|Daughter|Family|Work|School|They|It|Their|The|This|That|He|She|We|You)\b)(\p{Lu}[\p{L}-]+)(?=['’]s |,? (?:is|has|was|and|will|got|lives|works|moved) )/u;
 export const namesIn = (text) => [String(text || '').match(FIRST)?.[1] || '', ...(String(text || '').match(/(?<=[\p{L}\p{N},;:'’"] )\p{Lu}[\p{L}'’-]+/gu) || [])].map((w) => w.replace(/[’']s$/, '')).filter((w) => w && !DATES.test(w));
@@ -147,7 +150,10 @@ export const isWithheld = (rules, m) => rulesOf(rules).blocks.some((b) => !(b.al
 // `next` is what it was corrected to.
 export function addBlock(rules, text, allow = [], now = Date.now(), fix = false, next = '') {
   const r = rulesOf(rules), salt = r.salt || ruleId();
-  const block = { id: ruleId(), at: now, s: salt, fp: print(salt, text), names: fix ? [] : givenName(text).flatMap((n) => print(salt, n)), allow, ...(fix ? { fix: true, gone: print(salt, text).filter((x) => !print(salt, next).includes(x)) } : {}) };
+  const telling = fix || allow.length ? [] : roots(salt, text, (w) => !!sensitive(w));
+  // A short one, such as "pregnant with twins", is covered by any of its words.
+  const key = telling.length && words(text).length <= 2 ? roots(salt, text) : telling;
+  const block = { ...(key.length ? { key } : {}), id: ruleId(), at: now, s: salt, fp: print(salt, text), names: fix ? [] : givenName(text).flatMap((n) => print(salt, n)), allow, ...(fix ? { fix: true, gone: print(salt, text).filter((x) => !print(salt, next).includes(x)) } : {}) };
   // The same thing again: keep one rule, with the later time.
   const twin = (b) => saltOf(b) === salt && b.fp.join() === block.fp.join() && (b.allow || []).join() === allow.join();
   return { ...r, salt, since: Math.max(r.since, now), blocks: [...r.blocks.filter((b) => !twin(b)), block] };

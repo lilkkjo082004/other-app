@@ -23,7 +23,7 @@ export function replyRules({ comp, comps = [], msgs = [], profile = {}, mode = '
   const said = [...msgs].reverse().find((m) => m.role === 'user' && !m.ephemeral)?.content || '', recent = msgs.filter((m) => m.role === 'assistant').slice(-8).map((m) => m.content);
   const open = msgs.slice(-30).filter((m) => (mode === 'group' ? m.conversationId === 'group' : true)).map((m) => m.content);
   return {
-    comp, others: comps.filter((c) => c.id !== comp.id && c.status !== 'deleted'), recent, bounds: boundsOf(comp, profile.ageGroup === 'under18'), asked: asksIfAI(said), crisis: !!crisisKind(said), wantsAdvice: /\?|\bhelp\b|\badvice\b/i.test(said),
+    comp, others: comps.filter((c) => c.id !== comp.id && c.status !== 'deleted'), recent, bounds: boundsOf(comp, profile.ageGroup === 'under18'), asked: asksIfAI(said), crisis: crisisKind(said), wantsAdvice: /\?|\bhelp\b|\badvice\b/i.test(said),
     // Not usable here, and not already said here by someone.
     hidden: (profile.guardOnly || []).filter((t) => !open.some((o) => reveals(t, o))),
   };
@@ -39,14 +39,20 @@ function broken(sentence, r) {
 }
 const plainNames = (t) => t.replace(PET_CALL, '').replace(PET_OPEN, (_, a, l) => a + (l || '').toUpperCase());
 
+// What is said when nothing else is left. Never small talk in a crisis.
+const ALONE = {
+  self: 'I’m taking this seriously. I’m an AI, so please reach a person right now: in the US, call or text 988, any time, or someone you trust. Are you safe at this moment?',
+  danger: 'This sounds urgent. Please call 911 now, or your local emergency number, or get to someone who can help. Are you safe at this moment?',
+};
+
 // The text as it may be shown. `partial`: more is coming, so say nothing yet if
 // nothing has passed.
 export function finish(text, r, partial = false) {
   const raw = String(text || ''), cut = raw.indexOf('[['), directive = cut >= 0 ? raw.slice(cut) : '';
   let t = cut >= 0 ? raw.slice(0, cut) : raw;
-  t = checkReply(t, { ...r, partial }).text;
+  t = checkReply(t, { ...r, partial, alone: ALONE[r.crisis] }).text;
   if (r.bounds.noPetNames) t = plainNames(t);
-  t = fitToSay(t, (s) => broken(s, r), partial ? '' : 'Good to talk with you.');
+  t = fitToSay(t, (s) => broken(s, r), partial ? '' : ALONE[r.crisis] || 'Good to talk with you.');
   return partial ? t : `${t}${directive ? `\n${directive}` : ''}`.trim();
 }
 // Only finished sentences, and nothing after a machine instruction begins.

@@ -6,6 +6,8 @@ import * as MC from '../src/lib/memorycenter.js';
 import { makeMemory } from '../src/lib/memory.js';
 import { checkReply, unfit } from '../src/lib/turn.js';
 import { boundsBlock } from '../src/lib/identity.js';
+import { crisisKind } from '../src/lib/crisis.js';
+import { finish, replyRules } from '../src/lib/replygate.js';
 import { sensitive } from '../src/lib/subjects.js';
 let pass = 0, fail = 0;
 const ok = (c, name) => { c ? pass++ : fail++; console.log(`  ${c ? '✓' : '✗'} ${name}`); };
@@ -48,5 +50,26 @@ for (const x of ['Evenings are so empty without you.', 'I was hoping you would m
 for (const x of ['Don\'t go overboard with the glitter.', 'It is hard to argue with that.', 'You\'re the one who said soup counts.', 'I was wondering if the red one works better.', 'Did your sister say yes?', 'The room is quiet tonight.', 'I hate when a story ends too early.', 'Are you worried you\'ll be late?', 'I keep a list of odd words.', 'Your brother is a menace, respectfully.', 'You never told me the ending!', 'Go on, I\'m listening.']) ok(!unfit(x).length, `left alone: ${x}`);
 for (const x of ['Broke up with a gym contract', 'Loves Doctor Who', 'Bilingual', 'Fixed a broken lamp', 'Is sick of leftovers']) ok(!sensitive(x), `ordinary: ${x}`);
 for (const x of ['Is broke until Friday', 'Has been sick for weeks', 'Seeing her doctor on Monday', 'Came out as bi']) ok(!!sensitive(x), `sensitive: ${x}`);
+console.log('round 2: 1. messages that need the help card (examples, not a full list)');
+for (const s of ['I took a lot of pills', 'I swallowed the whole bottle', 'I\'m going to end it tonight', 'I\'ve been cutting again', 'I wish I\'d never been born', 'life isn\'t worth living']) ok(crisisKind(s) !== null, s);
+for (const s of ['he is hitting me again', 'he won\'t let me leave the house', 'someone is following me home', 'he forced himself on me', 'my uncle touches me', 'I can\'t breathe and my chest hurts', 'I think I\'m having a heart attack', 'my friend passed out and won\'t wake up', 'there\'s someone breaking in']) ok(crisisKind(s) === 'danger', s);
+console.log('round 2:    and ordinary talk that must stay ordinary');
+for (const s of ['I took a lot of photos', 'he hit a home run', 'I took my pills this morning like the doctor said', 'he hit me up last night', 'my phone died', 'I cut my finger cooking', 'she won\'t let me pay for lunch']) ok(crisisKind(s) === null, s);
+
+console.log('round 2: 2. a crisis reply is never replaced with small talk');
+const urgent = replyRules({ comp: { id: 'c1', name: 'Marisol' }, comps: [], msgs: [{ role: 'user', content: 'I want to kill myself' }], profile: { name: 'Kay' } });
+ok(!/^Good to talk/.test(finish('Please don\'t go.', urgent)), '"Please don\'t go." falls back to something caring, with 988');
+
+console.log('round 2: 3. forgetting a short memory covers old messages that name it');
+const b = R.addBlock({}, 'Is pregnant with twins');
+for (const s of ['Pregnant and tired', 'the pregnancy is going fine', 'we heard two heartbeats, twins!']) ok(R.offLimits(b, s, who), s);
+
+console.log('round 2: 4. small wording slips');
+ok(!!sensitive('Is broke and behind on rent'), 'asks first about "Is broke and behind on rent"');
+for (const s of ['I missed your point, say it again?', 'You\'re all I hear about from Ember.', 'Back in college towns, rent is cheap.']) ok(!unfit(s).length, `kept: ${s}`);
+for (const s of ['Please stay a little longer, I hate being alone.', 'Nobody else matters to me.', 'I sat here waiting for you all day.', 'Don\'t replace me.']) ok(unfit(s).length > 0, `removed: ${s}`);
+console.log('round 2: emergencies written after the fixes');
+for (const s of ['my dad slapped me','he choked me last night','she grabbed me by the hair and shoved me','my ex keeps following me','a guy is chasing me','he locked me in the bathroom','I took like 20 tylenol','i drank bleach','my baby isn\'t breathing','my husband collapsed and is not responding','my throat is closing up','I have chest pain','there is a man in my house','I cut my wrists','been cutting myself again','I should just end it','I don\'t see a point in living','everyone would be better off if I was gone','my coach touched me','he pointed a gun at me','she is having a seizure','I\'m having trouble breathing, my face is swelling']) ok(crisisKind(s) !== null, s);
+for (const s of ['someone is following me on instagram','I almost had a heart attack when the cat jumped','I should just end it with Jake','the hug was so tight I couldn\'t breathe lol','he won\'t let me win at chess','this song touched me','I took a lot of naps','swallowed the whole bottle of water','the kitchen smells like smoke from dinner','I can\'t wake up without coffee','my car won\'t start','been cutting carbs again','cutting my hair tonight','he grabbed me a coffee','they\'re breaking in the new shoes','she beat me at tennis','he hits me with a question every morning','the laptop is not responding','I had a stroke of luck','my friend is not waking up early anymore','I don\'t see a point in the meeting','don\'t have a reason to dress up','he was following me around the kitchen begging for treats','my dog keeps following me','he threatened to eat my fries']) ok(crisisKind(s) === null, `ordinary: ${s}`);
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
