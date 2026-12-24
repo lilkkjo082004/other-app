@@ -1,0 +1,136 @@
+name: Release to production
+
+# The only way anything reaches production. It never runs on a push.
+#
+#   1. Someone starts it by hand (Actions > Release to production > Run
+#      workflow, on main) and types RELEASE.
+#   2. The commit must already be on main, and every test runs again on it.
+#   3. It waits for the owner's approval on the "production" environment. That
+#      pause exists only once a required reviewer is set there:
+#      Settings > Environments > production > Required reviewers.
+#   4. The backend deploys, then the website.
+#
+# To roll back, run it again with an earlier commit from main.
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Commit on main to release (blank = latest)
+        type: string
+        default: ''
+      parts:
+        description: What to release
+        type: choice
+        options: [web and backend, web only, backend only]
+        default: web and backend
+      confirm:
+        description: Type RELEASE to confirm
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.pick.outputs.sha }}
+    steps:
+      - name: Only from main, only when confirmed
+        env:
+          CONFIRM: ${{ inputs.confirm }}
+        run: |
+          [ "$GITHUB_REF" = "refs/heads/main" ] || { echo "::error::Releases run from main only."; exit 1; }
+          [ "$CONFIRM" = "RELEASE" ] || { echo "::error::Type RELEASE to confirm."; exit 1; }
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: pick
+        name: Resolve the commit and confirm it is on main
+        env:
+          WANT: ${{ inputs.commit }}
+        run: |
+          sha=$(git rev-parse --verify --end-of-options "${WANT:-$GITHUB_SHA}^{commit}")
+          git merge-base --is-ancestor "$sha" origin/main || { echo "::error::$sha is not on main."; exit 1; }
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "Releasing $(git log -1 --format='%h' "$sha")" >> "$GITHUB_STEP_SUMMARY"
+
+  verify:
+    needs: check
+    uses: ./.github/workflows/verify.yml
+    with:
+      ref: ${{ needs.check.outputs.sha }}
+
+  approval:
+    needs: [check, verify]
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - run: echo "Approved for ${{ needs.check.outputs.sha }}"
+
+  backend:
+    needs: [check, approval]
+    if: inputs.parts != 'web only'
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.check.outputs.sha }}
+      - name: Require Cloudflare credentials
+        run: '[ -n "$CLOUDFLARE_API_TOKEN" ] || { echo "::error::CLOUDFLARE_API_TOKEN is not set."; exit 1; }'
+      # Needs Account > D1 > Edit on the token. The worker also creates missing
+      # tables itself, so a missing permission here doesn't block the release.
+      - name: Apply database schema (additive, safe to repeat)
+        continue-on-error: true
+        working-directory: server
+        run: node scripts/migrate.mjs
+      - name: Deploy backend
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          workingDirectory: server
+
+  web:
+    needs: [check, approval, backend]
+    if: ${{ !cancelled() && needs.approval.result == 'success' && inputs.parts != 'backend only' && (needs.backend.result == 'success' || needs.backend.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.check.outputs.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Mirror on-device voice weights
+        # Non-fatal: the app falls back to Hugging Face at runtime.
+        run: node scripts/fetch-kokoro.mjs || echo "voice mirror incomplete"
+      - name: Build with production backend wiring
+        # Public, non-secret values. VITE_NATURAL_VOICE is intentionally off.
+        env:
+          VITE_API_BASE: https://other-api.lilkkjo082004.workers.dev
+          VITE_VAPID_PUBLIC: BF_oz9i57Om2HKGoM_OFSMagZCD8iUmKzRaYLBRbJwkbbBoBePyoE0OFZjnh54CZpk-ub3Z03-acBA60jCn7tS0
+        run: npm run build
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+      - id: deploy
+        uses: actions/deploy-pages@v4
