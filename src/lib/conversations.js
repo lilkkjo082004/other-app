@@ -32,7 +32,7 @@ export function newId() {
 // Messages used to embed the whole companion object — including their journal
 // and letters — in every single message. Keep only what rendering, speech, and
 // attribution need.
-const HEAVY = ['self', 'journal', 'letters', 'gifts', 'growth', 'dream', 'want', 'shift', 'peerViews', 'peerViewsAt'];
+const HEAVY = ['self', 'journal', 'letters', 'gifts', 'growth', 'dream', 'want', 'shift', 'peerViews', 'peerViewsAt', 'look', 'customized'];
 export function slimCompanion(c) {
   if (!c) return c;
   const out = { ...c };
@@ -213,13 +213,30 @@ const memKey = (m) => `${m.kind}:${(m.text || '').toLowerCase().trim()}`;
 // Combine two copies of a session. Settings come from the newer copy. Messages,
 // companions, and memories are the union of both, minus anything removed on
 // either side, because losing them is worse than seeing one twice.
+// What a person sets by hand (shape, color, voice, softness...) remembers when it
+// was set, field by field, so a device that merely saved last can't undo a choice
+// made on another one. The later choice wins, whichever side it is on.
+export const customize = (c, updates, now = Date.now()) => ({ ...c, ...updates, customized: { ...c.customized, ...Object.fromEntries(Object.keys(updates).map((k) => [k, Math.max(now, (c.customized?.[k] || 0) + 1)])) } });
+export function mergeCustom(c, other) {
+  let out = c; for (const [k, at] of Object.entries(other?.customized || {})) if (at > (out.customized?.[k] || 0)) { out = { ...out, customized: { ...out.customized, [k]: at } }; if (k in other) out[k] = other[k]; else delete out[k]; }
+  return out;
+}
+// The Space: where companions stand follows the newer copy, but the furniture
+// (layoutAt) and the view choices (viewAt) follow whichever was changed last.
+const ROOM_PARTS = [['layoutAt', ['layout']], ['viewAt', ['light', 'names', 'motion']]];
+export function mergeSpace(newer, older) {
+  const a = newer?._room, b = older?._room; if (!b) return newer || older; if (!a) return { ...newer, _room: b };
+  const room = { ...a };
+  for (const [at, keys] of ROOM_PARTS) if ((b[at] || 0) > (a[at] || 0)) for (const k of [at, ...keys]) if (k in b) room[k] = b[k]; else delete room[k];
+  return { ...newer, _room: room };
+}
 export function mergeSessions(newer, older) {
   if (!older) return newer;
   if (!newer) return older;
   const removed = addRemoved(older.removed, newer.removed || []);
   const gone = new Set(removed);
   const had = new Map((older.companions || []).map((c) => [c.id, c]));
-  const companions = (newer.companions || []).map((c) => { const o = had.get(c.id); return o?.status === 'deleted' && c.status !== 'deleted' ? o : c; });
+  const companions = (newer.companions || []).map((c) => { const o = had.get(c.id); return o?.status === 'deleted' && c.status !== 'deleted' ? o : c.status === 'deleted' ? c : mergeCustom(c, o); });
   const have = new Set(companions.map((c) => c.id));
   companions.push(...(older.companions || []).filter((c) => !have.has(c.id)));
 
@@ -238,7 +255,7 @@ export function mergeSessions(newer, older) {
     }
     memories[id] = [...seen.values()].sort((a, b) => (b.ts || 0) - (a.ts || 0));
   }
-  return companions.filter((c) => c.status === 'deleted').reduce((s, c) => eraseCompanion(s, c.id), { ...newer, removed, companions, messages, memories });
+  return companions.filter((c) => c.status === 'deleted').reduce((s, c) => eraseCompanion(s, c.id), { ...newer, removed, companions, messages, memories, ...(newer.spacePos || older.spacePos ? { spacePos: mergeSpace(newer.spacePos, older.spacePos) } : {}) });
 }
 
 // Delete a companion for good: their private chat, everything they said, their
@@ -246,8 +263,9 @@ export function mergeSessions(newer, older) {
 // delete them too. The user's own words in the group are the user's and stay.
 export function eraseCompanion(s, id) {
   const memories = { ...(s.memories || {}) }; delete memories[id];
+  const spot = s.spacePos && { ...s.spacePos }; if (spot) { delete spot[id]; if (spot._room?.pos) { spot._room = { ...spot._room, pos: { ...spot._room.pos } }; delete spot._room.pos[id]; } }
   return {
-    ...s, memories,
+    ...s, memories, ...(spot ? { spacePos: spot } : {}),
     companions: (s.companions || []).map((c) => (c.id === id ? { id: c.id, name: c.name, status: 'deleted', purchased: !!c.purchased, color: c.color, personality: '', quirk: '' } : c)),
     messages: (s.messages || []).filter((m) => m.conversationId !== dmId(id) && m.companionId !== id && m.companion?.id !== id),
     bonds: Object.fromEntries(Object.entries(s.bonds || {}).filter(([k]) => !k.includes(id))),

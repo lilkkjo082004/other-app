@@ -14,11 +14,13 @@ owner decisions in `docs/MASTER_ROADMAP.md`.
 | How it fits together | `docs/ARCHITECTURE.md` |
 | Known defects | `docs/TECHNICAL_AUDIT.md` |
 | Approved decisions | `docs/OWNER_DECISIONS.md` |
+| What only the owner can do | `docs/OWNER_CHECKLIST.md` |
 | AI spending limits | `docs/AI_BUDGET.md` |
 | Account emails | `docs/EMAIL_SETUP.md` |
 | Choosing a model | `docs/MODEL_COMPARISON.md` |
 | Data, vault, privacy | `docs/SECURITY_AND_PRIVACY.md` |
 | Companion behavior rules | `docs/COMPANION_SIMULATION.md` |
+| The Space, companion looks, art | `docs/visual/ASSET_PROVENANCE.md`, `docs/VISUAL_ARCHITECTURE.md`, `docs/SPACE_INTEGRATION_PLAN.md` |
 | Tests, releases, rollback | `docs/TESTING_STRATEGY.md`, `docs/RELEASE_CHECKLIST.md`, `docs/ROLLBACK_PLAN.md` |
 
 ## Rules that are easy to break

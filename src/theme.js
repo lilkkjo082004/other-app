@@ -1,3 +1,4 @@
+import { NEW_VISUALS } from './lib/visuals.js';
 // Design tokens — the visual identity of OTHER. Keep these stable; the whole
 // app's look derives from them.
 export const C = {
@@ -17,6 +18,18 @@ export const COMP_COLORS = [
   { primary: '#4f9dff', glow: 'rgba(79,157,255,0.35)', name: 'Azure Pulse' },
   { primary: '#ff7a59', glow: 'rgba(255,122,89,0.35)', name: 'Coral Ember' },
   { primary: '#b388ff', glow: 'rgba(179,136,255,0.35)', name: 'Lavender Haze' },
+  // Gem tones from the visual design bible, released with the new visuals.
+  // Appended, so existing companions and first-three assignment are unchanged.
+  ...(NEW_VISUALS ? [
+    { primary: '#8e74dc', glow: 'rgba(142,116,220,0.35)', name: 'Amethyst' },
+    { primary: '#f09db4', glow: 'rgba(240,157,180,0.35)', name: 'Rose Quartz' },
+    { primary: '#6fc7dc', glow: 'rgba(111,199,220,0.35)', name: 'Aquamarine' },
+    { primary: '#94b896', glow: 'rgba(148,184,150,0.35)', name: 'Sage' },
+    { primary: '#f8b08c', glow: 'rgba(248,176,140,0.35)', name: 'Peach' },
+    { primary: '#f2b14c', glow: 'rgba(242,177,76,0.35)', name: 'Golden Amber' },
+    { primary: '#4b4a9c', glow: 'rgba(75,74,156,0.35)', name: 'Midnight Indigo' },
+    { primary: '#ddd6ec', glow: 'rgba(221,214,236,0.35)', name: 'Pearl' },
+  ] : []),
 ];
 
 export const CSS = `@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=Cormorant+Garamond:wght@400;500;600;700&display=swap');

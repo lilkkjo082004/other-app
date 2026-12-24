@@ -1,0 +1,924 @@
+{
+ "version": 2,
+ "tile": {
+  "width": 160,
+  "height": 80,
+  "zUnit": 97.98
+ },
+ "theme": "cottage-hideaway",
+ "assets": [
+  {
+   "id": "shell",
+   "files": {
+    "base": "shell.webp",
+    "glow": "shell.glow.webp"
+   },
+   "width": 1173,
+   "height": 953,
+   "anchor": [
+    584,
+    355
+   ],
+   "displayScale": 1,
+   "orientation": "front",
+   "theme": "cottage-hideaway",
+   "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
+   "status": "approved",
+   "name": "Cottage Hideaway",
+   "category": "surfaces",
+   "fixtures": [
+    "window",
+    "fairy-lights",
+    "moon-garland"
+   ],
+   "glow": 0.42,
+   "window": {
+    "cy": 3.55,
+    "w": 2.7,
+    "z0": 0.92,
+    "spring": 2.18,
+    "rise": 0.3
+   },
+   "curtains": true,
+   "lamps": [
+    {
+     "at": [
+      2.42,
+      0.5,
+      2.1
+     ],
+     "radius": 2.4,
+     "power": 0.6,
+     "color": [
+      0.95,
+      0.62,
+      0.3
+     ]
+    }
+   ],
+   "tone": [
+    1.16,
+    1.05,
+    0.8
+   ]
+  },
+  {
+   "id": "sofa",
+   "files": {
+    "base": "sofa.webp"
+   },
+   "width": 376,
+   "height": 270,
+   "anchor": [
+    170,
+    182
+   ],
+   "displayScale": 1,
+   "orientation": "front",
+   "theme": "cottage-hideaway",
+   "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
+   "status": "in-review",
+   "name": "Hearthside sofa",
+   "category": "seating",
+   "footprint": [
+    2.9,
+    1.16
+   ],
+   "tall": 1.2,
+   "customizable": [
+    "fabric"
+   ],
+   "activities": [
+    "relax"
+   ],
+   "points": [
+    {
+     "id": "left",
+     "activity": "relax",
+     "seat": [
+      -0.55,
+      0.16,
+      0.62
+     ],
+     "stand": [
+      -0.55,
+      1.05
+     ],
+     "face": 0
+    },
+    {
+     "id": "right",
+     "activity": "relax",
+     "seat": [
+      0.3,
+      0.16,
+      0.62
+     ],
+     "stand": [
+      0.3,
+      1.05
+     ],
+     "face": 0
+    }
+   ],
+   "turned": {
+    "files": {
+     "base": "sofa.90.webp"
+    },
+    "width": 361,
+    "height": 273,
+    "anchor": [
+     167,
+     182
+    ],
+    "status": "approved"
+   }
+  },
+  {
+   "id": "coffee-table",
+   "files": {
+    "base": "coffee-table.webp",
+    "glow": "coffee-table.glow.webp"
+   },
+   "width": 195,
+   "height": 133,
+   "anchor": [
+    94,
+    78
+   ],
+   "displayScale": 1,
+   "orientation": "front",
+   "theme": "cottage-hideaway",
+   "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
+   "status": "approved",
+   "name": "Hearthside coffee table",
+   "category": "tables",
+   "footprint": [
+    1.28,
+    1.28
+   ],
+   "tall": 0.55,
+   "light": {
+    "at": [
+     0.12,
+     -0.26,
+     0.65
+    ],
+    "radius": 1.5,
+    "power": 0.35
+   },
+   "glow": 0.6,
+   "flicker": [
+    0.12,
+    -0.26,
+    0.64
+   ]
+  },
+  {
+   "id": "bookshelf",
+   "files": {
+    "base": "bookshelf.webp",
+    "glow": "bookshelf.glow.webp"
+   },
+   "width": 263,
+   "height": 319,
+   "anchor": [
+    120,
+    266
+   ],
+   "displayScale": 1,
+   "orientation": "front",
+   "theme": "cottage-hideaway",
+   "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
+   "status": "approved",
+   "name": "Hearthside bookshelf",
+   "category": "storage",
+   "footprint": [
+    1.72,
+    0.5
+   ],
+   "tall": 2.35,
+   "activities": [
+    "read"
+   ],
+   "points": [
+    {
+     "id": "browse",
+     "activity": "read",
+     "stand": [
+      0.1,
+      0.85
+     ],
+     "face": 0,
+     "prop": "prop-book"
+    }
+   ],
+   "light": {
+    "at": [
+     -0.5,
+     0.4,
+     0.85
+    ],
+    "radius": 1.3,
+    "power": 0.25
+   },
+   "glow": 0.6,
+   "against": "wall",
+   "turned": {
+    "files": {
+     "base": "bookshelf.90.webp",
+     "glow": "bookshelf.90.glow.webp"
+    },
+    "width": 311,
+    "height": 312,
+    "anchor": [
+     130,
+     267
+    ],
+    "status": "in-review"
+   }
+  },
+  {
+   "id": "plant-large",
+   "files": {
+    "base": "plant-large.webp"
+   },
+   "width": 269,
+   "height": 247,
+   "anchor": [
+    120,
+    196
+   ],
+   "displayScale": 1,
+   "orientation": "front",
+   "theme": "cottage-hideaway",
+   "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
+   "status": "approved",
+   "name": "Hearthside leafy plant",
+   "category": "plants",
+   "footprint": [
+    0.7,
+    0.7
+   ],
+   "tall": 2.0,
+   "activities": [
+    "garden"
+   ],
+   "points": [
+    {
+     "id": "tend",
+     "activity": "garden",
+     "stand": [
+      0.85,
+      0.55
+     ],
+     "face": -1,
+     "prop": "prop-can"
+    }
+   ],
+   "sway": 0.5
+  },
+  {
+   "id": "garden-table",
+   "files": {
+    "base": "garden-table.webp"
+   },
+   "width": 221,
+   "height": 188,
+   "anchor": [
+    101,
+    126
+   ],
+   "displayScale": 1,
+   "orientation": "front",
+   "theme": "cottage-hideaway",
+   "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
+   "status": "approved",
+   "name": "Hearthside potting table",
+   "category": "plants",
+   "footprint": [
+    0.74,
+    1.5
+   ],
+   "tall": 1.2,
+   "activities": [
+    "garden"
+   ],
+   "points": [
+    {
+     "id": "tend",
+     "activity": "garden",
+     "stand": [
+      0.88,
+      -0.2
+     ],
+     "face": -1,
+     "prop": "prop-can"
+    }
+   ],
+   "turned": {
+    "files": {
+     "base": "garden-table.90.webp"
+    },
+    "width": 220,
+    "height": 193,
+    "anchor": [
+     100,
+     130
+    ],
+    "status": "in-review"
+   }
+  },
+  {
+   "id": "lamp-floor",
+   "files": {
+    "base": "lamp-floor.webp",
+    "glow": "lamp-floor.glow.webp"
+   },
+   "width": 112,
+   "height": 193,
+   "anchor": [
+    67,
+    179
+   ],
+   "displayScale": 1,
+   "orientation": "front",
+   "theme": "cottage-hideaway",
+   "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
+   "status": "approved",
+   "name": "Hearthside floor lamp",
+   "category": "lighting",
+   "footprint": [
+    0.5,
+    0.6
+   ],
+   "tall": 1.95,
+   "light": {
+    "at": [
+     0,
+     0.6,
+     1.35
+    ],
+    "radius": 3.6,
+    "power": 0.62
+   },
+   "glow": 0.4,
+   "turned": {
+    "files": {
+     "base": "lamp-floor.90.webp",
+     "glow": "lamp-floor.90.glow.webp"
+    },
+    "width": 105,
+    "height": 192,
+    "anchor": [
+     25,
+     179
+    ],
+    "status": "in-review"
+   }
+  },
+  {
+   "id": "lamp-side",
+   "files": {
+    "base": "lamp-side.webp",
+    "glow": "lamp-side.glow.webp"
+   },
+   "width": 111,
+   "height": 127,
+   "anchor": [
+    44,
+    97
+   ],
+   "displayScale": 1,
+   "orientation": "front",
+   "theme": "cottage-hideaway",
+   "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
+   "status": "in-review",
+   "name": "Hearthside table lamp",
+   "category": "lighting",
+   "footprint": [
+    0.62,
+    0.62
+   ],
+   "tall": 0.98,
+   "light": {
+    "at": [
+     0,
+     0.2,
+     0.75
+    ],
+    "radius": 2.3,
+    "power": 0.36
+   },
+   "glow": 0.5
+  },
+  {
+   "id": "rug-star",
+   "files": {
+    "base": "rug-star.webp"
+   },
+   "width": 444,
+   "height": 225,
+   "anchor": [
+    222,
+    114
+   ],
+   "displayScale": 1,
+   "orientation": "front",
+   "theme": "cottage-hideaway",
+   "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
+   "status": "approved",
+   "name": "Hearthside rug",
+   "category": "rugs",
+   "footprint": [
+    4.1,
+    4.1
+   ],
+   "tall": 0.04,
+   "flat": true
+  },
+  {
+   "id": "cushion-round",
+   "files": {
+    "base": "cushion-round.webp"
+   },
+   "width": 126,
+   "height": 80,
+   "anchor": [
+    61,
+    47
+   ],
+   "displayScale": 1,
+   "orientation": "front",
+   "theme": "cottage-hideaway",
+   "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
+   "status": "approved",
+   "name": "Hearthside round cushion",
+   "category": "seating",
+   "footprint": [
+    0.92,
+    0.92
+   ],
+   "tall": 0.28,
+   "activities": [
+    "read"
+   ],
+   "points": [
+    {
+     "id": "sit",
+     "activity": "read",
+     "seat": [
+      0,
+      0,
+      0.23
+     ],
+     "stand": [
+      0,
+      0.9
+     ],
+     "face": 1,
+     "prop": "prop-book"
+    }
+   ]
+  },
+  {
+   "id": "cushion-square",
+   "files": {
+    "base": "cushion-square.webp"
+   },
+   "width": 138,
+   "height": 88,
+   "anchor": [
+    66,
+    52
+   ],
+   "displayScale": 1,
+   "orientation": "front",
+   "theme": "cottage-hideaway",
+   "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
+   "status": "approved",
+   "name": "Hearthside square cushion",
+   "category": "seating",
+   "footprint": [
+    0.9,
+    0.9
+   ],
+   "tall": 0.28,
+   "activities": [
+    "relax"
+   ],
+   "points": [
+    {
+     "id": "sit",
+     "activity": "relax",
+     "seat": [
+      0,
+      0,
+      0.23
+     ],
+     "stand": [
+      0.9,
+      0
+     ],
+     "face": -1
+    }
+   ]
+  },
+  {
+   "id": "nest",
+   "files": {
+    "base": "nest.webp"
+   },
+   "width": 199,
+   "height": 128,
+   "anchor": [
+    97,
+    72
+   ],
+   "displayScale": 1,
+   "orientation": "front",
+   "theme": "cottage-hideaway",
+   "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
+   "status": "approved",
+   "name": "Hearthside sleeping nest",
+   "category": "bedroom",
+   "footprint": [
+    1.5,
+    1.5
+   ],
+   "tall": 0.38,
+   "activities": [
+    "sleep"
+   ],
+   "points": [
+    {
+     "id": "bed",
+     "activity": "sleep",
+     "seat": [
+      0,
+      0,
+      0.1
+     ],
+     "stand": [
+      -1.1,
+      0
+     ],
+     "face": 0
+    }
+   ],
+   "rim": {
+    "r": 0.47,
+    "w": 0.74,
+    "z": 0.35
+   }
+  },
+  {
+   "id": "telescope",
+   "files": {
+    "base": "telescope.webp"
+   },
+   "width": 111,
+   "height": 178,
+   "anchor": [
+    47,
+    159
+   ],
+   "displayScale": 1,
+   "orientation": "front",
+   "theme": "cottage-hideaway",
+   "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
+   "status": "in-review",
+   "name": "Hearthside telescope",
+   "category": "decor",
+   "footprint": [
+    0.7,
+    0.7
+   ],
+   "tall": 1.45,
+   "activities": [
+    "watch"
+   ],
+   "points": [
+    {
+     "id": "look",
+     "activity": "watch",
+     "stand": [
+      0.8,
+      -0.25
+     ],
+     "face": -1
+    }
+   ],
+   "turned": {
+    "files": {
+     "base": "telescope.90.webp"
+    },
+    "width": 105,
+    "height": 144,
+    "anchor": [
+     47,
+     124
+    ],
+    "status": "in-review"
+   }
+  },
+  {
+   "id": "armchair",
+   "files": {
+    "base": "armchair.webp"
+   },
+   "width": 232,
+   "height": 207,
+   "anchor": [
+    95,
+    155
+   ],
+   "displayScale": 1,
+   "orientation": "front",
+   "theme": "cottage-hideaway",
+   "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
+   "status": "approved",
+   "name": "Hearthside armchair",
+   "category": "seating",
+   "footprint": [
+    1.2,
+    1.1
+   ],
+   "tall": 1.3,
+   "activities": [
+    "read"
+   ],
+   "points": [
+    {
+     "id": "sit",
+     "activity": "read",
+     "stand": [
+      0,
+      0.98
+     ],
+     "face": 0,
+     "prop": "prop-book",
+     "seat": [
+      0,
+      0.14,
+      0.62
+     ]
+    }
+   ],
+   "turned": {
+    "files": {
+     "base": "armchair.90.webp"
+    },
+    "width": 217,
+    "height": 206,
+    "anchor": [
+     94,
+     155
+    ],
+    "status": "in-review"
+   }
+  },
+  {
+   "id": "desk",
+   "files": {
+    "base": "desk.webp",
+    "glow": "desk.glow.webp"
+   },
+   "width": 228,
+   "height": 202,
+   "anchor": [
+    101,
+    140
+   ],
+   "displayScale": 1,
+   "orientation": "front",
+   "theme": "cottage-hideaway",
+   "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
+   "status": "in-review",
+   "name": "Hearthside desk",
+   "category": "tables",
+   "footprint": [
+    1.62,
+    0.76
+   ],
+   "tall": 1.18,
+   "activities": [
+    "work"
+   ],
+   "points": [
+    {
+     "id": "write",
+     "activity": "work",
+     "stand": [
+      -0.05,
+      0.82
+     ],
+     "face": 0
+    }
+   ],
+   "light": {
+    "at": [
+     -0.34,
+     0.25,
+     1.0
+    ],
+    "radius": 1.9,
+    "power": 0.36
+   },
+   "glow": 0.5,
+   "turned": {
+    "files": {
+     "base": "desk.90.webp",
+     "glow": "desk.90.glow.webp"
+    },
+    "width": 227,
+    "height": 185,
+    "anchor": [
+     102,
+     124
+    ],
+    "status": "in-review"
+   }
+  },
+  {
+   "id": "easel",
+   "files": {
+    "base": "easel.webp"
+   },
+   "width": 139,
+   "height": 197,
+   "anchor": [
+    50,
+    154
+   ],
+   "displayScale": 1,
+   "orientation": "front",
+   "theme": "cottage-hideaway",
+   "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
+   "status": "in-review",
+   "name": "Hearthside easel",
+   "category": "hobby",
+   "footprint": [
+    0.95,
+    0.72
+   ],
+   "tall": 1.5,
+   "activities": [
+    "create"
+   ],
+   "points": [
+    {
+     "id": "paint",
+     "activity": "create",
+     "stand": [
+      -0.55,
+      0.72
+     ],
+     "face": 1,
+     "prop": "prop-brush"
+    }
+   ],
+   "turned": {
+    "files": {
+     "base": "easel.90.webp"
+    },
+    "width": 117,
+    "height": 180,
+    "anchor": [
+     34,
+     154
+    ],
+    "status": "in-review"
+   }
+  },
+  {
+   "id": "fireplace",
+   "files": {
+    "base": "fireplace.webp",
+    "glow": "fireplace.glow.webp"
+   },
+   "width": 227,
+   "height": 277,
+   "anchor": [
+    108,
+    226
+   ],
+   "displayScale": 1,
+   "orientation": "front",
+   "theme": "cottage-hideaway",
+   "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
+   "status": "approved",
+   "name": "Hearthside fireplace",
+   "category": "decor",
+   "footprint": [
+    1.92,
+    0.7
+   ],
+   "tall": 1.8,
+   "against": "wall",
+   "activities": [
+    "relax"
+   ],
+   "flicker": [
+    0,
+    0.3,
+    0.4
+   ],
+   "points": [
+    {
+     "id": "warm",
+     "activity": "relax",
+     "stand": [
+      0,
+      1.0
+     ],
+     "face": 0,
+     "prop": "prop-mug"
+    }
+   ],
+   "light": {
+    "at": [
+     0,
+     0.75,
+     0.5
+    ],
+    "radius": 3.2,
+    "power": 0.85
+   },
+   "glow": 0.75,
+   "turned": {
+    "files": {
+     "base": "fireplace.90.webp",
+     "glow": "fireplace.90.glow.webp"
+    },
+    "width": 299,
+    "height": 263,
+    "anchor": [
+     123,
+     212
+    ],
+    "status": "in-review"
+   }
+  },
+  {
+   "id": "flower-churn",
+   "files": {
+    "base": "flower-churn.webp"
+   },
+   "width": 131,
+   "height": 145,
+   "anchor": [
+    43,
+    127
+   ],
+   "displayScale": 1,
+   "orientation": "front",
+   "theme": "cottage-hideaway",
+   "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
+   "status": "approved",
+   "name": "Hearthside flower churn",
+   "category": "plants",
+   "footprint": [
+    0.66,
+    0.66
+   ],
+   "tall": 1.3,
+   "activities": [
+    "garden"
+   ],
+   "sway": 0.66,
+   "points": [
+    {
+     "id": "tend",
+     "activity": "garden",
+     "stand": [
+      -0.72,
+      -0.1
+     ],
+     "face": 1,
+     "prop": "prop-can"
+    }
+   ]
+  },
+  {
+   "id": "floor",
+   "files": {
+    "base": "floor.webp",
+    "mask": "floor.mask.webp"
+   },
+   "width": 1173,
+   "height": 953,
+   "anchor": [
+    584,
+    355
+   ],
+   "displayScale": 1,
+   "orientation": "front",
+   "theme": "cottage-hideaway",
+   "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
+   "status": "in-review",
+   "name": "Floor",
+   "category": "surfaces"
+  }
+ ]
+}
