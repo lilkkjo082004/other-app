@@ -1,0 +1,96 @@
+import { useState, useRef } from 'react';
+import { stopSpeaking, speakAsAsync } from '../lib/voice.js';
+import { GROUP, dmId, stamp } from '../lib/conversations.js';
+import { crisisKind } from '../lib/crisis.js';
+
+export function useCall({ active, post, bumpCloseness, streamReply, msgsRef }) {
+
+  // ── Voice call mode: a hands-free, continuous conversation with one
+  // companion OR all of them (group call). The loop is listen → reply(ies)
+  // streamed into the transcript → speak in turn → listen again. Everything is
+  // saved to the chat for continuity. Participants live in a ref so the loop
+  // isn't tripped by re-renders / stale closures.
+  const [callParty, setCallParty] = useState(null);   // null | { group, comps:[...] }
+  const [callState, setCallState] = useState('listening'); // listening|thinking|speaking|error
+  const [callTranscript, setCallTranscript] = useState('');
+  const [callMuted, setCallMuted] = useState(false);
+  const [callSpeakingId, setCallSpeakingId] = useState(null);
+  const callRef = useRef({ active: false, muted: false, group: false, comps: [], rec: null, abort: null });
+
+  function beginCall(comps, group) {
+    const party = (comps || []).filter((c) => c && c.status === 'awake');
+    if (!party.length) return;
+    callRef.current = { active: true, muted: false, group, comps: party, rec: null, abort: null };
+    setCallParty({ group, comps: party }); setCallMuted(false); setCallTranscript(''); setCallSpeakingId(null);
+    const SR = typeof window !== 'undefined' && (window.SpeechRecognition || window.webkitSpeechRecognition);
+    if (!SR) { setCallState('error'); return; }
+    setCallState('listening');
+    listenTurn();
+  }
+  function startCall(comp) { beginCall([comp], false); }
+  function startGroupCall() { beginCall(active, true); }
+  function endCall() {
+    callRef.current.active = false;
+    try { callRef.current.rec && callRef.current.rec.stop(); } catch (e) { /* ignore */ }
+    try { callRef.current.abort && callRef.current.abort.abort(); } catch (e) { /* ignore */ }
+    stopSpeaking();
+    setCallParty(null); setCallState('listening'); setCallTranscript(''); setCallSpeakingId(null);
+  }
+  function toggleCallMute() {
+    const next = !callRef.current.muted;
+    callRef.current.muted = next; setCallMuted(next);
+    if (next) { try { callRef.current.rec && callRef.current.rec.stop(); } catch (e) { /* ignore */ } }
+    else if (callRef.current.active) listenTurn();
+  }
+  function listenTurn() {
+    if (!callRef.current.active || callRef.current.muted) return;
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) { setCallState('error'); return; }
+    let r;
+    try { r = new SR(); } catch (e) { setCallState('error'); return; }
+    r.continuous = false; r.interimResults = false; r.lang = 'en-US';
+    setCallState('listening'); setCallSpeakingId(null);
+    r.onresult = (e) => { const t = e.results[0]?.[0]?.transcript || ''; if (t.trim()) handleCallUtterance(t.trim()); };
+    r.onerror = () => { if (callRef.current.active && !callRef.current.muted) setTimeout(listenTurn, 700); };
+    r.onend = () => { /* next turn is started explicitly after replies */ };
+    callRef.current.rec = r;
+    try { r.start(); } catch (e) { /* already running */ }
+  }
+  async function handleCallUtterance(text) {
+    if (!callRef.current.active) return;
+    const { comps, group } = callRef.current;
+    if (!comps.length) return;
+    setCallTranscript(text);
+    setCallState('thinking');
+    const conv = group ? GROUP : dmId(comps[0].id);
+    const um = stamp({ role: 'user', content: text }, conv);
+    post(um);
+    if (crisisKind(text)) post({ role: 'system', kind: 'crisis', topic: crisisKind(text) }, conv);
+    // Who answers: solo → the one companion; group → 1–2 of them, so they don't
+    // all talk over each other every turn.
+    let responders = comps;
+    if (group && comps.length > 1) {
+      const shuffled = [...comps].sort(() => Math.random() - 0.5);
+      responders = shuffled.slice(0, Math.random() > 0.5 ? 2 : 1);
+    }
+    bumpCloseness(responders.map((c) => c.id), 'message');
+    const controller = new AbortController();
+    callRef.current.abort = controller;
+    for (const c of responders) {
+      if (!callRef.current.active) return;
+      setCallSpeakingId(c.id); setCallState('thinking');
+      let reply = '';
+      try {
+        reply = await streamReply(c, msgsRef.current.some((m) => m.id === um.id) ? [...msgsRef.current] : [...msgsRef.current, um], conv, controller.signal);
+      } catch (e) {
+        if (callRef.current.active) setTimeout(listenTurn, 500);
+        return;
+      }
+      if (!callRef.current.active) return;
+      setCallState('speaking');
+      try { await speakAsAsync(reply, c); } catch (e) { /* ignore */ }
+    }
+    if (callRef.current.active) listenTurn();
+  }
+  return { startCall, startGroupCall, callParty, callState, callTranscript, callMuted, callSpeakingId, toggleCallMute, endCall };
+}

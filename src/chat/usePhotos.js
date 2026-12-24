@@ -1,0 +1,59 @@
+import { useEffect } from 'react';
+import { fetchEntitlement } from '../lib/api.js';
+import { billingEnabled } from '../config.js';
+import { readPhoto, thumbnail } from '../lib/photo.js';
+import { convOfMode, modeOfConv, stamp } from '../lib/conversations.js';
+import { reactToPhoto, PlusRequiredError } from '../lib/ai.js';
+import { calmEnabled } from '../lib/comfort.js';
+import { speakAs } from '../lib/voice.js';
+
+export function usePhotos({ setEnt, ent, loading, cloud, authed, onSignIn, setShowPaywall, photoInputRef, setAtBottom, chatMode, msgs, setMsgs, setLoading, priv, directTo, active, bumpCloseness, setTyping, abortRef, profFor, comps, post, autoSpeak, armIdle }) {
+  // Subscription entitlement — gates Photo moments (a Plus perk). Best-effort.
+  const loadEnt = async () => { try { setEnt(await fetchEntitlement()); } catch (e) { /* stay free */ } };
+  useEffect(() => { loadEnt(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
+  // Photos require Plus once billing is live; when billing isn't configured
+  // (keyless/dev) the feature is open so it stays testable. Server enforces too.
+  const photosAllowed = () => !billingEnabled() || ent?.tier === 'plus';
+
+  // Photo moments: the user shares a picture and a companion reacts to it (vision).
+  function pickPhoto() {
+    if (loading) return;
+    if (cloud && !authed) { if (window.confirm('Photos need a free account. Sign in or sign up now?')) onSignIn?.(); return; }
+    if (!photosAllowed()) { setShowPaywall(true); return; }
+    photoInputRef.current?.click();
+  }
+  async function onPhotoChosen(e) {
+    const file = e.target.files?.[0];
+    e.target.value = '';            // allow re-picking the same file
+    if (!file) return;
+    if (!photosAllowed()) { setShowPaywall(true); return; }
+    let photo;
+    try { photo = await readPhoto(file); } catch (err) { return; }
+    setAtBottom(true);
+    const thumb = await thumbnail(photo.dataUrl);
+    const conv = convOfMode(chatMode); const mode = modeOfConv(conv);
+    const photoMsg = stamp({ role: 'user', kind: 'photo', img: photo.dataUrl, thumb, content: '(shared a photo)' }, conv);
+    const base = [...msgs, photoMsg];
+    setMsgs(base);
+    setLoading(true);
+    // One companion reacts — private partner, the directed one, or someone awake.
+    const c = priv || (directTo ? active.find((x) => x.id === directTo) : null) || active[0];
+    if (!c) { setLoading(false); return; }
+    bumpCloseness([c.id], 'message');
+    setTyping(c);
+    const controller = new AbortController();
+    abortRef.current = controller;
+    try {
+      const t = await reactToPhoto(c, profFor(c, mode), photo.base64, photo.mediaType, comps, mode, base, controller.signal);
+      post({ role: 'assistant', companion: c, content: t, ts: Date.now() }, conv);
+      if (autoSpeak && !calmEnabled()) speakAs(t, c);
+    } catch (err) {
+      if (err instanceof PlusRequiredError) { loadEnt(); setShowPaywall(true); }
+    }
+    setTyping(null);
+    abortRef.current = null;
+    setLoading(false);
+    armIdle();
+  }
+  return { onPhotoChosen, pickPhoto, loadEnt };
+}

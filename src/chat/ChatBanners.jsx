@@ -1,0 +1,53 @@
+import React from 'react';
+import { C } from '../theme.js';
+import { pauseText } from '../lib/aistatus.js';
+import { onDeviceSupported, onDeviceActive } from '../lib/ondevice.js';
+
+// Things worth knowing right now: focus, offline, AI paused, sync, storage.
+export default function ChatBanners({ focusUntil, focusBuddy, endFocus, online, cloudPause, pauseSeen, cloud, authed, onSignIn, setPauseSeen, sync, onSyncAgain, storageWarn, openPanel, onDismissStorageWarn, listening }) {
+  return (
+    <>
+      {focusUntil && Date.now() < focusUntil && (() => {
+        const s = Math.max(0, Math.round((focusUntil - Date.now()) / 1000));
+        const mm = Math.floor(s / 60), ss = s % 60;
+        return (
+          <div style={{ background: `${C.glow3}14`, borderBottom: `1px solid ${C.glow3}44`, padding: '7px 14px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, fontSize: 12, color: C.glow3 }}>
+            <span>🎯 {focusBuddy ? `${focusBuddy.name} is here with you` : 'Focus time'} — {mm}:{String(ss).padStart(2, '0')} left · keeping it quiet</span>
+            <button onClick={endFocus} style={{ background: 'none', border: `1px solid ${C.glow3}66`, borderRadius: 7, padding: '2px 10px', color: C.glow3, fontSize: 11, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>End</button>
+          </div>
+        );
+      })()}
+
+      {!online && <div style={{ background: `${C.danger}15`, borderBottom: `1px solid ${C.danger}33`, padding: '6px 14px', textAlign: 'center', fontSize: 11, color: C.danger }}>You're offline — messages will send once you're back online.</div>}
+
+      {cloudPause && pauseSeen !== cloudPause.until && (
+        <div role="status" style={{ background: `${C.glow1}14`, borderBottom: `1px solid ${C.border}`, padding: '9px 14px', display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'flex-start', fontSize: 12, lineHeight: 1.5, color: C.textSoft }}>
+          <span style={{ flex: '1 1 300px' }}>{pauseText(cloudPause)}{onDeviceSupported() && !onDeviceActive() ? ' You can also run AI on this device in Settings.' : ''}</span>
+          {cloudPause.scope === 'guest' && cloud && !authed && <button onClick={onSignIn} style={{ flexShrink: 0, background: 'transparent', border: `1px solid ${C.glow1}`, color: C.glow1, borderRadius: 8, padding: '7px 11px', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>Sign in or sign up</button>}
+          <button aria-label="Dismiss" onClick={() => setPauseSeen(cloudPause.until)} style={{ background: 'none', border: 'none', color: C.textSoft, fontSize: 18, cursor: 'pointer', lineHeight: 1, padding: '2px 6px' }}>×</button>
+        </div>
+      )}
+
+      {(sync === 'outdated' || sync === 'cleared' || (sync === 'signed_out' && !authed)) && (
+        <div role="status" style={{ background: `${C.glow2}14`, borderBottom: `1px solid ${C.border}`, padding: '9px 14px', display: 'flex', gap: 10, alignItems: 'center', fontSize: 12, lineHeight: 1.5, color: C.textSoft }}>
+          <span style={{ flex: 1 }}>{sync === 'outdated' ? 'There’s a newer version of Other. Your chats are saved on this device and will sync after you reload.' : sync === 'signed_out' ? 'You’ve been signed out. Your chats are saved on this device. Sign in to sync again.' : 'Your synced copy was erased on another device. This device still has its own.'}</span>
+          <button onClick={() => (sync === 'outdated' ? window.location.reload() : sync === 'signed_out' ? onSignIn?.() : onSyncAgain?.())} style={{ flexShrink: 0, background: 'transparent', border: `1px solid ${C.glow1}`, color: C.glow1, borderRadius: 8, padding: '7px 11px', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>{sync === 'outdated' ? 'Reload' : sync === 'signed_out' ? 'Sign in' : 'Sync this copy'}</button>
+        </div>
+      )}
+
+      {storageWarn && (
+        <div style={{ background: storageWarn === 'full' ? `${C.danger}1a` : `${C.glow2}14`, borderBottom: `1px solid ${storageWarn === 'full' ? `${C.danger}44` : `${C.glow2}44`}`, padding: '8px 14px', display: 'flex', alignItems: 'center', gap: 10, fontSize: 11.5, color: storageWarn === 'full' ? C.danger : C.textSoft }}>
+          <span style={{ flex: 1, lineHeight: 1.4 }}>
+            {storageWarn === 'full'
+              ? "This device's storage is full — new messages may not be saved. Export a backup so nothing is lost."
+              : 'Your history is getting large for this device. Export a backup to keep it safe.'}
+          </span>
+          <button onClick={() => { openPanel('settings'); onDismissStorageWarn?.(); }} style={{ flexShrink: 0, background: 'transparent', border: `1px solid ${storageWarn === 'full' ? C.danger : C.glow2}`, color: storageWarn === 'full' ? C.danger : C.glow2, borderRadius: 7, padding: '4px 10px', fontSize: 11, fontWeight: 700, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>Export</button>
+          <button aria-label="Dismiss" onClick={() => onDismissStorageWarn?.()} style={{ flexShrink: 0, background: 'none', border: 'none', color: C.textDim, fontSize: 15, cursor: 'pointer', lineHeight: 1 }}>×</button>
+        </div>
+      )}
+
+      {listening && <div style={{ background: `${C.danger}15`, borderBottom: `1px solid ${C.danger}33`, padding: '6px 14px', textAlign: 'center', fontSize: 11, color: C.danger }}>🎤 Say a companion's name or speak your message</div>}
+    </>
+  );
+}
