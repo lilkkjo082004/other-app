@@ -15,6 +15,7 @@ owner decisions in `docs/MASTER_ROADMAP.md`.
 | Known defects | `docs/TECHNICAL_AUDIT.md` |
 | Approved decisions | `docs/OWNER_DECISIONS.md` |
 | AI spending limits | `docs/AI_BUDGET.md` |
+| Choosing a model | `docs/MODEL_COMPARISON.md` |
 | Data, vault, privacy | `docs/SECURITY_AND_PRIVACY.md` |
 | Companion behavior rules | `docs/COMPANION_SIMULATION.md` |
 | Tests, releases, rollback | `docs/TESTING_STRATEGY.md`, `docs/RELEASE_CHECKLIST.md`, `docs/ROLLBACK_PLAN.md` |
@@ -25,7 +26,7 @@ owner decisions in `docs/MASTER_ROADMAP.md`.
 - **Every paid AI call goes through `reserve()`/`settle()`** (`server/src/budget.js`). Never raise a limit without the owner's approval.
 - **Never write to `states` or `other_session_v1`**, and never release a version from before `docs/BACKUP_INVENTORY.md`. Sync goes through `lib/sync.js` and `server/src/state.js`.
 - **Pre-upgrade backups are for recovery only.** Read them only in `server/src/backups.js`. Never add anything that deletes them in bulk or by time (`docs/BACKUP_INVENTORY.md`).
-- **Don't change the production model** without the owner's approval.
+- **Don't change the production model** without the owner's approval. Model tests use invented people only, and at most $2.00 in all.
 - **Call AI only through `lib/aifetch.js`.** Never weaken `server/src/safety.js` or `lib/honesty.js`.
 - **The explicit adult tier is deferred.** Don't build or enable any of it.
 - **This repository is public.** No secrets, and no step-by-step detail on unfixed security problems.

@@ -13,7 +13,7 @@ Baseline `6ee5216`. Updated 2026-12-24.
 | 1.4 Sync | Verified | Version checks, conflicts, offline, outdated apps, rollback. Sends whole sessions, not changes |
 | 1.5 Backend security | Verified | Audit items B1 to B10 fixed. Remaining: password change and reset |
 | 1.6 AI safety | Testing | Server rules, age record, crisis detection and reporting pass automated tests. Live model behavior is unchecked until the comparison runs |
-| 1.7 Cost controls | Verified | Limits, records, alerts, owner page. Tested on real SQL. Not deployed; owner setup needed. Smarter model routing not started |
+| 1.7 Cost controls | Verified | Limits, records, alerts, owner page. Tested on real SQL. Not deployed; owner setup needed. Model comparison built, waiting for the owner to run it |
 | 1.8 Refactoring | In progress | Conversation rules and prompt assembly extracted from `Chat.jsx` and `ai.js` |
 | 2.3 Relationship evolution | In progress | Decay and "rupture" removed |
 | 2.5 Memory Center | Not started | Sharing a private memory from a profile exists |
