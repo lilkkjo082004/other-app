@@ -21,7 +21,18 @@ for (const h of ['morning', 'afternoon', 'evening', 'night']) {
   await page.click(`#h-${h}`); await page.waitForTimeout(3500);
   for (const [id, url] of await page.evaluate(() => [...document.querySelectorAll('#themes .rooms>div')].map((d) => { const s = d.querySelector('canvas'), c = document.createElement('canvas'); c.width = 300; c.height = Math.round(300 * s.height / s.width); const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(s, 0, 0, c.width, c.height); return [d.id.slice(5), c.toDataURL('image/webp', .92)]; }))) shots[`room-${id}-${h}`] = url;
 }
-for (const id of ['materials', 'shapes', 'faces', 'colors']) shots[id] = `data:image/png;base64,${(await page.locator(`#${id} .row, #${id} .grid`).first().screenshot({ animations: 'disabled' })).toString('base64')}`;
+// Each set is lifted out of the page to the same exact spot, so text above it
+// (whose height depends on fonts) can't shift it by part of a pixel.
+for (const id of ['materials', 'shapes', 'faces', 'colors']) {
+  await page.evaluate((name) => {
+    const e = document.querySelector(`#${name} .row, #${name} .grid`); const h = document.createElement('div');
+    h.id = 'lifted'; h.className = 'bn'; h.style.cssText = 'position:absolute;left:0;top:0;width:1200px;max-width:none;padding:0;margin:0;z-index:999;background:#0d0a1a';
+    e.style.margin = '0'; h.home = e.parentNode; h.next = e.nextSibling; h.append(e); document.body.append(h); window.scrollTo(0, 0);
+  }, id);
+  await page.waitForTimeout(150);
+  shots[id] = `data:image/png;base64,${(await page.locator('#lifted').screenshot({ animations: 'disabled' })).toString('base64')}`;
+  await page.evaluate(() => { const h = document.getElementById('lifted'); h.home.insertBefore(h.firstChild, h.next); h.remove(); });
+}
 if (update) { for (const [k, u] of Object.entries(shots)) writeFileSync(new URL(`${k}.${u.slice(11, 15).replace(';', '')}`, dir), Buffer.from(u.split(',')[1], 'base64')); console.log(`saved ${Object.keys(shots).length} pictures`); } else {
   console.log('visual baseline'); const have = readdirSync(dir).filter((f) => /\.(png|webp)$/.test(f));
   for (const f of have) if (!shots[f.replace(/\.\w+$/, '')]) ok(false, `${f} is no longer drawn`);
