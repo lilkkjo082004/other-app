@@ -1,11 +1,12 @@
 import React from 'react';
 import { C } from '../theme.js';
 import { Shell } from '../components/ui.jsx';
+import TabBar from '../components/TabBar.jsx';
 import Avatar from '../components/Avatar.jsx';
 import { dailyGuidance, companionOfDay } from '../lib/horoscope.js';
 
 // "For you" — a hub for the user-centric tools (their own wellbeing, reflection,
-// and keepsakes), separate from companion chat. Each tile opens a full panel.
+// keepsakes and settings). The You tab. Each tile opens a full panel.
 const TILES = [
   { key: 'memories', em: '💭', title: 'Memories', sub: 'What they know about you' },
   { key: 'today', em: '🔮', title: 'Today', sub: 'Your cosmic weather' },
@@ -15,22 +16,21 @@ const TILES = [
   { key: 'values', em: '🧭', title: 'Values', sub: 'Your north star' },
   { key: 'vault', em: '🔒', title: 'Private vault', sub: 'Just for you' },
   { key: 'duo', em: '💫', title: 'Compatibility', sub: 'You & a friend' },
+  { key: 'journal', em: '📓', title: 'Journal', sub: 'Your own pages' },
+  { key: 'timeline', em: '🕰️', title: 'Timeline', sub: 'Your story together' },
+  { key: 'settings', em: '⚙️', title: 'Settings', sub: 'Voice, help, privacy' },
   { key: 'card', em: '🖼️', title: 'Cosmic card', sub: 'Share your chart' },
 ];
 
-export default function ForYou({ profile, comps = [], onNav, onOpenCompanion, onBack }) {
+export default function ForYou({ profile, comps = [], onNav, onTab, toCheck = 0, onOpenCompanion }) {
   const sign = profile?.astrology?.western;
   const g = sign ? dailyGuidance(sign) : null;
   const cod = companionOfDay(comps, sign);
   return (
     <Shell fill>
-      <div style={{ padding: '14px 16px', display: 'flex', alignItems: 'center', gap: 10, borderBottom: `1px solid ${C.border}` }}>
-        <button aria-label="Back" onClick={onBack} style={{ background: 'none', border: 'none', color: C.textSoft, fontSize: 20, cursor: 'pointer' }}>←</button>
-        <span style={{ fontSize: 15, fontWeight: 600 }}>For you</span>
-      </div>
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '18px 16px 44px' }}>
         <div style={{ marginBottom: 18 }}>
-          <div style={{ fontFamily: "'Cormorant Garamond',serif", fontSize: 24, fontWeight: 700 }}>Hi{profile?.name ? `, ${profile.name}` : ''}.</div>
+          <div style={{ fontFamily: "'Cormorant Garamond',serif", fontSize: 30, fontWeight: 700 }}>{profile?.name || 'You'}</div>
           <div style={{ fontSize: 12.5, color: C.textSoft, marginTop: 2 }}>{g ? `${g.sym} ${g.headline} · focus: ${g.focus}` : 'A little space that’s just about you.'}</div>
         </div>
         {cod && (
@@ -48,11 +48,12 @@ export default function ForYou({ profile, comps = [], onNav, onOpenCompanion, on
             <button key={t.key} onClick={() => onNav(t.key)} style={{ textAlign: 'left', background: C.surface, border: `1px solid ${C.border}`, borderRadius: 16, padding: '14px 14px 16px', cursor: 'pointer', fontFamily: "'DM Sans',sans-serif", color: C.text }}>
               <div style={{ fontSize: 24, marginBottom: 8 }}>{t.em}</div>
               <div style={{ fontSize: 14, fontWeight: 600 }}>{t.title}</div>
-              <div style={{ fontSize: 11, color: C.textDim, marginTop: 1 }}>{t.sub}</div>
+              <div style={{ fontSize: 12, color: C.textSoft, marginTop: 1 }}>{t.key === 'memories' && toCheck ? `${toCheck} to check` : t.sub}</div>
             </button>
           ))}
         </div>
       </div>
+      <TabBar at="you" onGo={onTab} />
     </Shell>
   );
 }

@@ -7,7 +7,7 @@ import { calmEnabled } from '../lib/comfort.js';
 import { speakAs } from '../lib/voice.js';
 
 // Sending, asking the whole room, stopping, and trying a reply again.
-export function useReplies({ loading, active, setAtBottom, msgs, setMsgs, setLoading, post, bumpCloseness, stopRef, streamingRef, profile, abortRef, streamReply, autoSpeak, setTyping, inputRef, armIdle, maybeExtractMemories, chatMode, priv, directTo, comps, setRemoved }) {
+export function useReplies({ loading, active, setAtBottom, msgs, setMsgs, setLoading, post, bumpCloseness, stopRef, streamingRef, profile, abortRef, streamReply, autoSpeak, setTyping, inputRef, armIdle, maybeExtractMemories, chatMode, priv, directTo, comps, setRemoved, undoAct }) {
   // Ask the room: pose a question and have EVERY awake companion weigh in with
   // their own take (they already disagree per personality). A group-only action.
   async function askRoom(u) {
@@ -110,6 +110,7 @@ export function useReplies({ loading, active, setAtBottom, msgs, setMsgs, setLoa
     const comp = comps.find((x) => x.id === msgs[idx].companion?.id) || msgs[idx].companion;
     const history = msgs.slice(0, idx);
     const conv = msgs[idx].conversationId;
+    if (msgs[idx].did && !msgs[idx].did.undone) undoAct?.(msgs[idx]);      // what the old reply did goes with it
     setRemoved((r) => addRemoved(r, [msgs[idx].id]));
     setMsgs((p) => p.filter((_, i) => i !== idx));
     stopRef.current = false; setLoading(true); streamingRef.current = true;

@@ -5,7 +5,7 @@
 // link, or an in-app focus timer. No OAuth, no third-party account, no server.
 
 const RE = /\[\[ACTION:(\{[\s\S]*?\})\]\]/;
-const TYPES = new Set(['calendar', 'reminder', 'focus']);
+const TYPES = new Set(['calendar', 'reminder', 'focus', 'task', 'done', 'note']);
 
 // Split a companion reply into its visible text and any embedded action.
 export function parseAction(text) {

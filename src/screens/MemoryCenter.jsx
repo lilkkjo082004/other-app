@@ -164,7 +164,7 @@ function Limits({ rules, comps, groups, act, onChange }) {
   );
 }
 
-export default function MemoryCenter({ memories, memoryRules, comps: all, msgs = [], onDeleteMessage, start = 'all', onChange, onBack }) {
+export default function MemoryCenter({ memories, memoryRules, comps: all, msgs = [], onDeleteMessage, summaries = [], onRemoveSummary, start = 'all', onChange, onBack }) {
   const comps = all.filter((c) => c.status !== 'deleted'), rules = rulesOf(memoryRules);
   const [who, setWho] = useState(start), [what, setWhat] = useState('all'), [query, setQuery] = useState(''), [open, setOpen] = useState(null), [adding, setAdding] = useState(false), [note, setNote] = useState('');
   const groups = useMemo(() => listMemories(memories, all), [memories, all]);
@@ -191,6 +191,11 @@ export default function MemoryCenter({ memories, memoryRules, comps: all, msgs =
         <div role="status" style={{ fontSize: 13, color: note ? C.glow3 : C.textSoft, margin: '2px 0 10px', minHeight: 18 }}>{note || `${shown.length} ${shown.length === 1 ? 'memory' : 'memories'}`}</div>
         {shown.length > 0 ? <ul style={{ margin: 0, padding: 0 }}>{shown.map((g) => <Card key={g.key} g={g} comps={comps} open={open === g.key} onOpen={() => { setOpen(open === g.key ? null : g.key); setNote(''); }} act={act} msgs={msgs} onDeleteMessage={onDeleteMessage} />)}</ul>
           : <p style={{ fontSize: 14, color: C.textSoft, lineHeight: 1.6, padding: '14px 2px' }}>{groups.length ? 'Nothing matches. Try another word or filter.' : 'Nothing yet. Companions pick things up as you talk, or you can add something yourself.'}</p>}
+        {(summaries || []).some((s) => s.points.length) && <section aria-label="Notes of long chats" style={{ marginTop: 26 }}>
+          <h2 style={{ fontSize: 17, fontWeight: 700, margin: '0 0 4px' }}>Notes of long chats</h2>
+          <p style={{ fontSize: 13, color: C.textSoft, lineHeight: 1.5, margin: '0 0 10px' }}>Short notes of older parts, used only in that chat. Those from the group can also come up in private with someone who was there. They go when you delete a message they came from, or forget what was in it.</p>
+          {summaries.filter((s) => s.points.length).slice().reverse().map((s) => <details key={s.id} style={{ ...box, padding: '4px 14px' }}><summary style={{ cursor: 'pointer', fontSize: 14, padding: '9px 0' }}>{s.conv === GROUP ? 'Group chat' : `With ${comps.find((c) => dmId(c.id) === s.conv)?.name || 'a companion'}`}, {day(s.from)}</summary><ul style={{ margin: '0 0 8px', paddingLeft: 18, fontSize: 14, lineHeight: 1.55 }}>{s.points.map((p, i) => <li key={i}>{p}</li>)}</ul><button onClick={() => onRemoveSummary(s.id)} style={{ ...btn(C.danger), marginBottom: 10 }}>Remove these notes</button></details>)}
+        </section>}
         <section aria-label="Your copy" style={{ marginTop: 26 }}>
           <h2 style={{ fontSize: 17, fontWeight: 700, margin: '0 0 4px' }}>Your copy</h2>
           <p style={{ fontSize: 13, color: C.textSoft, lineHeight: 1.5, margin: '0 0 10px' }}>Only what companions remember, with where it came from and earlier versions. No chats.</p>

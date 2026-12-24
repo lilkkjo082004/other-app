@@ -59,6 +59,15 @@ export function buildReadableExport(session = {}) {
     L.push('');
   }
 
+  const w = session.work;
+  if (w?.projects?.length) {
+    L.push('## Projects');
+    for (const p of w.projects) { L.push(`- **${p.name}** (${p.status})${p.about ? `: ${p.about}` : ''}`); for (const s of p.steps || []) L.push(`  - [${s.done ? 'x' : ' '}] ${s.text}${s.due ? ` (${s.due})` : ''}`); for (const n of p.notes || []) L.push(`  - Note: ${n.text}`); }
+    L.push('');
+  }
+  if (w?.tasks?.length) { L.push('## Tasks'); for (const t of w.tasks) L.push(`- [${t.done ? 'x' : ' '}] ${t.text}${t.due ? ` (${t.due})` : ''}`); L.push(''); }
+  if (session.summaries?.some((s) => s.points.length)) { L.push('## Notes of long chats'); for (const s of session.summaries) for (const p of s.points) L.push(`- ${p}`); L.push(''); }
+
   const ci = session.checkins;
   if (ci?.history?.length) {
     L.push('## Mood history');

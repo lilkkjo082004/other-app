@@ -7,11 +7,12 @@ import { CHECKIN_MOODS } from '../lib/checkin.js';
 import { CrisisCard, DisclosureNote } from './notices.jsx';
 import { isDm, dmCompanion, LEGACY, GROUP, setShared } from '../lib/conversations.js';
 import { speakAs } from '../lib/voice.js';
+import { whyText } from '../lib/abilities.js';
 import { makeCardBlob, shareOrDownloadCard } from '../lib/card.js';
 import { actionTitle, formatWhen, downloadICS, googleCalUrl } from '../lib/actions.js';
 import { googleConnected, insertEvent } from '../lib/gcal.js';
 
-export default function MessageRow({ ambientHead, ambientArriving, dayLabel, m, playingVN, playVoiceNote, setMsgs, checkins, profile, answerCheckin, idx, acceptRename, declineRename, msgRefs, flashIdx, chatMode, searching, jumpTo, searchAll, openConv, comps, q, living, copyMsg, i, copiedIdx, cloud, setReporting, removeOne, gcalAdded, setGcalAdded, lastAssistant, loading, regenerateLast, skipMemory, withheld }) {
+export default function MessageRow({ ambientHead, ambientArriving, dayLabel, m, playingVN, playVoiceNote, setMsgs, checkins, profile, answerCheckin, idx, acceptRename, declineRename, msgRefs, flashIdx, chatMode, searching, jumpTo, searchAll, openConv, comps, q, living, copyMsg, i, copiedIdx, cloud, setReporting, removeOne, gcalAdded, setGcalAdded, lastAssistant, loading, regenerateLast, skipMemory, withheld, undoAct, openPlan, turnOff }) {
   return (
     <>
       {ambientHead && (
@@ -122,6 +123,14 @@ export default function MessageRow({ ambientHead, ambientArriving, dayLabel, m, 
               <button aria-label="Delete this message" title="Delete" onClick={() => removeOne(m)} style={{ background: 'none', border: 'none', color: C.textDim, fontSize: 12, cursor: 'pointer', opacity: 0.6, padding: '2px 0' }}>🗑</button>
             </div>
           )}
+          {m.did && (() => { const d = m.did, head = { added: d.project ? `Added to ${d.project}` : 'Added to your list', done: 'Ticked off', note: `Saved to ${d.project}` }[d.kind]; return (
+            <div role="group" aria-label={head} style={{ marginTop: 6, background: C.surface, border: `1px solid ${d.undone ? C.border : m.companion?.color?.primary || C.border}`, borderRadius: 12, padding: '10px 12px', maxWidth: 300 }}>
+              <div style={{ fontSize: 12.5, color: C.textSoft }}>{d.undone ? 'Undone' : head}</div>
+              <div style={{ fontSize: 14, fontWeight: 600, color: d.undone ? C.textSoft : C.text, overflowWrap: 'anywhere', textDecoration: d.undone ? 'line-through' : 'none' }}>{d.text}</div>
+              {!d.undone && <div style={{ display: 'flex', gap: 16, marginTop: 6 }}><button onClick={openPlan} style={{ background: 'none', border: 'none', padding: 0, minHeight: 32, color: C.text, fontSize: 13, textDecoration: 'underline', cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>Open plan</button><button onClick={() => undoAct(m)} style={{ background: 'none', border: 'none', padding: 0, minHeight: 32, color: C.textSoft, fontSize: 13, textDecoration: 'underline', cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>Undo</button></div>}
+            </div>); })()}
+          {m.nothing && <div style={{ fontSize: 12.5, color: C.textSoft, marginTop: 4 }}>Nothing was changed on your Plan.</div>}
+          {m.why && !searching && <details style={{ fontSize: 12.5, color: C.textSoft, marginTop: 3, maxWidth: 300 }}><summary style={{ cursor: 'pointer', padding: '4px 0' }}>Why this?</summary><div style={{ lineHeight: 1.5, padding: '2px 0 6px' }}>{whyText(m.why)} <button onClick={(e) => { turnOff(m.why); e.currentTarget.textContent = 'Turned off'; }} style={{ background: 'none', border: 'none', padding: 0, minHeight: 30, color: C.text, fontSize: 12.5, textDecoration: 'underline', cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>Turn these off</button></div></details>}
           {m.action && (
             <div style={{ marginTop: 6, background: C.surface, border: `1px solid ${m.companion?.color?.primary || C.border}`, borderRadius: 12, padding: '10px 12px', maxWidth: 260 }}>
               <div style={{ fontSize: 10, color: C.textDim, letterSpacing: 1.5, textTransform: 'uppercase', marginBottom: 3 }}>{m.action.type === 'reminder' ? '⏰ Reminder' : '📅 Calendar'}</div>

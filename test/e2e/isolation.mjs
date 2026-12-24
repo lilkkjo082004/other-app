@@ -11,7 +11,7 @@ const b = await h.launch();
 const promptsTo = (name) => mock.ai.filter((r) => String(r.system).startsWith(`You are ${name} (`));
 const saved = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('other_session_v2')));
 const auth = { other_token: 'tok', other_email: 'sam@example.com' };
-const step = async (name, fn) => { console.log(name); try { await fn(); } catch (e) { ok(false, `crashed: ${e.message.split('\n')[0]}`); } };
+const step = async (name, fn) => { if (process.env.ONLY && !name.includes(process.env.ONLY)) return; console.log(name); try { await fn(); } catch (e) { ok(false, `crashed: ${e.message.split('\n').slice(0, 4).join(' ')}`); } };
 
 await step('isolation', async () => {
   const p = await h.newPage(b, { session: h.session2() });
@@ -396,6 +396,41 @@ await step('deleting a companion', async () => {
   const log = await h.log(p); ok(log.includes('Ben is no longer in the group') && !/miss|gone\.|lonely|without/i.test(log.split('no longer')[0].slice(-60)), 'the acknowledgment is brief and carries no guilt');
   ok(p.errors.filter((e) => !/waiting/.test(e)).length === 0, 'no page errors');
   await p.context().close();
+});
+
+await step('plan, tabs and what companions do', async () => {
+  await mock.seed(null); const tab = (q, n) => q.locator('nav[aria-label=Main]').getByRole('button', { name: n, exact: true }).click().then(() => q.waitForTimeout(250));
+  const p = await h.newPage(b, { session: h.session2(), extra: auth });
+  ok(await p.locator('nav[aria-label=Main] button').allInnerTexts().then((x) => x.map((t) => t.trim()).join()) === 'Home,Chat,Plan,You', 'four tabs'); await shot(p, 'tab-home');
+  await tab(p, 'Plan'); await p.getByLabel('Add a task').fill('call the vet tomorrow at 3pm'); await p.waitForTimeout(100); await shot(p, 'plan-add'); await p.keyboard.press('Enter');
+  await p.getByLabel('Add a task').fill('water the plants today'); await p.keyboard.press('Enter'); await p.waitForTimeout(200);
+  let s = await saved(p); ok(s.work.tasks.length === 2 && s.work.tasks[1].text === 'call the vet' && new Date(s.work.tasks[1].at).getHours() === 15, 'a task is read with its day and time, and saved'); await shot(p, 'plan-tasks');
+  await tab(p, 'Home'); await p.getByRole('checkbox', { name: 'Done: water the plants' }).click(); await p.waitForTimeout(200); ok((await saved(p)).work.tasks[0].done, 'today’s tasks can be ticked off on Home');
+  await tab(p, 'Plan'); await p.getByRole('tab', { name: 'Projects' }).click(); await p.getByLabel('New project').fill('Novel draft'); await p.getByRole('button', { name: 'Ava', exact: true }).click(); await p.waitForTimeout(100);
+  await p.getByRole('button', { name: 'Start project' }).click(); await p.getByLabel('New milestone').fill('Finish chapter one'); await p.keyboard.press('Enter'); await p.getByLabel('New note').fill('First person, past tense'); await p.keyboard.press('Enter'); await p.waitForTimeout(200); await shot(p, 'plan-project');
+  mock.ai.length = 0; await p.getByRole('button', { name: 'Work on it together' }).click(); await p.waitForTimeout(300);
+  mock.reply = 'Lovely, one down.\n[[ACTION:{"type":"done","text":"Finish chapter one"}]]'; await h.dismissGate(p); await h.say(p, 'chapter one is finished!');
+  s = await saved(p); ok(s.chatMode === 'c_ava' && /Novel draft/.test(JSON.stringify(promptsTo('Ava'))) && /First person, past tense/.test(JSON.stringify(promptsTo('Ava'))), 'working on a project opens a chat with someone who knows it, and they have its notes');
+  ok(s.work.projects[0].steps[0].done && (await h.log(p)).includes('Ticked off') && !(await h.log(p)).includes('ACTION'), 'saying it’s finished really ticks the milestone, and shows it'); await shot(p, 'plan-chat');
+  await p.getByRole('button', { name: 'Undo' }).last().click(); await p.waitForTimeout(200); ok(!(await saved(p)).work.projects[0].steps[0].done && (await h.log(p)).includes('Undone'), 'Undo puts it back');
+  mock.reply = 'I’ve added that to your list.'; await h.say(p, 'add milk'); ok((await h.log(p)).includes('Nothing was changed on your Plan'), 'a reply that only says it did something is marked as such');
+  mock.ai.length = 0; mock.reply = 'mm, I hear you.'; await h.goGroup(p); await h.say(p, 'hello both'); ok(mock.ai.length > 0 && !/Novel draft/.test(JSON.stringify(mock.ai)), 'the project stays out of the group');
+  await tab(p, 'You'); await shot(p, 'tab-you'); await p.getByRole('button', { name: /Settings/ }).click(); await p.waitForTimeout(300); const sw = p.getByRole('switch', { name: 'Help with: Tasks and reminders' }); await sw.scrollIntoViewIfNeeded(); await shot(p, 'abilities'); await sw.click(); await p.waitForTimeout(200);
+  mock.ai.length = 0; await p.getByRole('button', { name: 'Back', exact: true }).first().click(); await tab(p, 'Chat'); mock.reply = 'Sure!\n[[ACTION:{"type":"task","text":"Buy milk"}]]'; const n = (await saved(p)).work.tasks.length; await h.say(p, '@Ben add milk to my list');
+  ok(!/"type\W+task/.test(JSON.stringify(promptsTo('Ben'))) && (await saved(p)).work.tasks.length === n, 'turned off in Settings, companions can’t add tasks, even if a reply tries');
+  await p.waitForTimeout(800); const cloud = JSON.stringify(await mock.cloud()); ok(/Novel draft/.test(cloud) && /call the vet/.test(cloud), 'the plan is kept in the account too');
+  await p.setViewportSize({ width: 320, height: 568 }); await tab(p, 'Plan'); await shot(p, 'plan-small'); ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nothing runs off a small phone');
+  mock.reply = 'mm, I hear you.'; ok(p.errors.filter((e) => !/waiting/.test(e)).length === 0, 'no page errors', p.errors.join()); await p.context().close();
+});
+
+await step('notes of long chats', async () => {
+  await mock.seed(null); const t = Date.now() - 9e6, long = Array.from({ length: 80 }, (_, i) => (i % 2 ? { ...h.msg(`x${i}`, 'nice, tell me more', t + i * 1000), role: 'assistant', author: 'companion', companion: h.ava, companionId: 'c_ava' } : h.msg(`x${i}`, i === 4 ? 'the boat is called Marigold' : `boat trip detail ${i}`, t + i * 1000)));
+  mock.reply = (body) => (/short notes on part of a chat/.test(JSON.stringify(body.system)) ? '["Sam named the boat Marigold"]' : /JSON array/.test(JSON.stringify(body.system)) ? '[]' : 'mm, I hear you.');
+  const p = await h.newPage(b, { session: h.session2({ messages: long }), extra: auth }); await h.openChat(p); await h.say(p, 'back to the boat trip'); await p.waitForTimeout(1500);
+  ok((await saved(p)).summaries?.[0]?.points[0] === 'Sam named the boat Marigold', 'an older part of a long chat is noted'); mock.ai.length = 0; await h.say(p, 'what was the boat called?'); ok(/Sam named the boat Marigold/.test(JSON.stringify(mock.ai)), 'and used later in that chat');
+  await p.locator('nav[aria-label=Main]').getByRole('button', { name: 'You' }).click(); await p.getByRole('button', { name: /Memories/ }).click(); await p.getByText(/Group chat, /).click(); await p.waitForTimeout(150); await p.getByText('Sam named the boat Marigold').scrollIntoViewIfNeeded(); await shot(p, 'notes');
+  await p.getByRole('button', { name: 'Remove these notes' }).click(); await p.waitForTimeout(300); ok(!/named the boat/.test(JSON.stringify(await saved(p))), 'they can be read and removed under Memories');
+  mock.reply = 'mm, I hear you.'; ok(p.errors.filter((e) => !/waiting/.test(e)).length === 0, 'no page errors'); await p.context().close();
 });
 
 await b.close(); close();

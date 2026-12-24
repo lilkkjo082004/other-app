@@ -5,6 +5,8 @@ import { wallToInstant } from './tz.js';
 import { patchState } from './state.js';
 import { deliverAlerts, pruneBudget } from './budget.js';
 import { backupUpkeep } from './backups.js';
+import { dueTasks, knowsAll } from '../../src/lib/work.js';
+import { mayBring } from '../../src/lib/abilities.js';
 import { allowed, memoryOn, visibleText } from '../../src/lib/memoryrules.js';
 
 // --- Timezone-aware check-in scheduling -----------------------------------
@@ -119,7 +121,14 @@ function rslug(s) {
 
 export function dueEventReminders(blob, now) {
   const out = [];
+  if (!mayBring(blob.work, 'reminders')) return out;
   const awake = new Set((blob.companions || []).filter((c) => c.status === 'awake').map((c) => c.id));
+  // Tasks with a reminder. Named after a companion only if everyone knows the task.
+  const all = (blob.companions || []).filter((c) => c.status !== 'deleted').map((c) => c.id);
+  for (const t of dueTasks(blob.work, now, REMIND_LEAD_MS)) {
+    if (t.at <= now) continue; const mins = Math.max(1, Math.round((t.at - now) / 60000)), who = knowsAll(blob.work, t, null, 'group', all) ? (blob.companions || []).find((c) => c.status === 'awake')?.name : null;
+    out.push({ key: `ev-${Math.round(t.at / 60000)}-${rslug(t.text)}`, line: `${who || 'Your companion'}: don't forget, ${t.text} (${mins < 60 ? `in ${mins} min` : 'coming up'})`, start: t.at });
+  }
   for (const m of blob.messages || []) {
     const a = m && m.action;
     if (!a || (a.type !== 'calendar' && a.type !== 'reminder')) continue;

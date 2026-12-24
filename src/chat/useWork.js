@@ -1,0 +1,45 @@
+import { useRef, useState } from 'react';
+import { isDm, dmCompanion, messagesIn, GROUP } from '../lib/conversations.js';
+import { workOf, carryOut, takeBack, tick, put } from '../lib/work.js';
+import { can, setCan } from '../lib/abilities.js';
+import { nextStretch, makeSegment } from '../lib/summaries.js';
+import { addRemoved } from '../lib/memoryrules.js';
+import { summarize } from '../lib/ai.js';
+
+// The person's plan, what companions may do, and notes of long chats.
+export function useWork({ restored, setMsgs, setRemoved, comps, rulesNow, msgsRef, profile }) {
+  const [work, setWork] = useState(() => (restored?.work ? workOf(restored.work) : undefined));
+  const [summaries, setSummaries] = useState(restored?.summaries);
+  const [focusProject, setFocusProject] = useState(null);
+  const ref = useRef(work); ref.current = work;
+  const segs = useRef(summaries); segs.current = summaries;
+  const busy = useRef(false);
+  const change = (fn) => { const next = fn(workOf(ref.current)); ref.current = next; setWork(next); };
+  const remove = (ids) => setRemoved((r) => addRemoved(r, ids));
+
+  // Do what a companion's reply asks for. The card on the message shows what
+  // really happened; if nothing did, there is no card.
+  function act(action, comp, conv, msgId) {
+    if (!['task', 'reminder', 'done', 'note'].includes(action?.type)) return null;
+    const r = carryOut(ref.current, action, { comp, conv, msgId, mode: isDm(conv) ? 'private' : 'group', living: comps.filter((c) => c.status !== 'deleted').map((c) => c.id) });
+    if (!r) return null;
+    ref.current = r.work; setWork(r.work); return r.did;
+  }
+  function undo(m) { const r = takeBack(ref.current, m.did); ref.current = r.work; setWork(r.work); if (r.gone.length) remove(r.gone); setMsgs((p) => p.map((x) => (x.id === m.id ? { ...x, did: { ...x.did, undone: true } } : x))); }
+  const tickTask = (id) => change((w) => ({ ...w, tasks: put(w.tasks, tick(w.tasks.find((t) => t.id === id))) }));
+
+  // Note an older stretch of this chat, at most one per turn, after a reply.
+  async function noteOlder(conv) {
+    if (busy.current || !can(ref.current, 'summaries')) return;
+    const st = nextStretch(msgsRef.current, conv, segs.current || [], rulesNow()); if (!st) return;
+    busy.current = true;
+    try {
+      const names = conv === GROUP ? null : comps.find((c) => c.id === dmCompanion(conv))?.name, points = st.use.filter((m) => m.role === 'user').length >= 3 ? await summarize(profile, st.use, names) : [];
+      // Rules or messages may have changed while waiting.
+      const still = new Set(messagesIn(msgsRef.current, conv).map((m) => m.id));
+      if (points && st.ids.every((id) => still.has(id))) { const again = nextStretch(msgsRef.current, conv, segs.current || [], rulesNow()); if (again && again.use.length === st.use.length) setSummaries((s) => [...(s || []), makeSegment(st, points, rulesNow())]); }
+    } catch (e) { /* tried again after a later message */ }
+    busy.current = false;
+  }
+  return { work, workRef: ref, setWork, change, act, undo, tickTask, remove, summaries, setSummaries, noteOlder, focusProject, setFocusProject, setAbility: (k, on) => change((w) => setCan(w, k, on)) };
+}

@@ -5,7 +5,9 @@ import PlacesNearby from '../screens/PlacesNearby.jsx';
 import StorySoFar from '../screens/StorySoFar.jsx';
 import Recap from '../screens/Recap.jsx';
 import Journal from '../screens/Journal.jsx';
-import Goals from '../screens/Goals.jsx';
+import Plan from '../screens/Plan.jsx';
+import { loadHabits, saveHabits, toggleToday, dueToday, doneToday } from '../lib/habits.js';
+import { agenda, dayOf } from '../lib/work.js';
 import CheckIn from '../screens/CheckIn.jsx';
 import ForYou from '../screens/ForYou.jsx';
 import Today from '../screens/Today.jsx';
@@ -25,28 +27,35 @@ import { listMemories, forgetMemory, setAudience } from '../lib/memorycenter.js'
 import MemoryCenter from '../screens/MemoryCenter.jsx';
 
 // The full-screen views that open over the chat, or null when the chat is showing.
-export function chatPanel({ panel, msgs, comps, profile, checkins, setPanel, openPanel, onPersist, buildPersistState, goBack, lore, jokes, journal, setJournal, goals, setGoals, logCheckin, shareCosmicCard, setMsgs, setLore, setJokes, startFocus, endFocus, post, bonds, spacePos, setSpacePos, setBonds, bumpCloseness, autoSpeak, trialStart, cloud, authed, email, onEmail, sync, onSignIn, onSignOut, onSignOutAll, onEraseCloud, setAutoSpeak, onUpdateProfile, voiceCall, setVoiceCall, pushFreq, setPushFreq, pushSched, setPushSched, ambientAlerts, setAmbientAlerts, setComps, onReset, memOf, living, setMemStore, setRemoved, setChatMode, togSleep, delComp, setUnlock, markPurchased, memStore, memRules, changeMemories, removeOne, didTogether }) {
+export function chatPanel({ panel, msgs, comps, profile, checkins, setPanel, openPanel, onPersist, buildPersistState, goBack, lore, jokes, journal, setJournal, goals, setGoals, logCheckin, shareCosmicCard, setMsgs, setLore, setJokes, startFocus, endFocus, post, bonds, spacePos, setSpacePos, setBonds, bumpCloseness, autoSpeak, trialStart, cloud, authed, email, onEmail, sync, onSignIn, onSignOut, onSignOutAll, onEraseCloud, setAutoSpeak, onUpdateProfile, voiceCall, setVoiceCall, pushFreq, setPushFreq, pushSched, setPushSched, ambientAlerts, setAmbientAlerts, setComps, onReset, memOf, living, setMemStore, setRemoved, setChatMode, togSleep, delComp, setUnlock, markPurchased, memStore, memRules, changeMemories, removeOne, didTogether, work, changeWork, tickTask, forgetIdsOf, setAbility, summaries, setSummaries, upcoming = [], talkAbout }) {
+  const goTab = (k) => (k === 'chat' ? setPanel(null) : openPanel(k));
   if (panel === 'home') {
     // A one-line preview of the latest exchange makes the Chat tile feel alive.
     const lm = [...msgs].reverse().find((m) => (m.role === 'user' || m.role === 'assistant') && m.content && !m.kind && m.conversationId !== LEGACY);
     const lastMsg = lm && isDm(lm.conversationId)
       ? { who: 'Private', text: `chat with ${comps.find((c) => c.id === dmCompanion(lm.conversationId))?.name || 'a companion'}` }   // never preview private words on Home
       : lm ? { who: lm.role === 'user' ? 'You' : (lm.companion?.name || 'Them'), text: lm.content.slice(0, 60) } : null;
-    return <Home profile={profile} comps={comps} checkins={checkins} lastMsg={lastMsg} onOpenChat={() => setPanel(null)} onNav={(k) => openPanel(k, true)} onHabitsChange={() => onPersist?.(buildPersistState())} />;
+    return <Home profile={profile} comps={comps} checkins={checkins} lastMsg={lastMsg} onOpenChat={() => setPanel(null)} onNav={(k) => openPanel(k, true)} onTab={goTab} plan={agenda(work, goals)} onTick={tickTask} onHabitsChange={() => onPersist?.(buildPersistState())} />;
   }
   if (panel === 'places') return <PlacesNearby onBack={goBack} />;
   if (panel === 'story') return <StorySoFar lore={lore} jokes={jokes} comps={comps} onBack={goBack} />;
   if (panel === 'recap') return <Recap comps={comps} lore={lore} jokes={jokes} profile={profile} onBack={goBack} />;
   if (panel === 'journal') return <Journal entries={journal} onChange={setJournal} onBack={goBack} />;
-  if (panel === 'goals') return <Goals goals={goals} onChange={setGoals} onBack={goBack} />;
+  if (panel === 'plan' || panel === 'goals' || panel?.project) {
+    const today = dayOf(), now = Date.now();
+    const events = [...upcoming.map((e) => ({ title: e.title, when: Date.parse(e.when), allDay: e.allDay })), ...msgs.filter((m) => m.action?.type === 'calendar').map((m) => ({ title: m.action.title, when: Date.parse(m.action.start) }))].filter((e) => e.when && dayOf(e.when) === today).sort((a, b) => a.when - b.when);
+    const habits = loadHabits().filter((h) => dueToday(h, now) || doneToday(h, now)).map((h) => ({ id: h.id, text: h.text, did: doneToday(h, now) }));
+    return <Plan key={panel?.project || panel} start={panel === 'goals' ? { view: 'goals' } : panel?.project ? { project: panel.project, view: 'projects' } : null} work={work} goals={goals} comps={comps} events={events} habits={habits}
+      onHabit={(id) => { saveHabits(toggleToday(loadHabits(), id)); onPersist?.(buildPersistState()); changeWork((w) => ({ ...w })); }} change={changeWork} setGoals={setGoals} remove={forgetIdsOf} onTab={goTab} onTalk={talkAbout} />;
+  }
   if (panel === 'checkin') return <CheckIn checkins={checkins} profile={profile} onCheckIn={logCheckin} onBack={goBack} />;
   // "For you" hub + its user-centric tools. The hub's card tile shares a
   // cosmic-profile image; the rest open their own panel and return to the hub
   // (which itself goes back to wherever it was opened from).
-  if (panel === 'you') return <ForYou profile={profile} comps={comps} onNav={(k) => { if (k === 'card') shareCosmicCard(); else setPanel(k); }} onOpenCompanion={(id) => setPanel({ profile: id })} onBack={goBack} />;
+  if (panel === 'you') return <ForYou profile={profile} comps={comps} onNav={(k) => { if (k === 'card') shareCosmicCard(); else openPanel(k, 'you'); }} onTab={goTab} toCheck={(memRules?.pending || []).length} onOpenCompanion={(id) => setPanel({ profile: id })} onBack={goBack} />;
   if (panel === 'today') return <Today profile={profile} onBack={() => setPanel('you')} />;
   if (panel === 'mood') return <MoodInsights checkins={checkins} onBack={() => setPanel('you')} />;
-  if (panel === 'breathe') return <Breathe onBack={() => setPanel('you')} />;
+  if (panel === 'breathe') return <Breathe onBack={goBack} />;
   if (panel === 'habits' || panel === 'rituals') return <Habits onBack={() => setPanel('you')} onChange={() => onPersist?.(buildPersistState())} />;
   if (panel === 'values') return <Values onBack={() => setPanel('you')} />;
   if (panel === 'vault') return <Vault onBack={() => setPanel('you')} />;
@@ -89,13 +98,13 @@ export function chatPanel({ panel, msgs, comps, profile, checkins, setPanel, ope
         ambientAlerts={ambientAlerts} onAmbientAlerts={setAmbientAlerts}
         onSleepAll={() => setComps((p) => p.map((c) => (c.status === 'awake' ? { ...c, status: 'sleeping' } : c)))}
         onWakeAll={() => setComps((p) => p.map((c) => (c.status === 'sleeping' ? { ...c, status: 'awake' } : c)))}
-        onReset={onReset}
+        onReset={onReset} work={work} onAbility={setAbility}
         onBack={goBack}
       />
     );
   }
   if (panel === 'memories' || panel?.memories) {
-    return <MemoryCenter key={panel.memories || 'all'} start={panel.memories || 'all'} memories={memStore} memoryRules={memRules} comps={comps} msgs={msgs} onDeleteMessage={removeOne} onChange={changeMemories} onBack={panel.memories ? () => setPanel({ profile: panel.memories }) : goBack} />;
+    return <MemoryCenter key={panel.memories || 'all'} start={panel.memories || 'all'} memories={memStore} memoryRules={memRules} comps={comps} msgs={msgs} onDeleteMessage={removeOne} summaries={summaries} onRemoveSummary={(id) => { setSummaries((l) => l.filter((x) => x.id !== id)); forgetIdsOf([id]); }} onChange={changeMemories} onBack={panel.memories ? () => setPanel({ profile: panel.memories }) : goBack} />;
   }
   // From a profile: the same thing in every companion's memory, not one copy.
   const onMemory = (compId, id, fn) => changeMemories((st) => { const g = listMemories(st.memories, comps).find((x) => x.copies.some((c) => c.comp === compId && c.id === id)); return g ? fn(st, g) : st; });

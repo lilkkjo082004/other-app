@@ -1,6 +1,7 @@
 import { useRef, useEffect } from 'react';
 import { scanLocation, shouldNudgePlace, markPlaceNudged } from '../lib/location.js';
-import { modeOfConv, dmCompanion, LEGACY, isDm } from '../lib/conversations.js';
+import { dmId, modeOfConv, dmCompanion, LEGACY, isDm } from '../lib/conversations.js';
+import { knowsAll } from '../lib/work.js';
 import { proactiveCompanion } from '../lib/ai.js';
 import { mayStart } from '../lib/identity.js';
 import { calmEnabled } from '../lib/comfort.js';
@@ -10,7 +11,7 @@ import { pickReminder, loadReminded, markReminded, whenPhrase } from '../lib/rem
 import { habitToRemind, loadHabits, markHabitReminded, remindKey, formatDuration } from '../lib/habits.js';
 
 // Reminders a companion raises: a saved place nearby, the calendar, and habits.
-export function useNudges({ loadingRef, focusRef, comps, profile, post, setTyping, setLoading, homeOf, profFor, msgsRef, autoSpeak, upcoming, chatMode }) {
+export function useNudges({ loadingRef, focusRef, comps, profile, post, setTyping, setLoading, homeOf, profFor, msgsRef, autoSpeak, upcoming, chatMode, work, may = () => true }) {
   // On-device location nudge: when the user is near a saved favorite spot, a
   // companion points it out and suggests something. Proximity is computed
   // locally (lib/location.js) — precise coordinates never leave the device.
@@ -18,6 +19,7 @@ export function useNudges({ loadingRef, focusRef, comps, profile, post, setTypin
   useEffect(() => {
     let alive = true;
     async function check() {
+      if (!may('places')) return;
       if (!alive || placeBusyRef.current || loadingRef.current) return;
       if (focusRef.current && Date.now() < focusRef.current) return; // quiet during focus
       if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
@@ -31,7 +33,7 @@ export function useNudges({ loadingRef, focusRef, comps, profile, post, setTypin
       if (res.auto) {
         const c = awake[Math.floor(Math.random() * awake.length)];
         const name = profile?.name || 'you';
-        post({ role: 'assistant', companion: c, content: `I've noticed you come around here a lot lately, ${name} — I saved this spot as a favorite ✦ Rename it in Settings whenever you like.`, ts: Date.now() });
+        post({ why: 'places', role: 'assistant', companion: c, content: `I've noticed you come around here a lot lately, ${name} — I saved this spot as a favorite ✦ Rename it in Settings whenever you like.`, ts: Date.now() });
       }
       if (!hit || !shouldNudgePlace(hit.place.id)) return;
       placeBusyRef.current = true;
@@ -41,7 +43,7 @@ export function useNudges({ loadingRef, focusRef, comps, profile, post, setTypin
       try {
         const conv = homeOf(c); const mode = modeOfConv(conv);
         const t = await proactiveCompanion(c, profFor(c, mode), mode, comps, msgsRef.current, 'place', '', hit.place.name);
-        if (alive) { post({ role: 'assistant', companion: c, content: t, ts: Date.now() }, conv); if (autoSpeak && !calmEnabled()) speakAs(t, c); }
+        if (alive) { post({ why: 'places', role: 'assistant', companion: c, content: t, ts: Date.now() }, conv); if (autoSpeak && !calmEnabled()) speakAs(t, c); }
       } catch (e) { /* ignore */ }
       setTyping(null); setLoading(false);
       placeBusyRef.current = false;
@@ -63,6 +65,9 @@ export function useNudges({ loadingRef, focusRef, comps, profile, post, setTypin
   const calEvents = () => {
     const out = [];
     for (const e of upcoming) { const t = Date.parse(e.when); if (t) out.push({ title: e.title, when: t, allDay: e.allDay }); }
+    // Tasks with a reminder. One shared with a single companion is raised by them, in private.
+    const alive = comps.filter((c) => c.status !== 'deleted').map((c) => c.id);
+    for (const t of (work?.tasks || [])) if (t.at && !t.done) { const all = knowsAll(work, t, null, 'group', alive), one = all ? null : comps.find((c) => c.status === 'awake' && knowsAll(work, t, c.id, 'private', alive)); if (all || one) out.push({ title: t.text, when: t.at, allDay: false, conv: one ? dmId(one.id) : undefined }); }
     for (const m of msgsRef.current || []) {
       const a = m.action;
       if (a && (a.type === 'calendar' || a.type === 'reminder')) {
@@ -80,6 +85,7 @@ export function useNudges({ loadingRef, focusRef, comps, profile, post, setTypin
   useEffect(() => {
     let alive = true;
     async function check() {
+      if (!may('reminders')) return;
       if (!alive || remindBusyRef.current || loadingRef.current) return;
       if (focusRef.current && Date.now() < focusRef.current) return; // quiet during focus
       if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
@@ -99,7 +105,7 @@ export function useNudges({ loadingRef, focusRef, comps, profile, post, setTypin
       try {
         const mode = modeOfConv(conv);
         const t = await proactiveCompanion(c, profFor(c, mode), mode, comps, msgsRef.current, 'calendar', '', focus);
-        if (alive) { post({ role: 'assistant', companion: c, content: t, ts: Date.now() }, conv); if (autoSpeak && !calmEnabled()) speakAs(t, c); }
+        if (alive) { post({ why: 'reminders', role: 'assistant', companion: c, content: t, ts: Date.now() }, conv); if (autoSpeak && !calmEnabled()) speakAs(t, c); }
       } catch (e) { /* ignore */ }
       setTyping(null); setLoading(false);
       remindBusyRef.current = false;
@@ -108,7 +114,7 @@ export function useNudges({ loadingRef, focusRef, comps, profile, post, setTypin
     const iv = setInterval(check, 3 * 60 * 1000);
     return () => { alive = false; clearTimeout(first); clearInterval(iv); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [upcoming, comps, chatMode]);
+  }, [upcoming, comps, chatMode, work]);
 
   // Habit reminders (opt-in per habit): when a reminded habit is due and its
   // time has arrived, a companion gives a gentle in-chat nudge — at most once
@@ -116,6 +122,7 @@ export function useNudges({ loadingRef, focusRef, comps, profile, post, setTypin
   useEffect(() => {
     let alive = true;
     async function check() {
+      if (!may('reminders')) return;
       if (!alive || habitBusyRef.current || loadingRef.current) return;
       if (focusRef.current && Date.now() < focusRef.current) return; // quiet during focus
       if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
@@ -132,7 +139,7 @@ export function useNudges({ loadingRef, focusRef, comps, profile, post, setTypin
         const habitFocus = `${h.em} ${h.text}${h.duration ? ` for ${formatDuration(h.duration)}` : ''}`;
         const conv = homeOf(c); const mode = modeOfConv(conv);
         const t = await proactiveCompanion(c, profFor(c, mode), mode, comps, msgsRef.current, 'habit', '', habitFocus);
-        if (alive) { post({ role: 'assistant', companion: c, content: t, ts: Date.now() }, conv); if (autoSpeak && !calmEnabled()) speakAs(t, c); }
+        if (alive) { post({ why: 'reminders', role: 'assistant', companion: c, content: t, ts: Date.now() }, conv); if (autoSpeak && !calmEnabled()) speakAs(t, c); }
       } catch (e) { /* ignore */ }
       setTyping(null); setLoading(false);
       habitBusyRef.current = false;

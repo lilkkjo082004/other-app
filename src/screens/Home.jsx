@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { C } from '../theme.js';
 import { Shell } from '../components/ui.jsx';
+import TabBar from '../components/TabBar.jsx';
 import Avatar from '../components/Avatar.jsx';
 import { dailyGuidance, companionOfDay } from '../lib/horoscope.js';
 import { checkinDue } from '../lib/checkin.js';
@@ -9,7 +10,7 @@ import { initHabits, saveHabits, toggleToday, doneToday, dueToday } from '../lib
 // Home — the app's landing screen: a warm launcher that surfaces everything
 // (chat, cowork, the space, the "for you" tools) instead of burying them in a
 // menu. Everything routes back into the Chat screen's panels.
-export default function Home({ profile, comps, checkins, lastMsg, onOpenChat, onNav, onHabitsChange }) {
+export default function Home({ profile, comps, checkins, lastMsg, onOpenChat, onNav, onTab, plan, onTick, onHabitsChange }) {
   const awake = (comps || []).filter((c) => c.status === 'awake');
   const sign = profile?.astrology?.western;
   const g = sign ? dailyGuidance(sign) : null;
@@ -23,13 +24,12 @@ export default function Home({ profile, comps, checkins, lastMsg, onOpenChat, on
   const habitsDone = todayHabits.filter((h) => doneToday(h, nowTs)).length;
   const toggleHabit = (id) => { const n = toggleToday(habits, id, nowTs); setHabits(n); saveHabits(n); onHabitsChange?.(); };
 
+  const todo = [...(plan?.earlier || []), ...(plan?.today || [])].filter((t) => !t.step).slice(0, 4), more = (plan?.earlier.length || 0) + (plan?.today.length || 0) - todo.length;
   const tiles = [
     { key: 'chat', em: '💬', title: 'Chat', sub: lastMsg ? `${lastMsg.who}: ${lastMsg.text}` : (awake.length ? `${awake.map((c) => c.name).join(', ')}` : 'Your companions'), accent: C.glow1, onClick: onOpenChat },
     { key: 'cowork', em: '🧑‍💻', title: 'Cowork', sub: 'Focus together', accent: C.glow3 || C.glow1, onClick: () => onNav('cowork') },
     { key: 'space', em: '✦', title: 'The Space', sub: 'Where they hang out', accent: C.glow2, onClick: () => onNav('space') },
-    { key: 'you', em: '🧭', title: 'For you', sub: 'Mood, habits, breathe', accent: C.glow3 || C.glow1, onClick: () => onNav('you') },
-    { key: 'timeline', em: '🕰️', title: 'Timeline', sub: 'Your story together', accent: C.glow1, onClick: () => onNav('timeline') },
-    { key: 'settings', em: '⚙', title: 'Settings', sub: 'Voice, plan, more', accent: C.textSoft, onClick: () => onNav('settings') },
+    { key: 'breathe', em: '🌬️', title: 'Breathe', sub: 'Calm in a minute', accent: C.glow3 || C.glow1, onClick: () => onNav('breathe') },
   ];
 
   const hour = (() => { try { return new Date().getHours(); } catch (e) { return 12; } })();
@@ -62,6 +62,14 @@ export default function Home({ profile, comps, checkins, lastMsg, onOpenChat, on
             <span style={{ color: C.textDim }}>›</span>
           </button>
         )}
+
+        {/* Today, from the plan */}
+        <section aria-label="Today" style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 16, padding: '12px 14px 13px', marginBottom: 14 }}>
+          <button onClick={() => onTab('plan')} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 8, minHeight: 32, background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: C.text, fontFamily: "'DM Sans',sans-serif" }}><span style={{ fontSize: 15, fontWeight: 600, flex: 1, textAlign: 'left' }}>Today</span><span style={{ color: C.textSoft, fontSize: 13 }}>Open plan ›</span></button>
+          {todo.length ? todo.map((t) => <div key={t.id} style={{ display: 'flex', alignItems: 'center', gap: 6, minHeight: 42 }}><button role="checkbox" aria-checked={false} aria-label={`Done: ${t.text}`} onClick={() => onTick(t.id)} style={{ width: 40, height: 40, marginLeft: -9, display: 'grid', placeItems: 'center', background: 'none', border: 'none', cursor: 'pointer', flexShrink: 0 }}><span style={{ width: 21, height: 21, borderRadius: 7, border: `2px solid ${C.borderLit}` }} /></button><span style={{ flex: 1, minWidth: 0, fontSize: 14.5, lineHeight: 1.4, overflowWrap: 'anywhere' }}>{t.text}</span></div>)
+            : <div style={{ fontSize: 13, color: C.textSoft, marginTop: 4 }}>Nothing on your list for today.</div>}
+          {more > 0 && <div style={{ fontSize: 13, color: C.textSoft, marginTop: 4 }}>and {more} more</div>}
+        </section>
 
         {/* Today's habits */}
         <div style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 16, padding: '12px 14px 13px', marginBottom: 14 }}>
@@ -99,8 +107,8 @@ export default function Home({ profile, comps, checkins, lastMsg, onOpenChat, on
           ))}
         </div>
 
-        <button onClick={onOpenChat} className="bp" style={{ width: '100%', marginTop: 18 }}>Open chat</button>
       </div>
+      <TabBar at="home" onGo={onTab} />
     </Shell>
   );
 }

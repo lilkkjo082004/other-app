@@ -11,7 +11,7 @@ import { calmEnabled } from '../lib/comfort.js';
 import { speakAs } from '../lib/voice.js';
 
 // What companions write and think between visits. At most 3 AI calls per open.
-export function useInnerLife({ comps, restored, setComps, profile, lore, setLore, jokes, setJokes, post, homeOf, profFor, autoSpeak, rulesNow, didTogether }) {
+export function useInnerLife({ may = () => true, comps, restored, setComps, profile, lore, setLore, jokes, setJokes, post, homeOf, profFor, autoSpeak, rulesNow, didTogether }) {
   // Inner life (once on open): give each companion a stable self if missing, and
   // let them write a journal entry when due. Sequential to avoid an AI burst.
   useEffect(() => {
@@ -84,25 +84,25 @@ export function useInnerLife({ comps, restored, setComps, profile, lore, setLore
         if (fine(null, joke, 'group')) setJokes((x) => addJoke(x, joke));
       }
       for (const c of living) { // 7c) keepsake letters (every few weeks)
-        if (!mayStart(c) || !letterDue(c) || !budget()) continue;
+        if (!mayStart(c) || !may('gifts') || !letterDue(c) || !budget()) continue;
         gens++; const letter = await generateLetter(seen(c, 'private'), profile, knownDuration(c));
         if (alive && letter) {
           setComps((p) => p.map((x) => (x.id === c.id ? { ...x, letters: addLetter(x, letter) } : x)));
-          post({ role: 'assistant', companion: c, content: 'I wrote you something — it\'s on my profile. ✉️', ts: Date.now() });
+          post({ why: 'gifts', role: 'assistant', companion: c, content: 'I wrote you something — it\'s on my profile. ✉️', ts: Date.now() });
         }
       }
       for (const c of living) { // 7d) creative gifts (rare — poem / playlist / art)
-        if (!mayStart(c) || !giftDue(c) || !budget()) continue;
+        if (!mayStart(c) || !may('gifts') || !giftDue(c) || !budget()) continue;
         const kind = giftKindFor(c);
         gens++; const gift = await generateGift(c, profile, kind);
         if (alive && gift) {
           setComps((p) => p.map((x) => (x.id === c.id ? { ...x, gifts: addGift(x, { kind, text: gift }) } : x)));
           didTogether?.(c.id, 'gift');
           const icon = kind === 'playlist' ? '🎵' : kind === 'art' ? '🎨' : '✦';
-          post({ role: 'assistant', companion: c, content: `I made you something — it's in our story. ${icon}`, ts: Date.now() });
+          post({ why: 'gifts', role: 'assistant', companion: c, content: `I made you something — it's in our story. ${icon}`, ts: Date.now() });
         }
       }
-      if (voiceNoteDue() && budget()) { // 7e) spoken voice note (occasional)
+      if (may('gifts') && voiceNoteDue() && budget()) { // 7e) spoken voice note (occasional)
         const c = living.find((x) => x.status === 'awake' && mayStart(x));
         if (c) {
           gens++;
@@ -110,7 +110,7 @@ export function useInnerLife({ comps, restored, setComps, profile, lore, setLore
           const t = await proactiveCompanion(c, profFor(c, mode), mode, comps, restored?.messages || [], 'voicenote').catch(() => null);   // cloud AI paused
           if (alive && t) {
             markVoiceNote();
-            post({ role: 'assistant', companion: c, kind: 'voicenote', content: t.trim(), ts: Date.now() }, conv);
+            post({ why: 'gifts', role: 'assistant', companion: c, kind: 'voicenote', content: t.trim(), ts: Date.now() }, conv);
             if (autoSpeak && !calmEnabled()) speakAs(t.trim(), c);
           }
         }

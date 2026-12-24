@@ -9,10 +9,10 @@ export function newGoal(text, ts = Date.now()) {
 export function addGoal(list = [], goal) { return [goal, ...(list || [])].slice(0, 100); }
 export function removeGoal(list = [], id) { return (list || []).filter((g) => g.id !== id); }
 export function toggleGoal(list = [], id, now = Date.now()) {
-  return (list || []).map((g) => (g.id === id ? { ...g, done: !g.done, doneAt: !g.done ? now : 0 } : g));
+  return (list || []).map((g) => (g.id === id ? { ...g, done: !g.done, doneAt: !g.done ? now : 0, updatedAt: now } : g));
 }
 export function markNudged(list = [], id, now = Date.now()) {
-  return (list || []).map((g) => (g.id === id ? { ...g, nudgedAt: now } : g));
+  return (list || []).map((g) => (g.id === id ? { ...g, nudgedAt: now, updatedAt: now } : g));
 }
 export const activeGoals = (list = []) => (list || []).filter((g) => !g.done);
 

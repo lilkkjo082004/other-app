@@ -7,6 +7,9 @@ import { humanPast } from './identity.js';
 import { turnNote, roomFor } from './turn.js';
 import { recallBlock } from './recall.js';
 import { transcriptFor, witnessedBy, sharedCount, memoriesFor, loreFor } from './conversations.js';
+import { visibleWork, workBlock } from './work.js';
+import { notesFor, notesBlock } from './summaries.js';
+import { can } from './abilities.js';
 import { sensitive } from './subjects.js';
 import { allowed, mayMentionPast, memoryOn, rulesOf, words, offLimits, visibleMessages, visibleOlder, visibleText } from './memoryrules.js';
 
@@ -23,10 +26,13 @@ export function withRules(comp, rules, who) {
 }
 
 // The user's profile as one companion may know it in one kind of chat.
-export function profileFor(comp, profile, mode, { msgs = [], memories = [], lore = [], jokes = [], rules, ...rest } = {}) {
+export function profileFor(comp, profile, mode, { msgs = [], memories = [], lore = [], jokes = [], rules, work, goals, summaries, living = [], focusProject = null, ...rest } = {}) {
   const who = { id: comp.id, mode }, ok = (x) => visibleText(rules, x.text, who);
   return {
-    ...profile, ...rest, memoryRules: rules,
+    ...profile, ...rest, memoryRules: rules, abilities: { can: work?.can || {} }, focusProject,
+    ...(can(work, 'local') ? {} : { weather: undefined }), ...(can(work, 'calendar') ? {} : { upcoming: undefined }),
+    plan: work || goals?.length ? visibleWork(work, goals, { compId: comp.id, mode, living, rules }) : null,
+    chatNotes: can(work, 'summaries') ? notesFor(summaries, comp, mode, rules) : [],
     memories: memoryOn(rules) ? memoriesFor(memories, mode).filter((m) => allowed(rules, m, comp.id)).map((m) => (m.history ? { ...m, history: m.history.filter((h) => h.why === 'changed' && mayMentionPast(rules, h.text, who)) } : m)) : [],
     unsettled: memoryOn(rules) ? rulesOf(rules).pending.filter((p) => p.vs && p.for.includes(comp.id) && (mode !== 'group' || p.scope === 'group') && memories.some((m) => p.vs.ids.includes(m.id) && (mode !== 'group' || m.scope === 'group')) && !sensitive(p.text) && !sensitive(p.vs.text)).map((p) => ({ old: p.vs.text, next: p.text })) : [],
     lore: loreFor(lore, comp, mode).filter(ok),
@@ -59,6 +65,9 @@ export function buildRequest(rawComp, profile, msgs, rawAll, mode) {
   const about = words([...convo].reverse().find((m) => m.role === 'user' && !m.ephemeral)?.content || '');
   const open = (profile.unsettled || []).find((u) => words(`${u.old} ${u.next}`).filter((w) => about.includes(w)).length >= 1);
   if (open) volatileText += `\nYOU HAVE TWO VERSIONS and don't know which is right: "${open.old}" and "${open.next}". Don't pick one. If it fits, ask lightly, once.`;
+  const lately = convo.filter((m) => m.role === 'user' && !m.ephemeral).slice(-3).map((m) => m.content).join(' ');
+  if (older.length || convo.length < 4) volatileText += notesBlock(profile.chatNotes, lately, profile.name);      // nothing older, nothing to add
+  volatileText += workBlock(profile.plan, { name: profile.name, about: lately, focusId: profile.focusProject });
   volatileText += turnNote({ comp, convo, name: profile.name, mode, support: profile.supportStyle, mayQuote: (m) => !m.noMemory && visibleText(rules, m.content, who) });
   // systemBlocks enables prompt caching on the new worker; `system` (plain
   // string) is the backward-compatible fallback an older worker still handles,

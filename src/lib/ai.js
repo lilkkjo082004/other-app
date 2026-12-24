@@ -326,6 +326,19 @@ export async function extractMemories(profile, messages) {
   return parseMemoryJSON(text);
 }
 
+/** Short notes of an older part of one chat, for that chat only. `messages` has
+ *  already been through learnable(). Returns an array of strings, or null if it
+ *  didn't work, so the same part is tried again later. */
+export async function summarize(profile, messages, withName) {
+  if (!aiEnabled()) return null;
+  const name = profile?.name || 'The user';
+  const sys = `You take short notes on part of a chat between ${name} and ${withName || 'several companions'}, so the conversation can continue later without repeating itself. Return ONLY a JSON array of 2 to 6 strings, each under 25 words.
+Write what was talked about, decided, planned, asked for or left open, with names and specifics. Only what is in the chat. No guesses about feelings, health or motives, and nothing about how close they are. Leave out small talk. If nothing is worth noting, return [].`;
+  const text = messages.map((m) => (m.role === 'user' ? `${name}: ${m.content}` : `${m.companion?.name || 'Companion'}: ${m.content}`)).join('\n').slice(0, 12000);
+  const t = await rawComplete(sys, text, 260, 'summary'), i = t.indexOf('['), j = t.lastIndexOf(']'); if (i < 0 || j < i) return null;
+  try { const a = JSON.parse(t.slice(i, j + 1)); return Array.isArray(a) ? a.filter((x) => typeof x === 'string' && !unfit(x).length) : null; } catch (e) { return null; }
+}
+
 /** AI-generated ambient conversation between two awake companions (talking to
  *  each other, not the user), reflecting their personalities + bond. Returns
  *  { thread:[{from,text}], pair:[idA,idB] } or null — caller falls back to the

@@ -296,6 +296,15 @@ console.log('event reminders (closed-app push)');
   ok(dup.length === 1, 'identical reminders collapse to a single push');
 }
 
+console.log('task reminders (closed-app push)');
+{
+  const now = Date.now(), who = [{ id: 'a', name: 'Ava', status: 'awake' }, { id: 'b', name: 'Ben', status: 'awake' }], at = now + 10 * 60000, task = (o) => ({ id: 't', text: 'Call Mom', done: false, at, with: 'all', ...o }), run = (work, messages = []) => dueEventReminders({ companions: who, messages, work }, now, 'UTC');
+  ok(run({ tasks: [task()] }).length === 1 && /Ava: .*Call Mom \(in 10 min\)/.test(run({ tasks: [task()] })[0].line), 'a task with a reminder is sent');
+  ok(run({ tasks: [task({ done: true })] }).length === 0 && run({ tasks: [task()], can: { 'start:reminders': { on: false, at: 1 } } }).length === 0, 'not when it is done, or reminders are off');
+  ok(!/Ava|Ben/.test(run({ tasks: [task({ with: ['b'] })] })[0].line) && !/Ava|Ben/.test(run({ tasks: [task({ projectId: 'p' })], projects: [{ id: 'p', with: ['b'] }] })[0].line), 'one only some companions know isn’t announced by another');
+  ok(run({ tasks: [task()] }, [{ role: 'assistant', companion: who[0], action: { type: 'reminder', title: 'Call Mom', start: at } }]).length === 1, 'and the same reminder is sent once');
+}
+
 console.log('habit reminders (closed-app push)');
 {
   const now = Date.UTC(2023, 5, 14, 9, 30); // Wed 09:30 UTC

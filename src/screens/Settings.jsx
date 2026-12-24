@@ -12,12 +12,13 @@ import PushSection from '../settings/PushSection.jsx';
 import VoiceSection from '../settings/VoiceSection.jsx';
 import LocationSection from '../settings/LocationSection.jsx';
 import CalendarSection from '../settings/CalendarSection.jsx';
+import AbilitiesSection from '../settings/AbilitiesSection.jsx';
 import PlanSection from '../settings/PlanSection.jsx';
 import ComfortSection from '../settings/ComfortSection.jsx';
 import OnDeviceSection from '../settings/OnDeviceSection.jsx';
 import DataSection from '../settings/DataSection.jsx';
 
-export default function Settings({ profile, comps, autoSpeak, trialStart, cloud, authed, email, onEmail, sync, onSignIn, onSignOut, onSignOutAll, onEraseCloud, onAutoSpeak, onUpdateProfile, voiceCall, onVoiceCall, pushFrequency, onPushFrequency, pushSchedule, onPushSchedule, ambientAlerts, onAmbientAlerts, onSleepAll, onWakeAll, onReset, onBack }) {
+export default function Settings({ work, onAbility, profile, comps, autoSpeak, trialStart, cloud, authed, email, onEmail, sync, onSignIn, onSignOut, onSignOutAll, onEraseCloud, onAutoSpeak, onUpdateProfile, voiceCall, onVoiceCall, pushFrequency, onPushFrequency, pushSchedule, onPushSchedule, ambientAlerts, onAmbientAlerts, onSleepAll, onWakeAll, onReset, onBack }) {
   const [editing, setEditing] = useState(false);
   const [ent, setEnt] = useState(null);
   const [showPaywall, setShowPaywall] = useState(false);
@@ -54,6 +55,8 @@ export default function Settings({ profile, comps, autoSpeak, trialStart, cloud,
         )}
 
         <AccountSection {...{ onSignOutAll, onEraseCloud, onReset, cloud, authed, email, sync, onEmail, onSignOut, onSignIn }} />
+
+        <AbilitiesSection {...{ work, onAbility }} />
 
         <PushSection {...{ authed, pushSchedule, onPushSchedule, onAmbientAlerts, ambientAlerts }} />
 

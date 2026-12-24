@@ -13,6 +13,8 @@
 // treated as protected. Pure module — no storage, no React.
 
 import { mergeRules, mergeLists, forgetCompanion, addRemoved, isGone } from './memoryrules.js';
+import { mergeItems, mergeWork, workWithout } from './work.js';
+import { mergeSegments } from './summaries.js';
 export { addRemoved };
 
 export const SCHEMA_VERSION = 2;
@@ -257,7 +259,10 @@ export function mergeSessions(newer, older) {
   for (const id of new Set([...Object.keys(newer.memories || {}), ...Object.keys(older.memories || {})])) {
     memories[id] = mergeLists(newer.memories?.[id], older.memories?.[id], { gone, rules: memoryRules, compId: id });
   }
-  return companions.filter((c) => c.status === 'deleted').reduce((s, c) => eraseCompanion(s, c.id), { ...newer, removed, companions, messages, memories, ...(memoryRules ? { memoryRules } : {}), ...(newer.spacePos || older.spacePos ? { spacePos: mergeSpace(newer.spacePos, older.spacePos) } : {}) });
+  // The plan: item by item, the later change to each wins. Nothing added on one
+  // device is lost because the other saved last.
+  const work = mergeWork(newer.work, older.work, gone), goals = newer.goals || older.goals ? mergeItems(newer.goals, older.goals, gone) : undefined, summaries = newer.summaries || older.summaries ? mergeSegments(newer.summaries, older.summaries, gone) : undefined;
+  return companions.filter((c) => c.status === 'deleted').reduce((s, c) => eraseCompanion(s, c.id), { ...newer, removed, companions, messages, memories, ...(work ? { work } : {}), ...(goals ? { goals } : {}), ...(summaries ? { summaries } : {}), ...(memoryRules ? { memoryRules } : {}), ...(newer.spacePos || older.spacePos ? { spacePos: mergeSpace(newer.spacePos, older.spacePos) } : {}) });
 }
 
 // Delete a companion for good: their private chat, everything they said, their
@@ -267,7 +272,7 @@ export function eraseCompanion(s, id) {
   const memories = { ...(s.memories || {}) }; delete memories[id];
   const spot = s.spacePos && { ...s.spacePos }; if (spot) { delete spot[id]; if (spot._room?.pos) { spot._room = { ...spot._room, pos: { ...spot._room.pos } }; delete spot._room.pos[id]; } }
   return {
-    ...s, memories, ...(spot ? { spacePos: spot } : {}), ...(s.memoryRules ? { memoryRules: forgetCompanion(s.memoryRules, id) } : {}),
+    ...s, memories, ...(s.work ? { work: workWithout(s.work, id) } : {}), ...(s.summaries ? { summaries: s.summaries.filter((x) => x.conv !== dmId(id)) } : {}), ...(spot ? { spacePos: spot } : {}), ...(s.memoryRules ? { memoryRules: forgetCompanion(s.memoryRules, id) } : {}),
     companions: (s.companions || []).map((c) => (c.id === id ? { id: c.id, name: c.name, status: 'deleted', purchased: !!c.purchased, color: c.color, personality: '', quirk: '' } : c)),
     messages: (s.messages || []).filter((m) => m.conversationId !== dmId(id) && m.companionId !== id && m.companion?.id !== id),
     bonds: Object.fromEntries(Object.entries(s.bonds || {}).filter(([k]) => !k.includes(id))),

@@ -74,11 +74,11 @@ export default function PushSection({ authed, pushSchedule, onPushSchedule, onAm
             <div style={{ ...card }}>
               <div style={{ fontSize: 11, color: C.textDim, letterSpacing: 1, textTransform: 'uppercase', marginBottom: 8 }}>What to send</div>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-                <div style={{ flex: 1 }}><div style={{ fontSize: 13 }}>Event & task reminders</div><div style={{ fontSize: 11, color: C.textDim, lineHeight: 1.5 }}>A companion pings you before calendar events, reminders, and tasks you asked them to remember — even when the app is closed.</div></div>
+                <div style={{ flex: 1 }}><div style={{ fontSize: 13 }}>Event & task reminders</div><div style={{ fontSize: 11, color: C.textDim, lineHeight: 1.5 }}>Tasks and calendar events with a time, shortly before</div></div>
                 <Toggle on={typeOn('events')} onClick={() => saveType('events', !typeOn('events'))} label="Event & task reminders" />
               </div>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 12, paddingTop: 12, borderTop: `1px solid ${C.border}` }}>
-                <div style={{ flex: 1 }}><div style={{ fontSize: 13 }}>Companion check-ins</div><div style={{ fontSize: 11, color: C.textDim, lineHeight: 1.5 }}>Warm "thinking of you" notes, follow-ups, and nudges to come check on them.</div></div>
+                <div style={{ flex: 1 }}><div style={{ fontSize: 13 }}>Companion check-ins</div><div style={{ fontSize: 11, color: C.textDim, lineHeight: 1.5 }}>A hello, or how something you mentioned went, at the times you choose</div></div>
                 <Toggle on={typeOn('checkins')} onClick={() => saveType('checkins', !typeOn('checkins'))} label="Companion check-ins" />
               </div>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 12, paddingTop: 12, borderTop: `1px solid ${C.border}` }}>
