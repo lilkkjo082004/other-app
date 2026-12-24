@@ -24,7 +24,7 @@ The owner's directive of 2026-12-24, checked against the code, with the plan and
 
 ## 2. Prompt audit
 
-Found by reading every instruction the app sends. All fixed unless noted.
+Found by reading the chat, inner-life and built-in lines in the app. Push notification wording on the server has not been re-read yet. All fixed unless noted.
 
 | Problem | Fix |
 |---|---|
