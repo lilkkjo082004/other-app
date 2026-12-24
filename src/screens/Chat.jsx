@@ -10,6 +10,8 @@ import { SCHEMA_VERSION, GROUP, LEGACY, dmId, isDm, dmCompanion, convOfMode, mod
 import { profileFor } from '../lib/context.js';
 import { subscribe as onAiStatus, aiPause, isLocalText } from '../lib/aistatus.js';
 import { withInteraction } from '../lib/innerlife.js';
+import { admit, allowed, learningOn, readable, rulesOf } from '../lib/memoryrules.js';
+import { forgetMemory, learnedFrom } from '../lib/memorycenter.js';
 import { mergeMemories, pendingFollowups, markFollowed, gossipPick, absorbOverheard } from '../lib/memory.js';
 import { isLimited } from '../lib/entitlements.js';
 import { genComp } from '../lib/companions.js';
@@ -65,6 +67,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
   const [chatMode, setChatMode] = useState(restored?.chatMode || 'group');
   chatModeRef.current = chatMode;               // always current, even inside timers
   const [removed, setRemoved] = useState(restored?.removed || []);   // ids another device must not bring back
+  const [memRules, setMemRules] = useState(restored?.memoryRules);    // what not to remember (lib/memoryrules.js)
   const [reads, setReads] = useState(restored?.reads || {});   // conversation -> last read ts
   const [searchAll, setSearchAll] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
@@ -202,31 +205,52 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
     }
     return finalText;
   }
-const { startCall, startGroupCall, callParty, callState, callTranscript, callMuted, callSpeakingId, toggleCallMute, endCall } = useCall({ active, post, bumpCloseness, streamReply, msgsRef });
+  const { startCall, startGroupCall, callParty, callState, callTranscript, callMuted, callSpeakingId, toggleCallMute, endCall } = useCall({ active, post, bumpCloseness, streamReply, msgsRef });
 
   // After enough new turns, extract long-term memories from recent history and
   // file them under the companion(s) who were present: the one companion in a
   // private chat, or every awake companion in a group chat (they all heard it).
   // Throttled + best-effort + non-blocking.
   // Reads one conversation only, and labels what it learns with that scope.
+  // What the person said not to remember is left out before anything is sent,
+  // and checked again on what comes back.
   async function maybeExtractMemories(all, conv) {
     if (!aiEnabled() || memBusyRef.current) return;
-    const history = messagesIn(all, conv);
-    if (history.length - (lastMemLenRef.current[conv] || 0) < 6) return;
+    const total = messagesIn(all, conv).length;
+    if (total - (lastMemLenRef.current[conv] || 0) < 6) return;
+    const before = rulesOf(memNow.current.memoryRules), history = readable(before, conv, messagesIn(all, conv));
+    if (history.filter((m) => m.role === 'user').length < 2) return;
     const targets = isDm(conv) ? [dmCompanion(conv)] : active.map((c) => c.id);
     const scope = scopeOf(history.slice(-30));
     if (!targets.length) return;
     memBusyRef.current = true;
-    lastMemLenRef.current[conv] = history.length;
+    lastMemLenRef.current[conv] = total;
     try {
-      const found = (await extractMemories(profile, history)).map((m) => ({ ...m, scope, conversationId: conv }));
+      const found = (await extractMemories(profile, history, before.topics.map((t) => t.text))).map((m) => ({ ...m, scope, conversationId: conv }));
+      const rules = rulesOf(memNow.current.memoryRules);
+      if (rules.since !== before.since || !learningOn(rules, conv)) found.length = 0;   // something was forgotten meanwhile
       if (found.length) setMemStore((s) => {
         const next = { ...s };
-        for (const id of targets) next[id] = mergeMemories(next[id] || [], found);
+        for (const id of targets) next[id] = mergeMemories(next[id] || [], admit(rules, found, id));
         return next;
       });
     } catch (e) { /* best-effort */ }
     memBusyRef.current = false;
+  }
+  // Every change to memories goes through here, so the rules, the memories and
+  // the list of removed ids always move together.
+  const memNow = useRef(null);
+  memNow.current = { memories: memStore, memoryRules: memRules, removed };
+  const changeMemories = (fn) => {
+    const n = fn(memNow.current); memNow.current = n;
+    setMemStore(n.memories); setMemRules(n.memoryRules); setRemoved(n.removed || []);
+  };
+  // "Don't remember this", on one message.
+  function skipMemory(m) {
+    const found = learnedFrom(memStore, comps, m);
+    if (!window.confirm(`Don’t remember this message? Companions still see it in the chat, but won’t learn from it.${found.length ? `\n\nThey’ll also forget:\n${found.map((g) => `• ${g.text}`).join('\n')}` : ''}`)) return;
+    setMsgs((p) => p.map((x) => (x.id === m.id ? { ...x, noMemory: true } : x)));
+    if (found.length) changeMemories((s) => found.reduce((acc, g) => forgetMemory(acc, g), s));
   }
   const [hintSeen, setHintSeen] = useState(() => { try { return localStorage.getItem('other_hint_seen') === '1'; } catch (e) { return false; } });
   const dismissHint = () => { setHintSeen(true); try { localStorage.setItem('other_hint_seen', '1'); } catch (e) { /* ignore */ } };
@@ -264,8 +288,8 @@ const { startCall, startGroupCall, callParty, callState, callTranscript, callMut
           if (b.id === a.id) b = awakeG[(awakeG.indexOf(a) + 1) % awakeG.length];
           setMemStore((s) => {
             const next = { ...s };
-            const ga = gossipPick(s[a.id] || []); if (ga) next[b.id] = absorbOverheard(s[b.id] || [], ga, a.name);
-            const gb = gossipPick(s[b.id] || []); if (gb) next[a.id] = absorbOverheard(s[a.id] || [], gb, b.name);
+            const ga = gossipPick(s[a.id] || []); if (ga && allowed(memNow.current.memoryRules, { text: ga.text }, b.id)) next[b.id] = absorbOverheard(s[b.id] || [], ga, a.name);
+            const gb = gossipPick(s[b.id] || []); if (gb && allowed(memNow.current.memoryRules, { text: gb.text }, a.id)) next[a.id] = absorbOverheard(s[a.id] || [], gb, b.name);
             return next;
           });
         }
@@ -403,7 +427,7 @@ const { startCall, startGroupCall, callParty, callState, callTranscript, callMut
   const buildPersistState = () => ({
     companions: comps, messages: msgs.map((m) => (m.kind === 'photo' ? { ...m, img: m.thumb || undefined } : m)),
     chatMode, autoSpeak, trialStart, bonds, voiceCall, pushFrequency: pushFreq, pushSchedule: pushSched,
-    memories: memStore, spacePos, ambientAlerts, lore, jokes, journal, goals, checkins, reads, removed, schema: SCHEMA_VERSION,
+    memories: memStore, spacePos, ambientAlerts, lore, jokes, journal, goals, checkins, reads, removed, memoryRules: memRules, schema: SCHEMA_VERSION,
   });
   useEffect(() => {
     // Don't persist on every streamed token — the final setMsgs (after
@@ -411,7 +435,7 @@ const { startCall, startGroupCall, callParty, callState, callTranscript, callMut
     if (streamingRef.current) return;
     onPersist?.(buildPersistState());
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [comps, msgs, chatMode, autoSpeak, bonds, voiceCall, pushFreq, pushSched, memStore, spacePos, ambientAlerts, lore, jokes, journal, goals, checkins, reads, removed]);
+  }, [comps, msgs, chatMode, autoSpeak, bonds, voiceCall, pushFreq, pushSched, memStore, spacePos, ambientAlerts, lore, jokes, journal, goals, checkins, reads, removed, memRules]);
 
   // Mark the open conversation read, and find private chats with something new —
   // needed now that a companion can write to you where you aren't looking.
@@ -430,7 +454,7 @@ const { startCall, startGroupCall, callParty, callState, callTranscript, callMut
     const m = mergeSessions({ ...buildPersistState(), messages: msgsRef.current }, incoming);
     const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     const known = new Set(msgsRef.current.map((x) => x.id)), keep = new Set(m.messages.map((x) => x.id));
-    if (m.messages.some((x) => !known.has(x.id)) || msgsRef.current.some((x) => !keep.has(x.id))) {
+    if (m.messages.some((x) => !known.has(x.id)) || msgsRef.current.some((x) => !keep.has(x.id)) || m.messages.some((x) => x.noMemory && msgsRef.current.some((y) => y.id === x.id && !y.noMemory))) {
       setMsgs((p) => mergeSessions({ messages: p, removed: m.removed, companions: m.companions }, { messages: m.messages }).messages);
     }
     if (!same(m.companions.map((c) => [c.id, c.status === 'deleted']), comps.map((c) => [c.id, c.status === 'deleted']))) {
@@ -441,6 +465,7 @@ const { startCall, startGroupCall, callParty, callState, callTranscript, callMut
     if (m.companions.some((c) => c.status !== 'deleted' && !same(c.customized, comps.find((x) => x.id === c.id)?.customized))) setComps((p) => p.map((c) => { const o = m.companions.find((x) => x.id === c.id); return c.status === 'deleted' || !o || o.status === 'deleted' ? c : mergeCustom(c, o); }));
     if (m.spacePos && !same(m.spacePos, spacePos)) setSpacePos((p) => mergeSpace(p, m.spacePos));
     if (!same(m.memories, memStore)) setMemStore(m.memories);
+    if (!same(m.memoryRules, memRules)) setMemRules(m.memoryRules);
     if (!same(m.removed, removed)) setRemoved(m.removed);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [incoming]);
@@ -563,7 +588,7 @@ const { startCall, startGroupCall, callParty, callState, callTranscript, callMut
   }
 
   // ── Panels (full-screen views) ──
-  const panelView = panel ? chatPanel({ panel, msgs, comps, profile, checkins, setPanel, openPanel, onPersist, buildPersistState, goBack, lore, jokes, journal, setJournal, goals, setGoals, logCheckin, shareCosmicCard, setMsgs, setLore, setJokes, startFocus, endFocus, post, bonds, spacePos, setSpacePos, setBonds, bumpCloseness, autoSpeak, trialStart, cloud, authed, email, onEmail, sync, onSignIn, onSignOut, onSignOutAll, onEraseCloud, setAutoSpeak, onUpdateProfile, voiceCall, setVoiceCall, pushFreq, setPushFreq, pushSched, setPushSched, ambientAlerts, setAmbientAlerts, setComps, onReset, memOf, living, setMemStore, setRemoved, setChatMode, togSleep, delComp, setUnlock, markPurchased }) : null;
+  const panelView = panel ? chatPanel({ panel, msgs, comps, profile, checkins, setPanel, openPanel, onPersist, buildPersistState, goBack, lore, jokes, journal, setJournal, goals, setGoals, logCheckin, shareCosmicCard, setMsgs, setLore, setJokes, startFocus, endFocus, post, bonds, spacePos, setSpacePos, setBonds, bumpCloseness, autoSpeak, trialStart, cloud, authed, email, onEmail, sync, onSignIn, onSignOut, onSignOutAll, onEraseCloud, setAutoSpeak, onUpdateProfile, voiceCall, setVoiceCall, pushFreq, setPushFreq, pushSched, setPushSched, ambientAlerts, setAmbientAlerts, setComps, onReset, memOf, living, setMemStore, setRemoved, setChatMode, togSleep, delComp, setUnlock, markPurchased, memStore, memRules, changeMemories }) : null;
   if (panelView) return panelView;
 
   const { inConv, searching, totalResults, dayJump, protectedCount, visible, histHits, q, decorated, openConv, lastAssistant } = arrangeMessages({ chatMode, msgs, ambient, searchAll, search, comps, priv, memOf, lore, jokes });
@@ -607,7 +632,7 @@ const { startCall, startGroupCall, callParty, callState, callTranscript, callMut
         <HistoryHits {...{ searching, histHits, q, decorated }} />
         {decorated.map(({ m, idx, dayLabel, ambientHead }, i) => (
           <React.Fragment key={i}>
-            <MessageRow {...{ ambientHead, ambientArriving, dayLabel, m, playingVN, playVoiceNote, setMsgs, checkins, profile, answerCheckin, idx, acceptRename, declineRename, msgRefs, flashIdx, chatMode, searching, jumpTo, searchAll, openConv, comps, q, living, copyMsg, i, copiedIdx, cloud, setReporting, removeOne, gcalAdded, setGcalAdded, lastAssistant, loading, regenerateLast }} />
+            <MessageRow {...{ ambientHead, ambientArriving, dayLabel, m, playingVN, playVoiceNote, setMsgs, checkins, profile, answerCheckin, idx, acceptRename, declineRename, msgRefs, flashIdx, chatMode, searching, jumpTo, searchAll, openConv, comps, q, living, copyMsg, i, copiedIdx, cloud, setReporting, removeOne, gcalAdded, setGcalAdded, lastAssistant, loading, regenerateLast, skipMemory }} />
           </React.Fragment>
         ))}
         {searching && totalResults === 0 && (

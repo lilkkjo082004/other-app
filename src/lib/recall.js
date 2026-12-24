@@ -16,7 +16,7 @@ export function recallBlock(older = [], queryText = '', name = 'they') {
   const q = new Set(tokens(queryText));
   if (q.size < 2) return '';
   const scored = older
-    .filter((m) => m.content && (m.role === 'user' || m.role === 'assistant' || m.companion))
+    .filter((m) => m.content && !m.noMemory && (m.role === 'user' || m.role === 'assistant' || m.companion))
     .map((m) => ({ m, score: tokens(m.content).reduce((n, w) => n + (q.has(w) ? 1 : 0), 0) }))
     .filter((x) => x.score >= 2)
     .sort((a, b) => b.score - a.score)

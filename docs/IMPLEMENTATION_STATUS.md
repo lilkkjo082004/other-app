@@ -11,21 +11,20 @@ Baseline `6ee5216`. Updated 2026-12-24.
 | 1.2 Data management | Verified | Also: download what the server holds, and clean erased people out of old exports |
 | 1.3 Vault | Verified | |
 | 1.4 Sync | Verified | Version checks, conflicts, offline, outdated apps, rollback. Sends whole sessions, not changes |
-| 1.5 Backend security | Testing | Audit items B1 to B10 fixed; password recovery and account emails pass automated tests. Waiting for a real delivery test |
+| 1.5 Backend security | Testing | Audit items B1 to B10 fixed; account email changes and private sign-up built; password recovery and account emails pass automated tests. Waiting for a real delivery test |
 | 1.6 AI safety | Testing | Server rules, age record, crisis detection and reporting pass automated tests. Live model behavior is unchecked until the comparison runs |
 | 1.7 Cost controls | Verified | Limits, records, alerts, owner page. Tested on real SQL. Not deployed; owner setup needed. Model comparison built, waiting for the owner to run it |
 | 1.8 Refactoring | Verified | `Chat.jsx` went from 2,028 lines to about 640, `Settings.jsx` from 767 to about 90. The pieces are in `src/chat/` and `src/settings/` |
 | 2.3 Relationship evolution | In progress | Decay and "rupture" removed |
-| 2.5 Memory Center | Not started | Sharing a private memory from a profile exists |
+| 2.5 Memory Center | Verified | `MEMORY_CENTER.md`. Automated tests only; the live model hasn't been tried with it |
 | 3 to 9 | Not started | Partial earlier versions exist: The Space, Cowork, Habits, paywall |
 
 ## Visual Design Bible
 
 | Stage | Status | Notes |
 |---|---|---|
-| 1 Architecture | Verified | Foundation and plan. Benchmark art is not started |
-| 2 Starter room | Blocked | Waiting for approved art |
-| 3 to 6 | Not started | |
+| 1 and 2 Architecture, starter room | Testing | Built and approved. Off by default until `release-gate.json` is met |
+| 3 to 6 | In progress | Decorating, activities and five more collections are built and waiting for the owner's review |
 
 ## Technical debt
 

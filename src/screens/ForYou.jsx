@@ -7,6 +7,7 @@ import { dailyGuidance, companionOfDay } from '../lib/horoscope.js';
 // "For you" — a hub for the user-centric tools (their own wellbeing, reflection,
 // and keepsakes), separate from companion chat. Each tile opens a full panel.
 const TILES = [
+  { key: 'memories', em: '💭', title: 'Memories', sub: 'What they know about you' },
   { key: 'today', em: '🔮', title: 'Today', sub: 'Your cosmic weather' },
   { key: 'mood', em: '📈', title: 'Mood insights', sub: 'Your check-in trends' },
   { key: 'breathe', em: '🌬️', title: 'Breathe', sub: 'Calm in a minute' },

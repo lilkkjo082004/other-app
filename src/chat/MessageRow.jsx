@@ -11,7 +11,7 @@ import { makeCardBlob, shareOrDownloadCard } from '../lib/card.js';
 import { actionTitle, formatWhen, downloadICS, googleCalUrl } from '../lib/actions.js';
 import { googleConnected, insertEvent } from '../lib/gcal.js';
 
-export default function MessageRow({ ambientHead, ambientArriving, dayLabel, m, playingVN, playVoiceNote, setMsgs, checkins, profile, answerCheckin, idx, acceptRename, declineRename, msgRefs, flashIdx, chatMode, searching, jumpTo, searchAll, openConv, comps, q, living, copyMsg, i, copiedIdx, cloud, setReporting, removeOne, gcalAdded, setGcalAdded, lastAssistant, loading, regenerateLast }) {
+export default function MessageRow({ ambientHead, ambientArriving, dayLabel, m, playingVN, playVoiceNote, setMsgs, checkins, profile, answerCheckin, idx, acceptRename, declineRename, msgRefs, flashIdx, chatMode, searching, jumpTo, searchAll, openConv, comps, q, living, copyMsg, i, copiedIdx, cloud, setReporting, removeOne, gcalAdded, setGcalAdded, lastAssistant, loading, regenerateLast, skipMemory }) {
   return (
     <>
       {ambientHead && (
@@ -141,7 +141,7 @@ export default function MessageRow({ ambientHead, ambientArriving, dayLabel, m, 
               </div>
             </div>
           )}
-          {m.ts && <span style={{ fontSize: 8.5, color: C.textDim, display: 'block', marginTop: 2, textAlign: m.role === 'user' ? 'right' : 'left' }}>{fmtTime(m.ts)}{m.role === 'user' && !searching && <button aria-label="Delete your message" title="Delete" onClick={() => removeOne(m)} style={{ background: 'none', border: 'none', color: C.textDim, fontSize: 11, cursor: 'pointer', padding: '2px 0 2px 8px' }}>🗑</button>}</span>}
+          {m.ts && <span style={{ fontSize: 8.5, color: C.textDim, display: 'block', marginTop: 2, textAlign: m.role === 'user' ? 'right' : 'left' }}>{fmtTime(m.ts)}{m.role === 'user' && !searching && !m.kind && m.conversationId !== LEGACY && (m.noMemory ? <span style={{ fontSize: 11, color: C.textSoft, marginLeft: 8 }}>not remembered</span> : <button onClick={() => skipMemory(m)} style={{ background: 'none', border: 'none', color: C.textDim, fontSize: 11, cursor: 'pointer', padding: '4px 0 4px 8px', fontFamily: "'DM Sans',sans-serif" }}>don’t remember</button>)}{m.role === 'user' && !searching && <button aria-label="Delete your message" title="Delete" onClick={() => removeOne(m)} style={{ background: 'none', border: 'none', color: C.textDim, fontSize: 11, cursor: 'pointer', padding: '2px 0 2px 8px' }}>🗑</button>}</span>}
           {m === lastAssistant && !loading && !searching && (
             <button onClick={regenerateLast} aria-label="Regenerate this reply" style={{ background: 'none', border: 'none', color: C.textDim, fontSize: 10.5, cursor: 'pointer', padding: '2px 0', fontFamily: "'DM Sans',sans-serif" }}>↻ Regenerate</button>
           )}

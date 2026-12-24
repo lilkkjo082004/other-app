@@ -26,7 +26,7 @@ export function useInnerLife({ comps, restored, setComps, profile, lore, setLore
       }
       // Shared lore and jokes come from the group only. A companion's own
       // reflections may draw on their private chat, and are labelled if they do.
-      const all = restored?.messages || [];
+      const all = (restored?.messages || []).filter((m) => !m.noMemory);
       const hist = messagesIn(all, GROUP);
       const own = (c) => witnessedBy(c, all);
       // Safeguard: cap inner-life AI generations per open (priority order below);

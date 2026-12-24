@@ -12,6 +12,8 @@
 // can't drift apart. Everything fails closed: a message with no conversation is
 // treated as protected. Pure module — no storage, no React.
 
+import { mergeRules, mergeLists, forgetCompanion } from './memoryrules.js';
+
 export const SCHEMA_VERSION = 2;
 export const GROUP = 'group';
 export const LEGACY = 'legacy';
@@ -32,7 +34,7 @@ export function newId() {
 // Messages used to embed the whole companion object — including their journal
 // and letters — in every single message. Keep only what rendering, speech, and
 // attribution need.
-const HEAVY = ['self', 'journal', 'letters', 'gifts', 'growth', 'dream', 'want', 'shift', 'peerViews', 'peerViewsAt', 'look', 'customized'];
+const HEAVY = ['self', 'journal', 'letters', 'gifts', 'growth', 'dream', 'want', 'shift', 'peerViews', 'peerViewsAt', 'look', 'customized', 'identity'];
 export function slimCompanion(c) {
   if (!c) return c;
   const out = { ...c };
@@ -208,8 +210,6 @@ export const lastSaved = (s) => s?.savedAt || (s?.messages || []).reduce((t, m) 
 // from another device can't bring them back.
 export const addRemoved = (list, ids) => [...new Set([...(list || []), ...ids])].slice(-3000);
 
-const memKey = (m) => `${m.kind}:${(m.text || '').toLowerCase().trim()}`;
-
 // Combine two copies of a session. Settings come from the newer copy. Messages,
 // companions, and memories are the union of both, minus anything removed on
 // either side, because losing them is worse than seeing one twice.
@@ -249,20 +249,15 @@ export function mergeSessions(newer, older) {
 
   const byId = new Map();
   for (const m of older.messages || []) byId.set(m.id, m);
-  for (const m of newer.messages || []) byId.set(m.id, m);
+  for (const m of newer.messages || []) byId.set(m.id, byId.get(m.id)?.noMemory ? { ...m, noMemory: true } : m);
   const messages = [...byId.values()].filter((m) => !gone.has(m.id)).map((m, i) => [m, i]).sort((a, b) => (a[0].ts || 0) - (b[0].ts || 0) || a[1] - b[1]).map(([m]) => m);
 
+  const memoryRules = newer.memoryRules || older.memoryRules ? mergeRules(newer.memoryRules, older.memoryRules, removed) : undefined;
   const memories = {};
   for (const id of new Set([...Object.keys(newer.memories || {}), ...Object.keys(older.memories || {})])) {
-    const seen = new Map();
-    for (const m of [...(newer.memories?.[id] || []), ...(older.memories?.[id] || [])]) {
-      if (!m || gone.has(m.id)) continue;
-      const k = memKey(m), first = seen.get(k);
-      if (!first) seen.set(k, m); else if (m.scope === 'group' && first.scope !== 'group') seen.set(k, { ...first, scope: 'group' });
-    }
-    memories[id] = [...seen.values()].sort((a, b) => (b.ts || 0) - (a.ts || 0));
+    memories[id] = mergeLists(newer.memories?.[id], older.memories?.[id], { gone, rules: memoryRules, compId: id });
   }
-  return companions.filter((c) => c.status === 'deleted').reduce((s, c) => eraseCompanion(s, c.id), { ...newer, removed, companions, messages, memories, ...(newer.spacePos || older.spacePos ? { spacePos: mergeSpace(newer.spacePos, older.spacePos) } : {}) });
+  return companions.filter((c) => c.status === 'deleted').reduce((s, c) => eraseCompanion(s, c.id), { ...newer, removed, companions, messages, memories, ...(memoryRules ? { memoryRules } : {}), ...(newer.spacePos || older.spacePos ? { spacePos: mergeSpace(newer.spacePos, older.spacePos) } : {}) });
 }
 
 // Delete a companion for good: their private chat, everything they said, their
@@ -272,7 +267,7 @@ export function eraseCompanion(s, id) {
   const memories = { ...(s.memories || {}) }; delete memories[id];
   const spot = s.spacePos && { ...s.spacePos }; if (spot) { delete spot[id]; if (spot._room?.pos) { spot._room = { ...spot._room, pos: { ...spot._room.pos } }; delete spot._room.pos[id]; } }
   return {
-    ...s, memories, ...(spot ? { spacePos: spot } : {}),
+    ...s, memories, ...(spot ? { spacePos: spot } : {}), ...(s.memoryRules ? { memoryRules: forgetCompanion(s.memoryRules, id) } : {}),
     companions: (s.companions || []).map((c) => (c.id === id ? { id: c.id, name: c.name, status: 'deleted', purchased: !!c.purchased, color: c.color, personality: '', quirk: '' } : c)),
     messages: (s.messages || []).filter((m) => m.conversationId !== dmId(id) && m.companionId !== id && m.companion?.id !== id),
     bonds: Object.fromEntries(Object.entries(s.bonds || {}).filter(([k]) => !k.includes(id))),
