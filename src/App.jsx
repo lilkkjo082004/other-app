@@ -5,7 +5,8 @@ import { loadSession, saveSession, backupSession, STORAGE_SOFT_LIMIT } from './l
 import { cloudEnabled } from './config.js';
 import { withAgeVerification } from './lib/age.js';
 import { habitPushSpec } from './lib/habits.js';
-import { migrateSession, mergeSessions, lastSaved } from './lib/conversations.js';
+import { Sync } from './lib/sync.js';
+import { migrateSession, verifyMigration } from './lib/conversations.js';
 import { wipeDevice } from './lib/reset.js';
 import { disablePush } from './lib/push.js';
 import * as api from './lib/api.js';
@@ -32,7 +33,7 @@ export default function App() {
   const [selC, setSelC] = useState(resumable ? saved.companions : []);
   const [trialStart, setTrialStart] = useState(resumable ? (saved.trialStart || null) : null);
   const [restored, setRestored] = useState(
-    resumable ? { messages: saved.messages, chatMode: saved.chatMode, autoSpeak: saved.autoSpeak, bonds: saved.bonds, voiceCall: saved.voiceCall, pushFrequency: saved.pushFrequency, pushSchedule: saved.pushSchedule, memories: saved.memories, spacePos: saved.spacePos, ambientAlerts: saved.ambientAlerts, lore: saved.lore, jokes: saved.jokes, journal: saved.journal, goals: saved.goals, checkins: saved.checkins, reads: saved.reads } : null
+    resumable ? { messages: saved.messages, chatMode: saved.chatMode, autoSpeak: saved.autoSpeak, bonds: saved.bonds, voiceCall: saved.voiceCall, pushFrequency: saved.pushFrequency, pushSchedule: saved.pushSchedule, memories: saved.memories, spacePos: saved.spacePos, ambientAlerts: saved.ambientAlerts, lore: saved.lore, jokes: saved.jokes, journal: saved.journal, goals: saved.goals, checkins: saved.checkins, reads: saved.reads, removed: saved.removed } : null
   );
   const [authed, setAuthed] = useState(api.isAuthed());
   const [email, setEmailState] = useState(api.getEmail());
@@ -43,52 +44,46 @@ export default function App() {
   // and combined the two — otherwise a device that has been closed for a week
   // would overwrite everything newer the moment it opened.
   const [sync, setSync] = useState(cloudEnabled() && api.isAuthed() ? 'waiting' : 'off'); // off|waiting|synced|error
-  const syncReady = useRef(sync === 'off');
   const wiping = useRef(false);
 
-  async function upload(session) {
-    try { await api.pushState(session); setSync('synced'); } catch (e) { setSync('error'); }
-  }
-  async function reconcile(openedWith) {
-    let cloud;
-    try { cloud = migrateSession(await api.pullState()); } catch (e) { setSync('error'); return; }   // offline: keep working locally, try again later
-    if (syncReady.current || wiping.current) return;
-    const local = loadSession();
-    if (hasLiving(cloud)) {
-      if (!hasLiving(local)) applyState(cloud);
-      else {
-        // Compare with when this device last saved BEFORE opening; opening the
-        // app saves too, and that must not make stale data look new.
-        const cloudNewer = lastSaved(cloud) > lastSaved(openedWith);
-        const merged = cloudNewer ? mergeSessions(cloud, local) : mergeSessions(local, cloud);
-        const gained = merged.messages.length > (local.messages || []).length || merged.companions.length > local.companions.length;
-        if (cloudNewer || gained) {              // otherwise leave the open chat undisturbed
-          if (cloudNewer) backupSession(local);
-          saveSession(merged);
-          applyState(merged);
-        }
-      }
-    }
-    syncReady.current = true;
-    setSync('synced');
-    const now = loadSession();
-    if (hasLiving(now)) upload(now);
+  const engine = useRef(null);
+  const [incoming, setIncoming] = useState(null);   // newer content for an open chat
+
+  function startSync(openedWith) {
+    engine.current?.stop();
+    const known = () => { try { return Number(localStorage.getItem('other_sync_rev')) || 0; } catch (e) { return 0; } };
+    engine.current = new Sync({
+      api: { pull: api.pullState, push: api.pushState },
+      onStatus: setSync,
+      known: known(),
+      remember: (rev) => { try { localStorage.setItem('other_sync_rev', String(rev)); } catch (e) { /* only used to notice a reset elsewhere */ } },
+      onIncoming: (session, { replace, cloudNewer, previous } = {}) => {
+        if (wiping.current) return;
+        if (cloudNewer && previous) backupSession(previous);
+        saveSession(session);
+        if (replace) applyState(session); else setIncoming(session);
+      },
+    });
+    setSync('waiting');
+    engine.current.start(loadSession, openedWith);
   }
   useEffect(() => {
-    if (!cloudEnabled() || !authed || syncReady.current) return;
-    const run = () => { if (!syncReady.current) reconcile(saved); };
-    run();
-    const iv = setInterval(run, 60000);
-    window.addEventListener('online', run);
-    return () => { clearInterval(iv); window.removeEventListener('online', run); };
+    if (!cloudEnabled() || !authed) return;
+    if (!engine.current) startSync(saved);
+    const back = () => { if (document.visibilityState === 'visible') engine.current?.refresh(); };
+    const online = () => { const e = engine.current; if (e && !e.base && !e.stopped && e.status !== 'cleared') e.start(loadSession, saved); else e?.pump(); };
+    document.addEventListener('visibilitychange', back);
+    window.addEventListener('online', online);
+    return () => { document.removeEventListener('visibilitychange', back); window.removeEventListener('online', online); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authed]);
+  const upload = (session) => { if (cloudEnabled() && api.isAuthed()) engine.current?.push(session); };
 
   function applyState(s) {
     setProfile(withAgeVerification(s.profile));
     setSelC(s.companions || []);
     setTrialStart(s.trialStart || null);
-    setRestored({ messages: s.messages || [], chatMode: s.chatMode || 'group', autoSpeak: !!s.autoSpeak, bonds: s.bonds || {}, voiceCall: s.voiceCall, pushFrequency: s.pushFrequency, pushSchedule: s.pushSchedule, memories: s.memories || [], spacePos: s.spacePos || {}, ambientAlerts: s.ambientAlerts, lore: s.lore || [], jokes: s.jokes || [], journal: s.journal || [], goals: s.goals || [], checkins: s.checkins, reads: s.reads || {} });
+    setRestored({ messages: s.messages || [], chatMode: s.chatMode || 'group', autoSpeak: !!s.autoSpeak, bonds: s.bonds || {}, voiceCall: s.voiceCall, pushFrequency: s.pushFrequency, pushSchedule: s.pushSchedule, memories: s.memories || [], spacePos: s.spacePos || {}, ambientAlerts: s.ambientAlerts, lore: s.lore || [], jokes: s.jokes || [], journal: s.journal || [], goals: s.goals || [], checkins: s.checkins, reads: s.reads || {}, removed: s.removed || [] });
     setEpoch((n) => n + 1);   // Chat reads its props once, so give it a fresh start
     setScreen('chat');
   }
@@ -123,7 +118,7 @@ export default function App() {
     const session = { profile, savedAt: Date.now(), ...chatState, ...(hr.length ? { habitReminders: hr } : {}) };
     const r = saveSession(session);
     setStorageWarn(!r.ok ? 'full' : (r.bytes > STORAGE_SOFT_LIMIT ? 'near' : null));
-    if (cloudEnabled() && api.isAuthed() && syncReady.current) upload(session);
+    upload(session);
   };
 
   // Edit the profile after onboarding. Re-derives astrology when the birthday
@@ -135,39 +130,53 @@ export default function App() {
     setProfile(np);
     const session = { ...(loadSession() || {}), profile: np, savedAt: Date.now() };
     saveSession(session);
-    if (cloudEnabled() && api.isAuthed() && syncReady.current) upload(session);
+    upload(session);
   }
 
   // Erase everything. With an account, the cloud copy goes first: if that fails
   // we stop and say so, because otherwise it would all come back at next sign-in.
   async function reset({ accountDeleted = false } = {}) {
+    engine.current?.stop();
     wiping.current = true;                       // no save may recreate the data
     try {
       const signedIn = cloudEnabled() && api.isAuthed() && !accountDeleted;
       if (signedIn) {
-        try { await api.pushState(null); }
+        try { await api.clearState(); }
         catch (e) { throw new Error('Couldn’t reach the server to erase your synced copy, so nothing was deleted. Check your connection and try again.'); }
         try { await disablePush(); } catch (e) { /* no subscription on this device */ }
       }
       await wipeDevice();
-    } catch (e) { wiping.current = false; throw e; }
+    } catch (e) { wiping.current = false; engine.current = null; if (authed && !accountDeleted) startSync(loadSession()); throw e; }
     window.location.reload();                    // start from a truly empty state
   }
 
-  // After a successful sign-in/up: prefer cloud state; else push up the local
-  // session if there is one; else start fresh.
-  function onAuthed(raw) {
-    const cloudState = migrateSession(raw);
-    syncReady.current = true; setSync('synced');
+  // After signing in: open the account's companions if it has any, otherwise
+  // keep the ones on this device and sync them.
+  function onAuthed(pulled) {
+    const cloud = pulled?.state && hasLiving(pulled.state) ? pulled.state : null;
+    const local = loadSession();
+    if (cloud && hasLiving(local)) {
+      const names = (x) => x.companions.filter((c) => c.status !== 'deleted').map((c) => c.name).join(', ');
+      if (names(cloud) !== names(local) && !window.confirm(`This account already has companions: ${names(cloud)}.\n\nOpen them here? They’ll replace the ones on this device (${names(local)}). To keep those, choose Cancel, then export a backup in Settings first.`)) {
+        api.logout(); setScreen('chat'); return;
+      }
+    }
     setAuthed(true);
     setEmailState(api.getEmail());
-    const local = loadSession();
-    if (hasLiving(cloudState)) { if (hasLiving(local)) backupSession(local); applyState(cloudState); return; }
-    if (hasLiving(local)) { upload(local); applyState(local); return; }
-    setScreen(profile ? 'chat' : 'welcome');
+    if (cloud) {
+      const next = migrateSession(cloud);
+      if (!verifyMigration(cloud, next)) { setSync('error'); setScreen(hasLiving(local) ? 'chat' : 'welcome'); return; }
+      if (hasLiving(local)) backupSession(local);
+      saveSession(next);
+      applyState(next);
+    } else if (hasLiving(local)) applyState(local);
+    else setScreen(profile ? 'chat' : 'welcome');
+    startSync(cloud ? loadSession() : local);
   }
 
   function signOut() {
+    engine.current?.stop(); engine.current = null;
+    try { localStorage.removeItem('other_sync_rev'); } catch (e) { /* no-op */ }
     api.logout();
     setAuthed(false);
     setEmailState('');
@@ -179,6 +188,9 @@ export default function App() {
     authed,
     email,
     sync,
+    onSyncAgain: () => engine.current?.resume(),
+    onEraseCopies: () => { if (engine.current) engine.current.dropBackup = true; },
+    incoming,
     onSignIn: () => setScreen('auth'),
     onSignOut: signOut,
   };

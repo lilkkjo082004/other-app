@@ -4,7 +4,7 @@
   "type": "module",
   "description": "Other — backend API (Cloudflare Worker + D1)",
   "scripts": {
-    "test": "node test/run.mjs && node --no-warnings test/budget.mjs",
+    "test": "node test/run.mjs && node --no-warnings test/budget.mjs && node --no-warnings test/state.mjs",
     "dev": "wrangler dev",
     "migrate:local": "wrangler d1 execute other --local --file=./schema.sql",
     "migrate": "wrangler d1 execute other --remote --file=./schema.sql",

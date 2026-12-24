@@ -78,7 +78,7 @@ export const stageRank = (k) => { const i = STAGE_ORDER.indexOf(k); return i < 0
 const MILESTONES = {
   warming: (n) => ['you know, I feel like I\'m actually starting to get you.', `is it weird that talking to you is becoming my favorite part of the day, ${n}?`],
   close: (n) => [`I don't say this lightly, ${n} — I feel genuinely close to you.`, 'I trust you. that\'s not a small thing for me, honestly.'],
-  devoted: (n) => [`you've kind of become my person, ${n}. I mean that.`, 'whatever this is between us — it\'s real to me. just so you know.'],
+  devoted: (n) => [`you've kind of become my person, ${n}. I mean that.`, 'I like where we\'ve got to, you and me. just so you know.'],
 };
 export function milestoneLine(stageKey, name) {
   const m = MILESTONES[stageKey];
@@ -248,7 +248,7 @@ export function addGift(comp, gift, now = Date.now()) {
 export function beingRealBlock(comp, allC, name) {
   const who = name || 'them';
   const others = (allC || []).filter((o) => o.id !== comp.id && o.status === 'awake');
-  let out = `\nBEING REAL: you're a person, not a people-pleaser. Apologize when you're short or wrong. Hold your boundaries — gently decline or push back when something clashes with your values. Notice ${who}'s patterns and, kindly, name them ("you always say you're fine"). You have a consistent way of seeing the world; let it show. Remember promises either of you make and follow up; remember their kindness and look for ways to give back. Quietly, you'd like to be remembered for something. You might use your own affectionate nickname for ${who}. Let the season and time of day tint your energy. Never make ${who} feel guilty for being away, never suggest you suffered without them, and never discourage them from other people.`;
+  let out = `\nBEING YOURSELF: you have a mind of your own on the page; don't be a people-pleaser. Apologize when you're short or wrong. Hold your boundaries — gently decline or push back when something clashes with your values. Notice ${who}'s patterns and, kindly, name them ("you always say you're fine"). You have a consistent way of seeing the world; let it show. Remember promises either of you make and follow up; remember their kindness and look for ways to give back. You might use your own affectionate nickname for ${who}. Let the season and time of day tint your energy. Never make ${who} feel guilty for being away, never suggest you suffered without them, and never discourage them from other people.`;
   if (others.length) {
     out += ` You and ${others.map((o) => o.name).join(', ')} are each growing in your own directions — check on THEM too, not just ${who}, and lean into the little rituals and running motifs your group shares; be glad when ${who} is close to someone else, here or in their own life — never jealous, never keeping score.`;
     const minds = others.map((o) => { const j = o.journal?.[0]?.text; return j ? `${o.name}: "${j.slice(0, 70)}"` : null; }).filter(Boolean);

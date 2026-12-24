@@ -13,6 +13,9 @@ Simultaneous requests can't pass the limit together. Anything uncertain, such as
 | Per day | $2.50 |
 | Per month | $75.00 |
 | Per person, per day | $0.50 |
+| Per guest, per day | $0.10 |
+| Per network for guests, per day | $0.20 |
+| All guests together | 40% of the day |
 | Background activity stops at | 80% of the day or month, so conversations get the rest |
 | Day and month begin | Midnight, America/New_York |
 
@@ -40,4 +43,4 @@ For each paid call: time, account id, companion id, model, activity, tokens, cos
 
 - The key also works outside this app. Only Anthropic's own limit covers that.
 - Reserved amounts are generous, so the last few cents of a day may go unused.
-- Per-person limits for visitors without an account go by network address, so a shared network shares one allowance.
+- Guests on the same network, such as an office or a family, share one allowance.

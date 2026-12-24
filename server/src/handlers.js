@@ -1,7 +1,9 @@
 import { hashPassword, verifyPassword, signToken, verifyToken } from './crypto.js';
 import { importVapid, sendPush } from './webpush.js';
-import { cleanRequest, worstCase, actualCost, priceOf, reserve, settle, later, MICRO } from './budget.js';
+import { cleanRequest, worstCase, actualCost, priceOf, isBackground, GUEST_MAX_BYTES, reserve, settle, later, MICRO } from './budget.js';
 import { admin } from './admin.js';
+import { readState, saveState, SCHEMA } from './state.js';
+import { withSafety, SAFETY_BYTES } from './safety.js';
 
 const ANTHROPIC_URL = 'https://api.anthropic.com/v1/messages';
 const ANTHROPIC_VERSION = '2023-06-01';
@@ -25,7 +27,21 @@ async function authUid(request, env) {
   if (!env.SECRET) return null; // fail closed: unconfigured signing secret => no valid tokens
   const h = request.headers.get('authorization') || '';
   const v = await verifyToken(h.replace(/^Bearer\s+/i, ''), env.SECRET);
-  return v ? v.uid : null;
+  return v && !v.uid.startsWith(GUEST) ? v.uid : null;   // a guest pass never opens an account
+}
+
+// Guest passes let someone meet a companion before making an account. A pass is
+// only good for limited AI replies: no sync, photos, voices, or background use.
+const GUEST = 'g_';
+async function guestId(request, env) {
+  if (!env.SECRET) return null;
+  const v = await verifyToken((request.headers.get('authorization') || '').replace(/^Bearer\s+/i, ''), env.SECRET);
+  return v && v.uid.startsWith(GUEST) ? v.uid : null;
+}
+async function guestPass(request, env) {
+  if (!env.SECRET) return json({ error: 'auth not configured' }, 503, env);
+  const limited = await rateLimited(env, `guest:${clientIp(request)}`, numEnv(env.GUEST_PASS_DAILY, 10), 86_400_000);
+  return limited || json({ token: await signToken(GUEST + crypto.randomUUID(), env.SECRET) }, 200, env);
 }
 const emailOk = (e) => typeof e === 'string' && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e);
 const hostOf = (u) => { try { return new URL(u).host; } catch (e) { return 'invalid'; } };
@@ -87,6 +103,7 @@ export async function handle(request, env) {
     if (p === '/' || p === '/health') return json({ ok: true, service: 'other-api' }, 200, env);
     if (p === '/auth/signup' && request.method === 'POST') return signup(request, env);
     if (p === '/auth/login' && request.method === 'POST') return login(request, env);
+    if (p === '/guest' && request.method === 'POST') return guestPass(request, env);
     if (p === '/ai' && request.method === 'POST') return ai(request, env);
     if (p === '/tts' && request.method === 'POST') return tts(request, env);
     if (p === '/billing/webhook' && request.method === 'POST') return billingWebhook(request, env);
@@ -128,13 +145,15 @@ export async function handle(request, env) {
       const uid = await authUid(request, env);
       if (!uid) return json({ error: 'unauthorized' }, 401, env);
       if (request.method === 'GET') {
-        const r = await env.store.getState(uid);
-        return json({ state: r ? JSON.parse(r.blob) : null, updated_at: r?.updated_at || null }, 200, env);
+        const r = await readState(env.store, uid, Number(url.searchParams.get('schema')) || 1, url.searchParams.get('since'));
+        return json(r.body, r.status, env);
       }
       if (request.method === 'PUT') {
-        const b = await body(request);
-        if (!b || typeof b.state === 'undefined') return json({ error: 'state required' }, 400, env);
-        await env.store.putState(uid, JSON.stringify(b.state));
+        const r = await saveState(env.store, uid, await body(request));
+        return json(r.body, r.status, env);
+      }
+      if (request.method === 'DELETE') {
+        await env.store.clearState(uid, SCHEMA);
         return json({ ok: true }, 200, env);
       }
     }
@@ -237,7 +256,8 @@ async function tts(request, env) {
   const rate = Number(env.AI_TTS_USD_PER_1K_CHARS);
   if (!(rate > 0)) return json({ error: 'tts price not configured' }, 503, env);
   const uid = await authUid(request, env);
-  const hold = await reserve(env, { cost: Math.ceil((text.length / 1000) * rate * MICRO), model: 'elevenlabs-tts', feature: 'voice', uid, callerKey: await callerOf(request, env, uid) });
+  if (!uid) return signInNeeded(env, 'Sign in to use natural voices.');
+  const hold = await reserve(env, { cost: Math.ceil((text.length / 1000) * rate * MICRO), model: 'elevenlabs-tts', feature: 'voice', uid, callerKey: uid });
   if (!hold.ok) return paused(env, hold);
   const voices = (env.ELEVEN_VOICE_IDS || '').split(',').map((s) => s.trim()).filter(Boolean);
   const valid = (id) => typeof id === 'string' && /^[A-Za-z0-9]+$/.test(id);
@@ -334,6 +354,8 @@ async function aiStream(payload, env, price, res) {
 
 async function signup(request, env) {
   if (!env.SECRET) return json({ error: 'auth not configured' }, 503, env);
+  const crowded = await rateLimited(env, `signup:${clientIp(request)}`, numEnv(env.SIGNUP_DAILY, 10), 86_400_000);
+  if (crowded) return crowded;
   const b = await body(request);
   const email = (b?.email || '').trim().toLowerCase();
   const password = b?.password || '';
@@ -470,22 +492,25 @@ function paused(env, r) {
   return json({ error: 'ai_budget', scope: r.scope, background: !!r.background, resets_at: r.resetsAt }, 429, env);
 }
 
-// Who to count this call against: the account, or an unreadable tag for an
-// anonymous visitor's network address.
-async function callerOf(request, env, uid) {
-  if (uid) return uid;
+// An unreadable tag for a network address, for counting only.
+async function networkOf(request, env) {
   const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${env.SECRET || ''}|${clientIp(request)}`));
-  return 'anon-' + [...new Uint8Array(d)].slice(0, 8).map((b) => b.toString(16).padStart(2, '0')).join('');
+  return 'net-' + [...new Uint8Array(d)].slice(0, 8).map((b) => b.toString(16).padStart(2, '0')).join('');
 }
+const signInNeeded = (env, why) => json({ error: why, code: 'sign_in' }, 401, env);
 
 async function ai(request, env) {
   if (!env.ANTHROPIC_API_KEY) return json({ error: 'server missing ANTHROPIC_API_KEY' }, 500, env);
+  const uid = await authUid(request, env);
+  const guest = uid ? null : await guestId(request, env);
+  if (!uid && !guest) return signInNeeded(env, 'Sign in, or start as a guest.');
   const b = await body(request);
   const model = await modelForRequest(request, env);
   const price = priceOf(model);
   if (!price) { console.error('no price for model', model); return paused(env, { scope: 'unavailable', resetsAt: Date.now() + 600000 }); }
   const req = cleanRequest(b, model, MAX_TOKENS_CAP);   // model is server-decided, never the client's
   if (req.error) return json({ error: req.error }, req.status, env);
+  if (guest && req.images) return signInNeeded(env, 'Sign in to share photos.');
   // Photo moments are a Plus perk (vision adds real cost). Enforce server-side
   // so the gate is real — but only once billing is configured, so keyless/dev
   // deployments (with no subscriptions) keep working. Budgets still apply.
@@ -493,12 +518,19 @@ async function ai(request, env) {
     const { tier } = await tierOf(request, env);
     if (tier !== 'plus') return json({ error: 'plus_required', feature: 'photo' }, 402, env);
   }
-  const uid = await authUid(request, env);
+  const feature = req.images ? 'photo' : String(b.feature || 'other');
+  if (guest) {
+    if (isBackground(feature)) return paused(env, { scope: 'guest', background: true, resetsAt: Date.now() + 86_400_000 });
+    if (req.bytes > GUEST_MAX_BYTES) return json({ error: 'message too long' }, 413, env);
+    req.payload.max_tokens = Math.min(req.payload.max_tokens, 400);
+  }
+  // The server's own rules go in front. Romance needs a signed-in adult.
+  req.payload = withSafety(req.payload, { adult: !!uid && b.ageGroup === '18+' });
+  req.bytes += SAFETY_BYTES;
   const hold = await reserve(env, {
-    cost: worstCase(price, req), model, uid,
-    feature: req.images ? 'photo' : String(b.feature || 'other'),
+    cost: worstCase(price, req), model, uid, feature,
     companionId: typeof b.companionId === 'string' ? b.companionId.slice(0, 64) : null,
-    callerKey: await callerOf(request, env, uid),
+    callerKey: uid || guest, guestNetwork: guest ? await networkOf(request, env) : null,
   });
   if (!hold.ok) return paused(env, hold);
   const payload = req.payload;

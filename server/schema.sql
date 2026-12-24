@@ -126,3 +126,17 @@ CREATE TABLE IF NOT EXISTS app_config_log (
   value TEXT NOT NULL,
   ts    INTEGER NOT NULL
 );
+
+-- Sessions from schema 2 on (private conversations kept apart). Deliberately a
+-- NEW table: any older version of this server only knows `states`, so it can
+-- neither read nor overwrite what is stored here. After an account's first
+-- schema 2 save, its row in `states` is frozen as the pre-upgrade backup.
+CREATE TABLE IF NOT EXISTS states_v2 (
+  user_id     TEXT PRIMARY KEY,
+  blob        TEXT NOT NULL,
+  rev         INTEGER NOT NULL,
+  schema      INTEGER NOT NULL,
+  updated_at  INTEGER NOT NULL,
+  upgraded_at INTEGER NOT NULL,
+  legacy_sha  TEXT
+);

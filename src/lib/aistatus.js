@@ -33,6 +33,7 @@ export function pauseText(p, now = Date.now()) {
   if (!p) return '';
   const at = new Date(p.until);
   const when = p.until - now < 3600000 ? 'soon' : p.until - now < 86400000 ? `after ${at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : `on ${at.toLocaleDateString([], { month: 'long', day: 'numeric' })}`;
+  if (p.scope === 'guest') return `That’s all of today’s guest replies. They start again ${when}. A free account gives you more each day and keeps your companions in sync. Everything here is saved on this device either way.`;
   const why = p.scope === 'person' ? 'You’ve reached today’s cloud AI allowance.' : p.scope === 'unavailable' ? 'Cloud AI is unavailable right now.' : 'Cloud AI has reached its usage limit for now.';
   return `${why} It should be back ${when}. Until then, replies marked “built-in” are simple prewritten ones. Everything you’ve shared is safe.`;
 }

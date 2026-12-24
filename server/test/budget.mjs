@@ -4,6 +4,7 @@ import { memoryStore } from '../src/store-memory.js';
 import { sqliteStore } from './d1-shim.mjs';
 import { cleanRequest, worstCase, actualCost, priceOf, limits, reserve, settle, deliverAlerts, pruneBudget, report, MICRO } from '../src/budget.js';
 import { periodsAt } from '../src/tz.js';
+import { signToken } from '../src/crypto.js';
 
 let passed = 0, failed = 0;
 const ok = (c, m) => { if (c) passed++; else failed++; console.log(c ? '  ✓' : '  ✗', m); };
@@ -36,7 +37,8 @@ for (const [label, makeStore] of [['memory', memoryStore], ['sqlite', sqliteStor
       let data; try { data = JSON.parse(text); } catch (e) { data = text; }
       return { status: res.status, data };
     };
-    const chat = (extra = {}, o = {}) => call('/ai', { body: { messages: [{ role: 'user', content: 'hello' }], feature: 'chat', ...extra }, ...o });
+    // Signed in by default; a different ip stands for a different person.
+    const chat = async (extra = {}, o = {}) => call('/ai', { token: await signToken('u_' + (o.ip || 'me').replaceAll('.', '-'), 's'), body: { messages: [{ role: 'user', content: 'hello' }], feature: 'chat', ...extra }, ...o });
     const today = async () => (await report(env)).day.used_usd;
     return { env, call, chat, today, hooks, state, bodies, sent: () => sent };
   };
@@ -53,14 +55,14 @@ for (const [label, makeStore] of [['memory', memoryStore], ['sqlite', sqliteStor
     ok(!JSON.stringify(r).includes('hello'), 'the ledger holds no message text');
   }
   {
-    const t = setup({ AI_DAILY_BUDGET_USD: '0.05' });
+    const t = setup({ AI_DAILY_BUDGET_USD: '0.25' });
     t.state.usage = { input_tokens: 0, output_tokens: 400 };     // each costs $0.002
     const rs = await Promise.all(Array.from({ length: 200 }, (_, i) => t.chat({}, { ip: `9.9.9.${i}` })));
     const used = await t.today(); const good = rs.filter((x) => x.status === 200).length;
-    ok(used <= 0.05 && good === t.sent() && good > 0 && good < 200, `200 at once: ${good} sent, $${used.toFixed(3)} of $0.05 spent, never over`);
-    let last; for (let i = 0; i < 40; i++) last = await t.chat();
+    ok(used <= 0.25 && good === t.sent() && good > 0 && good < 200, `200 at once: ${good} sent, $${used.toFixed(3)} of $0.25 spent, never over`);
+    let last; for (let i = 0; i < 160; i++) last = await t.chat();
     ok(last.status === 429 && last.data.error === 'ai_budget' && last.data.scope === 'day' && last.data.resets_at > Date.now(), 'then calls stop, with a reason and a reset time');
-    ok(await t.today() <= 0.05, 'and spending stays under the limit');
+    ok(await t.today() <= 0.25, 'and spending stays under the limit');
     ok(t.hooks.filter((x) => x.includes('80%')).length === 1 && t.hooks.filter((x) => x.includes('95%')).length === 1 && t.hooks.filter((x) => x.includes('reached')).length === 1, 'the owner hears once each at 80%, 95% and the limit');
     const n = t.sent(); await t.call('/state', { method: 'GET' });
     ok(t.sent() === n, 'nothing else reaches the provider');

@@ -71,7 +71,7 @@ Companion Dynamics,Personality evolution,Mood/familiarity/bond -> prompt,Built,P
 Companion Dynamics,Companion relationships,Bonds + storylines between companions,Built,P1,UPDATED Partial->Built; persisted bonds
 Companion Dynamics,Sleep mode,User puts companions to sleep,Built,P0,
 Companion Dynamics,Status awareness,Companions know who is awake/sleeping,Built,P0,
-Companion Dynamics,Companion deletion,Permanent removal + in-app confirm,In progress,P0,Hides the companion; does not yet erase its data (audit B10)
+Companion Dynamics,Companion deletion,"Erases the companion, private chat, their words and memories on every device and in backups; brief neutral acknowledgment",Verified,P0,FIXED 2026-12-24
 Companion Dynamics,Companion replacement,Summon a new companion after deletion,Built,P1,UPDATED Future->Built; free if none owned else unlock
 Companion Dynamics,Role adaptation,Shift roles based on needs,Built,P0,UPDATED Partial->Built; role-adaptation in prompt RULES
 Companion Dynamics,Long-term memory,"Remembers facts (job, pets, events) + follows up across sessions",Built,P0,"NEW; lib/memory.js, AI extraction, synced, user-forgettable"
@@ -96,17 +96,17 @@ Content/Age,Over 18 explicit (web),"Mature themes, web build only",Deferred,P1,O
 Content/Age,AI disclosure reminders,One-time must-click ack at start + once-daily in-chat reminder,Built,P0,"UPDATED; ToS 13; ack gate + daily, not disableable"
 Content/Age,Multi-companion explicit,All together or one-on-one,Deferred,P1,Owner decision 2026-12-24
 Monetization,Freemium model,One companion free forever,Partial,P0,UI + entitlements; no real payment
-Monetization,Two-week trial,All 3 for 14 days,Built,P0,UPDATED Partial->Built; real timer
-Monetization,Trial degradation,Unpurchased companions lose adaptation,Built,P1,UPDATED Future->Built
-Monetization,One-time companion purchase,Unlock 2nd/3rd companion,Partial,P0,Simulated; needs payment SDK
-Monetization,Deletion repurchase,New companion costs new purchase,Built,P1,UPDATED Future->Built (simulated)
+Monetization,Two-week trial,All 3 for 14 days,Built,P0,"UPDATED Partial->Built; real timer; to be retired when subscriptions are ready for launch, honoring purchases"
+Monetization,Trial degradation,Unpurchased companions lose adaptation,Built,P1,"UPDATED Future->Built; to be retired when subscriptions are ready for launch, honoring purchases"
+Monetization,One-time companion purchase,Unlock 2nd/3rd companion,Partial,P0,"Simulated; needs payment SDK; to be retired when subscriptions are ready for launch, honoring purchases"
+Monetization,Deletion repurchase,New companion costs new purchase,Built,P1,"UPDATED Future->Built (simulated); to be retired when subscriptions are ready for launch, honoring purchases"
 Monetization,Memory subscription,Persistent memory tier,Future,P1,TBD
 Monetization,Subscription plan + economics,"Decided tiers (Free vs Other Plus $9.99/mo / $69.99/yr), paid model policy (Sonnet-capped then Haiku), unit-economics + margin sheet, and billing stack (RevenueCat Web Billing + Stripe; Play/Apple via RevenueCat)",Built,P0,NEW; docs/subscription-plan.md (task #20); implementation pending #21/#22
 Monetization,Subscription paywall + gating (client),"Other Plus paywall (tier perks + price), entitlement fetched from /entitlement, Settings section (Upgrade / active badge / Manage), hosted-checkout launch carrying uid+email, restore/refresh; upgrade disabled until CHECKOUT_URL configured",Built,P0,"NEW (task #22); components/Paywall.jsx, config CHECKOUT_URL/MANAGE_URL/PLUS_PRICE, api.fetchEntitlement"
 Monetization,Payment integration,Real payments (Stripe/RevenueCat),Future,P0,ON HOLD per owner
 Data/Privacy,Local storage,All data on device by default,Built,P0,UPDATED Partial->Built
 Data/Privacy,Storage safety net,"Warns (with one-tap Export) when device storage is full or the history is getting large, so a long chat history is never silently lost",Built,P1,"NEW; saveSession returns status + sessionBytes(), banner in Chat routes to Settings export"
-Data/Privacy,Cloud sync / backup,Account sync + JSON export/import,In progress,P1,FIXED stale-device overwrite and incomplete export; simultaneous edits still last-writer-wins (audit B1)
+Data/Privacy,Cloud sync / backup,Account sync + JSON export/import,Verified,P1,"Version checks, conflict merging, outdated-app and rollback protection; lib/sync.js, server/src/state.js, docs/ROLLBACK_PLAN.md"
 Data/Privacy,Full data reset,"Confirmed, erases every local store plus the synced session, and reports failure",Verified,P1,FIXED 2026-12-24 (previously removed one key); lib/reset.js
 Data/Privacy,Account & data deletion,DELETE /account erases all server data,Built,P0,NEW; ToS 10.1 / GDPR
 Data/Privacy,In-app Terms of Service,Rendered legal doc + links,Built,P0,NEW; data/legal.js
@@ -216,7 +216,7 @@ Onboarding,Quick start,"After name + birthday + the (legally required) age gate,
 Navigation,Home chat preview,The Home Chat tile shows a one-line preview of the latest message (who + text),Built,P2,REVIEW; Chat computes lastMsg for Home
 Storage,Message archive (IndexedDB),Past 600 messages the oldest overflow moves automatically into an on-device IndexedDB archive and the localStorage blob keeps the recent 400 — chat history can no longer hit the ~5MB localStorage ceiling; archived messages stay readable via loadArchivedMessages(),Built,P1,FIXED duplicate archiving; keyed by message id; included in exports
 Accessibility,Chat a11y + action row,Transcript is role=log aria-live=polite (screen readers announce replies); per-message actions (speak/copy/card) moved from an off-bubble absolute overlay (clipped on narrow screens) to a subtle row under the bubble,Built,P2,REVIEW; Chat transcript attrs + action row
-Quality,Client test suite,"202 client, 87 backend, 88 budget and 37 browser checks",Verified,P1,UPDATED 2026-12-24
+Quality,Client test suite,"205 client, 253 backend and 56 browser checks",Verified,P1,UPDATED 2026-12-24
 Roadmap,Play & activities together,"Mini-games (would-you-rather, 20 questions, story-building) + watch/read-along recommendations",Future,P3,PARKED by owner — revisit later
 Profile,User profile photo,"Upload a picture of yourself in Edit profile — center-cropped to a small square (256px JPEG) on-device, with Change/Remove and an initial-letter fallback. Stored on the profile (persists + cloud-syncs), shown in the Settings 'You' card and as a small avatar beside your chat messages",Built,P1,"NEW (task #34); lib/photo.readAvatar, ProfileEdit picker, Settings You card, Chat user-message avatar"
 Daily life,Mood insights dashboard,"User-facing dashboard over their own check-in data: streak + avg-mood + count cards, a 30-day trend bar chart, best-weekday insight, and an overall mood breakdown. The user's data, no companion",Built,P1,"NEW (task #35); screens/MoodInsights.jsx off lib/checkin.js, in For-you hub"
@@ -247,3 +247,5 @@ Quality,CI and gated releases,Tests on every pull request; production only from 
 Visual/UI,Isometric Space: foundation,"Projection, depth sorting, placement rules, reachability, routes, asset manifest, starter room plan",Verified,P1,"NEW; lib/space, data/space; not shown in the app yet"
 Visual/UI,Isometric Space: starter room,Celestial Retreat living room with companions,Blocked,P1,Needs approved art: docs/visual/ART_NEEDED.md
 Visual/UI,Persistent companion looks,"Lasting shape, material and movement per companion, separate from mood",Implemented,P1,lib/space/look.js; not yet used by SquishyBlob
+Backend,Guest AI access,"Limited AI without an account, inside the global budget, with a sign-in path",Verified,P0,"NEW; POST /guest, lib/aifetch.js"
+Compliance,Honest about being AI,Truthful answers when asked; false claims to be human are replaced,Testing,P0,"NEW; lib/honesty.js, server/src/safety.js; needs a check with the live model"

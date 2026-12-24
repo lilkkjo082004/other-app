@@ -2,6 +2,36 @@
 
 Approved amendments to the development directive. These override anything older in this repository. Newest first.
 
+## 2026-12-24: Guest AI access
+
+- People can use limited AI without an account.
+- The server enforces usage and safety limits, prevents abuse, and offers a clear way to sign in.
+- Guests stay within the approved global AI budget.
+
+*As built:* a guest pass good only for conversation; $0.10 per guest and $0.20 per network a day; all guests together at most 40% of the day's budget; friendship only, because their age isn't confirmed; no photos, voices, sync, or background activity.
+
+## 2026-12-24: Honesty about being AI
+
+- Companions always answer honestly when asked whether they are AI, in their own style.
+- They never falsely claim consciousness or human identity.
+
+*As built:* a server rule no app can remove, an extra reminder when the question is asked, and a check that replaces any reply claiming to be human.
+
+## 2026-12-24: Trial and $4.99 unlocks
+
+- Retired when the new subscription infrastructure is **ready for launch**, not before.
+- Every legitimate purchase is honored, and everyone's companions, memories and personal data are preserved.
+
+## 2026-12-24: Deleting a companion
+
+- A brief, appropriate acknowledgment. No simulated grief, guilt, abandonment, or emotional coercion.
+
+## 2026-12-24: Private conversations need protection from outdated apps first
+
+- Before release: outdated clients can't overwrite newer private data. Includes schema checks, safe migration, backup verification, and a privacy-safe rollback plan.
+
+*As built:* `ROLLBACK_PLAN.md`.
+
 ## 2026-12-24: AI spending limits
 
 - **$2.50 per day and $75 per calendar month**, across all accounts, models, conversations and background activity.
@@ -34,4 +64,5 @@ How it works and how to set it up: `AI_BUDGET.md`.
 
 ## Still open
 
-AI access without an account, honest answers when someone asks a companion if it is an AI, retiring the trial and $4.99 unlocks, and how companions react to a deletion. See `MASTER_ROADMAP.md`.
+- When to delete pre-upgrade backups. Recommended: 60 days after release (`ROLLBACK_PLAN.md`).
+- Whether to move free replies to a cheaper model (`MASTER_ROADMAP.md`).

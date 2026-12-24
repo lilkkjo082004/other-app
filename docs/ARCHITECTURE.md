@@ -31,16 +31,23 @@ One JSON document per user, `schema: 2`. `migrateSession` upgrades any older cop
 - A memory held by one companion becomes private to them; one held by several is group knowledge.
 - Ids are derived from content, so two devices migrating the same history agree.
 
-**Rolling back:** an older app version can read a schema 2 session, because fields were only added. It would ignore the separation, so rolling back also brings back the leak.
+Every upgrade is checked by `verifyMigration` before it is trusted. Rolling back safely: `ROLLBACK_PLAN.md`.
 
 ## Sync
 
-1. On open, nothing uploads until the cloud copy has been read.
-2. The newer copy wins for companions, settings and memories. Messages from both are kept.
-3. If the cloud copy can't be read, the app works locally and retries on reconnect and every minute.
-4. A replaced local copy is kept in `other_session_backup_v1`.
+Client: `src/lib/sync.js`. Server: `server/src/state.js`.
 
-**Known limit:** two devices in use at the same moment can still overwrite each other. That needs a version check on the server (M3).
+1. Nothing uploads until the cloud copy has been read.
+2. A client says which schema it understands. The server neither shows data to, nor accepts it from, a client that is too old.
+3. Every save names the revision it was built on. If another device saved first, the copies are combined and sent again.
+4. Combining keeps messages, companions and memories from both sides, except anything removed on either (`removed` ids, deleted companions). Other settings come from the newer copy.
+5. Returning to the app checks for newer data and adds it without interrupting the open chat.
+
+When the format changes again: raise `SCHEMA_VERSION` and `SCHEMA`, extend `migrateSession` and `verifyMigration`, and move the rollback floor.
+
+## Guests and safety rules
+
+`src/lib/aifetch.js` is the only way the app calls paid AI. It uses the account, or a guest pass from `POST /guest`. The server puts its own safety rules ahead of whatever the app sends (`server/src/safety.js`). Honesty checks live in `src/lib/honesty.js`.
 
 ## Storage
 
