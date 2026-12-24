@@ -238,6 +238,43 @@ await step('deleting, reporting, signing out', async () => {
   await p.context().close(); await q.context().close();
 });
 
+await step('memory center', async () => {
+  const T = Date.now() - 9e5, mem = (id, text, kind, over = {}) => ({ id, text, kind, at: null, ts: T, scope: 'group', conversationId: 'group', ...over });
+  const s0 = h.session2({ messages: [h.msg('g1', 'my dog Pickle chewed my shoes', T - 5), h.msg('p1', 'seeing a specialist in March', T - 4, 'dm:c_ava')], memories: {
+    c_ava: [mem('a1', 'Has a dog named Pickle', 'relationship'), mem('a2', 'Seeing a specialist in March', 'event', { scope: 'private', conversationId: 'dm:c_ava', at: Date.now() + 9e9 }), mem('a3', 'Lights up about basketball', 'trait', { scope: 'private' }), mem('a4', 'Works nights', 'fact')],
+    c_ben: [mem('b1', 'Has a dog named Pickle', 'relationship'), mem('b4', 'Works nights', 'fact')] } });
+  await mock.seed(null); mock.ai.length = 0;
+  const learned = []; const reply = mock.reply;
+  mock.reply = (body) => { if (body.feature !== 'memory') return 'mm, I hear you.'; learned.push(body); return JSON.stringify([{ text: 'Has a dog named Pickle', kind: 'relationship', at: null, sure: true }, { text: 'Works nights', kind: 'fact', at: null, sure: true }, { text: 'Priya is visiting', kind: 'event', at: null, sure: true }, { text: 'Is learning the cello', kind: 'goal', at: null, sure: true }]); };
+  const p = await h.newPage(b, { session: s0, extra: auth }); p.on('dialog', (d) => d.accept()); await h.openChat(p);
+  const menu = async () => { await p.getByRole('button', { name: 'Menu', exact: true }).click(); await p.getByRole('button', { name: /Memories/ }).click(); };
+  await menu(); const cards = p.locator('li button[aria-expanded]');
+  ok(await cards.count() === 4 && /Everyone knows/.test(await cards.filter({ hasText: 'Pickle' }).innerText()) && /Only Ava/.test(await cards.filter({ hasText: 'specialist' }).innerText()), 'every memory shows once, with who knows it'); await shot(p, 'memories');
+  await p.getByLabel('Search memories').fill('basket'); ok(await cards.count() === 1, 'search works'); await p.getByLabel('Search memories').fill('');
+  await p.getByRole('button', { name: 'Ben', exact: true }).first().click(); ok(await cards.count() === 2, 'so does filtering by companion'); await p.getByRole('button', { name: 'Everyone’s' }).click();
+  await cards.filter({ hasText: 'Works nights' }).click(); await shot(p, 'memory-open'); await p.getByRole('button', { name: 'Correct it' }).click(); await p.getByLabel('Memory', { exact: true }).fill('Works mornings now'); await p.getByRole('button', { name: 'Save' }).click(); await p.getByText(/Corrected/).waitFor();
+  await cards.filter({ hasText: 'basketball' }).click(); await p.getByRole('button', { name: 'Who knows' }).click(); const who = p.getByRole('group', { name: 'Who can know this' }); await who.getByRole('button', { name: 'Ben' }).click(); await who.getByRole('button', { name: 'Ava' }).click(); await shot(p, 'memory-who'); await p.waitForTimeout(200);
+  let st = await saved(p); ok(st.memories.c_ben.some((m) => /basketball/.test(m.text) && m.scope === 'private') && !st.memories.c_ava.some((m) => /basketball/.test(m.text)), 'a memory can be limited to one companion');
+  await cards.filter({ hasText: 'Pickle' }).click(); await p.getByRole('button', { name: 'Forget', exact: true }).click(); await shot(p, 'memory-forget'); await p.getByRole('button', { name: 'Forget it' }).click(); await p.getByText('Forgotten.').waitFor();
+  await p.getByLabel('Never remember', { exact: true }).fill('Priya'); await p.getByRole('region', { name: 'What not to remember' }).getByRole('button', { name: 'Add' }).click(); await p.getByText(/won’t remember anything about that/).waitFor(); await p.getByRole('region', { name: 'What not to remember' }).scrollIntoViewIfNeeded(); await shot(p, 'memory-limits');
+  await p.getByRole('button', { name: 'Back' }).click(); await h.goGroup(p);
+  await p.locator('div', { hasText: 'my dog Pickle' }).last().waitFor();
+  for (const x of ['hello both', 'Priya might visit', 'off to work', 'so tired']) await h.say(p, x);
+  await p.waitForTimeout(1200); st = await saved(p); const now = JSON.stringify(st.memories);
+  ok(learned.length > 0 && !JSON.stringify(learned).includes('Pickle') && learned[0].system.includes('Priya'), 'learning isn’t shown the old chat again, and is told what to leave out');
+  ok(now.includes('cello') && !now.includes('Pickle') && !now.includes('Priya') && !now.includes('Works nights') && now.includes('Works mornings now'), 'when the AI returns forgotten, corrected or unwanted things anyway, they are dropped; new ones are kept');
+  ok(!JSON.stringify(st.memoryRules).includes('ickle'), 'what was forgotten isn’t written down');
+  await p.getByRole('button', { name: 'don’t remember', exact: true }).last().click(); await p.waitForTimeout(300); ok((await saved(p)).messages.filter((m) => m.noMemory).length === 1 && await p.getByText('not remembered').count() === 1, 'one message can be left out'); await shot(p, 'memory-message');
+  await p.waitForTimeout(800);
+  // A second device that still has everything as it was.
+  const q = await h.newPage(b, { session: s0, extra: auth }); await h.openChat(q); await q.waitForTimeout(1500);
+  const other = JSON.stringify((await saved(q)).memories), cloud = JSON.stringify((await mock.cloud()).memories);
+  ok(![other, cloud].some((x) => x.includes('Pickle') || x.includes('Works nights')) && other.includes('Works mornings now'), 'a device with the old memories takes the changes, and can’t undo them');
+  await q.reload(); await h.openChat(q); await q.waitForTimeout(800); ok(!JSON.stringify((await saved(q)).memories).includes('Pickle') && !JSON.stringify((await mock.cloud()).memories).includes('Pickle'), 'nor after a restart');
+  ok([...p.errors, ...q.errors].filter((e) => !/waiting/.test(e)).length === 0, 'no page errors');
+  mock.reply = reply; await p.context().close(); await q.context().close();
+});
+
 await step('forgotten password', async () => {
   h.useAccounts(mock); await mock.seed(null);
   await mock.accounts.store.getUserByEmail('x');

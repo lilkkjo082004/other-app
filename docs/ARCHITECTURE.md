@@ -20,7 +20,7 @@ Each message carries: `id`, `conversationId`, `conversationType`, `author`, `com
 
 **Derived content** (memories, journal entries, opinion shifts) carries a `scope`. It is `group` only if everything it came from was group-visible, otherwise `private`. Lore and jokes are made from the group only.
 
-**Sharing** is always the user's choice: one message (`sharedWith`) or one memory (`shareMemory`).
+**Sharing** is always the user's choice: one message (`sharedWith`) or one memory (`setAudience`, `MEMORY_CENTER.md`).
 
 ## Session format
 

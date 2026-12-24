@@ -260,3 +260,5 @@ Compliance,Legal holds,"One account, written authorization, 90-day review",Defer
 Backend,Change or correct account email,Password plus a link to the new address; undo link to the old one; typo fix while email is off,Testing,P0,server/src/address.js; email paths need a real delivery test
 Backend,Sign-up that keeps accounts private,Same answer for a new and a taken address,Testing,P0,"Active once account email is on. While off, a refusal still reveals it (TECHNICAL_AUDIT B15)"
 Compliance,Release blockers,"Release workflow refuses while the contact domain, owner setup or legal review is open",Verified,P0,"docs/release-blockers.json, test/release.mjs"
+Data/Privacy,Memory Center,"Search, confirm, correct, limit, add and forget what companions remember; never-remember subjects; learning on or off per chat; leave out one message",Verified,P0,"lib/memoryrules.js, lib/memorycenter.js, docs/MEMORY_CENTER.md; live model not tried yet"
+Companion Dynamics,Relevant memory only,Companions receive up to 23 memories chosen for the moment instead of the 48 newest,Verified,P1,memory.pickMemories

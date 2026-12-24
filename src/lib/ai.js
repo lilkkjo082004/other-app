@@ -269,7 +269,7 @@ async function rawComplete(system, userText, maxTokens = 240, feature = 'inner_l
 }
 
 const MEMORY_SYS = `You build an evolving understanding of the USER from their chat with AI companion(s) — both the important facts AND the lighter texture of who they are — so the companions can relate to them like a close friend who really gets them. Return ONLY a JSON array, nothing else.
-Each item: {"text": string, "kind": "fact"|"preference"|"event"|"relationship"|"goal"|"emotion"|"trait", "at": number|null}
+Each item: {"text": string, "kind": "fact"|"preference"|"event"|"relationship"|"goal"|"emotion"|"trait", "at": number|null, "sure": boolean}
 
 Capture TWO kinds of things:
 1) Concrete facts worth recalling for weeks — job/studies, pets, family & friends (with names), where they live, meaningful upcoming or past events, goals, notable life situations. -> kinds: fact, event, relationship, goal
@@ -278,6 +278,7 @@ Capture TWO kinds of things:
 Rules:
 - Write each "text" as a short third-person statement: "Has a dog named Biscuit", "Job interview on Friday", "Dry, self-deprecating sense of humour", "Lights up talking about basketball", "Deflects with jokes when stressed", "Texts in lowercase, very casual".
 - "at" applies to events ONLY: an absolute time in UNIX MILLISECONDS when a date is given or clearly implied (use the provided current date to resolve "Friday", "next week", etc.); otherwise null.
+- "sure" is true only if the user plainly said it; false if you are reading between the lines.
 - Prefer specific, telling observations over generic filler. Don't restate the profile, and never capture the companion's own statements — only what reveals the user.
 - Return 0 to 10 items. If genuinely nothing was revealed, return [].`;
 
@@ -291,14 +292,14 @@ function parseMemoryJSON(text) {
   if (!Array.isArray(arr)) return [];
   return arr
     .filter((m) => m && typeof m.text === 'string' && m.text.trim())
-    .map((m) => ({ text: m.text.trim(), kind: m.kind, at: Number.isFinite(m.at) ? m.at : null }))
+    .map((m) => ({ text: m.text.trim(), kind: m.kind, at: Number.isFinite(m.at) ? m.at : null, ...(typeof m.sure === 'boolean' ? { confidence: m.sure ? 'said' : 'guess' } : {}) }))
     .slice(0, 10);
 }
 
 /** Extract long-term memories about the user from recent history. Returns an
  *  array of {text, kind, at} (possibly empty); never throws. AI-only — returns
  *  [] when no proxy is configured. */
-export async function extractMemories(profile, messages) {
+export async function extractMemories(profile, messages, avoid = []) {
   if (!aiEnabled()) return [];
   const convo = (messages || []).filter((m) => m.role !== 'system');
   if (convo.length < 2) return [];
@@ -308,8 +309,9 @@ export async function extractMemories(profile, messages) {
     .join('\n');
   const today = new Date().toDateString();
   const ask = `Current date: ${today}.\nExtract long-term memories about ${profile?.name || 'the user'} from this conversation:\n\n${transcript}`;
+  const never = avoid.length ? `\n\n${profile?.name || 'The user'} has asked that NOTHING about these topics ever be remembered. Leave out anything that touches on them, even indirectly: ${JSON.stringify(avoid)}` : '';
   let text;
-  try { text = await rawComplete(MEMORY_SYS, ask, 700, 'memory'); } catch (e) { return []; }
+  try { text = await rawComplete(MEMORY_SYS + never, ask, 700, 'memory'); } catch (e) { return []; }
   return parseMemoryJSON(text);
 }
 

@@ -16,7 +16,7 @@ import { FORMS, MATERIALS, appearanceOf, wearsNew, switchLook } from '../lib/spa
 import { currentActivity } from '../lib/presence.js';
 import { closenessStage, knownDuration, vitality } from '../lib/innerlife.js';
 
-export default function CompanionProfile({ companion: c, trialStart, history, comps, bonds, memories, onForgetMemory, onShareMemory, onCustomize, onPrivate, onSleepToggle, onDelete, onUnlock, onBack }) {
+export default function CompanionProfile({ companion: c, trialStart, history, comps, bonds, memories, onForgetMemory, onShareMemory, onMemories, onCustomize, onPrivate, onSleepToggle, onDelete, onUnlock, onBack }) {
   const col = c.color.primary;
   const z = ZODIAC[c.zodiac];
   const sleeping = c.status === 'sleeping';
@@ -391,7 +391,7 @@ export default function CompanionProfile({ companion: c, trialStart, history, co
                       {onShareMemory && m.scope !== 'group' && <button title={`Only ${c.name} knows this`} onClick={() => { if (window.confirm(`Let your other companions know this too? "${m.text}"`)) onShareMemory(m.id); }} style={{ display: 'block', background: 'none', border: 'none', color: C.textDim, cursor: 'pointer', fontSize: 10.5, padding: '2px 0 0', fontFamily: "'DM Sans',sans-serif" }}>🔒 only {c.name} · share</button>}
                     </span>
                     {onForgetMemory && (
-                      <button aria-label={`Forget: ${m.text}`} onClick={() => onForgetMemory(m.id)}
+                      <button aria-label={`Forget: ${m.text}`} onClick={() => { if (window.confirm(`Forget “${m.text}”? Every companion forgets it, and won’t pick it up again from your old chats.`)) onForgetMemory(m.id); }}
                         style={{ background: 'none', border: 'none', color: C.textDim, cursor: 'pointer', fontSize: 16, lineHeight: 1, padding: '0 2px', flexShrink: 0 }}>×</button>
                     )}
                   </div>
@@ -401,8 +401,9 @@ export default function CompanionProfile({ companion: c, trialStart, history, co
           );
           return (
             <>
-              {memCard(`What ${c.name} remembers about you`, 'Facts picked up from your conversations. Tap × to forget anything.', core)}
+              {memCard(`What ${c.name} remembers about you`, 'Facts picked up from your conversations. Tap × and every companion forgets it.', core)}
               {memCard(`${c.name}'s sense of you`, 'How you come across — humour, interests, the way you talk. Built up over time.', persona)}
+              {onMemories && <button onClick={onMemories} style={{ ...card, width: '100%', textAlign: 'left', cursor: 'pointer', color: C.glow1, fontSize: 13, fontWeight: 600, fontFamily: "'DM Sans',sans-serif" }}>Correct, share or limit what {c.name} remembers ›</button>}
             </>
           );
         })()}

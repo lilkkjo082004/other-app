@@ -6,6 +6,7 @@
 |---|---|---|---|
 | Profile, companions, chats, memories, journal, goals, check-ins | `localStorage: other_session_v2` | Yes, D1 `states_v2` | Reset, Delete account |
 | Copy from before the private-chat upgrade | `other_session_v1` | D1 `state_backups`, encrypted (`BACKUP_INVENTORY.md`) | Reset, Erase the synced copy, Delete account, or deleting any companion |
+| What not to remember: subjects as written, forgotten things as fingerprints | in the session above | Yes | Memories, Reset, Delete account |
 | Guest pass (random, no personal details) | `other_guest` | No | Reset |
 | Safety copy from the last sync merge | `other_session_backup_v1` | No | Reset |
 | Older messages (past 600) | IndexedDB `other-archive` | No | Reset |

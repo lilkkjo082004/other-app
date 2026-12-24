@@ -18,6 +18,7 @@ owner decisions in `docs/MASTER_ROADMAP.md`.
 | Account emails, sign-up, changing an address | `docs/EMAIL_SETUP.md`, `docs/SECURITY_AND_PRIVACY.md` |
 | Choosing a model | `docs/MODEL_COMPARISON.md` |
 | Data, vault, privacy | `docs/SECURITY_AND_PRIVACY.md` |
+| Memories: correcting, limiting, forgetting | `docs/MEMORY_CENTER.md` |
 | Companion behavior rules | `docs/COMPANION_SIMULATION.md` |
 | The Space, companion looks, art | `docs/visual/ASSET_PROVENANCE.md`, `docs/VISUAL_ARCHITECTURE.md`, `docs/SPACE_INTEGRATION_PLAN.md` |
 | Tests, releases, rollback | `docs/TESTING_STRATEGY.md`, `docs/RELEASE_CHECKLIST.md`, `docs/ROLLBACK_PLAN.md` |
@@ -38,6 +39,7 @@ owner decisions in `docs/MASTER_ROADMAP.md`.
 - **The explicit adult tier is deferred.** Don't build or enable any of it.
 - **This repository is public.** No secrets, and no step-by-step detail on unfixed security problems.
 - **Every message needs a conversation.** Write through `post()`/`stamp()`; read through `lib/conversations.js`. Never hand a companion the raw transcript. Anything made from messages needs a `scope`.
+- **Anything that adds a memory goes through `admit()` or `allowed()`** (`lib/memoryrules.js`), and every change the person makes through `changeMemories()`. Otherwise forgotten things come back.
 - **Never punish absence** or use guilt, jealousy or pressure in any copy, prompt or notification.
 - **Never claim companions are conscious** or can suffer.
 - **Don't report success for a failed save or delete.**

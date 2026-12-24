@@ -3,6 +3,8 @@
 // every companion's system prompt so they remember and follow up naturally —
 // like a friend who actually remembers your life, not a chatbot with amnesia.
 
+import { sameThing, words } from './memoryrules.js';
+
 export const MEMORY_KINDS = ['fact', 'preference', 'event', 'relationship', 'goal', 'emotion', 'trait'];
 
 // Two tracks. CORE = concrete things to recall ("has a dog named Biscuit").
@@ -26,7 +28,7 @@ const rid = () => 'm_' + Math.random().toString(36).slice(2, 10);
 
 // scope: 'private' = only usable in a private chat with the companion holding it
 // (the default, so an unlabelled memory can't leak); 'group' = common knowledge.
-export function makeMemory({ text, kind = 'fact', at = null, ts, source, from, scope = 'private', conversationId } = {}) {
+export function makeMemory({ text, kind = 'fact', at = null, ts, source, from, scope = 'private', conversationId, confidence } = {}) {
   const m = {
     id: rid(),
     text: String(text || '').slice(0, 200),
@@ -34,7 +36,9 @@ export function makeMemory({ text, kind = 'fact', at = null, ts, source, from, s
     at: Number.isFinite(at) ? at : null,
     ts: ts || nowMs(),
     scope,
+    confidence: confidence || (PERSONA_KINDS.has(kind) ? 'guess' : 'said'),
   };
+  m.createdAt = m.ts;
   if (conversationId) m.conversationId = conversationId;
   if (source) m.source = source;   // e.g. 'overheard'
   if (from) m.from = from;          // which companion shared it
@@ -78,6 +82,9 @@ export function mergeMemories(existing = [], incoming = []) {
     if (!raw || !raw.text) continue;
     const m = makeMemory(raw);
     const k = keyOf(m);
+    // What the person confirmed or corrected isn't reworded behind their back.
+    const settled = !byKey.has(k) && [...byKey.values()].find((x) => x.verified && sameThing(x.text, m.text));
+    if (settled) { settled.ts = m.ts; continue; }
     if (byKey.has(k)) {
       const prev = byKey.get(k);
       prev.ts = m.ts;
@@ -90,22 +97,10 @@ export function mergeMemories(existing = [], incoming = []) {
   // Cap each track independently (newest-first) so a chatty stretch of small
   // talk can't evict hard facts, and vice versa.
   const all = [...byKey.values()].sort((a, b) => (b.ts || 0) - (a.ts || 0));
-  const core = all.filter((m) => !PERSONA_KINDS.has(m.kind)).slice(0, CORE_CAP);
-  const persona = all.filter((m) => PERSONA_KINDS.has(m.kind)).slice(0, PERSONA_CAP);
+  const cap = (list, n) => [...list.filter((m) => m.verified), ...list.filter((m) => !m.verified).slice(0, n)];   // never drop what they confirmed
+  const core = cap(all.filter((m) => !PERSONA_KINDS.has(m.kind)), CORE_CAP);
+  const persona = cap(all.filter((m) => PERSONA_KINDS.has(m.kind)), PERSONA_CAP);
   return [...core, ...persona].sort((a, b) => (b.ts || 0) - (a.ts || 0));
-}
-
-// The user chooses to let everyone know something one companion was told.
-export function shareMemory(store = {}, compId, id, companionIds = []) {
-  const mem = (store[compId] || []).find((m) => m.id === id);
-  if (!mem) return store;
-  const next = { ...store, [compId]: store[compId].map((m) => (m.id === id ? { ...m, scope: 'group' } : m)) };
-  for (const o of companionIds) if (o !== compId) next[o] = mergeMemories(next[o] || [], [{ ...mem, scope: 'group' }]);
-  return next;
-}
-
-export function removeMemory(list = [], id) {
-  return list.filter((m) => m.id !== id);
 }
 
 // Event memories whose date has passed and that a companion hasn't followed up
@@ -123,11 +118,29 @@ export function markFollowed(list = [], ids) {
 const KIND_LABEL = { fact: 'About you', preference: 'Likes/dislikes', event: 'Events', relationship: 'People', goal: 'Goals', emotion: 'How you\'ve felt', trait: 'Who you are' };
 export const memoryKindLabel = (k) => KIND_LABEL[k] || 'About you';
 
+// The memories worth giving a companion for this moment, not all of them: what
+// the talk is about, what's coming up, what was just learned, what matters most.
+// An event long over is left out unless it comes up.
+const DAY = 86400000, WEIGHT = { relationship: 2, goal: 1.5, event: 1, fact: 1 };
+export function pickMemories(memories = [], about = '', now = nowMs(), max = { core: 14, persona: 9 }) {
+  const topic = new Set(words(about));
+  const scored = (memories || []).filter((m) => m && m.text).map((m, i) => {
+    const w = words(m.text), hit = w.filter((x) => topic.has(x)).length;
+    const age = Math.max(0, now - (m.ts || 0)) / DAY, away = m.at ? (m.at - now) / DAY : null;
+    let s = hit * 4 + (WEIGHT[m.kind] || 0.5) + (m.verified ? 1 : 0) + 2 / (1 + age / 14);
+    if (away !== null) s += away >= 0 && away < 14 ? 4 : away < 0 && away > -14 && !m.followed ? 3 : 0;
+    const over = m.kind === 'event' && (away !== null ? away < -30 : age > 90);
+    return { m, i, s, out: over && !hit };
+  }).filter((x) => !x.out);
+  const top = (list, n) => list.sort((a, b) => b.s - a.s || a.i - b.i).slice(0, n).sort((a, b) => a.i - b.i).map((x) => x.m);
+  return [...top(scored.filter((x) => !PERSONA_KINDS.has(x.m.kind)), max.core), ...top(scored.filter((x) => PERSONA_KINDS.has(x.m.kind)), max.persona)];
+}
+
 // System-prompt block, in two sections: concrete recall + a personality read.
 // Concise; flags past-dated events for follow-up. Never tells the model to
 // recite it — companions should just *know* these and relate accordingly.
-export function memoryBlock(memories = [], name = 'them', now = nowMs()) {
-  const { core, persona } = splitMemories((memories || []).filter((m) => m && m.text));
+export function memoryBlock(memories = [], name = 'them', now = nowMs(), about = '') {
+  const { core, persona } = splitMemories(pickMemories(memories, about, now));
   if (!core.length && !persona.length) return '';
   const fmtDate = (t) => { try { return new Date(t).toLocaleDateString(); } catch (e) { return ''; } };
   const coreLine = (m) => {
@@ -140,16 +153,17 @@ export function memoryBlock(memories = [], name = 'them', now = nowMs()) {
       const rel = relativeTime(m.ts, now);
       if (rel) line += ` (you learned this ${rel})`;
     }
+    if (m.confidence === 'guess' && !m.verified) line += ' (you\'re not certain of this)';
     if (m.source === 'overheard' && m.from) line += ` (you actually heard this from ${m.from}, not ${name} directly)`;
     return line;
   };
   const personaLine = (m) => `- ${m.text}${m.source === 'overheard' && m.from ? ` (${m.from} mentioned this about ${name})` : ''}`;
   let out = '';
   if (core.length) {
-    out += `\nWHAT YOU REMEMBER ABOUT ${name}: things they've shared before. Weave them in naturally when relevant, like a close friend would — never recite this list or say "my notes say"; just know it.\n${core.slice(0, 24).map(coreLine).join('\n')}`;
+    out += `\nWHAT YOU REMEMBER ABOUT ${name}: things they've shared before. Weave them in naturally when relevant, like a close friend would — never recite this list or say "my notes say"; just know it.\n${core.map(coreLine).join('\n')}`;
   }
   if (persona.length) {
-    out += `\nYOUR SENSE OF WHO ${name} IS: the texture of their personality — humour, interests, communication style, values, moods — picked up from how they talk (or overheard from another companion). Use it to genuinely get them: match their energy, share their references, read between the lines. Don't state these observations back to them.\n${persona.slice(0, 24).map(personaLine).join('\n')}`;
+    out += `\nYOUR SENSE OF WHO ${name} IS: the texture of their personality — humour, interests, communication style, values, moods — picked up from how they talk (or overheard from another companion). Use it to genuinely get them: match their energy, share their references, read between the lines. Don't state these observations back to them.\n${persona.map(personaLine).join('\n')}`;
   }
   return out;
 }
