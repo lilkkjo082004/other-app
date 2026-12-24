@@ -1,86 +1,66 @@
 # Visual architecture: isometric 2.5D
 
-Stage 1 of the owner's Visual Design Bible. The rules here are binding for all work on The Space.
+How The Space and the companions are drawn, and the rules for adding to them. **Celestial Retreat is the approved visual master** (`OWNER_DECISIONS.md`): match it, never redesign it.
 
-## 1. Where things stand
+Everything here is behind `VITE_NEW_VISUALS`, off by default. Releasing it is covered in `SPACE_INTEGRATION_PLAN.md`.
 
-| Today | Verdict |
-|---|---|
-| `SquishyBlob.jsx`: 22 spring-linked points drawn as one SVG path, with one or two finger stretching, blinking, gaze and six expressions | **Keep.** This is Other's signature. Extend it |
-| Body shape: a circle with slight irregularity | Too alike. The bible wants distinct silhouettes |
-| Expressions: 6 of the 14 required, switched by mood | Extend with the same parameters; blend between them |
-| Each blob runs its own animation loop, even at rest | Move to one shared loop that stops offscreen and respects reduced motion |
-| `CompanionSpace.jsx`: companions float on a flat dark background, positions saved as screen percentages | Replace the background and positions. Keep petting, dragging and stretching |
-| Conversations between companions in The Space come from templates | **Keep.** No AI cost |
-| "Profile" is a 9.5 px text button; companions can't be petted or moved by keyboard | Fix in Stage 2 |
+## 1. Rendering
 
-## 2. Rendering strategy
+**Pre-rendered furniture, live SVG companions, plain React.** No game engine, no WebGL, no new app dependency.
 
-**Layered images and SVG in React. No game engine, no WebGL, no new library.**
+- **One camera.** Blender scripts in `scripts/space-assets/` render every object with the same 2:1 camera, scale and neutral light, so consistency is built in.
+- **Light.** `src/lib/space/light.js` relights those images for morning, afternoon, evening and night. It runs when light or a piece changes, never every frame. Lamps have one extra glow image. Other collections may lean the light slightly; the master never does.
+- **Window.** The sky is painted behind a transparent pane.
+- **Companions** stay SVG, so stretching works.
+- **Budgets.** A furnished room stays under 400 KB, checked by a test. Art loads only when The Space opens, and only what the room uses. No AI calls for movement or activities.
 
-- Furniture: one image each, positioned with CSS and drawn in depth order.
-- Companions: the existing SVG blobs, placed among the furniture in that same order.
-- Light: translucent color layers over the room for each time of day, plus separate glow images for lamps. No second set of furniture.
-- Window: a changing sky behind a transparent pane.
+## 2. Coordinates and depth
 
-A room has about a dozen still images and three animated companions, which browsers handle well. If measurements on a mid-range phone fall below a steady 50 frames per second, move the furniture layer to a single canvas before considering WebGL.
-
-**Budgets:** starter room art under 1.5 MB in total, loaded only when The Space opens; nothing animates offscreen; no AI calls for movement or activities.
-
-## 3. Coordinates and depth
-
-`src/lib/space/iso.js`
-
-| Idea | Rule |
-|---|---|
-| Tile | 64 × 32 px, 2:1 |
-| Grid | x runs down-right, y down-left, z up. Walls stand at x = 0 and y = 0 |
-| Position | Always in tiles, never pixels, so one layout fits every screen |
-| Object | A box: position, width, depth, height |
-| Depth | Decided by which box covers which, not by a single number, so long sofas sort correctly |
-| Anchor | Bottom centre of the image sits at the box's front corner |
-
-## 4. Starter room
-
-![Placement plan, not artwork](visual/starter-room-plan.svg)
-
-10 × 10 tiles, 12 pieces. The seating group faces the open side, the window takes the right wall, and more than 70% of the floor stays walkable. Three companions each have a reachable place to settle. Data: `src/data/space/starter.js`. Bedrooms and other rooms will be more data, not new code.
-
-## 5. Objects, placement and activities
-
-`src/data/space/catalogue.js` is the asset manifest. Each piece has an id, name, category, theme, size in tiles, directions it can face, whether it blocks the way, activity points, options, entitlement, image, license and status.
-
-- **Nothing is drawn until its status is `approved` and its license is recorded.** There are no stand-in shapes.
-- `layoutProblems()` finds items that don't fit, overlap, face the wrong way, block the entrance, or cut something off, and says so in plain words. Decoration mode will show those words.
-- Activities belong to objects: the bookshelf offers reading, plants offer gardening, cushions offer rest, sleep and journaling, the window offers stargazing. Companions choose by personality, mood, time and what is free. No AI needed.
-
-## 6. Companion looks
-
-`src/lib/space/look.js` gives each companion a lasting look, saved once and never changed by mood, renaming, recoloring or reloading.
-
-| Part | Varies |
-|---|---|
-| Shape | Height, breadth, how settled the base is, asymmetry |
-| Face | Eye size and spacing, brows |
-| Material | Jelly, opal, frosted, iridescent or starlit; clarity, glow, sparkle |
-| Movement | Bounce, pace, float, gaze, tilt |
-
-Personality nudges these and companions can match several leanings at once, so there are no fixed types. Two warm companions still look like different individuals.
-
-**Expressions to add:** neutral, curious, amused, thoughtful, confused, embarrassed, surprised, relaxed, focused. None of them may show distress to bring someone back.
-
-## 7. Roadmap and checks
-
-| Stage | Work | Passes when |
+| Idea | Rule | Code |
 |---|---|---|
-| 1 | This document, geometry, manifest, looks | Done, automated tests |
-| Benchmark | Room shell, sofa, bookshelf, tall plant; three companions; day and night | **Owner approves** |
-| 2 | Draw the room, place companions, keyboard access, shared animation loop | Correct depth in every position; 50+ fps on a mid-range phone; text readable day and night |
-| 3 | Walking, activities, new expressions | No AI calls; nothing repeats noticeably in ten minutes |
-| 4 | Decorating, saved layouts, undo | Bad layouts are explained; layouts survive reload and sync |
-| 5 | Time of day, weather, seasons | Same furniture art throughout |
-| 6 | More themes and rooms | Matches the benchmark |
+| Tile | 160 × 80 px, 2:1. `gx` runs down-right, `gy` down-left, `z` up. Walls at `gx = 0` and `gy = 0` | `lib/space/iso.js` |
+| Position | Always tiles, never pixels | |
+| Depth | Compares object volumes, not centres, so companions pass around long furniture correctly | |
+| Floor | Quarter-tile grid. Only the largest connected area counts as walkable | `lib/space/floor.js` |
 
-## What is needed from the owner
+## 3. Rooms
 
-The tools used for this work can't produce artwork at the standard the bible sets. `visual/ART_NEEDED.md` lists every starter piece with a ready-to-use prompt and delivery specification. Start with the shell, sofa, bookshelf and tall plant. Those four show whether the style holds before anything else is made.
+A room is data (`lib/space/room.js`): whose walls, whose floor, and up to 26 pieces with a position and a turn of 0 or 90 degrees. Pieces are named `theme:piece`, so collections mix freely.
+
+- `readLayout()` checks a saved room field by field. Unknown or damaged pieces are left out.
+- `blocked()` and `checkLayout()` explain problems in plain words. Bad spots are refused; warnings about reach are shown but don't stop anyone.
+- Saved under `spacePos._room`: `{ v, light, names, motion, layout, pos }`. The old screen positions beside it are never changed, so turning the visuals off loses nothing.
+
+## 4. Behaviour
+
+`lib/space/world.js`. Companions choose by personality, energy and time of day, avoid repeats, and never share a seat. Activities belong to objects: reading, gardening, sky-watching, relaxing, napping, working at a desk, painting at an easel, and talking to each other. All of it runs on the device.
+
+## 5. Companion looks
+
+`lib/space/look.js`. Three things that never affect each other: **identity** (the look), **mood** (expression), **activity** (pose and prop).
+
+- `comp.look` is the only place appearance is stored. No look, or `style: 'original'`, means the original round body.
+- New companions get a look at birth. Existing ones only when their person chooses it, and `switchLook()` goes both ways without losing either.
+- Temperament picks one of six silhouettes and suggests a material. Proportions, eyes, mouth, cheeks, brows, finish, rim, tint, sparkle pattern, hop, breathing and blink vary per companion.
+- `APPROVED` materials are what the app draws. `STRONGER` is an unused proposal.
+- Fourteen expressions ease between each other. None may show distress to bring someone back.
+
+## 6. Adding art
+
+1. Model it in `scripts/space-assets/` with the shared kit.
+2. `python3 render.py /tmp/out THEME [piece]`, then `python3 pack.py /tmp/out public/space`.
+3. Compare it beside the master: perspective, scale, light direction, materials, clean edges, anchor, depth, readability on a phone.
+4. It stays `in-review` in its manifest until the owner has seen and approved it. Never mark it approved yourself.
+
+The approved files in `public/space/celestial-retreat/` are locked by fingerprint (`test/visual-master.mjs`). Never edit, re-export or recompress them. Additions go to `celestial-retreat-extras/`, and the app merges them.
+
+## 7. Screens
+
+| File | Role |
+|---|---|
+| `screens/CompanionSpace.jsx` | Chooses the classic or new Space from the switch |
+| `screens/RoomSpace.jsx` | The room: camera, touch, keyboard, decorating |
+| `components/space/` | Asset loading, View options, decorating tray |
+| `components/SquishyBlob.jsx` | Chooses the original or new body per companion |
+
+Animations (stars, candlelight, plants, curtains) stop with reduced motion, Calm Mode, or the Room animations setting.
