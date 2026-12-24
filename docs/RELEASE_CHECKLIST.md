@@ -1,10 +1,17 @@
 # Release checklist
 
-Pushing to `main` or `claude/continue-other-app-ewuf2q` **is** a production deploy.
+Nothing deploys on a push. To release: GitHub > Actions > **Release to production** > Run workflow on `main`, type RELEASE, then approve when asked. To roll back, run it again with an earlier commit.
+
+## One-time GitHub settings (owner)
+
+1. **Settings > General > Default branch:** switch to `main`. The Release button appears only after this.
+2. **Settings > Rules > Rulesets:** new branch ruleset for `main`. Require a pull request, require the check `verify / tests`, block force pushes, restrict deletions. Leave required approvals at 0 while there is one maintainer, because GitHub doesn't let you approve your own pull request; merging is your review.
+3. **Settings > Environments > production:** add yourself as a required reviewer, and leave "Prevent self-review" off. **Without this, a release doesn't pause for approval.**
+4. **Settings > Environments > github-pages:** allow deployments from `main`.
 
 **Before**
 
-- [ ] Client, backend and browser suites pass
+- [ ] Client, backend and browser suites pass on `main`
 - [ ] `npm run build` succeeds
 - [ ] Tested on a real iPhone and a real Android phone
 - [ ] Screen reader and keyboard check on changed screens
@@ -19,6 +26,11 @@ Pushing to `main` or `claude/continue-other-app-ewuf2q` **is** a production depl
 - [ ] Legal question about past private-chat exposure answered
 - [ ] Deploy web and backend together. Either order works
 - [ ] All of a user's devices should load the new version; an old one still mixes chats and can sync over the new data
+
+**First release with the AI budget**
+
+- [ ] `ADMIN_TOKEN` secret set
+- [ ] Owner setup in `AI_BUDGET.md` finished, and a test alert received
 
 **After**
 

@@ -28,6 +28,7 @@ export async function startServer(dist) {
     const send = (obj, status = 200) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(obj)); };
     if (url.pathname === '/api/ai') {
       const body = JSON.parse(raw); mock.ai.push(body);
+      if (mock.budgetUntil) return send({ error: 'ai_budget', scope: 'day', resets_at: mock.budgetUntil }, 429);
       return send({ text: typeof mock.reply === 'function' ? mock.reply(body) : mock.reply });
     }
     if (url.pathname === '/api/state') {

@@ -1,5 +1,7 @@
 import { hashPassword, verifyPassword, signToken, verifyToken } from './crypto.js';
 import { importVapid, sendPush } from './webpush.js';
+import { cleanRequest, worstCase, actualCost, priceOf, reserve, settle, later, MICRO } from './budget.js';
+import { admin } from './admin.js';
 
 const ANTHROPIC_URL = 'https://api.anthropic.com/v1/messages';
 const ANTHROPIC_VERSION = '2023-06-01';
@@ -78,6 +80,10 @@ export async function handle(request, env) {
       if (totalLimited) return totalLimited;
     }
 
+    if (p === '/admin' || p.startsWith('/admin/')) {
+      const limited = await rateLimited(env, `admin:${clientIp(request)}`, 30, 60_000);
+      return limited || admin(request, env, p);
+    }
     if (p === '/' || p === '/health') return json({ ok: true, service: 'other-api' }, 200, env);
     if (p === '/auth/signup' && request.method === 'POST') return signup(request, env);
     if (p === '/auth/login' && request.method === 'POST') return login(request, env);
@@ -226,6 +232,13 @@ async function tts(request, env) {
   const b = await body(request);
   const text = (b?.text || '').toString().slice(0, 800);
   if (!text.trim()) return json({ error: 'text required' }, 400, env);
+  // Voice is paid too. Its price depends on the ElevenLabs plan, so it stays off
+  // until AI_TTS_USD_PER_1K_CHARS is set.
+  const rate = Number(env.AI_TTS_USD_PER_1K_CHARS);
+  if (!(rate > 0)) return json({ error: 'tts price not configured' }, 503, env);
+  const uid = await authUid(request, env);
+  const hold = await reserve(env, { cost: Math.ceil((text.length / 1000) * rate * MICRO), model: 'elevenlabs-tts', feature: 'voice', uid, callerKey: await callerOf(request, env, uid) });
+  if (!hold.ok) return paused(env, hold);
   const voices = (env.ELEVEN_VOICE_IDS || '').split(',').map((s) => s.trim()).filter(Boolean);
   const valid = (id) => typeof id === 'string' && /^[A-Za-z0-9]+$/.test(id);
   // Prefer a per-companion voice the client picked; else the configured list; else a default.
@@ -247,8 +260,10 @@ async function tts(request, env) {
       body: JSON.stringify(payload),
     });
   } catch (e) {
-    return json({ error: 'tts upstream failed', detail: String(e) }, 502, env);
+    await settle(env, hold.res, null);
+    return json({ error: 'tts upstream failed' }, 502, env);
   }
+  await settle(env, hold.res, up.ok ? hold.res.cost : 0, {}, up.ok ? 'done' : 'failed');
   if (!up.ok) {
     const d = await up.text().catch(() => '');
     return json({ error: 'tts error', status: up.status, detail: d.slice(0, 200) }, up.status || 502, env);
@@ -259,7 +274,7 @@ async function tts(request, env) {
 // Stream Anthropic's SSE and re-emit only the text deltas as a plain UTF-8
 // stream (content-type text/plain). On upstream error, falls back to a JSON
 // error the client can detect by content-type.
-async function aiStream(payload, env) {
+async function aiStream(payload, env, price, res) {
   let upstream;
   try {
     upstream = await fetch(ANTHROPIC_URL, {
@@ -268,9 +283,11 @@ async function aiStream(payload, env) {
       body: JSON.stringify({ ...payload, stream: true }),
     });
   } catch (e) {
+    await settle(env, res, null);                // may have been processed: assume it was
     return json({ error: 'upstream request failed', detail: String(e) }, 502, env);
   }
   if (!upstream.ok || !upstream.body) {
+    await settle(env, res, 0, {}, 'failed');     // rejected requests aren't billed
     const d = await upstream.text().catch(() => '');
     return json({ error: 'anthropic error', status: upstream.status, detail: d.slice(0, 200) }, upstream.status || 502, env);
   }
@@ -278,10 +295,20 @@ async function aiStream(payload, env) {
   const decoder = new TextDecoder();
   const encoder = new TextEncoder();
   let buf = '';
+  // Input is reported when the stream opens, output as it goes. If the stream
+  // ends early we know the input but not the output, so output counts in full.
+  let usage = null, complete = false, closed = false;
+  const finish = () => {
+    if (closed) return; closed = true;
+    const cost = !usage ? null : actualCost(price, complete ? usage : { ...usage, output_tokens: payload.max_tokens });
+    return later(env, settle(env, res, cost, usage || {}, complete ? 'done' : 'partial'));
+  };
   const stream = new ReadableStream({
     async pull(controller) {
-      const { done, value } = await reader.read();
-      if (done) { controller.close(); return; }
+      let part;
+      try { part = await reader.read(); } catch (e) { finish(); throw e; }
+      const { done, value } = part;
+      if (done) { finish(); controller.close(); return; }
       buf += decoder.decode(value, { stream: true });
       const lines = buf.split('\n');
       buf = lines.pop() || '';
@@ -292,13 +319,15 @@ async function aiStream(payload, env) {
         if (!data || data === '[DONE]') continue;
         try {
           const evt = JSON.parse(data);
+          if (evt.type === 'message_start') usage = { ...evt.message?.usage };
+          if (evt.type === 'message_delta' && evt.usage) { usage = { ...usage, ...evt.usage }; complete = true; }
           if (evt.type === 'content_block_delta' && evt.delta?.type === 'text_delta' && evt.delta.text) {
             controller.enqueue(encoder.encode(evt.delta.text));
           }
         } catch (e) { /* keepalive / partial line */ }
       }
     },
-    cancel() { try { reader.cancel(); } catch (e) { /* ignore */ } },
+    cancel() { finish(); try { reader.cancel(); } catch (e) { /* ignore */ } },
   });
   return new Response(stream, { status: 200, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-cache', ...cors(env) } });
 }
@@ -436,44 +465,47 @@ function buildCalendarFeed(state) {
   return lines.join('\r\n');
 }
 
-function hasImageContent(messages) {
-  for (const m of messages || []) {
-    if (Array.isArray(m?.content) && m.content.some((blk) => blk?.type === 'image')) return true;
-  }
-  return false;
+// Paid AI is paused. The client keeps working with its built-in replies.
+function paused(env, r) {
+  return json({ error: 'ai_budget', scope: r.scope, background: !!r.background, resets_at: r.resetsAt }, 429, env);
+}
+
+// Who to count this call against: the account, or an unreadable tag for an
+// anonymous visitor's network address.
+async function callerOf(request, env, uid) {
+  if (uid) return uid;
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${env.SECRET || ''}|${clientIp(request)}`));
+  return 'anon-' + [...new Uint8Array(d)].slice(0, 8).map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
 async function ai(request, env) {
   if (!env.ANTHROPIC_API_KEY) return json({ error: 'server missing ANTHROPIC_API_KEY' }, 500, env);
-  const model = await modelForRequest(request, env);
   const b = await body(request);
-  if (!Array.isArray(b?.messages) || !b.messages.length) {
-    return json({ error: 'messages required' }, 400, env);
-  }
+  const model = await modelForRequest(request, env);
+  const price = priceOf(model);
+  if (!price) { console.error('no price for model', model); return paused(env, { scope: 'unavailable', resetsAt: Date.now() + 600000 }); }
+  const req = cleanRequest(b, model, MAX_TOKENS_CAP);   // model is server-decided, never the client's
+  if (req.error) return json({ error: req.error }, req.status, env);
   // Photo moments are a Plus perk (vision adds real cost). Enforce server-side
   // so the gate is real — but only once billing is configured, so keyless/dev
-  // deployments (with no subscriptions) keep working. Daily caps still apply.
-  if (b.photo || hasImageContent(b.messages)) {
-    if (env.BILLING_WEBHOOK_SECRET) {
-      const { tier } = await tierOf(request, env);
-      if (tier !== 'plus') return json({ error: 'plus_required', feature: 'photo' }, 402, env);
-    }
+  // deployments (with no subscriptions) keep working. Budgets still apply.
+  if (req.images && env.BILLING_WEBHOOK_SECRET) {
+    const { tier } = await tierOf(request, env);
+    if (tier !== 'plus') return json({ error: 'plus_required', feature: 'photo' }, 402, env);
   }
-  const payload = {
-    model, // server-decided by tier, not the client's requested model
-    max_tokens: Math.min(MAX_TOKENS_CAP, Math.max(1, Number(b.max_tokens) || 400)),
-    messages: b.messages,
-  };
-  // Prefer systemBlocks (Anthropic content blocks with cache_control, so the
-  // stable prefix is prompt-cached); fall back to a plain string system. The
-  // client always sends both, so an older client/worker still works.
-  if (Array.isArray(b.systemBlocks) && b.systemBlocks.length) payload.system = b.systemBlocks;
-  else if (typeof b.system === 'string' && b.system) payload.system = b.system;
-  else if (Array.isArray(b.system) && b.system.length) payload.system = b.system;
+  const uid = await authUid(request, env);
+  const hold = await reserve(env, {
+    cost: worstCase(price, req), model, uid,
+    feature: req.images ? 'photo' : String(b.feature || 'other'),
+    companionId: typeof b.companionId === 'string' ? b.companionId.slice(0, 64) : null,
+    callerKey: await callerOf(request, env, uid),
+  });
+  if (!hold.ok) return paused(env, hold);
+  const payload = req.payload;
 
   // Streaming path: ask Anthropic to stream and re-emit just the text deltas as
   // a plain-text stream the client can append token-by-token.
-  if (b.stream) return aiStream(payload, env);
+  if (b.stream) return aiStream(payload, env, price, hold.res);
 
   let upstream;
   try {
@@ -483,10 +515,16 @@ async function ai(request, env) {
       body: JSON.stringify(payload),
     });
   } catch (e) {
-    return json({ error: 'upstream request failed', detail: String(e) }, 502, env);
+    await settle(env, hold.res, null);           // may have been processed: assume it was
+    return json({ error: 'upstream request failed' }, 502, env);
   }
   const data = await upstream.json().catch(() => null);
-  if (!upstream.ok || !data) return json({ error: 'anthropic error', status: upstream.status, detail: data }, upstream.status || 502, env);
+  if (!upstream.ok) {
+    await settle(env, hold.res, 0, {}, 'failed'); // rejected requests aren't billed
+    return json({ error: 'anthropic error', status: upstream.status }, upstream.status, env);
+  }
+  await settle(env, hold.res, data?.usage ? actualCost(price, data.usage) : null, data?.usage || {});
+  if (!data) return json({ error: 'anthropic error' }, 502, env);
   let text = '';
   if (Array.isArray(data.content)) for (const blk of data.content) if (blk?.type === 'text' && typeof blk.text === 'string') text += blk.text;
   return json({ text: text.trim(), stop_reason: data.stop_reason }, 200, env);

@@ -20,6 +20,7 @@
 | Mood log | D1 `mood_events` | n/a | Delete account |
 | Push subscriptions, reminder log | D1 `push_subscriptions`, `reminder_sends` | n/a | Turn off push, Delete account |
 | Calendar feed token | D1 `cal_tokens` | n/a | Delete account |
+| AI cost records (no message content) | D1 `ai_usage` | n/a | Unlinked on Delete account; removed after 13 months |
 | Entitlement | D1 `entitlements` | n/a | Delete account |
 
 Chat text goes to the AI provider to generate replies, unless on-device AI is on. The backend stores synced sessions as readable text.

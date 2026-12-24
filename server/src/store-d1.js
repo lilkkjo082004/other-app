@@ -10,6 +10,12 @@ const LATE_TABLES = [
   "CREATE TABLE IF NOT EXISTS entitlements (user_id TEXT PRIMARY KEY, tier TEXT NOT NULL DEFAULT 'free', status TEXT, provider TEXT, expires_at INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL)",
   'CREATE TABLE IF NOT EXISTS cal_tokens (user_id TEXT PRIMARY KEY, token TEXT NOT NULL UNIQUE, created_at INTEGER NOT NULL)',
   'CREATE TABLE IF NOT EXISTS reminder_sends (endpoint TEXT NOT NULL, rkey TEXT NOT NULL, sent_at INTEGER NOT NULL, PRIMARY KEY (endpoint, rkey))',
+  'CREATE TABLE IF NOT EXISTS ai_budget (period TEXT PRIMARY KEY, used INTEGER NOT NULL DEFAULT 0)',
+  'CREATE TABLE IF NOT EXISTS ai_usage (id TEXT PRIMARY KEY, ts INTEGER NOT NULL, day TEXT NOT NULL, month TEXT NOT NULL, user_id TEXT, companion_id TEXT, model TEXT NOT NULL, feature TEXT NOT NULL, kind TEXT NOT NULL, cost INTEGER NOT NULL, status TEXT NOT NULL, input_tokens INTEGER NOT NULL DEFAULT 0, cached_tokens INTEGER NOT NULL DEFAULT 0, output_tokens INTEGER NOT NULL DEFAULT 0)',
+  'CREATE INDEX IF NOT EXISTS idx_ai_usage_month ON ai_usage (month, day)',
+  'CREATE TABLE IF NOT EXISTS ai_alerts (period TEXT NOT NULL, level INTEGER NOT NULL, ts INTEGER NOT NULL, detail TEXT, delivered TEXT, PRIMARY KEY (period, level))',
+  'CREATE TABLE IF NOT EXISTS app_config (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at INTEGER NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS app_config_log (id INTEGER PRIMARY KEY AUTOINCREMENT, key TEXT NOT NULL, value TEXT NOT NULL, ts INTEGER NOT NULL)',
 ];
 
 export function d1Store(DB) {
@@ -100,8 +106,83 @@ export function d1Store(DB) {
         DB.prepare('DELETE FROM mood_events WHERE user_id = ?').bind(uid),
         DB.prepare('DELETE FROM states WHERE user_id = ?').bind(uid),
         DB.prepare('DELETE FROM entitlements WHERE user_id = ?').bind(uid),
+        // Totals must stay right, so costs are kept but no longer tied to anyone.
+        DB.prepare('UPDATE ai_usage SET user_id = NULL, companion_id = NULL WHERE user_id = ?').bind(uid),
         DB.prepare('DELETE FROM users WHERE id = ?').bind(uid),
       ]);
+    },
+    // ── AI budget (see budget.js) ──
+    async getConfig() {
+      const rows = (await DB.prepare('SELECT key, value FROM app_config').all()).results || [];
+      return Object.fromEntries(rows.map((r) => [r.key, r.value]));
+    },
+    async setConfig(values) {
+      const ts = Date.now();
+      await DB.batch(Object.entries(values).flatMap(([k, v]) => [
+        DB.prepare('INSERT INTO app_config (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at').bind(k, String(v), ts),
+        DB.prepare('INSERT INTO app_config_log (key, value, ts) VALUES (?, ?, ?)').bind(k, String(v), ts),
+      ]));
+    },
+    // All or nothing: one UPDATE raises every total, and only if every one of
+    // them stays within its limit. D1 runs statements one at a time, so two
+    // requests can never both claim the last of the budget.
+    async budgetReserve(checks, row) {
+      const keys = checks.map((c) => c.period);
+      const marks = keys.map(() => '?').join(', ');
+      const conds = checks.map(() => '(SELECT used FROM ai_budget WHERE period = ?) + ? <= ?').join(' AND ');
+      const out = await DB.batch([
+        ...keys.map((k) => DB.prepare('INSERT OR IGNORE INTO ai_budget (period, used) VALUES (?, 0)').bind(k)),
+        DB.prepare(`UPDATE ai_budget SET used = used + ? WHERE period IN (${marks}) AND ${conds}`)
+          .bind(row.cost, ...keys, ...checks.flatMap((c) => [c.period, row.cost, c.limit])),
+      ]);
+      if (out[out.length - 1].meta.changes !== keys.length) return false;
+      await DB.prepare("INSERT INTO ai_usage (id, ts, day, month, user_id, companion_id, model, feature, kind, cost, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'reserved')")
+        .bind(row.id, row.ts, row.day, row.month, row.user_id, row.companion_id, row.model, row.feature, row.kind, row.cost).run();
+      return true;
+    },
+    // Safe to call twice: only a row still marked 'reserved' changes anything.
+    async budgetSettle(res, cost, u, status) {
+      const marks = res.periods.map(() => '?').join(', ');
+      await DB.batch([
+        DB.prepare(`UPDATE ai_budget SET used = used + ? WHERE period IN (${marks}) AND EXISTS (SELECT 1 FROM ai_usage WHERE id = ? AND status = 'reserved')`).bind(cost - res.cost, ...res.periods, res.id),
+        DB.prepare("UPDATE ai_usage SET cost = ?, status = ?, input_tokens = ?, cached_tokens = ?, output_tokens = ? WHERE id = ? AND status = 'reserved'")
+          .bind(cost, status, (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0), u.cache_read_input_tokens || 0, u.output_tokens || 0, res.id),
+      ]);
+    },
+    async budgetUsed(periods) {
+      const rows = (await DB.prepare(`SELECT period, used FROM ai_budget WHERE period IN (${periods.map(() => '?').join(', ')})`).bind(...periods).all()).results || [];
+      return Object.fromEntries(rows.map((r) => [r.period, r.used]));
+    },
+    async budgetPrune(beforeDay, beforeTs) {
+      await DB.batch([
+        DB.prepare("DELETE FROM ai_budget WHERE period LIKE 'u:%' AND substr(period, -10) < ?").bind(beforeDay),
+        DB.prepare('DELETE FROM ai_usage WHERE ts < ?').bind(beforeTs),
+      ]);
+    },
+    async alertClaim(period, level, ts, detail) {
+      const r = await DB.prepare('INSERT OR IGNORE INTO ai_alerts (period, level, ts, detail) VALUES (?, ?, ?, ?)').bind(period, level, ts, detail).run();
+      return r.meta.changes === 1;
+    },
+    async alertsPending() {
+      return (await DB.prepare('SELECT period, level, detail FROM ai_alerts WHERE delivered IS NULL AND ts > ? ORDER BY ts, level').bind(Date.now() - 2 * 86400000).all()).results || [];
+    },
+    async alertDelivered(period, level, via) {
+      await DB.prepare('UPDATE ai_alerts SET delivered = ? WHERE period = ? AND level = ?').bind(via, period, level).run();
+    },
+    async alertsClear(periods) {
+      await DB.batch(periods.map((p) => DB.prepare('DELETE FROM ai_alerts WHERE period = ?').bind(p)));
+    },
+    async usageReport(day, month) {
+      const all = async (sql, ...args) => (await DB.prepare(sql).bind(...args).all()).results || [];
+      const by = (col, extra = '') => all(`SELECT ${col} AS name, COUNT(*) AS calls, SUM(cost) AS cost, SUM(input_tokens) AS input_tokens, SUM(cached_tokens) AS cached_tokens, SUM(output_tokens) AS output_tokens FROM ai_usage WHERE month = ? ${extra} GROUP BY ${col} ORDER BY cost DESC LIMIT 20`, month);
+      return {
+        by_model: await by('model'), by_feature: await by('feature'), by_kind: await by('kind'),
+        by_account: await by('user_id'), by_companion: await by('companion_id', 'AND companion_id IS NOT NULL'),
+        by_day: await all('SELECT day AS name, COUNT(*) AS calls, SUM(cost) AS cost FROM ai_usage WHERE ts > ? GROUP BY day ORDER BY day DESC LIMIT 31', Date.now() - 32 * 86400000),
+        by_month: await all('SELECT month AS name, COUNT(*) AS calls, SUM(cost) AS cost FROM ai_usage GROUP BY month ORDER BY month DESC LIMIT 13'),
+        alerts: await all('SELECT period, level, ts, detail, delivered FROM ai_alerts ORDER BY ts DESC LIMIT 20'),
+        changes: await all('SELECT key, value, ts FROM app_config_log ORDER BY id DESC LIMIT 20'),
+      };
     },
     async getEntitlement(uid) {
       return await DB.prepare('SELECT user_id, tier, status, provider, expires_at FROM entitlements WHERE user_id = ?').bind(uid).first();

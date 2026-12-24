@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useSyncExternalStore } from 'react';
 import { C, COMP_COLORS } from '../theme.js';
 import { Shell } from '../components/ui.jsx';
 import { speakAs, speakAsAsync, stopSpeaking, useSpeechRec } from '../lib/voice.js';
@@ -10,6 +10,7 @@ import Paywall from '../components/Paywall.jsx';
 import { fetchEntitlement } from '../lib/api.js';
 import { SCHEMA_VERSION, GROUP, LEGACY, dmId, isDm, dmCompanion, convOfMode, modeOfConv, stamp, messagesIn, visibleInView, witnessedBy, scopeOf, setShared, legacyCount, classifyLegacy, newId } from '../lib/conversations.js';
 import { profileFor } from '../lib/context.js';
+import { subscribe as onAiStatus, aiPause, pauseText, isLocalText } from '../lib/aistatus.js';
 import { withInteraction, journalDue, addJournal, dreamDue, makeDream, closenessStage, stageRank, milestoneLine, wantDue, shiftDue, shouldOpenUp, makeStamped, peerViewsDue, loreDue, addLore, growthDue, addGrowth, knownDuration, jokesDue, addJoke, identityQuestion, letterDue, addLetter, giftDue, giftKindFor, addGift } from '../lib/innerlife.js';
 import { mergeMemories, removeMemory, shareMemory, pendingFollowups, markFollowed, gossipPick, absorbOverheard } from '../lib/memory.js';
 import { isLimited } from '../lib/entitlements.js';
@@ -21,7 +22,7 @@ import { LegalLink } from './Legal.jsx';
 import { detectCrisis, CRISIS_RESOURCES, CRISIS_INTRO } from '../lib/crisis.js';
 import { isAuthed as apiAuthed, logMood } from '../lib/api.js';
 import { aiEnabled, billingEnabled } from '../config.js';
-import { onDeviceActive } from '../lib/ondevice.js';
+import { onDeviceActive, onDeviceSupported } from '../lib/ondevice.js';
 import { calmEnabled } from '../lib/comfort.js';
 import { scanLocation, shouldNudgePlace, markPlaceNudged, weatherNow } from '../lib/location.js';
 import { parseAction, stripActionPartial, downloadICS, googleCalUrl, formatWhen, actionTitle, actionStart } from '../lib/actions.js';
@@ -71,8 +72,10 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
   // the destination was decided earlier (replies, calls) or is sensitive.
   const chatModeRef = useRef(null);
   const homeOf = (c) => (c && chatModeRef.current === c.id ? dmId(c.id) : GROUP);
-  const post = (msg, conv) => setMsgs((p) => [...p, stamp(msg, conv || (msg.companion ? homeOf(msg.companion) : convOfMode(chatModeRef.current)))]);
+  const post = (msg, conv) => setMsgs((p) => [...p, stamp(isLocalText(msg.content) ? { ...msg, local: true } : msg, conv || (msg.companion ? homeOf(msg.companion) : convOfMode(chatModeRef.current)))]);
   const [loading, setLoading] = useState(false);
+  const cloudPause = useSyncExternalStore(onAiStatus, aiPause);   // a spending limit was reached
+  const [pauseSeen, setPauseSeen] = useState(null);
   const [typing, setTyping] = useState(null);   // companion currently composing a reply
   const [chatMode, setChatMode] = useState(restored?.chatMode || 'group');
   chatModeRef.current = chatMode;               // always current, even inside timers
@@ -243,7 +246,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
       setTyping(null);
       post({ role: 'assistant', companion: c, content: finalText, ts: Date.now(), ...extra }, conv);
     } else {
-      setMsgs((p) => p.map((m) => (m.id === sid ? { ...m, content: finalText, ...extra } : m)));
+      setMsgs((p) => p.map((m) => (m.id === sid ? { ...m, content: finalText, ...extra, ...(isLocalText(raw) ? { local: true } : {}) } : m)));
     }
     return finalText;
   }
@@ -1523,7 +1526,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
           )}
         </div>
         <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
-          {(() => { const live = aiEnabled() || onDeviceActive(); return (
+          {(() => { const live = (aiEnabled() && !cloudPause) || onDeviceActive(); return (
           <span title={onDeviceActive() ? 'AI running on your device' : (live ? 'Live AI responses' : 'Offline placeholder replies')} aria-label={onDeviceActive() ? 'On-device AI' : (live ? 'Live AI' : 'Offline')} style={{ display: 'flex', alignItems: 'center', marginRight: 2 }}>
             <span style={{ width: 7, height: 7, borderRadius: '50%', background: live ? C.glow3 : C.textDim }} />
           </span>); })()}
@@ -1548,6 +1551,13 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
       })()}
 
       {!online && <div style={{ background: `${C.danger}15`, borderBottom: `1px solid ${C.danger}33`, padding: '6px 14px', textAlign: 'center', fontSize: 11, color: C.danger }}>You're offline — messages will send once you're back online.</div>}
+
+      {cloudPause && pauseSeen !== cloudPause.until && (
+        <div role="status" style={{ background: `${C.glow1}14`, borderBottom: `1px solid ${C.border}`, padding: '9px 14px', display: 'flex', gap: 10, alignItems: 'flex-start', fontSize: 12, lineHeight: 1.5, color: C.textSoft }}>
+          <span style={{ flex: 1 }}>{pauseText(cloudPause)}{onDeviceSupported() && !onDeviceActive() ? ' You can also run AI on this device in Settings.' : ''}</span>
+          <button aria-label="Dismiss" onClick={() => setPauseSeen(cloudPause.until)} style={{ background: 'none', border: 'none', color: C.textSoft, fontSize: 18, cursor: 'pointer', lineHeight: 1, padding: '2px 6px' }}>×</button>
+        </div>
+      )}
 
       {storageWarn && (
         <div style={{ background: storageWarn === 'full' ? `${C.danger}1a` : `${C.glow2}14`, borderBottom: `1px solid ${storageWarn === 'full' ? `${C.danger}44` : `${C.glow2}44`}`, padding: '8px 14px', display: 'flex', alignItems: 'center', gap: 10, fontSize: 11.5, color: storageWarn === 'full' ? C.danger : C.textSoft }}>
@@ -1759,6 +1769,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
                 {isDm(m.conversationId) && living.length > 1 && !searching && (() => { const on = (m.sharedWith || []).includes(GROUP); const nm = m.role === 'user' ? 'your message' : `${m.companion?.name}’s message`; return (
                   <button aria-pressed={on} title={on ? 'Stop sharing with the group' : 'Let the group see this message'} onClick={() => { if (on || window.confirm(`Share ${nm} with the group? Every companion will be able to see it and bring it up.`)) setMsgs((p) => setShared(p, m.id, !on)); }} style={{ background: 'none', border: 'none', color: on ? C.glow3 : C.textDim, fontSize: 10.5, cursor: 'pointer', padding: '3px 0', display: 'block', marginLeft: m.role === 'user' ? 'auto' : 0, fontFamily: "'DM Sans',sans-serif" }}>{on ? '👥 shared with group · undo' : '🔒 share'}</button>
                 ); })()}
+                {m.local && <div title="Prewritten by the app, not generated by AI" style={{ fontSize: 10.5, color: C.textSoft, marginTop: 3 }}>built-in reply</div>}
                 {m.role === 'assistant' && !m.isAmbient && (
                   <div style={{ display: 'flex', gap: 14, marginTop: 3, alignItems: 'center' }}>
                     <button aria-label="Read this message aloud" onClick={() => speakAs(m.content, m.companion)} style={{ background: 'none', border: 'none', color: C.textDim, fontSize: 13, cursor: 'pointer', opacity: 0.6, padding: '2px 0' }}>🔊</button>

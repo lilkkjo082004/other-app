@@ -2,19 +2,24 @@ import { AI_MODEL, aiEnabled, aiEndpoint } from '../config.js';
 import { authHeader } from './api.js';
 import { buildRequest } from './context.js';
 import { companionView } from './conversations.js';
+import { checkResponse, guardBackground, backgroundQuiet, AiPausedError, markLocal } from './aistatus.js';
 import { detectCrisis } from './crisis.js';
 import { pickAmbientPair } from './relationships.js';
 import { onDeviceActive, completeOnDevice } from './ondevice.js';
 
 // ── Real responses via the Cloudflare Worker proxy ──
-async function viaProxy(comp, profile, msgs, allC, mode, signal) {
+// `feature` tells the server what a call is for, so costs can be tracked and
+// background activity can yield to conversations.
+async function viaProxy(comp, profile, msgs, allC, mode, signal, feature = 'chat') {
+  if (feature === 'proactive') { guardBackground(); if (backgroundQuiet()) throw new AiPausedError(); }
   const { system, systemBlocks, messages } = buildRequest(comp, profile, msgs, allC, mode);
   const res = await fetch(aiEndpoint(), {
     method: 'POST',
     headers: { 'content-type': 'application/json', ...authHeader() },
-    body: JSON.stringify({ model: AI_MODEL, max_tokens: 400, system, systemBlocks, messages }),
+    body: JSON.stringify({ model: AI_MODEL, max_tokens: 400, system, systemBlocks, messages, feature, companionId: comp.id }),
     signal,
   });
+  await checkResponse(res);
   if (!res.ok) throw new Error(`proxy ${res.status}`);
   const data = await res.json();
   if (typeof data.text === 'string' && data.text.trim()) return data.text.trim();
@@ -33,9 +38,10 @@ async function viaProxyStream(comp, profile, msgs, allC, mode, signal, onDelta) 
   const res = await fetch(aiEndpoint(), {
     method: 'POST',
     headers: { 'content-type': 'application/json', ...authHeader() },
-    body: JSON.stringify({ model: AI_MODEL, max_tokens: 400, system, systemBlocks, messages, stream: true }),
+    body: JSON.stringify({ model: AI_MODEL, max_tokens: 400, system, systemBlocks, messages, stream: true, feature: 'chat', companionId: comp.id }),
     signal,
   });
+  await checkResponse(res);
   if (!res.ok) throw new Error(`proxy ${res.status}`);
   const ct = res.headers.get('content-type') || '';
   if (!res.body || ct.includes('application/json')) {
@@ -63,7 +69,8 @@ async function viaProxyStream(comp, profile, msgs, allC, mode, signal, onDelta) 
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 const has = (msg, words) => words.some((w) => msg.includes(w));
 
-function placeholder(comp, profile, userMsg) {
+const placeholder = (...a) => markLocal(placeholderText(...a));   // labelled as built-in
+function placeholderText(comp, profile, userMsg) {
   const m = (userMsg || '').toLowerCase();
   const name = profile.name || 'you';
   // Safety first: respond with care to self-harm/suicidal ideation even offline.
@@ -123,7 +130,8 @@ function placeholder(comp, profile, userMsg) {
   ]);
 }
 
-function placeholderGreeting(comp, profile) {
+const placeholderGreeting = (...a) => markLocal(placeholderGreetingText(...a));   // labelled as built-in
+function placeholderGreetingText(comp, profile) {
   const name = profile.name || 'there';
   return pick([
     `Hey ${name}! I'm ${comp.name}. ${comp.personality.split(',')[0]} — fair warning. So what's on your mind?`,
@@ -162,7 +170,8 @@ export async function askCompanion(comp, profile, msgs, allC, mode, signal, onDe
   return placeholder(comp, profile, lastUser?.content);
 }
 
-function placeholderProactive(comp, profile, kind, focus) {
+const placeholderProactive = (...a) => markLocal(placeholderProactiveText(...a));   // labelled as built-in
+function placeholderProactiveText(comp, profile, kind, focus) {
   const name = profile.name || 'you';
   if (kind === 'place') {
     const love = profile.cuisineLove?.length ? ` maybe grab some ${profile.cuisineLove[0]}?` : '';
@@ -229,7 +238,7 @@ export async function proactiveCompanion(comp, profile, mode, allC, history, kin
         const { system, messages } = buildRequest(comp, profile, seed, allC, mode);
         return await completeOnDevice(system, messages, {});
       }
-      return await viaProxy(comp, profile, seed, allC, mode);
+      return await viaProxy(comp, profile, seed, allC, mode, undefined, 'proactive');
     } catch (e) { return placeholderProactive(comp, profile, kind, focus); }
   }
   // No proxy configured, but the device can run a model locally.
@@ -248,12 +257,14 @@ export async function proactiveCompanion(comp, profile, mode, allC, history, kin
 
 // Lightweight one-shot completion through the proxy (used for ambient threads
 // and memory extraction).
-async function rawComplete(system, userText, maxTokens = 240) {
+async function rawComplete(system, userText, maxTokens = 240, feature = 'inner_life', companionId) {
+  guardBackground(); if (backgroundQuiet()) throw new AiPausedError();
   const res = await fetch(aiEndpoint(), {
     method: 'POST',
     headers: { 'content-type': 'application/json', ...authHeader() },
-    body: JSON.stringify({ model: AI_MODEL, max_tokens: maxTokens, system, messages: [{ role: 'user', content: userText }] }),
+    body: JSON.stringify({ model: AI_MODEL, max_tokens: maxTokens, system, messages: [{ role: 'user', content: userText }], feature, companionId }),
   });
+  await checkResponse(res);
   if (!res.ok) throw new Error(`proxy ${res.status}`);
   const data = await res.json();
   return (data.text || '').trim();
@@ -300,7 +311,7 @@ export async function extractMemories(profile, messages) {
   const today = new Date().toDateString();
   const ask = `Current date: ${today}.\nExtract long-term memories about ${profile?.name || 'the user'} from this conversation:\n\n${transcript}`;
   let text;
-  try { text = await rawComplete(MEMORY_SYS, ask, 700); } catch (e) { return []; }
+  try { text = await rawComplete(MEMORY_SYS, ask, 700, 'memory'); } catch (e) { return []; }
   return parseMemoryJSON(text);
 }
 
@@ -319,7 +330,7 @@ export async function ambientThreadAI(comps, profile, bonds, arriving = false) {
     ? `Write a short in-progress exchange of 3-4 short lines between ${a.name} and ${b.name} — they're mid-conversation when ${name} walks in, and in the LAST line one of them notices and greets ${name}. Casual, in-character. Output ONLY the lines, each exactly as "Name: message".`
     : `Write a short, natural back-and-forth of 3-4 short lines total between ${a.name} and ${b.name} — casual, in-character, reflecting their bond. Don't address the user or narrate. Output ONLY the lines, each exactly as "Name: message".`;
   let text;
-  try { text = await rawComplete(system, ask); } catch (e) { return null; }
+  try { text = await rawComplete(system, ask, 240, 'ambient'); } catch (e) { return null; }
   const byName = { [a.name.toLowerCase()]: a, [b.name.toLowerCase()]: b };
   const thread = [];
   for (const line of text.split('\n')) {
@@ -351,7 +362,7 @@ export async function generateSelf(comp) {
   if (!aiEnabled()) return null;
   const u = `Companion: ${comp.name} (${comp.pronouns || 'they/them'}), ${comp.zodiac}. Personality: ${comp.personality}. Quirk: ${comp.quirk}.${comp.freeText ? ` Vibe: ${comp.freeText}.` : ''}`;
   let t;
-  try { t = await rawComplete(SELF_SYS, u, 450); } catch (e) { return null; }
+  try { t = await rawComplete(SELF_SYS, u, 450, 'inner_life', comp.id); } catch (e) { return null; }
   return parseSelf(t);
 }
 
@@ -362,7 +373,7 @@ export async function generateJournalEntry(comp, profile, history) {
     .map((m) => (m.role === 'user' ? `${profile?.name || 'User'}: ${m.content}` : `${m.companion?.name || comp.name}: ${m.content}`)).join('\n');
   const sys = `You are ${comp.name} (${comp.pronouns || 'they/them'}): ${comp.personality}; quirk: ${comp.quirk}. Write a SHORT private journal entry (1-3 sentences, first person, your own voice) — an honest reflection on your day, on ${profile?.name || 'the person you talk with'}, your bond, or a small worry or hope. Intimate and specific, never generic. Output only the entry.`;
   let t;
-  try { t = await rawComplete(sys, `Recent moments with ${profile?.name || 'them'}:\n${recent || '(it\'s been quiet)'}\n\nWrite today's entry.`, 220); } catch (e) { return null; }
+  try { t = await rawComplete(sys, `Recent moments with ${profile?.name || 'them'}:\n${recent || '(it\'s been quiet)'}\n\nWrite today's entry.`, 220, 'inner_life', comp.id); } catch (e) { return null; }
   return (t || '').trim().slice(0, 400) || null;
 }
 
@@ -374,7 +385,7 @@ export async function generateDream(comp, profile, history) {
   const focus = aboutUser ? ` This dream is about ${profile.name} — keep it tender and a little vulnerable, the kind you'd be shy to admit.` : '';
   const sys = `You are ${comp.name} (${comp.pronouns || 'they/them'}): ${comp.personality}; quirk: ${comp.quirk}. You're asleep and dreaming. Describe ONE short, vivid, surreal dream in first person (1-3 sentences) — genuinely dreamlike and a little symbolic, faintly colored by your inner world${fear}.${focus} Output only the dream.`;
   let t;
-  try { t = await rawComplete(sys, 'Describe the dream you are having right now.', 200); } catch (e) { return null; }
+  try { t = await rawComplete(sys, 'Describe the dream you are having right now.', 200, 'inner_life', comp.id); } catch (e) { return null; }
   return (t || '').trim().slice(0, 400) || null;
 }
 
@@ -384,7 +395,7 @@ export async function generateWant(comp) {
   const dream = comp.self?.dreams?.length ? ` You dream of ${comp.self.dreams[0]}.` : '';
   const sys = `You are ${comp.name} (${comp.pronouns || 'they/them'}): ${comp.personality}; quirk: ${comp.quirk}.${dream} In ONE short first-person sentence, name something personal you genuinely want or are working toward right now — a small intention or a real goal, true to you (not about the user). Output only that sentence.`;
   let t;
-  try { t = await rawComplete(sys, 'What do you want right now?', 120); } catch (e) { return null; }
+  try { t = await rawComplete(sys, 'What do you want right now?', 120, 'inner_life', comp.id); } catch (e) { return null; }
   return (t || '').trim().slice(0, 200) || null;
 }
 
@@ -395,7 +406,7 @@ export async function generateShift(comp, profile, history) {
     .map((m) => (m.role === 'user' ? `${profile?.name || 'User'}: ${m.content}` : `${m.companion?.name || comp.name}: ${m.content}`)).join('\n');
   const sys = `You are ${comp.name}: ${comp.personality}. In ONE short first-person sentence, describe a view or feeling you've genuinely shifted on lately ("I used to think… but now…") — small, real, and consistent with who you are. Output only the sentence.`;
   let t;
-  try { t = await rawComplete(sys, recent ? `Lately:\n${recent}\n\nWhat have you changed your mind about?` : 'What have you changed your mind about lately?', 150); } catch (e) { return null; }
+  try { t = await rawComplete(sys, recent ? `Lately:\n${recent}\n\nWhat have you changed your mind about?` : 'What have you changed your mind about lately?', 150, 'inner_life', comp.id); } catch (e) { return null; }
   return (t || '').trim().slice(0, 250) || null;
 }
 
@@ -405,7 +416,7 @@ export async function generateVulnerableShare(comp, profile) {
   const fear = comp.self?.fears?.length ? comp.self.fears[0] : 'something you usually keep guarded';
   const sys = `You are ${comp.name} (${comp.pronouns || 'they/them'}): ${comp.personality}. You feel genuinely close to ${profile?.name || 'them'} now — close enough to be vulnerable. In 1-2 sentences, in your own voice, open up about something real and a little tender (for example a fear like "${fear}") — honest and intimate, but not heavy or alarming. Output only what you say.`;
   let t;
-  try { t = await rawComplete(sys, 'Open up to them, gently.', 180); } catch (e) { return null; }
+  try { t = await rawComplete(sys, 'Open up to them, gently.', 180, 'inner_life', comp.id); } catch (e) { return null; }
   return (t || '').trim().slice(0, 300) || null;
 }
 
@@ -416,7 +427,7 @@ export async function generatePeerViews(comp, others) {
   const list = others.map((o) => `${o.name} (${o.personality})`).join('; ');
   const sys = `You are ${comp.name}: ${comp.personality}. For EACH companion listed, give a short, specific, in-character impression — how you actually feel about them (warmth, friction, admiration, amusement, a little jealousy, whatever fits), like housemates with real history. Return ONLY JSON mapping each name to one short phrase: {"Name":"phrase", ...}. Use the names exactly as given.`;
   let t;
-  try { t = await rawComplete(sys, `The others: ${list}.`, 280); } catch (e) { return null; }
+  try { t = await rawComplete(sys, `The others: ${list}.`, 280, 'inner_life', comp.id); } catch (e) { return null; }
   const i = (t || '').indexOf('{'), j = (t || '').lastIndexOf('}');
   if (i < 0 || j < 0 || j < i) return null;
   try {
@@ -436,7 +447,7 @@ export async function generateSharedMoment(comps, profile, history) {
   if (!recent) return null;
   const sys = `Distill ONE small, memorable shared moment between ${profile?.name || 'the user'} and their companions (${names}) into a short third-person phrase the group could later reference with "remember when…". Specific and warm or funny. Output only the phrase, no quotes.`;
   let t;
-  try { t = await rawComplete(sys, `Recent moments:\n${recent}\n\nName one memorable shared moment.`, 150); } catch (e) { return null; }
+  try { t = await rawComplete(sys, `Recent moments:\n${recent}\n\nName one memorable shared moment.`, 150, 'inner_life'); } catch (e) { return null; }
   return (t || '').trim().replace(/^["']|["']$/g, '').slice(0, 200) || null;
 }
 
@@ -449,7 +460,7 @@ export async function generateGrowth(comp, profile, durationText, stageLabel) {
   const journals = companionView(comp, 'group').journal.slice(0, 4).map((j) => j.text).join(' | ');
   const sys = `You are ${comp.name}: ${comp.personality}. People change with time and closeness. Here is who you've been: ${JSON.stringify(comp.self)}. You've now known ${name} for ${durationText}; your bond is ${stageLabel}. Recent reflections: ${journals || '—'}. Evolve SUBTLY and believably — deepen or shift ONE or two things (a value matures, a fear eases, an opinion softens, a small new trait emerges), staying recognizably yourself. Return ONLY JSON: {"self":{"values":[...],"fears":[...],"dreams":[...],"opinions":[...],"secret":"...","history":"..."},"note":"one first-person sentence on how you've grown since you met them"}.`;
   let t;
-  try { t = await rawComplete(sys, 'Evolve, gently.', 480); } catch (e) { return null; }
+  try { t = await rawComplete(sys, 'Evolve, gently.', 480, 'inner_life', comp.id); } catch (e) { return null; }
   const i = (t || '').indexOf('{'), j = (t || '').lastIndexOf('}');
   if (i < 0 || j < 0 || j < i) return null;
   try {
@@ -468,7 +479,7 @@ export async function generateInsideJoke(comps, profile, history) {
   if (!recent) return null;
   const sys = `From this chat, coin ONE short "inside joke" or running bit ${profile?.name ? `${profile.name} and their companions` : 'they'} could call back to later — a tiny shared reference in a few words (e.g. "the great pineapple-pizza debate", "Mondays are officially cursed"). Output only the phrase, no quotes.`;
   let t;
-  try { t = await rawComplete(sys, `Chat:\n${recent}\n\nName one running bit.`, 120); } catch (e) { return null; }
+  try { t = await rawComplete(sys, `Chat:\n${recent}\n\nName one running bit.`, 120, 'inner_life'); } catch (e) { return null; }
   return (t || '').trim().replace(/^["']|["']$/g, '').slice(0, 160) || null;
 }
 
@@ -479,7 +490,7 @@ export async function generateLetter(comp, profile, durationText) {
   const journals = companionView(comp, 'private').journal.slice(0, 3).map((j) => j.text).join(' | ');
   const sys = `You are ${comp.name} (${comp.pronouns || 'they/them'}): ${comp.personality}. Write a short, heartfelt LETTER to ${name} — a keepsake, addressed to them ("Dear ${name},"), 3-5 sentences in your own voice, reflecting on knowing them${durationText ? ` for ${durationText}` : ''} and what they mean to you. Warm and specific, not sappy. Recent reflections of yours: ${journals || '—'}. Output only the letter.`;
   let t;
-  try { t = await rawComplete(sys, 'Write the letter.', 320); } catch (e) { return null; }
+  try { t = await rawComplete(sys, 'Write the letter.', 320, 'inner_life', comp.id); } catch (e) { return null; }
   return (t || '').trim().slice(0, 900) || null;
 }
 
@@ -500,7 +511,7 @@ export async function generateGift(comp, profile, kind = 'poem') {
       : `a short, warm poem for ${name} (4-8 short lines)`;
   const sys = `You are ${comp.name} (${comp.pronouns || 'they/them'}): ${comp.personality}. Make ${what}, in your own voice — heartfelt and specific, not sappy. Output only the gift, no preamble.`;
   let t;
-  try { t = await rawComplete(sys, 'Make the gift.', 320); } catch (e) { return offlineGift(comp, name, kind); }
+  try { t = await rawComplete(sys, 'Make the gift.', 320, 'inner_life', comp.id); } catch (e) { return e instanceof AiPausedError ? null : offlineGift(comp, name, kind); }   // never pass off a stock gift as theirs while paused
   return ((t || '').trim().slice(0, 1100)) || offlineGift(comp, name, kind);
 }
 
@@ -514,7 +525,8 @@ export class PlusRequiredError extends Error {
   constructor() { super('Other Plus required for photo moments'); this.code = 'plus'; }
 }
 
-function offlinePhoto(comp, profile) {
+const offlinePhoto = (...a) => markLocal(offlinePhotoText(...a));   // labelled as built-in
+function offlinePhotoText(comp, profile) {
   const name = profile?.name || 'you';
   return pick([
     `aw, ${name} — thank you for showing me this. I can't quite make it out from here, but it means a lot that you wanted to share it with me. tell me about it?`,
@@ -536,11 +548,12 @@ export async function reactToPhoto(comp, profile, base64, mediaType, allC, mode,
     const res = await fetch(aiEndpoint(), {
       method: 'POST',
       headers: { 'content-type': 'application/json', ...authHeader() },
-      body: JSON.stringify({ model: AI_MODEL, max_tokens: 400, system, systemBlocks, messages: [...messages, photoTurn], photo: true }),
+      body: JSON.stringify({ model: AI_MODEL, max_tokens: 400, system, systemBlocks, messages: [...messages, photoTurn], photo: true, feature: 'photo', companionId: comp.id }),
       signal,
     });
     if (res.status === 402) throw new PlusRequiredError();
-    if (!res.ok) throw new Error(`proxy ${res.status}`);
+    await checkResponse(res);
+  if (!res.ok) throw new Error(`proxy ${res.status}`);
     const data = await res.json();
     let t = '';
     if (typeof data.text === 'string') t = data.text.trim();
@@ -557,7 +570,7 @@ export async function greetCompanion(comp, profile, mode, allC) {
   if (aiEnabled()) {
     try {
       const seed = [{ role: 'user', ephemeral: true, content: `First conversation. Greet ${profile.name} warmly and show your personality in 2-3 sentences.` }];
-      return await viaProxy(comp, profile, seed, allC, mode);
+      return await viaProxy(comp, profile, seed, allC, mode, undefined, 'greeting');
     } catch (e) {
       return placeholderGreeting(comp, profile);
     }

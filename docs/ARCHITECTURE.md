@@ -46,6 +46,10 @@ One JSON document per user, `schema: 2`. `migrateSession` upgrades any older cop
 
 See the data inventory in `SECURITY_AND_PRIVACY.md`.
 
+## Paid AI
+
+Every paid call goes through `reserve()` and `settle()` in `server/src/budget.js`. Never call a paid service any other way. See `AI_BUDGET.md`.
+
 ## Deployment
 
-Pushes to `main` or `claude/continue-other-app-ewuf2q` deploy to production. Work on any other branch.
+Only the `Release to production` workflow deploys, only from `main`. See `RELEASE_CHECKLIST.md`.

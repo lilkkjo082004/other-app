@@ -17,30 +17,28 @@ Milestones run in dependency order. No large features until M1 to M3 are verifie
 
 ## Backlog for M2, in order
 
-1. Global daily AI cap, on by default (B3)
-2. Require an account or a signed anonymous device token for `/ai`; cap input size; build the safety rules on the server so clients can't replace them (B2)
-3. Record tokens and cost per request, account, model and feature; owner-only report (B3)
-4. Limits per account and device, with a clear message when reached
-5. Revocable tokens; reject deleted accounts (B5)
-6. Webhook: known events only, replay protection, constant-time check (B4)
-7. Server-side age rules (B6)
-8. Companion deletion that really deletes (B10)
-9. Revocable calendar links; generic error messages; `/state` size limit (B9)
-10. Wider crisis detection; "report this message" (B12)
-11. Retire or lock down `worker/` (B8)
+Done: global daily and monthly limits, cost records, owner page, per-person limits, old proxy retired (B3, B8).
 
-## Branches
+1. Require an account or a signed device token for `/ai`, and build safety rules on the server (B2)
+2. Revocable sign-in tokens (B5)
+3. Stricter billing webhook (B4)
+4. Server-side age rules (B6)
+5. Companion deletion that really deletes (B10)
+6. Revocable calendar links, generic error messages, `/state` size limit (B9)
+7. Wider crisis detection and "report this message" (B12)
 
-- One branch per milestone, merged by pull request after tests pass.
-- Recommended: create `main` as the protected production branch and stop deploying from `claude/continue-other-app-ewuf2q`.
-- Recommended: make tests a required step before deploy.
+## Visual work
 
-## Owner decisions
+The Design Bible's stages run alongside M2 to M5 without holding up safety work: Stage 1 (architecture) now, Stage 2 (starter room) once benchmark art is approved, Stages 3 to 5 in M5 and M6, Stage 6 later. See `VISUAL_ARCHITECTURE.md`.
 
-1. **Production branch.** Move deploys to a protected `main` with required tests? *Recommended.* Without it, any push to the working branch goes live untested.
-2. **Daily AI spending cap.** What amount? A cap can pause cloud replies on a busy day; no cap means no ceiling on the bill. *Recommended: set one now.*
-3. **AI for people without an account.** Keep it, with small limits per device, or require sign-in? *Recommended: keep it with small limits*, so first-time users can still meet a companion.
-4. **Explicit content.** The older spec plans an explicit adult web tier; the directive doesn't mention it. *Recommended: stay with today's non-explicit limit* until age checks are enforced on the server and counsel has advised.
-5. **AI disclosure in character.** Prompts tell companions never to say "as an AI". *Recommended: they stay in character but always answer honestly if asked.*
-6. **Existing trial and $4.99 unlocks.** Keep until the subscription launches, or retire now? The unlock is simulated and takes no money. *Recommended: retire at M8 and honor every existing unlock.*
-7. **Companion deletion.** The older spec has the others mourn. The directive forbids implying suffering. *Recommended: a short, warm acknowledgement without grief.*
+## Branches and releases
+
+One branch per milestone, merged to `main` by pull request. See `RELEASE_CHECKLIST.md` and `OWNER_DECISIONS.md`.
+
+## Owner decisions still open
+
+1. **AI for people without an account.** Keep it, with small limits, or require sign-in? *Recommended: keep it*, so first-time users can meet a companion. The $0.50 per-person limit now applies either way.
+2. **AI disclosure in character.** Prompts tell companions never to say "as an AI". *Recommended: they stay in character but always answer honestly if asked.*
+3. **Existing trial and $4.99 unlocks.** *Recommended: retire at M8 and honor every existing unlock.*
+4. **Companion deletion.** *Recommended: a short, warm acknowledgement without grief.*
+5. **Cheaper default model.** Free replies use Claude Haiku 4.5. Haiku 5.5 lists at a tenth of the price, which would stretch the same limit about ten times as far. *Recommended: compare companion voice side by side, then switch.*

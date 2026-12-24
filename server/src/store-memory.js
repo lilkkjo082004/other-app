@@ -9,6 +9,7 @@ export function memoryStore() {
   const entitlements = new Map(); // uid -> entitlement
   const calTokens = new Map(); // uid -> token
   const reminderSends = new Map(); // `${endpoint}\n${key}` -> sent_at
+  const config = {}, configLog = [], budget = new Map(), usage = new Map(), alerts = new Map();
   let seq = 1;
 
   return {
@@ -79,6 +80,38 @@ export function memoryStore() {
       for (const [ep, s] of pushSubs) if (s.user_id === uid) { pushSubs.delete(ep); for (const k of reminderSends.keys()) if (k.startsWith(ep + '\n')) reminderSends.delete(k); }
       calTokens.delete(uid);
       entitlements.delete(uid);
+      for (const r of usage.values()) if (r.user_id === uid) { r.user_id = null; r.companion_id = null; }
+    },
+    async getConfig() { return { ...config }; },
+    async setConfig(values) { for (const [k, v] of Object.entries(values)) { config[k] = String(v); configLog.unshift({ key: k, value: String(v), ts: Date.now() }); } },
+    async budgetReserve(checks, row) {
+      if (checks.some((c) => (budget.get(c.period) || 0) + row.cost > c.limit)) return false;
+      for (const c of checks) budget.set(c.period, (budget.get(c.period) || 0) + row.cost);
+      usage.set(row.id, { ...row, status: 'reserved', input_tokens: 0, cached_tokens: 0, output_tokens: 0 });
+      return true;
+    },
+    async budgetSettle(res, cost, u, status) {
+      const r = usage.get(res.id);
+      if (!r || r.status !== 'reserved') return;
+      for (const p of res.periods) budget.set(p, (budget.get(p) || 0) + cost - res.cost);
+      Object.assign(r, { cost, status, input_tokens: (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0), cached_tokens: u.cache_read_input_tokens || 0, output_tokens: u.output_tokens || 0 });
+    },
+    async budgetUsed(periods) { return Object.fromEntries(periods.filter((p) => budget.has(p)).map((p) => [p, budget.get(p)])); },
+    async budgetPrune(beforeDay, beforeTs) {
+      for (const k of budget.keys()) if (k.startsWith('u:') && k.slice(-10) < beforeDay) budget.delete(k);
+      for (const [id, r] of usage) if (r.ts < beforeTs) usage.delete(id);
+    },
+    async alertClaim(period, level, ts, detail) { const k = `${period}|${level}`; if (alerts.has(k)) return false; alerts.set(k, { period, level, ts, detail, delivered: null }); return true; },
+    async alertsPending() { return [...alerts.values()].filter((a) => !a.delivered); },
+    async alertDelivered(period, level, via) { const a = alerts.get(`${period}|${level}`); if (a) a.delivered = via; },
+    async alertsClear(periods) { for (const [k, a] of alerts) if (periods.includes(a.period)) alerts.delete(k); },
+    async usageReport(day, month) {
+      const by = (col, rows = [...usage.values()].filter((r) => r.month === month)) => {
+        const m = new Map();
+        for (const r of rows) { const x = m.get(r[col]) || { name: r[col], calls: 0, cost: 0, input_tokens: 0, cached_tokens: 0, output_tokens: 0 }; x.calls++; for (const k of ['cost', 'input_tokens', 'cached_tokens', 'output_tokens']) x[k] += r[k]; m.set(r[col], x); }
+        return [...m.values()].sort((a, b) => b.cost - a.cost);
+      };
+      return { by_model: by('model'), by_feature: by('feature'), by_kind: by('kind'), by_account: by('user_id'), by_companion: by('companion_id').filter((x) => x.name), by_day: by('day', [...usage.values()]), by_month: by('month', [...usage.values()]), alerts: [...alerts.values()], changes: configLog };
     },
     async getEntitlement(uid) {
       return entitlements.get(uid) || null;

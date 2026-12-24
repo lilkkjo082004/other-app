@@ -26,7 +26,8 @@ The browser suite needs Playwright, installed globally or locally, and Chrome (`
 | Authentication, API authorization | Partly |
 | Account deletion | Partly: token reuse after deletion is a known failure (B5) |
 | Backup and restore | Partly: migration covered, the file round trip is not |
-| Usage limits, webhooks, entitlements | Partly: per-IP only |
+| AI spending limits | Covered, on real SQL, including 200 simultaneous requests |
+| Webhooks, entitlements | Partly |
 | Age restrictions, crisis safeguards | Client logic only |
 | Accessibility, mobile navigation, personality consistency, notification preferences | Not covered |
 

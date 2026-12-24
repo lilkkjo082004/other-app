@@ -1,0 +1,43 @@
+# AI budget
+
+## What happens
+
+1. Before any paid call, the server works out the most it could cost and sets that amount aside, in one database step that only succeeds if today's, this month's and that person's totals all stay within their limits.
+2. After the reply, the reserved amount is replaced by the real cost from the token counts Anthropic reports.
+3. If the money can't be set aside, nothing is sent. The app uses its built-in replies, labels them, and says when cloud AI should return.
+
+Simultaneous requests can't pass the limit together. Anything uncertain, such as a lost connection, counts at its highest possible cost. If the budget can't be checked or a model has no listed price, the call is refused.
+
+| Setting | Starting value |
+|---|---|
+| Per day | $2.50 |
+| Per month | $75.00 |
+| Per person, per day | $0.50 |
+| Background activity stops at | 80% of the day or month, so conversations get the rest |
+| Day and month begin | Midnight, America/New_York |
+
+The per-person limit and the background share were added so one visitor or idle companions can't use up the whole day. Both amounts are estimates at list price: the Anthropic bill is the final word.
+
+## Owner setup (once)
+
+1. **Owner page key.** From `server/`: `npx wrangler secret put ADMIN_TOKEN`, and paste a random value of at least 24 characters from a password manager.
+2. **Open the owner page** at `https://other-api.lilkkjo082004.workers.dev/admin` after the next release. It shows spending and changes limits right away, with no deploy.
+3. **Alerts.** On that page, enter the email of your own Other account, turn on push notifications in the app while signed in to it, then press **Send a test alert**. For Slack or Discord, set the `ALERT_WEBHOOK_URL` secret as well.
+4. **Anthropic Console, as a second barrier.** Put Other's API key in its own workspace, set that workspace's **monthly spend limit to $75** with a notification, and leave **auto-reload off**. Anthropic's limit is monthly, so the $2.50 daily limit exists only in this app.
+5. **Delete the old proxy.** If Cloudflare has a worker named `other-ai`, delete it. It spends outside this budget.
+
+Until step 3 is done, alerts are recorded on the owner page but reach nobody.
+
+## Changing models or prices
+
+Prices are in `server/src/budget.js` (`PRICES`), checked 2026-12-24 against platform.claude.com/docs/en/about-claude/pricing. A model missing from that list is never used. Paid voices stay off until `AI_TTS_USD_PER_1K_CHARS` is set to your ElevenLabs plan's price.
+
+## What is recorded
+
+For each paid call: time, account id, companion id, model, activity, tokens, cost. Never the message. Deleting an account removes its link to those rows. Rows are deleted after about 13 months.
+
+## Known limits
+
+- The key also works outside this app. Only Anthropic's own limit covers that.
+- Reserved amounts are generous, so the last few cents of a day may go unused.
+- Per-person limits for visitors without an account go by network address, so a shared network shares one allowance.

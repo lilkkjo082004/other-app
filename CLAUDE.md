@@ -13,13 +13,18 @@ owner decisions in `docs/MASTER_ROADMAP.md`.
 | What to build next | `docs/MASTER_ROADMAP.md`, `docs/IMPLEMENTATION_STATUS.md` |
 | How it fits together | `docs/ARCHITECTURE.md` |
 | Known defects | `docs/TECHNICAL_AUDIT.md` |
+| Approved decisions | `docs/OWNER_DECISIONS.md` |
+| AI spending limits | `docs/AI_BUDGET.md` |
 | Data, vault, privacy | `docs/SECURITY_AND_PRIVACY.md` |
 | Companion behavior rules | `docs/COMPANION_SIMULATION.md` |
 | Tests, releases | `docs/TESTING_STRATEGY.md`, `docs/RELEASE_CHECKLIST.md` |
 
 ## Rules that are easy to break
 
-- **Pushing to `main` or `claude/continue-other-app-ewuf2q` deploys to production.** Use another branch.
+- **`docs/OWNER_DECISIONS.md` is binding.** Work on a feature branch and open a pull request to `main`. Never push to `main` or start a release yourself.
+- **Every paid AI call goes through `reserve()`/`settle()`** (`server/src/budget.js`). Never raise a limit without the owner's approval.
+- **The explicit adult tier is deferred.** Don't build or enable any of it.
+- **This repository is public.** No secrets, and no step-by-step detail on unfixed security problems.
 - **Every message needs a conversation.** Write through `post()`/`stamp()`; read through `lib/conversations.js`. Never hand a companion the raw transcript. Anything made from messages needs a `scope`.
 - **Never punish absence** or use guilt, jealousy or pressure in any copy, prompt or notification.
 - **Never claim companions are conscious** or can suffer.
@@ -95,7 +100,7 @@ pure over a `Store` interface (`store-d1.js` for prod, `store-memory.js` for
 tests), so `cd server && npm test` runs the full auth/state/mood flow in Node
 with no D1 or network. The web client talks to it via `src/lib/api.js` when
 `VITE_API_BASE` is set; otherwise the app stays fully local. The AI-only
-`worker/` remains for deployments that don't want accounts.
+`worker/` is retired.
 
 ## Running it
 
@@ -106,9 +111,8 @@ npm run build      # production build -> dist/
 npm run preview    # serve the build
 ```
 
-Wire up real AI by deploying `worker/` (see `worker/README.md`) and creating a
-`.env` with `VITE_AI_PROXY=https://other-ai.<you>.workers.dev` (optionally
-`VITE_AI_MODEL=claude-sonnet-4-6`). Without it, the app uses placeholder replies.
+For real AI, run the backend in `server/` and set `VITE_API_BASE`. `worker/` is
+retired. Without a backend, the app uses labelled built-in replies.
 
 ## Current Status
 

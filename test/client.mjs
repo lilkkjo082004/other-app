@@ -470,5 +470,20 @@ console.log('no penalty for being away');
   ok(withInteraction(yearAway, 'message').closeness === 61, 'the bond picks up where it left off');
 }
 
+console.log('cloud AI paused');
+{
+  const st = await import('../src/lib/aistatus.js');
+  const res = (o, status = 429) => new Response(JSON.stringify(o), { status });
+  const threw = async (f) => { try { await f(); return false; } catch (e) { return e.name === 'AiPausedError'; } };
+  const until = Date.now() + 5 * 3600000;
+  ok(await threw(() => st.checkResponse(res({ error: 'ai_budget', scope: 'day', background: true, resets_at: until }))) && !st.aiPause() && st.backgroundQuiet(), 'trimmed background activity goes quiet without alarming anyone');
+  ok(await threw(() => st.checkResponse(res({ error: 'ai_budget', scope: 'day', resets_at: until }))) && st.aiPause().until === until, 'reaching the limit pauses cloud AI');
+  ok(await threw(async () => st.guardBackground()), 'background activity stops asking');
+  const t = st.pauseText(st.aiPause()); ok(/usage limit/.test(t) && /prewritten/.test(t) && !/upgrade|subscribe|Plus/i.test(t), 'the notice explains, and sells nothing');
+  await st.checkResponse(res({}, 200)); ok(!st.aiPause(), 'the next real reply clears it');
+  await st.checkResponse(res({ error: 'too many requests' })); ok(!st.aiPause(), 'an ordinary rate limit is not a budget pause');
+  st.markLocal('hello there'); ok(st.isLocalText(' hello there ') && !st.isLocalText('hello'), 'built-in replies are recognised');
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

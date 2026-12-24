@@ -75,3 +75,54 @@ CREATE TABLE IF NOT EXISTS reminder_sends (
   PRIMARY KEY (endpoint, rkey)
 );
 CREATE INDEX IF NOT EXISTS idx_reminder_sent_at ON reminder_sends (sent_at);
+
+-- AI spending (src/budget.js). Money is in micro-dollars.
+-- Running totals: 'd:<day>', 'm:<month>', 'u:<caller>:<day>'. Includes amounts
+-- reserved by calls still in progress.
+CREATE TABLE IF NOT EXISTS ai_budget (
+  period TEXT PRIMARY KEY,
+  used   INTEGER NOT NULL DEFAULT 0
+);
+
+-- One row per paid call. Never holds message content.
+CREATE TABLE IF NOT EXISTS ai_usage (
+  id            TEXT PRIMARY KEY,
+  ts            INTEGER NOT NULL,
+  day           TEXT NOT NULL,
+  month         TEXT NOT NULL,
+  user_id       TEXT,
+  companion_id  TEXT,
+  model         TEXT NOT NULL,
+  feature       TEXT NOT NULL,
+  kind          TEXT NOT NULL,
+  cost          INTEGER NOT NULL,
+  status        TEXT NOT NULL,
+  input_tokens  INTEGER NOT NULL DEFAULT 0,
+  cached_tokens INTEGER NOT NULL DEFAULT 0,
+  output_tokens INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_ai_usage_month ON ai_usage (month, day);
+
+-- Budget alerts: each level once per period; undelivered ones are retried.
+CREATE TABLE IF NOT EXISTS ai_alerts (
+  period    TEXT NOT NULL,
+  level     INTEGER NOT NULL,
+  ts        INTEGER NOT NULL,
+  detail    TEXT,
+  delivered TEXT,
+  PRIMARY KEY (period, level)
+);
+
+-- Owner settings, changed from the owner page without a code change, and a
+-- record of every change.
+CREATE TABLE IF NOT EXISTS app_config (
+  key        TEXT PRIMARY KEY,
+  value      TEXT NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS app_config_log (
+  id    INTEGER PRIMARY KEY AUTOINCREMENT,
+  key   TEXT NOT NULL,
+  value TEXT NOT NULL,
+  ts    INTEGER NOT NULL
+);
