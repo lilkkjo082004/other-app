@@ -36,7 +36,7 @@ This repository is public, so open items are described briefly here. Details are
 | B6 | High | Age rules needed server-side enforcement. | Source | Fixed: the server keeps its own locked record. A birth date is still self-declared |
 | B7 | High | Ordinary branches deployed straight to production, untested. | Workflows | Fixed: release workflow. GitHub settings still to be set by the owner |
 | B8 | Medium | The separate AI proxy had no limits. | Source | Retired in code. Delete it in Cloudflare if it exists |
-| B9 | Medium | Calendar links couldn't be revoked; some errors said too much. | Source | Fixed. Sign-up still says when an email is taken; that needs email sending to fix |
+| B9 | Medium | Calendar links couldn't be revoked; some errors said too much. | Source | Fixed. Sign-up still says when an email is taken, limited to 10 tries a day per network. Password reset doesn't reveal it |
 | B10 | Medium | Deleting a companion only hid it. | Source | Fixed: erased on the device, in the cloud and in backups |
 | B11 | Medium | Individual messages couldn't be deleted. A forgotten memory can be re-extracted from the same chat. | Source | Messages and chats: fixed. Memories: open, M4 |
 | B12 | Medium | Crisis detection was a fixed English phrase list. | `crisis.js` | Improved: more phrasings, Spanish, danger from others, and on the server too. It is still pattern matching and will miss things |
@@ -52,7 +52,9 @@ These need a lawyer or the owner, not a developer's guess.
 3. Terms: "Other companions do not have access to private chat content". This was untrue until this change (A1). Ask counsel whether existing users should be told.
 4. Neither document describes guest use yet: a random pass kept in the browser, and network addresses used for daily limits.
 5. Neither document describes these new things: encrypted pre-upgrade backups and their 60 days, the date someone turns 18, or reports people send (the message, reason and note, kept up to 180 days).
-6. Terms describe a $4.99 companion unlock, a 14-day trial, and repurchase after a reset. The directive proposes a subscription.
+6. **Contact addresses.** The Terms and Privacy Policy have told people to write to `legal@`, `privacy@` and `refunds@other-app.com` since June 2026, but public records show that domain was first registered on 2026-10-03. If the owner doesn't control it, privacy and legal requests are going to someone else. Confirm before any release.
+7. The Privacy Policy doesn't list **Resend**, which receives email addresses and keeps sent emails for 30 days.
+8. Terms describe a $4.99 companion unlock, a 14-day trial, and repurchase after a reset. The directive proposes a subscription.
 
 ## Architecture observations
 

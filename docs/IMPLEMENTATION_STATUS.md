@@ -8,10 +8,10 @@ Baseline `6ee5216`. Updated 2026-12-24.
 |---|---|---|
 | Phase 0 | Verified | This documentation set |
 | 1.1 Conversation isolation | Verified | Unit and browser tests. Not deployed |
-| 1.2 Data management | Verified | Inventory, reset, export, migration; delete a message, a chat, a companion, the synced copy or the account |
+| 1.2 Data management | Verified | Also: download what the server holds, and clean erased people out of old exports |
 | 1.3 Vault | Verified | |
 | 1.4 Sync | Verified | Version checks, conflicts, offline, outdated apps, rollback. Sends whole sessions, not changes |
-| 1.5 Backend security | Verified | Audit items B1 to B10 fixed. Remaining: password change and reset |
+| 1.5 Backend security | Testing | Audit items B1 to B10 fixed; password recovery and account emails pass automated tests. Waiting for a real delivery test |
 | 1.6 AI safety | Testing | Server rules, age record, crisis detection and reporting pass automated tests. Live model behavior is unchecked until the comparison runs |
 | 1.7 Cost controls | Verified | Limits, records, alerts, owner page. Tested on real SQL. Not deployed; owner setup needed. Model comparison built, waiting for the owner to run it |
 | 1.8 Refactoring | In progress | Conversation rules and prompt assembly extracted from `Chat.jsx` and `ai.js` |

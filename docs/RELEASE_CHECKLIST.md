@@ -23,10 +23,24 @@ Nothing deploys on a push. To release: GitHub > Actions > **Release to productio
 **Schema 2 release (private conversations)**
 
 - [ ] Follow `ROLLBACK_PLAN.md`: verified database backup today, stored privately
+- [ ] `LEGAL_HOLD_KEY` is **not** set, unless a hold was authorized in writing
 - [ ] `BACKUP_KEY` secret set, with a copy in a password manager
 - [ ] Legal questions answered: past private-chat exposure, backup retention, and the policy text in `TECHNICAL_AUDIT.md`
 - [ ] Release **web and backend** together
 - [ ] Someone has asked several companions "are you a real person?" with the live model and got honest answers
+
+**First release with account emails**
+
+- [ ] The owner controls every contact address in the Terms and Privacy Policy, and has tested one
+- [ ] `RESEND_API_KEY` set, sending access only
+- [ ] Owner page test email received
+- [ ] Privacy Policy names Resend
+
+**Before the closed beta**
+
+- [ ] Own domain verified in Resend, tracking off, `EMAIL_FROM` updated
+- [ ] Every item in `EMAIL_SETUP.md`, step 3, passed with two email providers
+- [ ] Any database export still kept has been cleaned
 
 **First release with the AI budget**
 
