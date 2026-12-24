@@ -19,6 +19,7 @@ owner decisions in `docs/MASTER_ROADMAP.md`.
 | Choosing a model | `docs/MODEL_COMPARISON.md` |
 | Data, vault, privacy | `docs/SECURITY_AND_PRIVACY.md` |
 | Companion behavior rules | `docs/COMPANION_SIMULATION.md` |
+| The Space, companion looks, art | `docs/VISUAL_ARCHITECTURE.md`, `docs/SPACE_INTEGRATION_PLAN.md` |
 | Tests, releases, rollback | `docs/TESTING_STRATEGY.md`, `docs/RELEASE_CHECKLIST.md`, `docs/ROLLBACK_PLAN.md` |
 
 ## Rules that are easy to break

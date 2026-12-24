@@ -6,3 +6,6 @@ public/models/
 .env
 .env.local
 .e2e-dist/
+.e2e-dist-new/
+dist-bench/
+scripts/space-assets/__pycache__/
