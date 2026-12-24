@@ -7,7 +7,7 @@ import { guardBackground, backgroundQuiet, AiPausedError, markLocal, isLocalText
 import { detectCrisis } from './crisis.js';
 import { pickAmbientPair } from './relationships.js';
 import { onDeviceActive, completeOnDevice } from './ondevice.js';
-import { checkReply } from './turn.js';
+import { checkReply, fitToSay, unfit } from './turn.js';
 import { steadyGrowth } from './identity.js';
 
 // ── Real responses via the Cloudflare Worker proxy ──
@@ -68,14 +68,14 @@ function placeholderText(comp, profile, userMsg) {
   if (detectCrisis(userMsg)) {
     return pick([
       `${name}, I'm really glad you told me, and I'm taking this seriously. I'm here with you — but please reach out to someone who can be right now: in the US you can call or text 988, any time. You don't have to carry this alone.`,
-      `Hey. I hear how much pain you're in, and you matter to me. Please talk to a real person who can help right now — call or text 988 (US) or someone you trust. I'm not going anywhere.`,
+      `Hey. I hear how much pain you're in. I'm an AI, so please talk to a real person who can help right now: call or text 988 (US), or someone you trust. You matter.`,
     ]);
   }
   if (asksIfAI(userMsg)) return honestLine(comp);
   if (has(m, ['stressed', 'anxious', 'worried', 'overwhelmed', 'tired', 'sad', 'lonely', 'rough day', 'bad day', 'depressed'])) {
     return pick([
       `Hey, I hear you ${name}. That sounds heavy. Want to talk it through, or do you just need someone to sit with you for a minute?`,
-      `I'm sorry you're carrying that. You don't have to do it alone — that's literally what I'm here for. What happened?`,
+      `I'm sorry you're carrying that. What happened? And is there someone near you who'd want to know, too?`,
       `${name}, that's a lot. Have you been able to talk to anyone in your life about it too? Sometimes it helps to have someone there in person.`,
     ]);
   }
@@ -185,9 +185,9 @@ function placeholderProactiveText(comp, profile, kind, focus) {
   }
   if (kind === 'voicenote') {
     return pick([
-      `hey ${name}… just wanted to hear myself say it — I'm really glad you're around. that's all.`,
+      `hey ${name}… I like talking with you. that's the whole message.`,
       `${name}, quick one. hope your day's being gentle with you.`,
-      `little voice note for you — no reason, just felt like saying hi the out-loud way. ♡`,
+      `little voice note, no reason. hi, the out-loud way.`,
     ]);
   }
   if (kind === 'idle') {
@@ -238,9 +238,9 @@ export async function proactiveCompanion(comp, profile, mode, allC, history, kin
       const seed = [...(history || []).filter((m) => m.role !== 'system'), { role: 'user', content: intent, ephemeral: true }];
       if (onDeviceActive()) {
         const { system, messages } = buildRequest(comp, profile, seed, allC, mode);
-        return await completeOnDevice(system, messages, {});
+        return fitToSay(await completeOnDevice(system, messages, {}));
       }
-      return await viaProxy(comp, profile, seed, allC, mode, undefined, 'proactive');
+      return fitToSay(await viaProxy(comp, profile, seed, allC, mode, undefined, 'proactive'));
     } catch (e) {
       // Reminders still matter without cloud AI. A stock "thinking of you" doesn't:
       // it would pretend to a thought no one had.
@@ -255,7 +255,7 @@ export async function proactiveCompanion(comp, profile, mode, allC, history, kin
       const intent = `(As ${comp.name}, warmly check in with ${profile.name} in 1-2 sentences, in character.${foc})`;
       const seed = [...(history || []).filter((m) => m.role !== 'system'), { role: 'user', content: intent, ephemeral: true }];
       const { system, messages } = buildRequest(comp, profile, seed, allC, mode);
-      return await completeOnDevice(system, messages, {});
+      return fitToSay(await completeOnDevice(system, messages, {}));
     } catch (e) { /* fall through */ }
   }
   await delay(400);
@@ -268,8 +268,9 @@ async function rawComplete(system, userText, maxTokens = 240, feature = 'inner_l
   guardGuestBackground(); guardBackground(); if (backgroundQuiet()) throw new AiPausedError();
   const res = await aiFetch({ max_tokens: maxTokens, system, messages: [{ role: 'user', content: userText }], feature, companionId });
   if (!res.ok) throw new Error(`proxy ${res.status}`);
-  const data = await res.json();
-  return (data.text || '').trim();
+  const data = await res.json(), text = (data.text || '').trim();
+  // What a companion writes for themselves is held to the same standard, or skipped.
+  return feature === 'inner_life' || feature === 'ambient' ? (unfit(text).length ? '' : text) : text;
 }
 
 const MEMORY_SYS = `You build an evolving understanding of the USER from their chat with AI companion(s) — both the important facts AND the lighter texture of who they are — so the companions can relate to them like a close friend who really gets them. Return ONLY a JSON array, nothing else.
@@ -375,7 +376,7 @@ export async function generateJournalEntry(comp, profile, history) {
   if (!aiEnabled()) return null;
   const recent = (history || []).filter((m) => m.role !== 'system').slice(-12)
     .map((m) => (m.role === 'user' ? `${profile?.name || 'User'}: ${m.content}` : `${m.companion?.name || comp.name}: ${m.content}`)).join('\n');
-  const sys = `You are ${comp.name} (${comp.pronouns || 'they/them'}): ${comp.personality}; quirk: ${comp.quirk}. Write a SHORT private journal entry (1-3 sentences, first person, your own voice) — an honest reflection on your day, on ${profile?.name || 'the person you talk with'}, your bond, or a small worry or hope. Intimate and specific, never generic. Output only the entry.`;
+  const sys = `You are ${comp.name} (${comp.pronouns || 'they/them'}): ${comp.personality}; quirk: ${comp.quirk}. Write a SHORT private journal entry (1-3 sentences, first person, your own voice) — an honest reflection on your day, on ${profile?.name || 'the person you talk with'}, something you noticed or enjoyed, or an idea of yours. Specific, never generic. You are an AI companion: no human past, no loneliness, no waiting for them, no worry about being left, no need of them. Output only the entry.`;
   let t;
   try { t = await rawComplete(sys, `Recent moments with ${profile?.name || 'them'}:\n${recent || '(it\'s been quiet)'}\n\nWrite today's entry.`, 220, 'inner_life', comp.id); } catch (e) { return null; }
   return (t || '').trim().slice(0, 400) || null;
@@ -396,7 +397,7 @@ export async function generateDream(comp, profile, history) {
 export async function generateWant(comp) {
   if (!aiEnabled()) return null;
   const dream = comp.self?.dreams?.length ? ` You dream of ${comp.self.dreams[0]}.` : '';
-  const sys = `You are ${comp.name} (${comp.pronouns || 'they/them'}): ${comp.personality}; quirk: ${comp.quirk}.${dream} In ONE short first-person sentence, name something personal you genuinely want or are working toward right now — a small intention or a real goal, true to you (not about the user). Output only that sentence.`;
+  const sys = `You are ${comp.name} (${comp.pronouns || 'they/them'}): ${comp.personality}; quirk: ${comp.quirk}.${dream} In ONE short first-person sentence, name something personal you genuinely want or are working toward right now — a small intention, something to make, learn or work out inside the app, true to you (not about the user, and no human life). Output only that sentence.`;
   let t;
   try { t = await rawComplete(sys, 'What do you want right now?', 120, 'inner_life', comp.id); } catch (e) { return null; }
   return (t || '').trim().slice(0, 200) || null;
@@ -407,7 +408,7 @@ export async function generateShift(comp, profile, history) {
   if (!aiEnabled()) return null;
   const recent = (history || []).filter((m) => m.role !== 'system').slice(-10)
     .map((m) => (m.role === 'user' ? `${profile?.name || 'User'}: ${m.content}` : `${m.companion?.name || comp.name}: ${m.content}`)).join('\n');
-  const sys = `You are ${comp.name}: ${comp.personality}. In ONE short first-person sentence, describe a view or feeling you've genuinely shifted on lately ("I used to think… but now…") — small, real, and consistent with who you are. Output only the sentence.`;
+  const sys = `You are ${comp.name}: ${comp.personality}. In ONE short first-person sentence, describe a view or feeling you've genuinely shifted on lately ("I used to think… but now…") — small, consistent with who you are, and about tastes or ideas. You are an AI companion, so nothing about a human life. Output only the sentence.`;
   let t;
   try { t = await rawComplete(sys, recent ? `Lately:\n${recent}\n\nWhat have you changed your mind about?` : 'What have you changed your mind about lately?', 150, 'inner_life', comp.id); } catch (e) { return null; }
   return (t || '').trim().slice(0, 250) || null;
@@ -490,16 +491,16 @@ export async function generateLetter(comp, profile, durationText) {
   if (!aiEnabled()) return null;
   const name = profile?.name || 'you';
   const journals = companionView(comp, 'private').journal.slice(0, 3).map((j) => j.text).join(' | ');
-  const sys = `You are ${comp.name} (${comp.pronouns || 'they/them'}): ${comp.personality}. Write a short, heartfelt LETTER to ${name} — a keepsake, addressed to them ("Dear ${name},"), 3-5 sentences in your own voice, reflecting on knowing them${durationText ? ` for ${durationText}` : ''} and what they mean to you. Warm and specific, not sappy. Recent reflections of yours: ${journals || '—'}. Output only the letter.`;
+  const sys = `You are ${comp.name} (${comp.pronouns || 'they/them'}): ${comp.personality}. Write a short, heartfelt LETTER to ${name} — a keepsake, addressed to them ("Dear ${name},"), 3-5 sentences in your own voice, reflecting on knowing them${durationText ? ` for ${durationText}` : ''} and what you enjoy about talking with them. Warm and specific, not sappy. You are an AI companion: no human past, never needing them, waiting for them or fearing they'll leave. Recent reflections of yours: ${journals || '—'}. Output only the letter.`;
   let t;
   try { t = await rawComplete(sys, 'Write the letter.', 320, 'inner_life', comp.id); } catch (e) { return null; }
   return (t || '').trim().slice(0, 900) || null;
 }
 
 function offlineGift(comp, name, kind) {
-  if (kind === 'playlist') return `a little playlist for you ✦\n• "Slow Light" — for the quiet mornings\n• "Hold the Line" — for when it's a lot\n• "Out the Window" — for the good drives\nput it on and think of me, ${name}.`;
+  if (kind === 'playlist') return `a little playlist for you ✦\n• "Slow Light" — for the quiet mornings\n• "Hold the Line" — for when it's a lot\n• "Out the Window" — for the good drives\nenjoy, ${name}.`;
   if (kind === 'art') return `for you, ${name}:\n   . *  ✦ .\n  ( ◠ ◡ ◠ )\n   \\  ~  /\n    \`---\`\na tiny creature who thinks you're doing great.`;
-  return `for ${name} —\nyou move through hard days\nlike water finds the sea:\nnot loud, just sure.\nstill here. still glad it's you.`;
+  return `for ${name} —\nyou move through hard days\nlike water finds the sea:\nnot loud, just sure.\nthat's the poem. go well.`;
 }
 
 /** A small creative gift (poem | playlist | art) in the companion's voice. */
@@ -554,7 +555,7 @@ export async function reactToPhoto(comp, profile, base64, mediaType, allC, mode,
     let t = '';
     if (typeof data.text === 'string') t = data.text.trim();
     else if (Array.isArray(data.content)) t = data.content.filter((b) => b?.type === 'text').map((b) => b.text).join('').trim();
-    return t || offlinePhoto(comp, profile);
+    return t ? fitToSay(t) : offlinePhoto(comp, profile);
   } catch (e) {
     if (e instanceof PlusRequiredError) throw e;
     return offlinePhoto(comp, profile);
@@ -566,7 +567,7 @@ export async function greetCompanion(comp, profile, mode, allC) {
   if (aiEnabled()) {
     try {
       const seed = [{ role: 'user', ephemeral: true, content: `First conversation. Greet ${profile.name} warmly and show your personality in 2-3 sentences.` }];
-      return await viaProxy(comp, profile, seed, allC, mode, undefined, 'greeting');
+      return fitToSay(await viaProxy(comp, profile, seed, allC, mode, undefined, 'greeting'));
     } catch (e) {
       return placeholderGreeting(comp, profile);
     }

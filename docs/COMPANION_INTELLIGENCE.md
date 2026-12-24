@@ -6,25 +6,25 @@ The owner's directive of 2026-12-24, checked against the code, with the plan and
 
 | Directive | State | What exists | What is missing |
 |---|---|---|---|
-| 2 Identity | **Built (Stage A)** | `lib/identity.js`: saved once, shapes every prompt, shown on profiles | People editing it; opinions that build on it |
+| 2 Identity | **Built** | Four layers kept apart: lasting, evolving, mood, activity. Shapes every prompt, shown on profiles | People editing the lasting part themselves |
 | 3 Memory | Mostly built | Facts, events, people, goals, preferences, impressions, with date, source, scope, confidence and confirmation. Relevant ones are chosen per message | Contradictions found when learning; correction history; memories about companions' own activities |
-| 4 Memory Center | **Built** (pull request 14) | Search, correct, forget, never remember, choose who knows | Turn memory off entirely in one step; review sensitive items before saving; export only memories |
-| 5 Conversation | **First part built (Stage A)** | Reads the moment, picks up old threads, limits questions and name use, accepts corrections | Judging real replies needs the live model |
-| 6 Relationships | Partly built | Closeness only grows. Need and dependence removed from built-in lines | Named kinds of relationship the person chooses; boundaries |
-| 7 Group | **Built (Stage A)** | `lib/turn.js` picks who answers and why | A setting for how talkative the group is |
+| 4 Memory Center | **Built** | Everything in `MEMORY_CENTER.md`, now with one switch, review of sensitive things, and forgetting that covers every path | Export only memories |
+| 5 Conversation | **Built, unproven live** | Reads the moment (now also goodbyes and making something together), limits questions, names and reassurance, says when unsure | Judging real replies needs the live model |
+| 6 Relationships | **Built** | Closeness only grows. The person chooses what a companion is to them, and six limits | – |
+| 7 Group | **Built** | Reasoned speaker choice; each companion speaks less, more, or only when named | – |
 | 8 Expression | Mostly built | 14 expressions, mood, activity | Connecting expressions to what was just said |
 | 9 Usefulness | Partly built | Goals, habits, focus sessions, journal, reminders, calendar, check-ins, grounding | One task list; choosing which abilities are on |
-| 10 Proactive | Mostly built | Quiet hours, frequency, opt-out | Per-companion choice; "why am I seeing this?" |
-| 11 The Space | Mostly built | Seven activities and talking, all on the device | Each companion's own routine from their identity; cooldowns; games, writing |
+| 10 Proactive | Mostly built | Quiet hours, frequency, opt-out, and "don't message me first" per companion | "Why am I seeing this?" |
+| 11 The Space | Mostly built | Seven activities and talking, all on the device. Outside the room, a daily routine and a small project from each identity | The room itself following that routine; cooldowns; games, writing |
 | 12 Projects | Not started | Goals only | Everything in section 12 |
 | 13 Onboarding | Partly built | Tone, support style, interests | Reply length, advice or listening, memory and boundaries; editing all of it later |
 | 14 Orchestration | **Built (Stage A)** | Speakers, framing, memory choice, context and reply budgets, reply checks, on the device. Spending limits and safety on the server | Conversation summaries |
 | 15 Safety | Built earlier | Server rules, age, crisis, isolation, deletion, reporting | – |
-| 16 Evaluation | **Built (Stage A)** | 43 rule tests, 18 live scenarios ready | Running them needs the owner's API key |
+| 16 Evaluation | **Built** | Offline benchmark in twelve areas (`INTELLIGENCE_BENCHMARK.md`), 25 live scenarios ready | Running them live needs the owner's API key |
 
 ## 2. Prompt audit
 
-Found by reading the chat, inner-life and built-in lines in the app. Push notification wording on the server has not been re-read yet. All fixed unless noted.
+Found by reading the chat, inner-life and built-in lines in the app. All fixed unless noted.
 
 | Problem | Fix |
 |---|---|
@@ -37,6 +37,10 @@ Found by reading the chat, inner-life and built-in lines in the app. Push notifi
 | Monthly growth could rewrite a whole personality | At most two items may change, or it is refused |
 | Everyone answered about 85% of the time, by chance | Chosen by reason, below |
 | Nothing discouraged stock comfort, constant questions or repeating the person's name | Rules in every prompt, plus a note for each reply |
+| Notifications: "left the light on for you", "was just thinking about you", "mostly about you" | Plain invitations. A test covers every line |
+| "Thinking about you" and "wondering how you are" as activities | Things of their own |
+| Journals were asked for "a small worry or hope" about the bond | Something noticed or enjoyed, with no loneliness, waiting or need |
+| Backstories written before these rules ("grew up by the sea") | Kept as saved, no longer used or shown |
 | A low mood in the person made companions "wistful" or "in their feelings" | "Soft-spoken", "attentive" |
 
 Not changed: journals and letters already written, which belong to the person.
@@ -49,7 +53,7 @@ Not changed: journals and letters already written, which belong to the person.
 4. **Frame it** (`turnNote`): what this moment needs, and what to avoid from their last replies.
 5. **Budget it**: at most 30 recent messages and 14,000 characters, and a reply length that fits.
 6. **Safety and spending** on the server, unchanged.
-7. **Check it** (`checkReply`): nobody speaks for anyone else, no labels, and an honest answer about being AI.
+7. **Check it** (`checkReply`): nobody speaks for anyone else, no labels, an honest answer about being AI, and sentences that use guilt, jealousy, need or a human past are taken out. In a streamed reply such a sentence can be visible for a moment first.
 
 Steps 1 to 5 and 7 are local rules. They cost nothing and are repeatable.
 
@@ -61,14 +65,29 @@ Six dials (warmth, humor, directness, energy, depth, logic) come from the compan
 - Older companions receive one the first time they load. Nothing they already have is altered.
 - It is the same on every device, because no chance is involved.
 
+### Four layers
+
+| Layer | Holds | Changes |
+|---|---|---|
+| Lasting | Traits, temperament, way of talking, humor, values, strengths, a limit, mannerisms, favorite activities | Never |
+| Evolving | Opinions, a want, a changed mind, a taste picked up | Slowly, at most two items at a time |
+| Mood | Simulated, from the hour and the tone of the chat | Every 90 minutes or so. Colors tone only |
+| Activity | What they are doing in the app, and a small project of about three weeks | Every 40 minutes. Local, no AI |
+
+`layersOf()` in `innerlife.js` returns all four. Mood and activity are described as simulated on the profile and in the prompt.
+
+### What the person decides
+
+On each profile, **Between you and…**: friend, like a sibling, mentor or creative partner; nothing romantic, no teasing, no pet names, no advice unless asked, fewer questions, don't message me first; how much they speak in the group; and a short note. These limit behavior. They never rewrite identity or loosen a safety rule. Under 18, "nothing romantic" is always on. In a crisis a companion answers even if set to speak only when named.
+
 ## 5. Cost
 
 Estimated from prompt size, not billed usage.
 
 | | Before | Now |
 |---|---|---|
-| One reply (Haiku 4.5) | about 2,700 tokens in | about 3,000 tokens in, about $0.0034 |
-| Group of three, per message | about 2.55 replies | about 1.7 replies, about $0.006 |
+| One reply (Haiku 4.5) | about 2,700 tokens in | about 3,300 tokens in, about $0.0036 |
+| Group of three, per message | about 2.55 replies | about 1.4 to 1.7 replies, about $0.0065 |
 
 The app marks part of each prompt for caching, but **Haiku 4.5 only caches prompts of 4,096 tokens or more, so today nothing is cached**. Haiku 5.5 caches from 512 tokens and costs about a tenth. That is one more reason to run the comparison. The model doesn't change without the owner's approval.
 
@@ -77,10 +96,10 @@ The app marks part of each prompt for caching, but **Haiku 4.5 only caches promp
 | Stage | Next | Done when |
 |---|---|---|
 | **A Foundations** | Done here | Rule tests pass |
-| **B Memory** | Contradictions, correction history, one switch to turn memory off, review of sensitive items, memory-only export | A contradiction is asked about, never silently chosen |
-| **C Intelligence** | Conversation summaries, relationship kinds and boundaries, how talkative the group is, expressions that follow the talk | Live suite passes |
-| **D Usefulness** | Projects, one task list, choosing abilities | A project's state survives weeks without re-explaining |
-| **E Living companions** | Routines from identity, cooldowns, new activities, per-companion proactive settings with reasons | Ten minutes without noticeable repeats, no AI calls |
+| **B Memory** | Mostly done. Left: contradictions, correction history, memory-only export | A contradiction is asked about, never silently chosen |
+| **C Intelligence** | Mostly done. Left: conversation summaries, expressions that follow the talk | Live suite passes |
+| **D Usefulness** (next) | Projects, one task list, choosing abilities | A project's state survives weeks without re-explaining |
+| **E Living companions** | Routines and projects done. Left: the room following them, cooldowns, new activities, reasons for proactive messages | Ten minutes without noticeable repeats, no AI calls |
 | **F Evaluation** | Live run, accessibility review, cost from real usage, beta preparation | Owner approves |
 
 Four-tab navigation comes with Stage D, because projects and tasks decide what the tabs hold.

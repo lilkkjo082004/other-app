@@ -30,6 +30,7 @@ console.log('every path an old memory could return by');
   for (const c of comps) for (const mode of ['group', 'private']) ok(!has(ask(s, c, mode)), `after forgetting, nothing sent to the AI for ${c.name} (${mode}) mentions it`, ask(s, c, mode).match(/.{60}pickle.{40}/i)?.[0]);
   const near = [say(8990, 'Pickle is asleep on me'), say(8991, 'aw, Pickle', GROUP, ben), now]; ok(!has(ask(s, ava, 'group', near)), 'nor do messages from just before, still on the screen');
   const gap = [say(1, 'my dog Pickle ate all of my new shoes today'), { ...say(2, 'hello again'), ts: T + 9_000_000 + 30 * H }]; ok(!has(ask(s, ava, 'group', gap)), 'nor the line about what was last talked about');
+  const spoke = [say(1, 'my dog Pickle!', GROUP), say(2, 'Pickle rules, honestly', GROUP, ava), say(9100, 'hi')]; ok(!has(ask({ ...s, memoryRules: addTopic({}, 'Pickle', T + 5000) }, ava, 'group', spoke).replace(/"messages".*/, '')), 'nor a hint about how they last opened');
   const again = [...old, { ...say(1, 'Pickle is back from the vet!'), id: 'new', ts: T + 9_500_000 }]; ok(ask(s, ava, 'group', again).includes('back from the vet'), 'saying it again is the person’s choice: companions see that message');
   ok(!has(JSON.stringify(learnable(s.memoryRules, old))), 'nothing new is learned or written from the old chats');
   ok(forgottenText(s.memoryRules, ava.journal[0].text) && !forgottenText(s.memoryRules, ava.journal[1].text), 'and only the journal entries about it are deleted');

@@ -12,18 +12,42 @@ import { localVoiceEnabled, supportsLocalTts, LOCAL_VOICE_PRESETS } from '../lib
 import { splitMemories } from '../lib/memory.js';
 import SquishyBlob from '../components/SquishyBlob.jsx';
 import { NEW_VISUALS } from '../lib/visuals.js';
-import { identityOf } from '../lib/identity.js';
+import { KINDS, LIMITS, TALK, boundsOf, humanPast } from '../lib/identity.js';
+import { Toggle } from '../settings/ui.jsx';
 import { FORMS, MATERIALS, appearanceOf, wearsNew, switchLook } from '../lib/space/look.js';
-import { currentActivity } from '../lib/presence.js';
-import { closenessStage, knownDuration, vitality } from '../lib/innerlife.js';
+import { closenessStage, knownDuration, layersOf, vitality } from '../lib/innerlife.js';
 
-export default function CompanionProfile({ companion: c, trialStart, history, comps, bonds, memories, onForgetMemory, onShareMemory, onMemories, onCustomize, onPrivate, onSleepToggle, onDelete, onUnlock, onBack }) {
+// What the person decides about this companion. It limits how they act with you;
+// it doesn't change who they are (lib/identity.js).
+function Between({ c, under18, group, card, label, col, onCustomize }) {
+  const b = boundsOf(c, under18), set = (patch) => onCustomize({ bounds: { ...(c.bounds || {}), ...patch } });
+  const [note, setNote] = React.useState(b.note || '');
+  const chip = (on) => ({ background: on ? `${col}22` : 'transparent', border: `1px solid ${on ? col : C.border}`, borderRadius: 50, color: on ? C.text : C.textSoft, fontSize: 13, padding: '8px 13px', minHeight: 40, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" });
+  const row = { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '7px 0', fontSize: 14 };
+  return (
+    <section aria-label={`Between you and ${c.name}`} style={card}>
+      <div style={label}>Between you and {c.name}</div>
+      <div style={{ fontSize: 13, color: C.textSoft, marginBottom: 8 }}>To me, {c.name} is</div>
+      <div role="group" aria-label={`What ${c.name} is to you`} style={{ display: 'flex', flexWrap: 'wrap', gap: 7, marginBottom: 12 }}>{KINDS.map(([k, t]) => <button key={k} aria-pressed={b.kind === k} onClick={() => set({ kind: b.kind === k ? '' : k })} style={chip(b.kind === k)}>{t}</button>)}</div>
+      {LIMITS.filter(([k]) => !(under18 && k === 'noRomance')).map(([k, t]) => <div key={k} style={row}><span>{t}</span><Toggle label={t} on={!!b[k]} onClick={() => set({ [k]: !b[k] })} /></div>)}
+      {b.noFirst && <div style={{ fontSize: 12.5, color: C.textSoft, lineHeight: 1.5 }}>Reminders you set still arrive.</div>}
+      {group && <><div style={{ fontSize: 13, color: C.textSoft, margin: '12px 0 8px' }}>In the group, {c.name} speaks</div>
+        <div role="group" aria-label={`How much ${c.name} speaks in the group`} style={{ display: 'flex', flexWrap: 'wrap', gap: 7 }}>{TALK.map(([k, t]) => <button key={k} aria-pressed={(c.talk || '') === k} onClick={() => onCustomize({ talk: k })} style={chip((c.talk || '') === k)}>{t}</button>)}</div></>}
+      <label htmlFor="between" style={{ display: 'block', fontSize: 13, color: C.textSoft, margin: '14px 0 6px' }}>Anything else to respect</label>
+      <input id="between" value={note} maxLength={160} onChange={(e) => setNote(e.target.value)} onBlur={() => { if (note.trim() !== (b.note || '')) set({ note: note.trim() }); }} placeholder="Keep it light in the mornings" style={{ width: '100%', boxSizing: 'border-box', background: C.bg, border: `1px solid ${C.border}`, borderRadius: 10, padding: '10px 12px', color: C.text, fontSize: 16, fontFamily: "'DM Sans',sans-serif" }} />
+      <div style={{ fontSize: 12, color: C.textDim, lineHeight: 1.5, marginTop: 6 }}>{c.name} gets this with every message. For something nobody should remember, use Memories instead.</div>
+    </section>
+  );
+}
+
+export default function CompanionProfile({ companion: c, under18, trialStart, history, comps, bonds, memories, onForgetMemory, onShareMemory, onMemories, onCustomize, onPrivate, onSleepToggle, onDelete, onUnlock, onBack }) {
   const col = c.color.primary;
   const z = ZODIAC[c.zodiac];
   const sleeping = c.status === 'sleeping';
   const [editingName, setEditingName] = React.useState(false);
   const [draftName, setDraftName] = React.useState(c.name);
   const canEdit = onCustomize && c.status !== 'deleted';
+  const layers = layersOf(c, history || []);
   const saveName = () => {
     const n = draftName.trim().slice(0, 24);
     if (n && n !== c.name) onCustomize({ name: n });
@@ -77,13 +101,14 @@ export default function CompanionProfile({ companion: c, trialStart, history, co
         <div style={{ display: 'inline-block', margin: '8px 0 24px', padding: '4px 12px', borderRadius: 20, background: `${col}1f`, border: `1px solid ${col}66`, fontSize: 11, color: col, fontWeight: 600 }}>{sleeping ? '💤 Sleeping' : (c.status === 'deleted' ? 'Gone' : '● Awake')}</div>
 
         <div style={card}><div style={label}>Astrology</div><div style={{ fontSize: 14 }}>{z.sym} {cap(c.zodiac)}</div><div style={{ fontSize: 12, color: C.textSoft }}>{z.el} · {z.trait}</div></div>
-        {c.status !== 'deleted' && <div style={card}><div style={label}>Right now</div><div style={{ fontSize: 14, fontStyle: 'italic' }}>{c.name} is {currentActivity(c)}.</div></div>}
-        {(() => { const i = identityOf(c), row = (t, v) => <div style={{ fontSize: 13, lineHeight: 1.5, marginBottom: 4 }}><span style={{ color: C.textSoft }}>{t}</span> {v}</div>; return <div style={card}><div style={label}>How {c.name} is</div>{row('Drawn to:', i.interests.join(', '))}{row('Good at:', i.strengths.join(', '))}{row('Sense of humor:', i.humor)}{row('Known to:', i.limits[0].replace('your', 'their').replace('you mean', 'they mean'))}</div>; })()}
+        {c.status !== 'deleted' && <div style={card}><div style={label}>Right now</div><div style={{ fontSize: 14, fontStyle: 'italic' }}>{c.name} is {layers.activity.doing}.</div>{!sleeping && <div style={{ fontSize: 13, lineHeight: 1.5, color: C.textSoft, marginTop: 6 }}>Working on: {layers.activity.project.name} ({layers.activity.project.stage}). Mood: {layers.mood.mood}.</div>}<div style={{ fontSize: 11.5, color: C.textDim, marginTop: 6 }}>A simulation the app runs for {c.name}. It passes, and doesn’t change who they are.</div></div>}
+        {(() => { const i = layers.lasting, cut = (t) => t.split(';')[0], row = (t, v) => <div style={{ fontSize: 13, lineHeight: 1.5, marginBottom: 4 }}><span style={{ color: C.textSoft }}>{t}</span> {v}</div>; return <div style={card}><div style={label}>How {c.name} is</div>{row('Temperament:', cut(i.temperament))}{row('Drawn to:', i.interests.join(', '))}{row('Good at:', i.strengths.join(', '))}{row('Sense of humor:', cut(i.humor))}{row('Enjoys:', i.prefers)}{row('Cares about:', i.values.join(', '))}{!c.self && row('Will argue:', layers.evolving.opinions[0])}{row('Known to:', i.limits[0].replace('your', 'their').replace('you mean', 'they mean'))}</div>; })()}
+        {canEdit && <Between c={c} under18={under18} group={(comps || []).filter((x) => x.status !== 'deleted').length > 1} card={card} label={label} col={col} onCustomize={onCustomize} />}
         {c.dream?.text && <div style={card}><div style={label}>{sleeping ? 'Dreaming' : 'Last dream'}</div><div style={{ fontSize: 13.5, fontStyle: 'italic', lineHeight: 1.5, color: C.textSoft }}>💤 {c.dream.text}</div></div>}
         {c.self && (
           <div style={card}>
             <div style={label}>Who {c.name} is</div>
-            {c.self.history && <div style={{ fontSize: 13, lineHeight: 1.5, color: C.textSoft, marginBottom: 8 }}>{c.self.history}</div>}
+            {c.self.history && !humanPast(c.self.history) && <div style={{ fontSize: 13, lineHeight: 1.5, color: C.textSoft, marginBottom: 8 }}>{c.self.history}</div>}
             {c.self.values?.length > 0 && <div style={{ fontSize: 13, marginBottom: 4 }}><span style={{ color: C.textDim }}>Values:</span> {c.self.values.join(', ')}</div>}
             {c.self.dreams?.length > 0 && <div style={{ fontSize: 13, marginBottom: 4 }}><span style={{ color: C.textDim }}>Dreams of:</span> {c.self.dreams[0]}</div>}
             {c.self.opinions?.length > 0 && <div style={{ fontSize: 13 }}><span style={{ color: C.textDim }}>Will argue:</span> {c.self.opinions[0]}</div>}

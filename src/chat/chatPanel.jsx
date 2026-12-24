@@ -104,7 +104,7 @@ export function chatPanel({ panel, msgs, comps, profile, checkins, setPanel, ope
       const witnessed = new Set(witnessedBy(pc, msgs));
       return (
         <CompanionProfile
-          companion={pc} trialStart={trialStart} history={msgs.filter((m) => witnessed.has(m) || m.conversationId === LEGACY)} comps={comps} bonds={bonds}
+          companion={pc} under18={profile?.ageGroup === 'under18'} trialStart={trialStart} history={msgs.filter((m) => witnessed.has(m) || m.conversationId === LEGACY)} comps={comps} bonds={bonds}
           memories={memStore[pc.id] || []} onShareMemory={living.length > 1 ? (id) => onMemory(pc.id, id, (st, g) => setAudience(st, g, 'everyone', living.map((c) => c.id))) : undefined}
           onForgetMemory={(id) => onMemory(pc.id, id, (st, g) => forgetMemory(st, g))}
           onMemories={() => setPanel({ memories: pc.id })}

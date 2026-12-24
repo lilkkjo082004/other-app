@@ -2,7 +2,8 @@
 // global Web APIs (Request/Response/fetch/crypto). No network or D1 needed.
 import { handle } from '../src/handlers.js';
 import { memoryStore } from '../src/store-memory.js';
-import { inQuietHours, scheduleDue, dueEventReminders, dueHabitReminders, checkinLine } from '../src/worker.js';
+import { unfit } from '../../src/lib/turn.js';
+import { inQuietHours, scheduleDue, dueEventReminders, dueHabitReminders, checkinLine, pickFollowup, AMBIENT, CHECKINS } from '../src/worker.js';
 
 const env = { store: memoryStore(), SECRET: 'test-secret', ALLOWED_ORIGIN: '*' };
 let passed = 0, failed = 0;
@@ -361,6 +362,11 @@ console.log('security: fail closed on missing secrets');
 
 console.log('private content stays off the lock screen');
 {
+  // Notifications follow the same rules as companions: no guilt, no waiting, no missing anyone.
+  const pushed = [...AMBIENT.map((f) => f('Ava', 'Ben')), ...CHECKINS.map((f) => f('Ava')), ...Array.from({ length: 20 }, () => checkinLine('followup', 'Ava', { scope: 'group', text: 'Job interview' })), checkinLine('inner', 'Ava', { scope: 'private', text: 'x' })];
+  ok(pushed.every((l) => !unfit(l).length && !/thinking about you|wondering|left the light|miss|waiting|about you/i.test(l)), 'no notification uses guilt, waiting or missing someone');
+  const due = { companions: [{ id: 'a', name: 'Ava', status: 'awake' }], memories: { a: [{ id: '1', kind: 'event', at: 5, text: 'Job interview' }] } };
+  ok(!!pickFollowup(due, 9) && !pickFollowup({ ...due, memoryRules: { learn: { '*': { on: false, at: 6 } } } }, 9) && !pickFollowup({ ...due, memoryRules: { topics: [{ id: 't', at: 6, text: 'interview' }] } }, 9), 'and none follows up on something with memory off, or on a blocked subject');
   const all = (kind, item) => Array.from({ length: 30 }, () => checkinLine(kind, 'Ava', item)).join('|');
   ok(!all('followup', { text: 'the biopsy', scope: 'private' }).includes('biopsy'), 'a private follow-up never quotes the memory');
   ok(!all('inner', { text: 'the biopsy' }).includes('biopsy'), 'unlabelled content is treated as private');

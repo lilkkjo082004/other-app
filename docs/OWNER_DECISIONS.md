@@ -2,6 +2,15 @@
 
 Approved amendments to the development directive. These override anything older in this repository. Newest first.
 
+## 2026-12-24: Companion intelligence milestone
+
+- One integration branch for companion, memory, chat and sync work. Sessions don't change the same core systems independently (`BRANCHES.md`).
+- Forgetting covers older messages, summaries, journals and anything derived. Privacy restrictions never expire silently. Blocked subject names go to the AI provider as little as possible. No promise of absolute forgetting.
+- One memory switch, and an optional review of sensitive things before they are kept.
+- Lasting identity, evolving preferences, simulated mood and activity stay separate. No made-up human experiences, no claims of consciousness.
+- No dependency, jealousy, fear of abandonment, guilt, fading affection, or suffering while the person is away.
+- Live evaluations are prepared but don't switch the production model. No deployment, billing or new production features without explicit approval.
+
 ## 2026-12-24: Companion intelligence comes first
 
 - Priority moves from visuals to intelligence, personality, memory, relationships and everyday usefulness. Approved visuals stay unchanged.

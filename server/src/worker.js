@@ -62,7 +62,7 @@ export function scheduleDue(sched, lastNotified, now) {
 // (mirrors the in-app pendingFollowups logic). Returns {comp, mem} or null.
 export function pickFollowup(blob, now) {
   if (!memoryOn(blob.memoryRules)) return null;
-  const comps = (blob.companions || []).filter((c) => c.status === 'awake');
+  const comps = (blob.companions || []).filter((c) => c.status === 'awake' && !c.bounds?.noFirst);
   const store = blob.memories && !Array.isArray(blob.memories) ? blob.memories : {};
   let best = null;
   for (const c of comps) {
@@ -363,9 +363,10 @@ export default {
       }
       // Prefer a memory-driven follow-up ("how did your interview go?"); else a
       // generic warm check-in from a random awake companion.
+      if ((blob.companions || []).some((c) => c.status === 'awake') && !(blob.companions || []).some((c) => c.status === 'awake' && !c.bounds?.noFirst)) continue;   // asked not to be messaged first
       let line = 'Your companions are up for a chat.';
       const followup = pickFollowup(blob, now);
-      const comps = (blob.companions || []).filter((c) => c.status === 'awake');
+      const comps = (blob.companions || []).filter((c) => c.status === 'awake' && !c.bounds?.noFirst);
       const ambientOn = blob.ambientAlerts !== false; // default on
       if (followup) {
         line = checkinLine('followup', followup.comp.name, followup.mem);

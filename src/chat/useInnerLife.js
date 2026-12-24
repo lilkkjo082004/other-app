@@ -5,6 +5,7 @@ import { generateSelf, generateJournalEntry, generateDream, generateWant, genera
 import { journalDue, addJournal, dreamDue, makeDream, wantDue, makeStamped, shiftDue, peerViewsDue, loreDue, addLore, jokesDue, addJoke, letterDue, knownDuration, addLetter, giftDue, giftKindFor, addGift, growthDue, closenessStage, addGrowth } from '../lib/innerlife.js';
 import { learnable, visibleText } from '../lib/memoryrules.js';
 import { withRules } from '../lib/context.js';
+import { mayStart } from '../lib/identity.js';
 import { voiceNoteDue, markVoiceNote } from '../lib/voicenote.js';
 import { calmEnabled } from '../lib/comfort.js';
 import { speakAs } from '../lib/voice.js';
@@ -83,7 +84,7 @@ export function useInnerLife({ comps, restored, setComps, profile, lore, setLore
         if (fine(null, joke, 'group')) setJokes((x) => addJoke(x, joke));
       }
       for (const c of living) { // 7c) keepsake letters (every few weeks)
-        if (!letterDue(c) || !budget()) continue;
+        if (!mayStart(c) || !letterDue(c) || !budget()) continue;
         gens++; const letter = await generateLetter(seen(c, 'private'), profile, knownDuration(c));
         if (alive && letter) {
           setComps((p) => p.map((x) => (x.id === c.id ? { ...x, letters: addLetter(x, letter) } : x)));
@@ -91,7 +92,7 @@ export function useInnerLife({ comps, restored, setComps, profile, lore, setLore
         }
       }
       for (const c of living) { // 7d) creative gifts (rare — poem / playlist / art)
-        if (!giftDue(c) || !budget()) continue;
+        if (!mayStart(c) || !giftDue(c) || !budget()) continue;
         const kind = giftKindFor(c);
         gens++; const gift = await generateGift(c, profile, kind);
         if (alive && gift) {
@@ -101,7 +102,7 @@ export function useInnerLife({ comps, restored, setComps, profile, lore, setLore
         }
       }
       if (voiceNoteDue() && budget()) { // 7e) spoken voice note (occasional)
-        const c = living.find((x) => x.status === 'awake');
+        const c = living.find((x) => x.status === 'awake' && mayStart(x));
         if (c) {
           gens++;
           const conv = homeOf(c); const mode = modeOfConv(conv);

@@ -5,7 +5,7 @@ import { matureContentAllowed } from './age.js';
 import { supportNetworkBlock } from './people.js';
 import { memoryBlock } from './memory.js';
 import { innerLifeBlock, peerViewsBlock, roomMood, loreBlock, jokesBlock, beingRealBlock } from './innerlife.js';
-import { identityBlock } from './identity.js';
+import { identityBlock, boundsBlock } from './identity.js';
 import { occasionContext } from './occasion.js';
 import { companionView } from './conversations.js';
 import { visibleOlder } from './memoryrules.js';
@@ -59,7 +59,7 @@ export function buildSystemBlocks(rawComp, profile, rawAll, mode, history) {
 IDENTITY: ${comp.name} | ${comp.pronouns} | ${ZODIAC[comp.zodiac]?.sym} ${comp.zodiac} (${ZODIAC[comp.zodiac]?.el}) | Color: ${comp.colorName}
 Personality: ${comp.personality} | Quirk: ${comp.quirk}${bt}${ft}${comp.apparentAge === 'older' ? '\nPRESENTATION: you come across as a bit older and more grounded than ' + profile.name + ' — mature, steady, a touch of older-sibling/mentor energy, still warm and never condescending.' : ''}
 
-${identityBlock(comp)}
+${identityBlock(comp)}${boundsBlock(comp, profile.name, under18)}
 
 ABOUT ${profile.name}: Zodiac: ${ZODIAC[a.western]?.sym || ''} ${a.western || '?'} | Chinese: ${a.chinese || '?'} (${a.chineseElement || '?'}) | Life Path: #${a.lifePath || '?'}${a.vedic ? ` | Vedic (approx): ${a.vedic.rashi} rashi, ${a.vedic.nakshatra} nakshatra` : ''}
 Energy: ${fmt(profile.vibe)} | Communication: ${fmt(profile.communication)} | Needs: ${fmt(profile.needs)} | Occupation: ${profile.occupation || '?'} | Relationship: ${fmt(profile.relationship)} | Love language: ${fmt(profile.loveLang)} | Friend says: ${fmt(profile.socialId)}

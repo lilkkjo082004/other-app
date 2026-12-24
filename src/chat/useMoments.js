@@ -11,7 +11,7 @@ import { isAuthed as apiAuthed, logMood } from '../lib/api.js';
 import { goalToNudge, markNudged } from '../lib/goals.js';
 
 // Occasional things a companion starts: milestones, birthdays, check-ins, goals.
-export function useMoments({ loadingRef, comps, claimBeat, profile, setComps, post, msgsRef, msgs, setMsgs, focusRef, memOf, restored, goals, checkins, setCheckins, setGoals }) {
+export function useMoments({ loadingRef, comps, allComps = comps, claimBeat, profile, setComps, post, msgsRef, msgs, setMsgs, focusRef, memOf, restored, goals, checkins, setCheckins, setGoals }) {
   // Closeness milestones: when a bond deepens into a new stage, the companion
   // marks the moment once (and we remember it so it won't repeat).
   const milestoneRef = useRef(false);
@@ -47,7 +47,7 @@ export function useMoments({ loadingRef, comps, claimBeat, profile, setComps, po
       if (Math.random() > 0.5) continue;          // only sometimes, when eligible
       if (!claimBeat()) break;
       renameRef.current = true;
-      const newName = freshName(c, comps.filter((x) => x.status !== 'deleted').map((x) => x.name));
+      const newName = freshName(c, allComps.filter((x) => x.status !== 'deleted').map((x) => x.name));
       setComps((p) => p.map((x) => (x.id === c.id ? { ...x, renameAsked: true } : x)));
       post({ role: 'assistant', companion: c, kind: 'rename', oldName: c.name, newName, ts: Date.now() });
       break;

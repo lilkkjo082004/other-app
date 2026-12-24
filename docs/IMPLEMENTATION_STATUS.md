@@ -15,8 +15,9 @@ Baseline `6ee5216`. Updated 2026-12-24.
 | 1.6 AI safety | Testing | Server rules, age record, crisis detection and reporting pass automated tests. Live model behavior is unchecked until the comparison runs |
 | 1.7 Cost controls | Verified | Limits, records, alerts, owner page. Tested on real SQL. Not deployed; owner setup needed. Model comparison built, waiting for the owner to run it |
 | 1.8 Refactoring | Verified | `Chat.jsx` went from 2,028 lines to about 640, `Settings.jsx` from 767 to about 90. The pieces are in `src/chat/` and `src/settings/` |
-| 2.3 Relationship evolution | In progress | Decay and "rupture" removed |
-| 2.5 Memory Center | Verified | `MEMORY_CENTER.md`. Automated tests only; the live model hasn't been tried with it |
+| 2.3 Relationship evolution | Verified | No decay. Relationship kinds and limits set by the person |
+| 2.5 Memory Center | Verified | `MEMORY_CENTER.md`. Forgetting covers every path to the AI, nothing expires. Automated tests only |
+| Companion intelligence, priorities 1 to 7 | Testing | `COMPANION_INTELLIGENCE.md`, `INTELLIGENCE_BENCHMARK.md`. Live replies not judged yet |
 | 3 to 9 | Not started | Partial earlier versions exist: The Space, Cowork, Habits, paywall |
 
 ## Visual Design Bible

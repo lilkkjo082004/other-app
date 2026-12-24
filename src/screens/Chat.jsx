@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback, useSyncExternalStore } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo, useSyncExternalStore } from 'react';
 import { C, COMP_COLORS } from '../theme.js';
 import { Shell } from '../components/ui.jsx';
 import { speakAs, speakAsAsync, stopSpeaking, useSpeechRec } from '../lib/voice.js';
@@ -14,7 +14,7 @@ import { admit, allowed, learningOn, readable, rulesOf, memoryOn, holdSensitive,
 import { forgetMemory, learnedFrom } from '../lib/memorycenter.js';
 import { mergeMemories, pendingFollowups, markFollowed, gossipPick, absorbOverheard } from '../lib/memory.js';
 import { isLimited } from '../lib/entitlements.js';
-import { ensureIdentity } from '../lib/identity.js';
+import { ensureIdentity, mayStart } from '../lib/identity.js';
 import { genComp } from '../lib/companions.js';
 import { pickSigns } from '../lib/zodiac.js';
 import { DISCLOSURE_TEXT, BREAK_TEXT, isAcknowledged, acknowledgeDisclosure, consumeDailyReminder, breakReminderDue } from '../lib/disclosure.js';
@@ -101,6 +101,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
   const memNow = useRef(null);
   memNow.current = { memories: memStore, memoryRules: memRules, removed };
   const memOf = (id) => (memoryOn(memRules) ? memStore[id] || [] : []);   // nothing is used while memory is off
+  const starters = useMemo(() => comps.filter(mayStart), [comps]);     // who may speak up on their own
   const active = comps.filter((c) => c.status === 'awake');
   const priv = chatMode !== 'group' ? comps.find((c) => c.id === chatMode) : null;
   const living = comps.filter((c) => c.status !== 'deleted');
@@ -315,7 +316,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
         // Returning after a while? A companion welcomes you back, unprompted.
         const lastTs = Math.max(0, ...((restored.messages || []).map((m) => m.ts || 0)));
         const awayMs = lastTs ? Date.now() - lastTs : 0;
-        const awake = comps.filter((c) => c.status === 'awake');
+        const awake = comps.filter((c) => c.status === 'awake' && mayStart(c));
         if (awake.length && awayMs > 2 * 60 * 60 * 1000) {
           // Prefer a companion who has something to follow up on (a past event).
           const fu = nextFollowup(awake);
@@ -373,7 +374,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
 
   useInnerLife({ comps, restored, setComps, profile, lore, setLore, jokes, setJokes, post, homeOf, profFor, autoSpeak, rulesNow: () => memNow.current.memoryRules });
 
-  const { logCheckin, answerCheckin, acceptRename, declineRename } = useMoments({ loadingRef, comps, claimBeat, profile, setComps, post, msgsRef, msgs, setMsgs, focusRef, memOf, restored, goals, checkins, setCheckins, setGoals });
+  const { logCheckin, answerCheckin, acceptRename, declineRename } = useMoments({ loadingRef, comps: starters, allComps: comps, claimBeat, profile, setComps, post, msgsRef, msgs, setMsgs, focusRef, memOf, restored, goals, checkins, setCheckins, setGoals });
 
   const { onPhotoChosen, pickPhoto, loadEnt } = usePhotos({ setEnt, ent, loading, cloud, authed, onSignIn, setShowPaywall, photoInputRef, setAtBottom, chatMode, msgs, setMsgs, setLoading, priv, directTo, active, bumpCloseness, setTyping, abortRef, profFor, comps, post, autoSpeak, armIdle });
 
@@ -394,7 +395,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
       if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
       if (loadingRef.current) return;
       if (focusRef.current && Date.now() < focusRef.current) return; // quiet during focus
-      const awake = comps.filter((c) => c.status === 'awake');
+      const awake = comps.filter((c) => c.status === 'awake' && mayStart(c));
       if (!awake.length) return;
       const fu = nextFollowup(awake);
       const c = fu ? fu.comp : awake[Math.floor(Math.random() * awake.length)];

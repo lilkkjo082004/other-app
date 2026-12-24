@@ -161,7 +161,7 @@ export default function MemoryCenter({ memories, memoryRules, comps: all, msgs =
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '14px 16px 44px' }}>
         <div style={{ ...box, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 14, borderColor: on ? C.border : C.glow2 }}>
           <span style={{ fontSize: 15, fontWeight: 600 }}>Memory<span style={{ display: 'block', fontSize: 12.5, fontWeight: 400, color: C.textSoft, lineHeight: 1.5, marginTop: 2 }}>{on ? 'Companions learn from your chats and use what they know.' : 'Off. Companions learn nothing and don’t use anything below. They still see recent messages in the chat you’re in. Nothing was deleted.'}</span></span>
-          <Toggle label="Memory" on={on} onClick={() => { onChange((s) => ({ ...s, memoryRules: setLearning(s.memoryRules, '*', !on) })); setNote(on ? 'Memory is off.' : 'Memory is on. Nothing said while it was off will be learned.'); }} />
+          <Toggle label="Use memory" on={on} onClick={() => { onChange((s) => ({ ...s, memoryRules: setLearning(s.memoryRules, '*', !on) })); setNote(on ? 'Memory is off.' : 'Memory is on. Nothing said while it was off will be learned.'); }} />
         </div>
         <ToCheck pending={rules.pending} comps={comps} act={act} />
         {adding && <div style={box}><Editor withAudience start={{ text: '', kind: 'fact', at: null }} comps={comps} onCancel={() => setAdding(false)} onSave={(v, w) => { act((s) => addMemory(s, v, w, comps.map((c) => c.id)), 'Added.'); setAdding(false); }} /></div>}
