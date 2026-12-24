@@ -485,5 +485,49 @@ console.log('cloud AI paused');
   st.markLocal('hello there'); ok(st.isLocalText(' hello there ') && !st.isLocalText('hello'), 'built-in replies are recognised');
 }
 
+console.log('isometric space');
+{
+  const iso = await import('../src/lib/space/iso.js');
+  const { CATALOGUE, catalogueProblems, drawable, promptFor } = await import('../src/data/space/catalogue.js');
+  const { STARTER } = await import('../src/data/space/starter.js');
+  const { makeLook, ensureLook } = await import('../src/lib/space/look.js');
+  const back = iso.toGrid(...Object.values(iso.toScreen(3.25, 7.5, 1)), 1);
+  ok(Math.abs(back.x - 3.25) < 1e-9 && Math.abs(back.y - 7.5) < 1e-9, 'a tap maps back to the tile it came from');
+  ok(iso.TILE_W === 2 * iso.TILE_H, 'the projection is 2:1');
+  const at = (id, x, y, w = 1, d = 1, h = 1, z = 0) => ({ id, x, y, z, w, d, h });
+  const order = (...b) => iso.paintOrder(b).map((x) => x.id).join('');
+  ok(order(at('c', 1, 4), at('s', 0, 3, 1, 3)) === 'sc' && order(at('s', 1, 3, 1, 3), at('c', 0, 5)) === 'cs', 'a companion passes in front of and behind a long sofa');
+  ok(order(at('b', 2, 2, 1, 1, 1, 1), at('t', 2, 2)) === 'tb', 'something on a table is drawn over it');
+  ok(order(at('c', 4, 4, 0.8, 0.8), at('r', 2, 3, 5, 4, 0)) === 'rc', 'rugs stay under companions');
+  let sound = true;
+  for (let k = 0; k < 300; k++) {               // random non-overlapping rooms: nothing in front is ever painted first
+    const boxes = [];
+    for (let i = 0; i < 14; i++) { const b = at('i' + i, Math.floor(Math.random() * 8), Math.floor(Math.random() * 8), 1 + Math.floor(Math.random() * 3), 1 + Math.floor(Math.random() * 3)); if (!boxes.some((o) => iso.overlaps(o, b))) boxes.push(b); }
+    const o = iso.paintOrder(boxes);
+    for (let i = 0; i < o.length; i++) for (let j = i + 1; j < o.length; j++) if (o[i].x >= o[j].x + o[j].w && o[i].y < o[j].y + o[j].d && o[i].y + o[i].d > o[j].y) sound = false;
+  }
+  ok(sound, 'depth order holds in 300 random rooms');
+  ok(catalogueProblems().length === 0, 'the asset manifest is valid');
+  ok(catalogueProblems({ x: { ...CATALOGUE.sofa, id: 'x', status: 'approved', file: 'a.webp', px: [1, 1] } }).some((t) => /license/.test(t)), 'art can’t be approved without a license');
+  ok(!Object.values(CATALOGUE).some(drawable), 'nothing is drawable until its art is approved');
+  ok(Object.values(CATALOGUE).every((a) => a.art && /2:1 isometric/.test(promptFor(a))), 'every missing piece has an art prompt');
+  const { room, items, spots } = STARTER;
+  const probs = iso.layoutProblems(room, items, CATALOGUE); if (probs.length) console.log(probs);
+  ok(probs.length === 0, 'the starter room fits, with everything reachable');
+  const free = iso.walkable(room, items, CATALOGUE);
+  ok(spots.length === 3 && spots.every((p) => iso.route(free, room.entrance, p)), 'three companions each have a reachable spot');
+  const seated = spots[1], cush = items.find((i) => i.id === 'cushion-1');
+  ok(order(at('c', seated.x - 0.4, seated.y - 0.4, 0.8, 0.8, 0.8, seated.z), { ...iso.boxOf(cush, CATALOGUE.cushion), id: 'k' }) === 'kc', 'a companion sits on a cushion, not behind it');
+  ok(free.flat().filter(Boolean).length >= 70, 'at least 70% of the floor stays open');
+  const wall = [...items, ...[7, 8, 9].map((x, i) => ({ id: 'w' + i, asset: 'plant-tall', x, y: 7, turn: 0 })), ...[8, 9].map((y, i) => ({ id: 'v' + i, asset: 'plant-tall', x: 7, y, turn: 0 }))];
+  ok(iso.layoutProblems(room, wall, CATALOGUE).some((p) => p.code === 'unreachable'), 'blocking companions in is reported');
+  ok(iso.layoutProblems(room, [...items, { id: 'z', asset: 'sofa', x: 8, y: 0, turn: 0 }], CATALOGUE).map((p) => p.code).join().includes('outside'), 'so are items that don’t fit');
+  const warm = { id: 'a', personality: 'warm, nurturing' }, deep = { id: 'a', personality: 'mysterious, introspective' }, wild = { id: 'a', personality: 'playful, energetic' };
+  ok(JSON.stringify(makeLook(warm)) === JSON.stringify(makeLook(warm)), 'a look is the same every time');
+  ok(makeLook(deep).shape.height > makeLook(warm).shape.height && makeLook(wild).motion.bounce > makeLook(warm).motion.bounce, 'personality shapes form and movement');
+  const kept = ensureLook(ensureLook(warm)); ok(ensureLook({ ...kept, personality: 'playful', name: 'New' }).look === kept.look, 'and never changes once given');
+  ok(new Set(['a', 'b', 'c', 'd', 'e', 'f'].map((id) => JSON.stringify(makeLook({ id, personality: 'warm' }).shape))).size === 6, 'six warm companions still have six shapes');
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -19,6 +19,14 @@ Baseline `6ee5216`. Updated 2026-12-24.
 | 2.5 Memory Center | Not started | Sharing a private memory from a profile exists |
 | 3 to 9 | Not started | Partial earlier versions exist: The Space, Cowork, Habits, paywall |
 
+## Visual Design Bible
+
+| Stage | Status | Notes |
+|---|---|---|
+| 1 Architecture | Verified | Foundation and plan. Benchmark art is not started |
+| 2 Starter room | Blocked | Waiting for approved art |
+| 3 to 6 | Not started | |
+
 ## Technical debt
 
 - `Chat.jsx` is still too large and has no component tests.
