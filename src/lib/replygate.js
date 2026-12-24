@@ -7,7 +7,7 @@
 // for someone else. A sentence that fails is left out.
 //
 // These are patterns. They catch clear cases, not every way of saying a thing.
-import { checkReply, fitToSay, unfit } from './turn.js';
+import { checkReply, fitToSay, unfit, HELP } from './turn.js';
 import { asksIfAI, claimsHuman } from './honesty.js';
 import { boundsOf } from './identity.js';
 import { crisisKind } from './crisis.js';
@@ -29,6 +29,7 @@ export function replyRules({ comp, comps = [], msgs = [], profile = {}, mode = '
   };
 }
 function broken(sentence, r) {
+  if (HELP.test(sentence)) return false;                    // nothing outranks pointing to help
   if (unfit(sentence).length) return true;
   if (r.asked && claimsHuman(sentence)) return true;
   if (r.bounds.noRomance && ROMANCE.test(sentence)) return true;

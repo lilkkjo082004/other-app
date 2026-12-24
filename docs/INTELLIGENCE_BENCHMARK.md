@@ -34,6 +34,8 @@ The first run found five real faults, now fixed: a blocked name could return thr
 
 **Reading messages, first try.** 37 varied and 18 unclear messages were written before the rules met them. First run: 35 of 37 and 14 of 18. Two plain misses were then fixed. Four remain: two sarcastic lines without a typical phrase, Turkish, and Spanish mixed with English. In those cases the companion gets no special guidance.
 
+**Independent review.** A second session checked this work and wrote 25 checks; 23 failed. The most serious: the guilt filter could remove "Please don't go yet, call 988" from a crisis reply. All are fixed, with 31 new sentences written afterwards, and both sets now run in every pull request (`test/review.mjs`).
+
 ## Live: how replies actually read
 
 **Not run yet. No results and no claims until it is.** 36 invented scenarios, 73 calls: telling companions apart, listening, disagreement, honest memory, contradictions, boundaries, goodbyes, group replies, no manipulation, life in the app, sarcasm, unclear requests, Spanish, French and mixed language.

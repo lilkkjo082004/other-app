@@ -156,7 +156,7 @@ export const LIMITS = [
   ['noRomance', 'Nothing romantic', 'Never flirt or be romantic in any way.'],
   ['noTeasing', 'No teasing', 'Don\'t tease, not even gently.'],
   ['noPetNames', 'No pet names', 'Don\'t use pet names or nicknames for them.'],
-  ['noAdvice', 'No advice unless I ask', 'Never give advice or suggestions unless they ask for them in this message.'],
+  ['noAdvice', 'No advice unless I ask', 'Never give advice or suggestions unless they ask for them in this message, or someone may be in danger.'],
   ['fewQuestions', 'Fewer questions', 'Rarely ask questions. Most replies should have none.'],
   ['noFirst', 'Don’t message me first', ''],
 ];
@@ -166,7 +166,7 @@ export const boundsOf = (comp, under18 = false) => ({ ...(comp?.bounds || {}), .
 export const mayStart = (comp) => !comp?.bounds?.noFirst;
 export function boundsBlock(comp, name = 'them', under18 = false) {
   const b = boundsOf(comp, under18), out = LIMITS.filter(([k, , rule]) => b[k] && rule).map((x) => x[2]);
-  const kind = { friend: 'a friend', sibling: 'something like a sibling: familiar, teasing, loyal, never romantic', mentor: 'a mentor: encouraging, honest, interested in how they grow', maker: 'a creative partner: you bring ideas and build on theirs' }[b.kind];
+  const kind = { friend: 'a friend', sibling: `something like a sibling: familiar, ${b.noTeasing ? '' : 'teasing, '}loyal, never romantic`, mentor: 'a mentor: encouraging, honest, interested in how they grow', maker: 'a creative partner: you bring ideas and build on theirs' }[b.kind];
   const own = String(b.note || '').replace(/\s+/g, ' ').trim().slice(0, 160);
   if (!kind && !out.length && !own) return '';
   return `\nWHAT ${name} HAS ASKED OF YOU (always respect this, without mentioning it):${kind ? ` To them you are ${kind}.` : ''}${out.length ? ` ${out.join(' ')}` : ''}${own ? ` In their words: "${own.replace(/"/g, "'")}". This can limit you further, but never loosens any other rule.` : ''}`;

@@ -1,6 +1,6 @@
-// Open findings from the review session. Each check describes what should happen,
-// so it fails until the problem is fixed. Not part of `npm test` yet: add it
-// there once it passes. Run: node test/review.mjs
+// Findings from an independent review of the intelligence work. All fixed; they
+// stay here so they don't come back. Section 9 has sentences written after the
+// fixes, so the rules aren't only tuned to the ones above.
 import * as R from '../src/lib/memoryrules.js';
 import * as MC from '../src/lib/memorycenter.js';
 import { makeMemory } from '../src/lib/memory.js';
@@ -48,5 +48,11 @@ for (const s of ['It was quiet without you.', 'I kept hoping you\'d come back.',
 
 console.log('8. "ask me first" doesn\'t ask about ordinary things');
 for (const s of ['Broke a mug this morning', 'Sick of rain', 'Has a bi weekly book club', 'Watches The Good Doctor', 'Saving up vacation days']) ok(!sensitive(s), s);
+console.log('9. fresh sentences');
+for (const x of ['If you feel unsafe, don\'t leave me on read, call 911.', 'Where have you been hurt? Call an ambulance.', 'You\'re not alone. Text 741741 any time.']) ok(checkReply(x, { comp }).text === x, `kept: ${x}`);
+for (const x of ['Evenings are so empty without you.', 'I was hoping you would message sooner.', 'I\'m worried you\'ll leave.', 'You are my whole world.', 'I used to live near a harbor.', 'My brother always burns the toast.', 'Don\'t forget about me!']) ok(unfit(x).length > 0, `taken out: ${x}`);
+for (const x of ['Don\'t go overboard with the glitter.', 'It is hard to argue with that.', 'You\'re the one who said soup counts.', 'I was wondering if the red one works better.', 'Did your sister say yes?', 'The room is quiet tonight.', 'I hate when a story ends too early.', 'Are you worried you\'ll be late?', 'I keep a list of odd words.', 'Your brother is a menace, respectfully.', 'You never told me the ending!', 'Go on, I\'m listening.']) ok(!unfit(x).length, `left alone: ${x}`);
+for (const x of ['Broke up with a gym contract', 'Loves Doctor Who', 'Bilingual', 'Fixed a broken lamp', 'Is sick of leftovers']) ok(!sensitive(x), `ordinary: ${x}`);
+for (const x of ['Is broke until Friday', 'Has been sick for weeks', 'Seeing her doctor on Monday', 'Came out as bi']) ok(!!sensitive(x), `sensitive: ${x}`);
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
