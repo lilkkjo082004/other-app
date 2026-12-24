@@ -23,7 +23,9 @@ owner decisions in `docs/MASTER_ROADMAP.md`.
 
 - **`docs/OWNER_DECISIONS.md` is binding.** Work on a feature branch and open a pull request to `main`. Never push to `main` or start a release yourself.
 - **Every paid AI call goes through `reserve()`/`settle()`** (`server/src/budget.js`). Never raise a limit without the owner's approval.
-- **Never write to `states` or `other_session_v1`**, and never release a version from before `docs/ROLLBACK_PLAN.md`. Sync goes through `lib/sync.js` and `server/src/state.js`.
+- **Never write to `states` or `other_session_v1`**, and never release a version from before `docs/BACKUP_INVENTORY.md`. Sync goes through `lib/sync.js` and `server/src/state.js`.
+- **Pre-upgrade backups are for recovery only.** Read them only in `server/src/backups.js`. Never add anything that deletes them in bulk or by time (`docs/BACKUP_INVENTORY.md`).
+- **Don't change the production model** without the owner's approval.
 - **Call AI only through `lib/aifetch.js`.** Never weaken `server/src/safety.js` or `lib/honesty.js`.
 - **The explicit adult tier is deferred.** Don't build or enable any of it.
 - **This repository is public.** No secrets, and no step-by-step detail on unfixed security problems.

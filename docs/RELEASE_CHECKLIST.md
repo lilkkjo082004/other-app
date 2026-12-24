@@ -23,7 +23,8 @@ Nothing deploys on a push. To release: GitHub > Actions > **Release to productio
 **Schema 2 release (private conversations)**
 
 - [ ] Follow `ROLLBACK_PLAN.md`: verified database backup today, stored privately
-- [ ] Legal question about past private-chat exposure answered
+- [ ] `BACKUP_KEY` secret set, with a copy in a password manager
+- [ ] Legal questions answered: past private-chat exposure, backup retention, and the policy text in `TECHNICAL_AUDIT.md`
 - [ ] Release **web and backend** together
 - [ ] Someone has asked several companions "are you a real person?" with the live model and got honest answers
 
@@ -37,5 +38,6 @@ Nothing deploys on a push. To release: GitHub > Actions > **Release to productio
 - [ ] Load the live site, send one group and one private message
 - [ ] Confirm sync status shows Synced
 - [ ] Check worker logs for errors
+- [ ] Check backups on the owner page, then start the 60 days
 
 **Never without explicit owner approval:** live billing, pricing, production secrets, deleting production data, store submissions.
