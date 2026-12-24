@@ -2,6 +2,15 @@
 
 Approved amendments to the development directive. These override anything older in this repository. Newest first.
 
+## 2026-12-24: Stage B, reliable memory
+
+- "Ask me first" for sensitive memories stays **on by default**.
+- A fact the person confirmed is never silently overwritten. Change over time isn't a contradiction.
+- Nothing unsafe, manipulative or against someone's boundaries may appear or be spoken, even briefly, before it is checked.
+- People may deliberately adjust a companion. Otherwise their identity stays.
+- Order of work: 1 memory and privacy, 2 distinct and natural conversation, 3 tasks, projects and productivity, 4 onboarding and personalization, 5 routines inside The Space, 6 live evaluation and closed beta.
+- Reports keep verified results, estimates and untested live behavior apart.
+
 ## 2026-12-24: Companion intelligence milestone
 
 - One integration branch for companion, memory, chat and sync work. Sessions don't change the same core systems independently (`BRANCHES.md`).

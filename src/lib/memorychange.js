@@ -1,0 +1,96 @@
+// When something new doesn't fit what is already remembered. Three cases:
+//   changed   life moved on ("moved to Leeds", "works mornings now")
+//   conflict  both can't be true, or it isn't clear which is
+//   done      a goal was reached
+// Local rules, no AI. Something the person confirmed is never replaced here: it
+// becomes a question for them (Memory Center). When in doubt, it asks.
+import { words, sameThing, addBlock, allowed, reviewOn, rulesOf, ruleId, memoryOn } from './memoryrules.js';
+import { neverKeep, sensitive } from './subjects.js';
+
+const low = (t) => String(t || '').toLowerCase().replace(/[’]/g, "'").trim().replace(/[.!]+$/, '');
+const CUE = /\b(?:now|no longer|not anymore|any ?more|used to|moved|moving|switched|changed|started|starting|new|quit|left|became|recently|just|since|these days|stopped|became|got (?:a|into|married|engaged|divorced))\b/;
+const DONE = /\b(?:finished|completed|passed|achieved|reached|ran|graduated|published|launched|did it|done with|won|got (?:the|her|his|their|a) (?:degree|licen[cs]e|certificate|job))\b/;
+// [name, how it is said, can it change over time?] Group 1 is the value; what
+// stands before the match is who it is about.
+const SLOTS = [
+  ['place', /\b(?:lives?|living|moved|relocated|moving|based)(?: now)? (?:in|to|near)\s+(.+)$/, true],
+  ['role', /\b(?:works?|working|(?:started|got|has) (?:an? )?(?:new )?job|started|new job)(?: now)? as (?:an? )?(.+)$/, true],
+  ['workplace', /\b(?:works?|working|(?:started|got|has) (?:an? )?(?:new )?job|started|new job)(?: now)? (?:at|for)\s+(.+)$/, true],
+  ['hours', /\bworks?(?: now)? (?:the )?(nights?|mornings?|days|evenings?|weekends?|part[- ]time|full[- ]time|remotely|from home)\b/, true],
+  ['status', /\b(single|married|engaged|divorced|widowed|separated)\b/, true],
+  ['age', /\b(?:is|turned|turns) (\d{1,3})\b(?! (?:minutes|hours|miles|km|cats|dogs))/, true],
+  ['study', /\b(?:studies|studying|majoring in)\s+(.+)$/, true],
+  ['birthday', /\bbirthday(?: is)?(?: on)? (.+)$/, false],
+  ['birthplace', /\b(?:born|grew up) in\s+(.+)$/, false],
+];
+const KIND_OF = /\bhas an? ([\p{L}-]+) (?:named|called) ([\p{L}-]+)/u;
+const NUMBERS = /\b(?:one|two|three|four|five|six|seven|eight|nine|ten|\d+)\b/g;
+const PLUS = /\b(?:likes?|loves?|enjoys?|adores?|prefers?|is into|fan of)\b/, MINUS = /\b(?:hates?|dislikes?|can't stand|doesn't (?:like|enjoy)|no longer (?:likes?|loves?|enjoys?)|stopped (?:liking|enjoying)|is over)\b/;
+const NOT = /\b(?:not|never|isn't|doesn't|no longer|can't|won't|stopped)\b/;
+const digits = (t) => (t.match(/\d+/g) || []).join();
+const same = (a, b) => { if (digits(a) && digits(b) && digits(a) !== digits(b)) return false; const p = words(a), q = words(b), n = p.filter((x) => q.includes(x)).length; return n > 0 && n === Math.min(p.length, q.length); };   // equal, or one just says more
+
+export function slotOf(text) {
+  const t = low(text);
+  for (const [name, re, moves] of SLOTS) { const m = t.match(re); if (m) return { name, value: m[1].replace(/\b(?:now|these days|recently|since .*)$/, '').trim(), about: words(t.slice(0, m.index)).filter((w) => !/^(?:is|was|ha|has|now|recently|recent|just|new|got|started)$/.test(w)).sort().join(' '), moves }; }
+  return null;
+}
+// How a new statement relates to an older one: null when they can both stand.
+export function relation(next, old) {
+  const a = low(next.text), b = low(old.text);
+  if (!a || !b || a === b) return null;
+  if (old.kind === 'goal' && !old.done && DONE.test(a)) { const w = words(b.replace(/\b(?:training|working|trying|hoping|planning|learning|wants?|saving)\b(?: (?:for|to|on|toward))?/g, '')), n = words(a); if (w.length && w.filter((x) => n.includes(x)).length / w.length >= 0.5) return 'done'; }
+  const x = slotOf(a), y = slotOf(b);
+  if (x && y && x.name === y.name && x.about === y.about) {
+    if (same(x.value, y.value)) return null;
+    if (x.name === 'age') return Number(x.value) === Number(y.value) + 1 ? 'changed' : 'conflict';
+    return x.moves && CUE.test(a) ? 'changed' : 'conflict';
+  }
+  const p = a.match(KIND_OF), q = b.match(KIND_OF); if (p && q && p[2] === q[2] && p[1] !== q[1]) return 'conflict';
+  const bare = (t) => t.replace(PLUS, '').replace(MINUS, '').replace(NOT, '');
+  if ((PLUS.test(a) && !MINUS.test(a) && MINUS.test(b)) || (MINUS.test(a) && PLUS.test(b) && !MINUS.test(b))) return sameThing(bare(a), bare(b)) ? (CUE.test(a) ? 'changed' : 'conflict') : null;
+  if (NOT.test(a) !== NOT.test(b) && sameThing(bare(a), bare(b)) && words(bare(a)).length) return CUE.test(a) || /no longer|stopped/.test(a) ? 'changed' : 'conflict';
+  const na = a.match(NUMBERS), nb = b.match(NUMBERS); if (na && nb && na.join() !== nb.join() && words(a.replace(NUMBERS, '')).sort().join() === words(b.replace(NUMBERS, '')).sort().join() && words(a.replace(NUMBERS, '')).length) return CUE.test(a) ? 'changed' : 'conflict';
+  if (next.kind === 'event' && old.kind === 'event' && next.at && old.at && Math.abs(next.at - old.at) > 864e5 && sameThing(a, b) && old.at > Date.now() - 864e5) return 'changed';
+  return null;
+}
+
+// Outdated isn't the same as wrong: something that usually changes, heard long
+// ago and never confirmed since.
+export const mayBeOld = (m, now = Date.now()) => !m.done && m.kind !== 'event' && !!slotOf(m.text)?.moves && now - Math.max(m.ts || 0, m.editedAt || 0) > 300 * 864e5;
+
+// A new version of a memory. What it said before stays with it, for the person:
+// 'changed' was true once, 'corrected' never was.
+export const KEEP_VERSIONS = 20;
+export const revise = (m, next, why, now = Date.now()) => ({ ...m, ...next, text: next.text, history: [{ text: m.text, until: now, why }, ...(m.history || [])].slice(0, KEEP_VERSIONS), editedAt: now + 1 });
+
+// Sort new findings against what these companions already hold.
+// `s`: { memories, memoryRules }. Returns the new s and what is left to add.
+export function settle(s, found, ids, now = Date.now()) {
+  let memories = { ...s.memories }, rules = rulesOf(s.memoryRules); const keep = [];
+  if (!memoryOn(rules)) return { ...s, keep };
+  for (const f of found) {
+    if (neverKeep(f.text) || !ids.some((id) => allowed(rules, f, id))) continue;
+    const olds = ids.flatMap((id) => (memories[id] || []).map((m) => ({ id, m, how: relation(f, m) })).filter((x) => x.how));
+    if (!olds.length) { keep.push(f); continue; }
+    const how = olds.some((x) => x.how === 'conflict') ? 'conflict' : olds[0].how, sure = olds.some((x) => x.m.verified), old = olds.find((x) => x.how === how).m;
+    if (how === 'done') { memories = put(memories, olds, (m) => ({ ...m, done: now, ts: now, editedAt: now + 1 })); keep.push(f); continue; }
+    const asked = rules.pending.find((p) => p.vs && sameThing(p.text, f.text));
+    const again = asked && f.confidence !== 'guess' && f.ts !== asked.ts;                                  // said a second time
+    if (!sure && !(reviewOn(rules) && sensitive(f.text)) && f.confidence !== 'guess' && ((how === 'changed') || f.change || again)) {
+      memories = put(memories, olds, (m) => revise(m, { text: f.text, kind: f.kind || m.kind, at: f.at ?? m.at, scope: f.scope || m.scope, conversationId: f.conversationId, sourceId: f.sourceId, sourceTs: f.sourceTs, confidence: f.confidence || 'said', ts: now }, 'changed', now));
+      rules = addBlock(rules, old.text, [], now, true);
+      keep.push(f);                                                                                          // for anyone who heard it and had no earlier version
+      if (asked) rules = { ...rules, pending: rules.pending.filter((p) => p !== asked) };
+    } else if (!asked) rules = { ...rules, pending: [...rules.pending, { ...f, id: ruleId(), at: f.at || null, ts: f.ts || now, askedAt: now, about: 'conflict', for: ids, vs: { text: old.text, sure, ts: old.ts, ids: olds.map((x) => x.m.id) } }] };
+  }
+  return { ...s, memories, memoryRules: rules, keep };
+}
+function put(memories, olds, fn) { const out = { ...memories }; for (const { id, m } of olds) out[id] = (out[id] || []).map((x) => (x.id === m.id ? fn(x) : x)); return out; }
+
+// The message something was learned from, if one clearly matches.
+export function sourceOf(f, msgs) {
+  const want = words(f.text); let best = null, score = 0;
+  for (const m of msgs || []) { if (m.role !== 'user') continue; const have = words(m.content), n = want.filter((w) => have.includes(w)).length; if (n && n >= score) { score = n; best = m; } }
+  return best && score / want.length >= 0.34 ? { ...f, sourceId: best.id, sourceTs: best.ts } : f;
+}

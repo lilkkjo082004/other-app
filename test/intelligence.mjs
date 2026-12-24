@@ -7,6 +7,7 @@ import { buildRequest, profileFor, MAX_CHARS } from '../src/lib/context.js';
 import { mergeSessions, slimCompanion } from '../src/lib/conversations.js';
 import * as inner from '../src/lib/innerlife.js';
 import { readFileSync } from 'node:fs';
+import { estimate } from './cost.mjs';
 
 let passed = 0, failed = 0; const ok = (c, m, x = '') => { if (c) { passed++; console.log('  ✓', m); } else { failed++; console.log('  ✗', m, x); } };
 const mk = (id, name, personality, o = {}) => ({ id, name, personality, quirk: 'rates sunsets', pronouns: 'they/them', zodiac: 'leo', colorName: 'violet', color: { primary: '#7c5bf5' }, status: 'awake', ...o });
@@ -73,13 +74,13 @@ console.log('what a prompt may contain');
   const src = ['ai.js', 'innerlife.js', 'prompt.js'].map((f) => readFileSync(new URL(`../src/lib/${f}`, import.meta.url), 'utf8')).join('\n').replace(/^\s*\/\/.*$/gm, ''), banned = [/become my person/i, /each other's person/i, /favorite part of the day/i, /you quietly fear/i, /secretly afraid/i, /missed you/i, /saving a thought for you/i, /my eyes are/i, /a little jealousy/i, /Share your own stories/i, /only one who/i];
   ok(!banned.some((r) => r.test(src)), 'no built-in line hints at need, loneliness or a human life', banned.filter((r) => r.test(src)).join()); ok(inner.closenessNow({ closeness: 60, lastSeen: 0 }) === 60, 'closeness never falls with time away');
 }
-console.log('cost of a turn (estimate: 4 characters a token, list prices)');
+console.log('cost of a turn (assumptions in cost.mjs)');
 {
   // Haiku 4.5 only caches prompts of 4,096 tokens or more, so ours pay full price.
-  const PRICE = { in: 1, out: 5 }, mem = Array.from({ length: 40 }, (_, i) => ({ id: `k${i}`, kind: ['fact', 'goal', 'trait'][i % 3], text: `Something true about Robin number ${i}, with a few details`, scope: 'group', ts: Date.now() - i * 864e5 })), chat = (conv, who) => Array.from({ length: 24 }, (_, i) => line(i % 2 ? who : null, 'A middling message about the day, the garden and what might come next.', undefined, conv));
-  const cost = (c, mode, m) => { const q = buildRequest(c, profileFor(c, user, mode, { msgs: m, memories: mem }), m, room, mode), t = (s) => s.length / 4, stable = t(q.systemBlocks[0].text), rest = t(q.systemBlocks[1].text) + q.messages.reduce((x, y) => x + t(y.content), 0); return { stable, rest, usd: ((stable + 420 + rest) * PRICE.in + 70 * PRICE.out) / 1e6 }; };
+  const mem = Array.from({ length: 40 }, (_, i) => ({ id: `k${i}`, kind: ['fact', 'goal', 'trait'][i % 3], text: `Something true about Robin number ${i}, with a few details`, scope: 'group', ts: Date.now() - i * 864e5 })), chat = (conv, who) => Array.from({ length: 24 }, (_, i) => line(i % 2 ? who : null, 'A middling message about the day, the garden and what might come next.', undefined, conv));
+  const cost = (c, mode, m) => { const q = buildRequest(c, profileFor(c, user, mode, { msgs: m, memories: mem }), m, room, mode); return estimate(q); };
   const one = cost(sage, 'private', [...chat('dm:sage1', sage), line(null, 'the garden is a mess', undefined, 'dm:sage1')]), gm = [...chat('group', sage), line(null, 'the garden is a mess')], each = room.map((c) => cost(c, 'group', gm)), avg = each.reduce((t, x) => t + x.usd, 0) / 3;
-  console.log(`    one companion: ${Math.round(one.stable + one.rest) + 420} tokens in with the server\u2019s safety rules, about $${one.usd.toFixed(4)} a reply`); console.log(`    group of three: about $${(avg * 1.7).toFixed(4)} a message at 1.7 replies, $${(avg * 2.55).toFixed(4)} at the old 2.55`);
-  ok(one.usd < .006 && one.stable + one.rest < 7000, 'one reply stays under $0.006 and 7,000 tokens');
+  console.log(`    one companion: ${one.tokens} tokens in with the server\u2019s safety rules, about $${one.usd.toFixed(4)} a reply`); console.log(`    group of three: about $${(avg * 1.7).toFixed(4)} a message at 1.7 replies, $${(avg * 2.55).toFixed(4)} at the old 2.55`);
+  ok(one.usd < .006 && one.tokens < 7000, 'one reply stays under $0.006 and 7,000 tokens');
 }
 console.log(`\n${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);

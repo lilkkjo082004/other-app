@@ -6,13 +6,14 @@ import CallScreen from '../components/CallScreen.jsx';
 import { genAmbient, bumpBond } from '../lib/relationships.js';
 import { askCompanion, greetCompanion, proactiveCompanion, ambientThreadAI, extractMemories } from '../lib/ai.js';
 import Paywall from '../components/Paywall.jsx';
+import { settle, sourceOf } from '../lib/memorychange.js';
 import { SCHEMA_VERSION, GROUP, LEGACY, dmId, isDm, dmCompanion, convOfMode, modeOfConv, stamp, messagesIn, scopeOf, newId, addRemoved, eraseCompanion, mergeCustom, mergeSessions, mergeSpace } from '../lib/conversations.js';
 import { profileFor } from '../lib/context.js';
 import { subscribe as onAiStatus, aiPause, isLocalText } from '../lib/aistatus.js';
 import { withInteraction } from '../lib/innerlife.js';
 import { admit, allowed, learningOn, readable, rulesOf, memoryOn, holdSensitive, forgottenText, isWithheld } from '../lib/memoryrules.js';
 import { forgetMemory, learnedFrom } from '../lib/memorycenter.js';
-import { mergeMemories, pendingFollowups, markFollowed, gossipPick, absorbOverheard } from '../lib/memory.js';
+import { mergeMemories, pendingFollowups, markFollowed, gossipPick, absorbOverheard, rememberDoing } from '../lib/memory.js';
 import { isLimited } from '../lib/entitlements.js';
 import { ensureIdentity, mayStart } from '../lib/identity.js';
 import { genComp } from '../lib/companions.js';
@@ -22,7 +23,7 @@ import ReportSheet from '../components/ReportSheet.jsx';
 import { aiEnabled } from '../config.js';
 import { calmEnabled } from '../lib/comfort.js';
 import { weatherNow } from '../lib/location.js';
-import { parseAction, stripActionPartial } from '../lib/actions.js';
+import { parseAction } from '../lib/actions.js';
 import Avatar from '../components/Avatar.jsx';
 import UnlockSheet from '../components/UnlockSheet.jsx';
 import { dropOldCopies } from '../lib/storage.js';
@@ -128,7 +129,8 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
   const lastBeatRef = useRef(0);
   const claimBeat = () => { if (Date.now() - lastBeatRef.current < 180000) return false; lastBeatRef.current = Date.now(); return true; };
 
-  const { startFocus, focusRef, endFocus, focusUntil, focusBuddy } = useFocus({ init, post });
+  const didRef = useRef(null);                          // set below, once memories exist
+  const { startFocus, focusRef, endFocus, focusUntil, focusBuddy } = useFocus({ init, post, onDone: (id) => didRef.current?.(id, 'focus') });
   const [delErr, setDelErr] = useState('');
   const [confirmDel, setConfirmDel] = useState(null);  // companion pending delete confirmation
   const [copiedIdx, setCopiedIdx] = useState(null);
@@ -153,7 +155,10 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
 
   // What one companion may know in one kind of chat ('group' | 'private'):
   // their own memories, minus anything private when others can hear.
-  const profFor = (c, mode) => profileFor(c, profile, mode, { msgs: msgsRef.current, memories: memOf(c.id), lore, jokes, weather, upcoming, rules: memNow.current.memoryRules });
+  const profFor = (c, mode) => profileFor(c, profile, mode, { msgs: msgsRef.current, memories: memOf(c.id), lore, jokes, weather, upcoming, rules: memNow.current.memoryRules, guardOnly: hiddenFrom(c, mode) });
+  // Private memories that must not come out here. For checking replies on this
+  // device only: never part of what the AI is sent.
+  const hiddenFrom = (c, mode) => { const may = new Set((memStore[c.id] || []).filter((m) => mode !== 'group' || m.scope === 'group').map((m) => m.text)); return [...new Set(Object.values(memStore).flat().filter((m) => m?.scope !== 'group' && m?.kind !== 'activity' && !may.has(m?.text)).map((m) => m.text))]; };
 
   // Find a companion sitting on a past event they haven't followed up on yet,
   // so they can proactively ask how it went. Picks the most recent such event.
@@ -178,10 +183,9 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
   async function streamReply(c, history, conv, signal) {
     const mode = modeOfConv(conv);
     setTyping(c);
-    let sid = null, acc = '';
-    const onDelta = (d) => {
-      acc += d;
-      const shown = stripActionPartial(acc); // never reveal the raw directive
+    let sid = null;
+    // Only checked sentences arrive here (lib/replygate.js).
+    const onText = (shown) => {
       if (sid === null) {
         sid = newId();
         setTyping(null);
@@ -190,15 +194,9 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
         setMsgs((p) => p.map((m) => (m.id === sid ? { ...m, content: shown } : m)));
       }
     };
-    let t;
-    try {
-      t = await askCompanion(c, profFor(c, mode), history, comps, mode, signal, onDelta);
-    } catch (e) {
-      setTyping(null);
-      if (sid !== null && acc) setMsgs((p) => p.map((m) => (m.id === sid ? { ...m, content: stripActionPartial(acc) } : m)));
-      throw e;
-    }
-    const raw = (t && t.trim()) || acc;
+    let raw;
+    try { raw = await askCompanion(c, profFor(c, mode), history, comps, mode, signal, onText); }
+    catch (e) { setTyping(null); throw e; }            // stopped: what was already shown stays
     const { clean, action } = parseAction(raw);
     const finalText = clean || raw;
     if (action?.type === 'focus') startFocus(action.minutes, c);
@@ -211,7 +209,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
     }
     return finalText;
   }
-  const { startCall, startGroupCall, callParty, callState, callTranscript, callMuted, callSpeakingId, toggleCallMute, endCall } = useCall({ active, post, bumpCloseness, streamReply, msgsRef });
+  const { startCall, startGroupCall, callParty, callState, callTranscript, callMuted, callSpeakingId, toggleCallMute, endCall } = useCall({ onDone: (id) => didRef.current?.(id, 'call'), active, post, bumpCloseness, streamReply, msgsRef });
 
   // After enough new turns, extract long-term memories from recent history and
   // file them under the companion(s) who were present: the one companion in a
@@ -232,13 +230,14 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
     memBusyRef.current = true;
     lastMemLenRef.current[conv] = total;
     try {
-      const found = (await extractMemories(profile, history)).map((m) => ({ ...m, scope, conversationId: conv }));
+      const found = (await extractMemories(profile, history)).map((m) => sourceOf({ ...m, scope, conversationId: conv, ts: Date.now() }, history.slice(-30)));
       const rules = rulesOf(memNow.current.memoryRules);
       if (rules.since !== before.since || !learningOn(rules, conv)) found.length = 0;   // something was forgotten meanwhile
       if (found.length) changeMemories((s) => {
-        const held = holdSensitive(s.memoryRules, found, targets), memories = { ...s.memories };   // sensitive things wait for a yes
+        const known = settle(s, found, targets), held = holdSensitive(known.memoryRules, known.keep, targets), memories = { ...known.memories };   // changes, contradictions, then sensitive things
+        
         for (const id of targets) memories[id] = mergeMemories(memories[id] || [], admit(held.rules, held.keep, id));
-        return { ...s, memories, memoryRules: s.memoryRules || held.rules.pending.length ? held.rules : s.memoryRules };
+        return { ...s, memories, memoryRules: s.memoryRules || held.rules.pending.length || held.rules.blocks.length ? held.rules : s.memoryRules };
       });
     } catch (e) { /* best-effort */ }
     memBusyRef.current = false;
@@ -258,6 +257,8 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
     if (bad(lore)) setLore((l) => l.filter(ok));
     if (bad(jokes)) setJokes((l) => l.filter(ok));
   }, [memRules, comps, lore, jokes]);
+  const didTogether = (id, what) => changeMemories((s) => (memoryOn(s.memoryRules) ? { ...s, memories: { ...s.memories, [id]: rememberDoing(s.memories[id], what) } } : s));
+  didRef.current = didTogether;
   // "Don't remember this", on one message.
   function skipMemory(m) {
     const found = learnedFrom(memStore, comps, m);
@@ -372,7 +373,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
     return () => { alive = false; };
   }, []);
 
-  useInnerLife({ comps, restored, setComps, profile, lore, setLore, jokes, setJokes, post, homeOf, profFor, autoSpeak, rulesNow: () => memNow.current.memoryRules });
+  useInnerLife({ comps, restored, setComps, profile, lore, setLore, jokes, setJokes, post, homeOf, profFor, autoSpeak, didTogether: (id, what) => didRef.current?.(id, what), rulesNow: () => memNow.current.memoryRules });
 
   const { logCheckin, answerCheckin, acceptRename, declineRename } = useMoments({ loadingRef, comps: starters, allComps: comps, claimBeat, profile, setComps, post, msgsRef, msgs, setMsgs, focusRef, memOf, restored, goals, checkins, setCheckins, setGoals });
 
@@ -601,7 +602,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
   }
 
   // ── Panels (full-screen views) ──
-  const panelView = panel ? chatPanel({ panel, msgs, comps, profile, checkins, setPanel, openPanel, onPersist, buildPersistState, goBack, lore, jokes, journal, setJournal, goals, setGoals, logCheckin, shareCosmicCard, setMsgs, setLore, setJokes, startFocus, endFocus, post, bonds, spacePos, setSpacePos, setBonds, bumpCloseness, autoSpeak, trialStart, cloud, authed, email, onEmail, sync, onSignIn, onSignOut, onSignOutAll, onEraseCloud, setAutoSpeak, onUpdateProfile, voiceCall, setVoiceCall, pushFreq, setPushFreq, pushSched, setPushSched, ambientAlerts, setAmbientAlerts, setComps, onReset, memOf, living, setMemStore, setRemoved, setChatMode, togSleep, delComp, setUnlock, markPurchased, memStore, memRules, changeMemories, removeOne }) : null;
+  const panelView = panel ? chatPanel({ panel, msgs, comps, profile, checkins, setPanel, openPanel, onPersist, buildPersistState, goBack, lore, jokes, journal, setJournal, goals, setGoals, logCheckin, shareCosmicCard, setMsgs, setLore, setJokes, startFocus, endFocus, post, bonds, spacePos, setSpacePos, setBonds, bumpCloseness, autoSpeak, trialStart, cloud, authed, email, onEmail, sync, onSignIn, onSignOut, onSignOutAll, onEraseCloud, setAutoSpeak, onUpdateProfile, voiceCall, setVoiceCall, pushFreq, setPushFreq, pushSched, setPushSched, ambientAlerts, setAmbientAlerts, setComps, onReset, memOf, living, setMemStore, setRemoved, setChatMode, togSleep, delComp, setUnlock, markPurchased, memStore, memRules, changeMemories, removeOne, didTogether }) : null;
   if (panelView) return panelView;
 
   const { inConv, searching, totalResults, dayJump, protectedCount, visible, histHits, q, decorated, openConv, lastAssistant } = arrangeMessages({ chatMode, msgs, ambient, searchAll, search, comps, priv, memOf, lore, jokes });

@@ -31,7 +31,7 @@ const BREAK_TIPS = ['stretch your shoulders', 'sip some water', 'look out a wind
 const fmt = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
-export default function Cowork({ comps, profile, onFocus, onEndFocus, onSay, onBack }) {
+export default function Cowork({ comps, profile, onFocus, onEndFocus, onTogether, onSay, onBack }) {
   const awake = (comps || []).filter((c) => c.status === 'awake');
   const [selected, setSelected] = useState(() => new Set(awake.map((c) => c.id)));
   const [mode, setMode] = useState('single');     // 'single' | 'pomo'
@@ -63,7 +63,7 @@ export default function Cowork({ comps, profile, onFocus, onEndFocus, onSay, onB
 
   function begin() {
     if (!party.length) return;
-    sessRef.current = { mode, dur, work: pomo.work, brk: pomo.brk, seg: 'focus', round: 1 };
+    sessRef.current = { mode, dur, work: pomo.work, brk: pomo.brk, seg: 'focus', round: 1, began: Date.now() };
     setPhase('working'); setSeg('focus'); setRound(1); setElapsed(0); setEncIdx(0);
     const firstMin = mode === 'pomo' ? pomo.work : dur;
     leftRef.current = firstMin > 0 ? firstMin * 60 : 0;
@@ -98,6 +98,7 @@ export default function Cowork({ comps, profile, onFocus, onEndFocus, onSay, onB
 
   function finish() {
     if (tick.current) { clearInterval(tick.current); tick.current = null; }
+    if (sessRef.current && Date.now() - sessRef.current.began >= 5 * 60000) onTogether?.(party.map((c) => c.id));   // long enough to have really happened
     sessRef.current = null;
     setPhase('done');
     stopAmbiance();

@@ -37,7 +37,7 @@ export function useReplies({ loading, active, setAtBottom, msgs, setMsgs, setLoa
       if (autoSpeak && !calmEnabled()) speakAs(finalText, c);
       if (stopRef.current) break;
     }
-    streamingRef.current = false;
+    streamingRef.current = false; setMsgs((p) => [...p]);   /* saves, also after a stop */
     abortRef.current = null;
     setTyping(null);
     setLoading(false);
@@ -85,7 +85,7 @@ export function useReplies({ loading, active, setAtBottom, msgs, setMsgs, setLoa
       if (autoSpeak && !calmEnabled()) speakAs(finalText, c);
       if (stopRef.current) break;
     }
-    streamingRef.current = false;
+    streamingRef.current = false; setMsgs((p) => [...p]);   /* saves, also after a stop */
     abortRef.current = null;
     setTyping(null);
     setLoading(false);
@@ -118,7 +118,7 @@ export function useReplies({ loading, active, setAtBottom, msgs, setMsgs, setLoa
       const t = await streamReply(comp, history, conv, controller.signal);
       if (autoSpeak && !calmEnabled()) speakAs(t, comp);
     } catch (e) { /* stopped */ }
-    streamingRef.current = false; abortRef.current = null; setTyping(null); setLoading(false);
+    streamingRef.current = false; setMsgs((p) => [...p]);   /* saves, also after a stop */ abortRef.current = null; setTyping(null); setLoading(false);
   }
   return { regenerateLast, send, askRoom, stopGenerating };
 }

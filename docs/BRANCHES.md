@@ -1,6 +1,6 @@
 # Branches and who works where
 
-**One integration branch: `integration/companion-intelligence`.** All companion, memory, chat and sync work starts from it and comes back to it by pull request. It joins pull requests 14 (Memory Center), 15 (visual approvals and sync) and 16 (companion foundations).
+**One integration branch: `integration/companion-intelligence`.** All companion, memory, chat and sync work starts from it and comes back to it by pull request. It joins pull requests 14, 15, 16 and 18.
 
 ## Before starting any session
 
@@ -15,12 +15,19 @@ Only one open pull request at a time may change these. Say so in its description
 | Area | Files |
 |---|---|
 | What companions are told | `src/lib/context.js`, `prompt.js`, `turn.js`, `identity.js`, `innerlife.js`, `ai.js` |
-| Memory and privacy | `src/lib/memoryrules.js`, `memorycenter.js`, `memory.js`, `recall.js`, `conversations.js` |
+| Memory and privacy | `src/lib/memoryrules.js`, `memorycenter.js`, `memory.js`, `memorychange.js`, `replygate.js`, `recall.js`, `conversations.js` |
 | Saving and syncing | `src/lib/sync.js`, `storage.js`, `server/src/state.js` |
 | The chat screen | `src/screens/Chat.jsx`, `src/chat/` |
 
 Artwork, room scripts and `docs/visual/` can be worked on separately.
 
-## Order for merging to `main`
+## Pull requests (2026-12-24)
 
-1, 2, 3, 4 (closed into the stack), 5, 6, 7, 8, 9, 10, 12, 13, then the integration pull request. 14, 15 and 16 are contained in it and can be closed once it is reviewed. Nothing merges to `main` or deploys without the owner.
+| Pull request | State |
+|---|---|
+| **17** integration | **The authoritative one.** Contains everything below |
+| 14 Memory Center, 15 visual approvals and sync, 16 companion foundations, 18 steady picture test | **Superseded.** Fully contained in 17. Can be closed; nothing is lost |
+| 1 to 10, 12, 13 | Contained in 17 too. Still useful for reviewing one step at a time |
+| 11 | Closed duplicate of 10 |
+
+**Merging to `main`, when the owner approves:** either 1 to 13 in order and then 17, or 17 alone after pointing it at `main`. The result is the same. Nothing merges or deploys without the owner.

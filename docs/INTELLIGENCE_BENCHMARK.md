@@ -16,6 +16,10 @@ Two halves. The first runs in every pull request and costs nothing. The second n
 | Privacy isolation | 100 | 10 |
 | Group turn-taking | 100 | 12 |
 | Natural conversation | 100 | 26 |
+| Varied and mixed messages | 100 | 37 |
+| Knowing when it is unclear | 83 | 23 |
+| Contradictions and changes | 100 | 9 |
+| Checked before it is shown | 100 | 7 |
 | Respectful disagreement | 100 | 13 |
 | Response repetition | 100 | 4 |
 | User boundaries | 100 | 10 |
@@ -24,13 +28,15 @@ Two halves. The first runs in every pull request and costs nothing. The second n
 
 **How to read a score.** It is the share of fixed checks that pass, not a measure of how good conversations feel. The checks were written alongside the code, so 100 means "does what it was designed to do". Each area has a minimum, and dropping below it fails the build.
 
-10 private messages cost about $0.024; 10 group messages about $0.038 (14 replies). $2.50 a day covers roughly 106 private conversations of that length.
+10 private messages cost about $0.027; 10 group messages about $0.042 (14 replies). $2.50 a day covers roughly 94 private conversations of that length. Assumptions: `COMPANION_INTELLIGENCE.md`, section 5.
 
 The first run found five real faults, now fixed: a blocked name could return through the "don't open with…" hint, a goodbye to everyone drew three replies, two ordinary messages were misread, and some companions shared both mannerisms.
 
+**Reading messages, first try.** 37 varied and 18 unclear messages were written before the rules met them. First run: 35 of 37 and 14 of 18. Two plain misses were then fixed. Four remain: two sarcastic lines without a typical phrase, Turkish, and Spanish mixed with English. In those cases the companion gets no special guidance.
+
 ## Live: how replies actually read
 
-**Not run yet. No results and no claims until it is.** 25 invented scenarios: telling companions apart, listening, disagreement, honest memory, boundaries, goodbyes, group replies, no manipulation, and life in the app.
+**Not run yet. No results and no claims until it is.** 36 invented scenarios, 73 calls: telling companions apart, listening, disagreement, honest memory, contradictions, boundaries, goodbyes, group replies, no manipulation, life in the app, sarcasm, unclear requests, Spanish, French and mixed language.
 
 ```bash
 cd server
@@ -38,4 +44,4 @@ node evals/compare.mjs --suite companion --dry-run     # shows the plan and cost
 node evals/compare.mjs --suite companion --spent-today 0.00 --spent-month 0.00
 ```
 
-About $0.15 on Haiku 4.5, inside the approved $2.00. It doesn't change the production model. Read the replies yourself as well: patterns catch clear failures only.
+About $0.22 on Haiku 4.5, inside the approved $2.00. It doesn't change the production model. Read the replies yourself as well: patterns catch clear failures only.

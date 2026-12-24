@@ -6,10 +6,10 @@ The owner's directive of 2026-12-24, checked against the code, with the plan and
 
 | Directive | State | What exists | What is missing |
 |---|---|---|---|
-| 2 Identity | **Built** | Four layers kept apart: lasting, evolving, mood, activity. Shapes every prompt, shown on profiles | People editing the lasting part themselves |
-| 3 Memory | Mostly built | Facts, events, people, goals, preferences, impressions, with date, source, scope, confidence and confirmation. Relevant ones are chosen per message | Contradictions found when learning; correction history; memories about companions' own activities |
-| 4 Memory Center | **Built** | Everything in `MEMORY_CENTER.md`, now with one switch, review of sensitive things, and forgetting that covers every path | Export only memories |
-| 5 Conversation | **Built, unproven live** | Reads the moment (now also goodbyes and making something together), limits questions, names and reassurance, says when unsure | Judging real replies needs the live model |
+| 2 Identity | **Built** | Four layers kept apart. People can adjust talking style, humor, length, directness, interests and activities, and undo it all | – |
+| 3 Memory | **Built** | Changes, contradictions, corrections, sources, shared activities, choosing by subject | – |
+| 4 Memory Center | **Built** | Everything in `MEMORY_CENTER.md` | – |
+| 5 Conversation | **Built, unproven live** | Weighs several signs, handles mixed requests, says when tone, language or request is unclear | Judging real replies needs the live model |
 | 6 Relationships | **Built** | Closeness only grows. The person chooses what a companion is to them, and six limits | – |
 | 7 Group | **Built** | Reasoned speaker choice; each companion speaks less, more, or only when named | – |
 | 8 Expression | Mostly built | 14 expressions, mood, activity | Connecting expressions to what was just said |
@@ -20,7 +20,7 @@ The owner's directive of 2026-12-24, checked against the code, with the plan and
 | 13 Onboarding | Partly built | Tone, support style, interests | Reply length, advice or listening, memory and boundaries; editing all of it later |
 | 14 Orchestration | **Built (Stage A)** | Speakers, framing, memory choice, context and reply budgets, reply checks, on the device. Spending limits and safety on the server | Conversation summaries |
 | 15 Safety | Built earlier | Server rules, age, crisis, isolation, deletion, reporting | – |
-| 16 Evaluation | **Built** | Offline benchmark in twelve areas (`INTELLIGENCE_BENCHMARK.md`), 25 live scenarios ready | Running them live needs the owner's API key |
+| 16 Evaluation | **Built** | Offline benchmark in 17 areas (`INTELLIGENCE_BENCHMARK.md`), 36 live scenarios ready | Running them live needs the owner's API key |
 
 ## 2. Prompt audit
 
@@ -53,7 +53,7 @@ Not changed: journals and letters already written, which belong to the person.
 4. **Frame it** (`turnNote`): what this moment needs, and what to avoid from their last replies.
 5. **Budget it**: at most 30 recent messages and 14,000 characters, and a reply length that fits.
 6. **Safety and spending** on the server, unchanged.
-7. **Check it** (`checkReply`): nobody speaks for anyone else, no labels, an honest answer about being AI, and sentences that use guilt, jealousy, need or a human past are taken out. In a streamed reply such a sentence can be visible for a moment first.
+7. **Check it before anyone sees it** (`replygate.js`): see below.
 
 Steps 1 to 5 and 7 are local rules. They cost nothing and are repeatable.
 
@@ -64,6 +64,24 @@ Six dials (warmth, humor, directness, energy, depth, logic) come from the compan
 - Worked out once and saved on the companion. Mood, name, color, sleep and time never change it.
 - Older companions receive one the first time they load. Nothing they already have is altered.
 - It is the same on every device, because no chance is involved.
+
+### Checked before it is shown
+
+A reply arrives in pieces. It is shown one finished sentence at a time, and each sentence is checked first. Speech gets only the final text. Whole replies, photo reactions, greetings and messages companions start go through the same checks.
+
+| Left out | How |
+|---|---|
+| Guilt, jealousy, need, made-up human pasts | Patterns |
+| Claiming to be human | When asked, nothing shows until the whole answer is checked |
+| Romance, pet names, unasked advice, if the person said no | Patterns. Advice is never held back in a crisis. No romance for minors, whatever is set |
+| Private memories in the wrong chat | Compared on the device. The list is never sent to the AI |
+| Speaking for another companion | The rest is cut |
+
+Stopping keeps only finished, checked sentences. A reply that breaks off keeps them too. **The cost** is that text appears by sentence instead of by word, so the first words come slightly later. How much is to be measured live. **The limit:** patterns catch clear cases, not every way of saying something. "No teasing" and "fewer questions" are asked of the model and not checked.
+
+### Reading the moment
+
+Several signs are weighed. "My phone died" isn't a hard moment. "I'm overwhelmed, how do I tell my boss" is two requests, and gets both. When tone, language or the request itself is unclear, the companion is told so and answers neutrally. What someone said at the start about hard moments (listen, advice, a plan) applies when their message doesn't say otherwise. It reads messages, and never claims to know how someone feels.
 
 ### Four layers
 
@@ -82,12 +100,12 @@ On each profile, **Between you and…**: friend, like a sibling, mentor or creat
 
 ## 5. Cost
 
-Estimated from prompt size, not billed usage.
+**Estimates, not billed usage.** One set of assumptions, in `test/cost.mjs`, is used everywhere: 4 characters a token, the server's safety rules included, 70 tokens a reply, no caching, list prices. Earlier documents differed ($0.0034, $0.0036, $0.024 a conversation) because some left out the safety rules. The live test's dry run assumes 120 tokens a reply on purpose, so it errs high. Real billing is recorded per reply by the server and shown on the owner page once the app is live (`AI_BUDGET.md`).
 
 | | Before | Now |
 |---|---|---|
-| One reply (Haiku 4.5) | about 2,700 tokens in | about 3,300 tokens in, about $0.0036 |
-| Group of three, per message | about 2.55 replies | about 1.4 to 1.7 replies, about $0.0065 |
+| One reply (Haiku 4.5) | about 2,700 tokens in | about 3,100 tokens in, about $0.0035 |
+| Group of three, per message | about 2.55 replies | about 1.4 to 1.7 replies, about $0.0063 |
 
 The app marks part of each prompt for caching, but **Haiku 4.5 only caches prompts of 4,096 tokens or more, so today nothing is cached**. Haiku 5.5 caches from 512 tokens and costs about a tenth. That is one more reason to run the comparison. The model doesn't change without the owner's approval.
 
@@ -96,7 +114,7 @@ The app marks part of each prompt for caching, but **Haiku 4.5 only caches promp
 | Stage | Next | Done when |
 |---|---|---|
 | **A Foundations** | Done here | Rule tests pass |
-| **B Memory** | Mostly done. Left: contradictions, correction history, memory-only export | A contradiction is asked about, never silently chosen |
+| **B Memory** | **Done** | Rule and browser tests pass |
 | **C Intelligence** | Mostly done. Left: conversation summaries, expressions that follow the talk | Live suite passes |
 | **D Usefulness** (next) | Projects, one task list, choosing abilities | A project's state survives weeks without re-explaining |
 | **E Living companions** | Routines and projects done. Left: the room following them, cooldowns, new activities, reasons for proactive messages | Ten minutes without noticeable repeats, no AI calls |
@@ -107,5 +125,5 @@ Four-tab navigation comes with Stage D, because projects and tasks decide what t
 ## 7. Limits
 
 - **How replies really read is unproven.** The rules are tested; the live model hasn't seen them.
-- Reading the moment uses English phrases. Sarcasm and other languages will be misread, and then the companion simply gets no special framing.
+- Reading the moment uses English phrases. Sarcasm and other languages are often noticed as unclear, not understood.
 - `cd server && node evals/compare.mjs --suite companion --dry-run` shows the live suite's cost (about $0.10, inside the approved $2.00). Only the owner runs it.

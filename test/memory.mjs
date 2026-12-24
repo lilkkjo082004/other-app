@@ -9,7 +9,7 @@ const T = 1_800_000_000_000, DAY = 86_400_000, comps = [{ id: 'a', name: 'Ava', 
 const mem = (id, text, over = {}) => ({ id, text, kind: 'fact', at: null, ts: T, scope: 'group', conversationId: GROUP, ...over });
 const base = () => ({ memories: { a: [mem('a1', 'Has a dog named Biscuit', { kind: 'relationship' }), mem('a2', 'Is seeing a specialist in March', { scope: 'private', conversationId: 'dm:a' })], b: [mem('b1', 'Has a dog named Biscuit', { kind: 'relationship' })], z: [] }, removed: [] });
 const find = (s, t) => listMemories(s.memories, comps).find((g) => g.text.includes(t));
-const all = (s) => JSON.stringify(s.memories);
+const all = (s) => JSON.stringify(s.memories, (k, v) => (k === 'history' ? undefined : v));   // earlier versions are only for the person
 const learn = (s, found, id) => ({ ...s, memories: { ...s.memories, [id]: mergeMemories(s.memories[id] || [], admit(s.memoryRules, found, id)) } });
 
 console.log('seeing and finding memories');

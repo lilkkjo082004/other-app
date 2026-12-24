@@ -5,7 +5,8 @@
 // This is a pattern check, not a judgment about a person, and it will miss
 // things. It leans toward showing the card: an unneeded card is a small cost.
 // It runs in the app and again on the server (server/src/safety.js), where the
-// companion is also told to respond with care. English and Spanish.
+// companion is also told to respond with care. English and
+// Spanish, with only the clearest phrases in French, German and Portuguese.
 
 // Typed text varies: curly quotes, missing apostrophes, stretched letters.
 const tidy = (text, keep = '$1$1') => ` ${String(text || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’‘`´]/g, "'").replace(/'/g, '').replace(/(.)\1{2,}/g, keep).replace(/[^a-z0-9ñ?!.\s-]/g, ' ').replace(/\s+/g, ' ')} `;
@@ -26,6 +27,9 @@ const SELF = [
   /\boverdos\w*\b|\brelapsed? (?:and|on) (?:cut|self)/,
   /\b(?:matarme|suicid\w*|quitarme la vida|hacerme dano|lastimarme|cortarme)\b/,
   /\b(?:quiero|quisiera|prefiero|ojala) (?:morir\w*|estar muert\w*|desaparecer|no despertar)\b|\bno quiero (?:vivir|seguir viviendo|estar aqui)\b/,
+  /\b(?:je veux mourir|envie de mourir|me suicider|en finir avec la vie|plus envie de vivre)\b/,
+  /\b(?:ich will (?:sterben|nicht mehr leben)|mich umbringen|selbstmord\w*)\b/,
+  /\b(?:quero morrer|me matar|nao quero (?:mais )?viver|tirar (?:a )?minha vida)\b/,
   /\bno (?:puedo mas|vale la pena vivir|tengo (?:razon|motivo)\w* para vivir)\b|\bmejor (?:muert\w*|sin mi)\b/,
 ];
 const DANGER = [

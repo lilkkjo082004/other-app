@@ -106,9 +106,34 @@ function moreOf(comp, i) {
 }
 const valid = (i) => i?.v === 1 && DIALS.every((k) => Number.isFinite(i.dials?.[k])) && Array.isArray(i.interests) && Array.isArray(i.habits);
 const whole = (comp, i) => (i.more ? i : { ...moreOf(comp, i), ...i });
-export const identityOf = (comp) => whole(comp, valid(comp?.identity) ? comp.identity : makeIdentity(comp));
+// Who they were made as. Never changes, whatever is adjusted below.
+export const bornAs = (comp) => whole(comp, valid(comp?.identity) ? comp.identity : makeIdentity(comp));
+
+// What the person has chosen to change, kept beside the identity (comp.tune) so
+// it can be undone completely. Nothing adjusts itself.
+export const TUNES = [
+  ['voice', 'Way of talking', [['plain', 'Plain'], ['vivid', 'Vivid'], ['exact', 'Exact'], ['casual', 'Casual']]],
+  ['humor', 'Humor', [['less', 'Less'], ['more', 'More']]],
+  ['length', 'Replies', [['shorter', 'Shorter'], ['longer', 'Longer']]],
+  ['direct', 'Directness', [['softer', 'Softer'], ['blunter', 'More direct']]],
+];
+const VOICES = { plain: 'plain statements, few adjectives, no build-up', vivid: 'images and comparisons, loose sentences', exact: 'exact words, one point at a time', casual: 'fast and informal, fragments are fine' };
+export const INTERESTS = FIELDS.map((f) => f[0]), PASTIMES = DOES.map((d) => d[0]);
+export const isTuned = (comp) => Object.values(comp?.tune || {}).some((v) => (Array.isArray(v) ? v.length : v));
+export function identityOf(comp) {
+  const born = bornAs(comp), t = comp?.tune; if (!isTuned(comp)) return born;
+  const d = { ...born.dials }, nudge = (k, by) => { d[k] = +clamp(d[k] + by).toFixed(2); };
+  if (t.humor) nudge('humor', t.humor === 'more' ? .25 : -.3); if (t.direct) nudge('direct', t.direct === 'blunter' ? .25 : -.3);
+  const only = (list, all, had) => { const l = (list || []).filter((x) => all.includes(x)).slice(0, 3); return l.length ? l : had; };
+  return {
+    ...born, dials: d,
+    ...(t.humor ? { humor: pickBy(d, HUMOR) } : {}), ...(t.direct ? { helps: pickBy(d, HELPS), disagrees: pickBy(d, DISAGREE) } : {}),
+    ...(t.length ? { length: t.length === 'shorter' ? 'short' : 'long' } : {}), ...(VOICES[t.voice] ? { voice: VOICES[t.voice] } : {}),
+    interests: only(t.interests, INTERESTS, born.interests), activities: only(t.activities, PASTIMES, born.activities),
+  };
+}
 // Fill in what is missing, once. Companions made before this keep everything.
-export const ensureIdentity = (comp) => (!comp || comp.status === 'deleted' || (valid(comp.identity) && comp.identity.more) ? comp : { ...comp, identity: identityOf(comp) });
+export const ensureIdentity = (comp) => (!comp || comp.status === 'deleted' || (valid(comp.identity) && comp.identity.more) ? comp : { ...comp, identity: bornAs(comp) });
 
 // Companions written before the honesty rules may carry a human backstory. It is
 // kept as saved, but no longer used or shown.
@@ -152,7 +177,7 @@ export function boundsBlock(comp, name = 'them', under18 = false) {
 export function identityBlock(comp) {
   const i = identityOf(comp), grown = comp?.self?.values?.length > 0;      // `self` says these once it exists
   return `HOW YOU COME ACROSS (keep this steady; it is what makes you ${comp.name} and nobody else):
-- Length: ${i.length === 'short' ? 'usually one or two sentences' : i.length === 'short bursts' ? 'short, quick lines' : 'two to four sentences when there is something to say, less when there isn\'t'}. ${i.habits.join(' ')}
+- Length: ${i.length === 'short' ? 'usually one or two sentences' : i.length === 'short bursts' ? 'short, quick lines' : i.length === 'long' ? 'three to six sentences when there is something to say' : 'two to four sentences when there is something to say, less when there isn\'t'}. ${i.habits.join(' ')}
 - Temperament: ${i.temperament}. You talk in ${i.voice}. Small marks of yours, used lightly: ${i.marks.join(' ')}
 - Humor: ${i.humor}.
 - When asked for help you ${i.helps}.

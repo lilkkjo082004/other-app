@@ -17,7 +17,7 @@ Baseline `6ee5216`. Updated 2026-12-24.
 | 1.8 Refactoring | Verified | `Chat.jsx` went from 2,028 lines to about 640, `Settings.jsx` from 767 to about 90. The pieces are in `src/chat/` and `src/settings/` |
 | 2.3 Relationship evolution | Verified | No decay. Relationship kinds and limits set by the person |
 | 2.5 Memory Center | Verified | `MEMORY_CENTER.md`. Forgetting covers every path to the AI, nothing expires. Automated tests only |
-| Companion intelligence, priorities 1 to 7 | Testing | `COMPANION_INTELLIGENCE.md`, `INTELLIGENCE_BENCHMARK.md`. Live replies not judged yet |
+| Companion intelligence, stages A and B | Testing | `COMPANION_INTELLIGENCE.md`, `INTELLIGENCE_BENCHMARK.md`. Live replies not judged yet |
 | 3 to 9 | Not started | Partial earlier versions exist: The Space, Cowork, Habits, paywall |
 
 ## Visual Design Bible

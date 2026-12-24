@@ -11,7 +11,7 @@ import { calmEnabled } from '../lib/comfort.js';
 import { speakAs } from '../lib/voice.js';
 
 // What companions write and think between visits. At most 3 AI calls per open.
-export function useInnerLife({ comps, restored, setComps, profile, lore, setLore, jokes, setJokes, post, homeOf, profFor, autoSpeak, rulesNow }) {
+export function useInnerLife({ comps, restored, setComps, profile, lore, setLore, jokes, setJokes, post, homeOf, profFor, autoSpeak, rulesNow, didTogether }) {
   // Inner life (once on open): give each companion a stable self if missing, and
   // let them write a journal entry when due. Sequential to avoid an AI burst.
   useEffect(() => {
@@ -97,6 +97,7 @@ export function useInnerLife({ comps, restored, setComps, profile, lore, setLore
         gens++; const gift = await generateGift(c, profile, kind);
         if (alive && gift) {
           setComps((p) => p.map((x) => (x.id === c.id ? { ...x, gifts: addGift(x, { kind, text: gift }) } : x)));
+          didTogether?.(c.id, 'gift');
           const icon = kind === 'playlist' ? '🎵' : kind === 'art' ? '🎨' : '✦';
           post({ role: 'assistant', companion: c, content: `I made you something — it's in our story. ${icon}`, ts: Date.now() });
         }

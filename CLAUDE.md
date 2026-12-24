@@ -44,6 +44,9 @@ owner decisions in `docs/MASTER_ROADMAP.md`.
 - **Every message needs a conversation.** Write through `post()`/`stamp()`; read through `lib/conversations.js`. Never hand a companion the raw transcript. Anything made from messages needs a `scope`.
 - **Anything that adds a memory goes through `admit()` or `allowed()`** (`lib/memoryrules.js`), and every change the person makes through `changeMemories()`. Otherwise forgotten things come back.
 - **Old words reach the AI only through the gate** (`visibleMessages`, `visibleText`, `learnable` in `lib/memoryrules.js`). Never cap or expire a rule, and never send a blocked subject's name.
+- **Nothing a companion says is shown or spoken before `lib/replygate.js` has checked it.** New ways of getting a reply go through `finish()` or `replyGate()`.
+- **New facts go through `settle()`** (`lib/memorychange.js`). Never overwrite something the person confirmed.
+- **Quote costs only from `test/cost.mjs`.**
 - **Companion, memory, chat and sync work starts from `integration/companion-intelligence`.**
 - **Never punish absence** or use guilt, jealousy or pressure in any copy, prompt or notification.
 - **Who answers and how a turn is framed** is decided in `lib/turn.js`; who a companion is, in `lib/identity.js`. Never pick speakers at random or rewrite a saved identity. What the person sets (`bounds`, `talk`) limits behavior and never loosens a safety rule.

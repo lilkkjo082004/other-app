@@ -8,7 +8,11 @@ Menu > Memories, For you > Memories, or from a companion's profile. Rules are in
 |---|---|
 | Search and filter | By words, companion, shared, and kind |
 | That's right | Marks it as confirmed. Never pushed out by newer memories, and no longer treated as a guess |
-| Correct it | Changes every companion's copy. The old version can't be learned again |
+| Correct it | Changes every companion's copy, as "it was wrong" or "it changed since". The old version can't be learned again |
+| Which is right? | Something new that doesn't fit waits for an answer: it changed, the old one was wrong, keep the old one, or both are true |
+| Earlier versions | Each memory shows what it said before, when and why it changed. They can be removed |
+| Where it came from | The date and words of the message, while that message exists |
+| Your copy | Download only the memories, to read or as data |
 | Who knows | Everyone, or only chosen companions, and then only in private chats with them |
 | Memory on or off | One switch for everything. Off: nothing is learned and nothing remembered is used, including journals, shared history and jokes. Nothing is deleted. What is said while it is off is never learned later |
 | Forget | Every companion forgets it, plus anything worded nearly the same. What companions wrote about it (journal entries, changed views, shared history, jokes) is deleted |
@@ -17,6 +21,34 @@ Menu > Memories, For you > Memories, or from a companion's profile. Rules are in
 | Learn from | On or off for each chat |
 | "don't remember", under a message | Nothing is learned from it, and what already was is found and forgotten |
 | Add | Something they write themselves |
+
+## What is kept where
+
+| | What | How long |
+|---|---|---|
+| **While talking** | The message and recent ones go to the AI provider so it can answer. Includes sensitive things people type | The provider's retention terms |
+| **Chat history** | Messages, on the person's devices and in their synced copy | Until deleted |
+| **Memories** | Short notes on this page. Sensitive ones only after a yes, unless asking is turned off | Until forgotten |
+
+## When something new doesn't fit
+
+Decided on the device, by rules (`src/lib/memorychange.js`).
+
+| Case | Example | What happens |
+|---|---|---|
+| **Changed** | "Works nights", then "I work mornings now" | Taken over. The old version is kept as the past, and companions may mention it |
+| **Goal reached** | "Training for a marathon", then "Finished the marathon" | The goal is marked done |
+| **Contradiction** | "Lives in Oslo", then "Lives in Leeds" | A question. Nothing changes until it is answered. Said plainly a second time, an unconfirmed fact gives way |
+| **Confirmed by the person** | Any of these | Always a question. Never overwritten |
+| **Sensitive** | A change about health, money and similar | Always a question, while asking is on |
+| **May be out of date** | A job or home heard over 300 days ago | Marked, and companions don't state it as current |
+| **Both can be true** | A brother and a sister | Kept side by side |
+
+A companion may ask about a contradiction itself, once, when it is the subject anyway. A change told in private stays with that companion. A correction ("it was wrong") is never shown to companions; it is kept only for the person.
+
+**Things done together**, such as focus sessions, voice calls and gifts, are counted by the app when they happen. Only the companion who was there knows.
+
+**Choosing what fits.** Companions get memories that share words, names or a subject with the conversation. Sensitive ones wait until they are the subject. Allergies always count.
 
 ## Forgetting is not deleting
 
@@ -62,6 +94,9 @@ Card, account and ID numbers, and passwords. Not even when typed into the Memory
 ## Limits to be honest about
 
 - **Entirely different words can slip through.** "Sister Priya moved to Oslo" catches "Priya lives in Oslo" and "their sister has moved to Oslo", but not "her sibling emigrated to Norway". "Never remember" with the name is stronger.
+- **Contradictions are recognized for common facts**: home, job, hours, relationship, age, study, birthday, likes, numbers, and names of pets. Others are kept side by side.
+- A memory keeps its latest 20 earlier versions.
+- The source is the message that shares the most words. If none clearly does, no source is shown.
 - **It can also catch too much.** A message that shares the names or half the main words is withheld with it.
 - **Blocked subjects still reach the AI while you talk about them.** The message you send, and recent ones in that chat, are part of the conversation. They aren't learned from.
 - Sensitive things and broad subjects are recognized by common English words. Some will be missed, and some ordinary things will be asked about.

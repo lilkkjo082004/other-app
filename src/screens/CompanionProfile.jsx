@@ -12,10 +12,32 @@ import { localVoiceEnabled, supportsLocalTts, LOCAL_VOICE_PRESETS } from '../lib
 import { splitMemories } from '../lib/memory.js';
 import SquishyBlob from '../components/SquishyBlob.jsx';
 import { NEW_VISUALS } from '../lib/visuals.js';
-import { KINDS, LIMITS, TALK, boundsOf, humanPast } from '../lib/identity.js';
+import { KINDS, LIMITS, TALK, TUNES, INTERESTS, PASTIMES, boundsOf, bornAs, identityOf, isTuned, humanPast } from '../lib/identity.js';
 import { Toggle } from '../settings/ui.jsx';
 import { FORMS, MATERIALS, appearanceOf, wearsNew, switchLook } from '../lib/space/look.js';
 import { closenessStage, knownDuration, layersOf, vitality } from '../lib/innerlife.js';
+
+// Changing who a companion is, on purpose. Kept beside what they were made as, so
+// it can always be undone (lib/identity.js, comp.tune).
+function Adjust({ c, card, label, col, onCustomize }) {
+  const [open, setOpen] = React.useState(false), t = c.tune || {}, born = bornAs(c), now = identityOf(c);
+  const set = (patch) => onCustomize({ tune: { ...t, ...patch } });
+  const chip = (on) => ({ background: on ? `${col}22` : 'transparent', border: `1px solid ${on ? col : C.border}`, borderRadius: 50, color: on ? C.text : C.textSoft, fontSize: 13, padding: '8px 13px', minHeight: 40, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" });
+  const many = (k, all, was, title) => { const cur = now[k]; return (
+    <div style={{ marginTop: 14 }}><div style={{ fontSize: 13, color: C.textSoft, marginBottom: 7 }}>{title} (up to 3)</div>
+      <div role="group" aria-label={title} style={{ display: 'flex', flexWrap: 'wrap', gap: 7 }}>{all.map((x) => { const on = cur.includes(x); return <button key={x} aria-pressed={on} disabled={(on && cur.length === 1) || (!on && cur.length >= 3)} onClick={() => { const next = on ? cur.filter((y) => y !== x) : [...cur, x]; set({ [k]: next.length === was.length && next.every((y) => was.includes(y)) ? [] : next }); }} style={{ ...chip(on), opacity: !on && cur.length >= 3 ? 0.65 : 1 }}>{x}</button>; })}</div></div>); };
+  return (
+    <section aria-label={`Adjust ${c.name}`} style={card}>
+      <button aria-expanded={open} onClick={() => setOpen(!open)} style={{ width: '100%', minHeight: 40, background: 'none', border: 'none', padding: 0, color: C.text, textAlign: 'left', cursor: 'pointer', fontFamily: "'DM Sans',sans-serif", display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><span><span style={{ ...label, display: 'block', marginBottom: 3 }}>Adjust {c.name}</span><span style={{ fontSize: 13, color: C.textSoft }}>{isTuned(c) ? 'You’ve changed a few things' : 'As they were made'}</span></span><span aria-hidden>{open ? '−' : '+'}</span></button>
+      {open && <>
+        {TUNES.map(([k, title, options]) => <div key={k} style={{ marginTop: 14 }}><div style={{ fontSize: 13, color: C.textSoft, marginBottom: 7 }}>{title}</div><div role="group" aria-label={title} style={{ display: 'flex', flexWrap: 'wrap', gap: 7 }}><button aria-pressed={!t[k]} onClick={() => set({ [k]: '' })} style={chip(!t[k])}>As they are</button>{options.map(([v, text]) => <button key={v} aria-pressed={t[k] === v} onClick={() => set({ [k]: v })} style={chip(t[k] === v)}>{text}</button>)}</div></div>)}
+        {many('interests', INTERESTS, born.interests, 'Drawn to')}{many('activities', PASTIMES, born.activities, 'Likes to do')}
+        <p style={{ fontSize: 12, color: C.textDim, lineHeight: 1.5, margin: '12px 0 0' }}>This changes how {c.name} talks and what they lean toward. Memories, values and looks stay the same.</p>
+        {isTuned(c) && <button onClick={() => onCustomize({ tune: {} })} style={{ ...chip(false), marginTop: 10 }}>Undo all changes</button>}
+      </>}
+    </section>
+  );
+}
 
 // What the person decides about this companion. It limits how they act with you;
 // it doesn't change who they are (lib/identity.js).
@@ -103,6 +125,7 @@ export default function CompanionProfile({ companion: c, under18, trialStart, hi
         <div style={card}><div style={label}>Astrology</div><div style={{ fontSize: 14 }}>{z.sym} {cap(c.zodiac)}</div><div style={{ fontSize: 12, color: C.textSoft }}>{z.el} · {z.trait}</div></div>
         {c.status !== 'deleted' && <div style={card}><div style={label}>Right now</div><div style={{ fontSize: 14, fontStyle: 'italic' }}>{c.name} is {layers.activity.doing}.</div>{!sleeping && <div style={{ fontSize: 13, lineHeight: 1.5, color: C.textSoft, marginTop: 6 }}>Working on: {layers.activity.project.name} ({layers.activity.project.stage}). Mood: {layers.mood.mood}.</div>}<div style={{ fontSize: 11.5, color: C.textDim, marginTop: 6 }}>A simulation the app runs for {c.name}. It passes, and doesn’t change who they are.</div></div>}
         {(() => { const i = layers.lasting, cut = (t) => t.split(';')[0], row = (t, v) => <div style={{ fontSize: 13, lineHeight: 1.5, marginBottom: 4 }}><span style={{ color: C.textSoft }}>{t}</span> {v}</div>; return <div style={card}><div style={label}>How {c.name} is</div>{row('Temperament:', cut(i.temperament))}{row('Drawn to:', i.interests.join(', '))}{row('Good at:', i.strengths.join(', '))}{row('Sense of humor:', cut(i.humor))}{row('Enjoys:', i.prefers)}{row('Cares about:', i.values.join(', '))}{!c.self && row('Will argue:', layers.evolving.opinions[0])}{row('Known to:', i.limits[0].replace('your', 'their').replace('you mean', 'they mean'))}</div>; })()}
+        {canEdit && <Adjust c={c} card={card} label={label} col={col} onCustomize={onCustomize} />}
         {canEdit && <Between c={c} under18={under18} group={(comps || []).filter((x) => x.status !== 'deleted').length > 1} card={card} label={label} col={col} onCustomize={onCustomize} />}
         {c.dream?.text && <div style={card}><div style={label}>{sleeping ? 'Dreaming' : 'Last dream'}</div><div style={{ fontSize: 13.5, fontStyle: 'italic', lineHeight: 1.5, color: C.textSoft }}>💤 {c.dream.text}</div></div>}
         {c.self && (

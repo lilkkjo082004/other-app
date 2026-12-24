@@ -260,7 +260,7 @@ await step('memory center', async () => {
   await p.getByRole('button', { name: 'Back' }).click(); await h.goGroup(p);
   await p.locator('div', { hasText: 'my dog Pickle' }).last().waitFor();
   for (const x of ['hello both', 'Priya might visit', 'off to work', 'so tired']) await h.say(p, x);
-  await p.waitForTimeout(1200); st = await saved(p); const now = JSON.stringify(st.memories);
+  await p.waitForTimeout(1200); st = await saved(p); const plain = (x) => JSON.stringify(x, (k, v) => (k === 'history' ? undefined : v)), now = plain(st.memories);   // earlier versions are only for the person
   ok(learned.length > 0 && !JSON.stringify(learned).includes('Pickle') && !JSON.stringify(learned).includes('Priya'), 'learning isn’t shown the old chat again, nor anything about a blocked subject, nor its name');
   ok(now.includes('cello') && !now.includes('Pickle') && !now.includes('Priya') && !now.includes('Works nights') && now.includes('Works mornings now'), 'when the AI returns forgotten, corrected or unwanted things anyway, they are dropped; new ones are kept');
   ok(!JSON.stringify(st.memoryRules).includes('ickle'), 'what was forgotten isn’t written down');
@@ -268,7 +268,7 @@ await step('memory center', async () => {
   await p.waitForTimeout(800);
   // A second device that still has everything as it was.
   const q = await h.newPage(b, { session: s0, extra: auth }); await h.openChat(q); await q.waitForTimeout(1500);
-  const other = JSON.stringify((await saved(q)).memories), cloud = JSON.stringify((await mock.cloud()).memories);
+  const other = plain((await saved(q)).memories), cloud = plain((await mock.cloud()).memories);
   ok(![other, cloud].some((x) => x.includes('Pickle') || x.includes('Works nights')) && other.includes('Works mornings now'), 'a device with the old memories takes the changes, and can’t undo them');
   await q.reload(); await h.openChat(q); await q.waitForTimeout(800); ok(!JSON.stringify((await saved(q)).memories).includes('Pickle') && !JSON.stringify((await mock.cloud()).memories).includes('Pickle'), 'nor after a restart');
   ok([...p.errors, ...q.errors].filter((e) => !/waiting/.test(e)).length === 0, 'no page errors');
@@ -295,6 +295,40 @@ await step('memory switch, sensitive things and boundaries', async () => {
   await p.waitForTimeout(300); st = await saved(p); const ben = st.companions.find((c) => c.id === 'c_ben'); ok(ben.bounds.noTeasing && ben.bounds.kind === 'mentor' && ben.talk === 'asked' && ben.customized.bounds, 'boundaries are saved, and follow the later choice between devices');
   await p.getByRole('button', { name: 'Back' }).click(); await h.goGroup(p); mock.ai.length = 0; await h.say(p, 'pizza or tacos?'); await h.say(p, 'Ben, your call?'); await p.waitForTimeout(500);
   const calls = JSON.stringify(mock.ai), n = (await saved(p)).messages.filter((m) => m.role === 'assistant').slice(-2).map((m) => m.companionId); ok(calls.includes("Don't tease") && calls.includes('a mentor') && n.join() === 'c_ava,c_ben', 'Ben speaks only when named, and is told what was asked of him', n.join());
+  ok(p.errors.filter((e) => !/waiting/.test(e)).length === 0, 'no page errors'); mock.reply = reply; await p.context().close();
+});
+
+await step('replies are checked before they are seen or spoken', async () => {
+  await mock.seed(null); mock.ai.length = 0; const split = (t) => t.match(/.{1,6}/gs);
+  const p = await h.newPage(b, { session: h.session2({ autoSpeak: true, chatMode: 'c_ava', messages: [h.msg('m1', 'hello', Date.now() - 9e4, 'dm:c_ava')] }) }); await h.openChat(p);
+  await p.evaluate(() => { window.__seen = []; window.__said = []; new MutationObserver(() => window.__seen.push(document.querySelector('[role=log]')?.innerText || '')).observe(document.body, { subtree: true, childList: true, characterData: true }); speechSynthesis.speak = (u) => { window.__said.push(u.text); setTimeout(() => u.onend?.(), 5); }; });
+  mock.stream = () => ({ pieces: split('Morning! The kettle is on. I missed you so much while you were gone. What are you up to today?') });
+  await h.say(p, 'back again'); await p.waitForTimeout(3500);
+  let seen = (await p.evaluate(() => window.__seen)).join('\n'), said = (await p.evaluate(() => window.__said)).join(' ');
+  ok(/Morning! The kettle is on\./.test(seen) && !/missed you/.test(seen), 'an unfit sentence never appears on screen, not even for a moment'); ok(/kettle is on/.test(said) && !/missed you/.test(said), 'nor is it spoken');
+  const grew = new Set((await p.evaluate(() => window.__seen)).map((t) => /What are you up to today/.test(t) ? 3 : /kettle is on/.test(t) ? 2 : /Morning!/.test(t) ? 1 : 0)); ok([1, 2, 3].every((x) => grew.has(x)), 'good sentences still appear one by one');
+  mock.stream = () => ({ pieces: split('First thing. Second thing is that I was so lonely without you. Third thing.'), wait: 260 });
+  await p.locator('textarea').first().fill('tell me three things'); await p.locator('textarea').first().press('Enter'); await p.getByText('First thing.').waitFor(); await p.waitForTimeout(700); await p.getByRole('button', { name: /stop/i }).first().click(); await p.waitForTimeout(600);
+  let last = (await saved(p)).messages.filter((m) => m.role === 'assistant').at(-1).content; ok(last === 'First thing.', `stopping a reply keeps only what was finished and checked (${last})`);
+  mock.stream = () => ({ pieces: split('The connection held for this. Then it bro'), cut: true }); await h.say(p, 'and now?'); await p.waitForTimeout(1500);
+  last = (await saved(p)).messages.filter((m) => m.role === 'assistant').at(-1).content; ok(last === 'The connection held for this.', 'a reply that breaks off keeps its checked part');
+  ok(p.errors.filter((e) => !/waiting/.test(e)).length === 0, 'no page errors'); mock.stream = null; await p.context().close();
+});
+
+await step('contradictions, history, a copy, and adjusting a companion', async () => {
+  const T = Date.now() - 9e5, mem = (id, text, kind, over = {}) => ({ id, text, kind, at: null, ts: T, createdAt: T, scope: 'group', conversationId: 'group', confidence: 'said', ...over });
+  await mock.seed(null); const reply = mock.reply; mock.reply = (body) => (body.feature === 'memory' ? JSON.stringify([{ text: 'Lives in Leeds', kind: 'fact', at: null, sure: true }, { text: 'Works mornings now', kind: 'fact', at: null, sure: true, change: true }]) : 'mm.');
+  const p = await h.newPage(b, { session: h.session2({ memories: { c_ava: [mem('a1', 'Lives in Oslo', 'fact', { verified: true }), mem('a2', 'Works nights', 'fact')], c_ben: [] } }), extra: auth }); p.on('dialog', (d) => d.accept()); await h.openChat(p); await h.goGroup(p);
+  for (const x of ['hello both', 'I live in Leeds', 'I work mornings now', 'so tired']) await h.say(p, x); await p.waitForTimeout(1200);
+  let st = await saved(p); const ava = () => st.memories.c_ava.map((m) => m.text).join('|'); ok(/Lives in Oslo/.test(ava()) && /Works mornings now/.test(ava()) && !/Works nights/.test(ava()), 'a change is taken over; a confirmed fact is not overwritten', ava());
+  await p.getByRole('button', { name: 'Menu', exact: true }).click(); await p.getByRole('button', { name: /Memories \(1 to check\)/ }).click(); await p.getByRole('heading', { name: 'Which is right?' }).waitFor(); await shot(p, 'which');
+  await p.getByRole('button', { name: 'It changed', exact: true }).click(); await p.waitForTimeout(300); st = await saved(p); ok(/Lives in Leeds/.test(ava()) && !st.memoryRules.pending.length, 'the person decides, and it is settled');
+  await p.locator('li button[aria-expanded]').filter({ hasText: 'Works mornings now' }).first().click(); await p.getByText('1 earlier version').click(); ok(await p.getByText('Works nights').count() === 1 && await p.getByText(/From your message on/).count() === 1, 'a memory shows where it came from and what it said before'); await shot(p, 'history');
+  const [dl] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Download to read' }).click()]); const { readFileSync } = await import('node:fs'); const file = readFileSync(await dl.path(), 'utf8'); ok(/Lives in Leeds/.test(file) && /Before .*Works nights/.test(file) && !/so tired/.test(file), 'a copy of just the memories downloads'); await p.getByText('What is kept where').scrollIntoViewIfNeeded(); await p.getByText('What is kept where').click(); await shot(p, 'copy');
+  await p.getByRole('button', { name: 'Back' }).click(); await p.getByRole('button', { name: 'Menu', exact: true }).click(); await p.getByRole('button', { name: 'Profile', exact: true }).nth(1).click();
+  const adj = p.getByRole('region', { name: 'Adjust Ben' }); await adj.getByRole('button').first().click(); await adj.getByRole('button', { name: 'Shorter' }).click(); await adj.getByRole('button', { name: 'More direct' }).click(); await adj.scrollIntoViewIfNeeded(); await shot(p, 'adjust'); await p.waitForTimeout(300);
+  st = await saved(p); const ben = () => st.companions.find((c) => c.id === 'c_ben'), before = JSON.stringify(ben().identity); ok(ben().tune.length === 'shorter' && ben().tune.direct === 'blunter', 'a companion can be adjusted on purpose');
+  await adj.getByRole('button', { name: 'Undo all changes' }).click(); await p.waitForTimeout(300); st = await saved(p); ok(!Object.keys(ben().tune).length && JSON.stringify(ben().identity) === before, 'and put back exactly as they were');
   ok(p.errors.filter((e) => !/waiting/.test(e)).length === 0, 'no page errors'); mock.reply = reply; await p.context().close();
 });
 

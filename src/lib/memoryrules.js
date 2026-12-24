@@ -105,8 +105,16 @@ export function offLimits(rules, text, who) {
   return r.topics.some((t) => aboutTopic(t.text, text)) || r.blocks.some((b) => barred(b, who) && touches(b, text));
 }
 export const visibleText = (rules, text, who) => !!text && memoryOn(rules) && !offLimits(rules, text, who);
+// What used to be true may be mentioned as the past, unless it was forgotten.
+export const mayMentionPast = (rules, text, who) => { const r = rulesOf(rules); return !offLimits({ ...r, blocks: r.blocks.filter((b) => !b.fix) }, text, who); };
+// Does this sentence give away that memory? Stricter than forgetting, because a
+// false alarm here would cut an ordinary sentence out of a reply.
+export function reveals(memory, sentence) {
+  const want = words(memory), have = words(sentence), n = want.filter((w) => have.includes(w)).length, names = namesIn(memory).flatMap(words);
+  return want.length > 0 && ((n >= 3 && n / want.length >= 0.75) || (names.length > 0 && names.every((x) => have.includes(x)) && n / want.length >= 0.5 && n >= 2));
+}
 // Forgotten for everyone, so what companions wrote about it is deleted too.
-export const forgottenText = (rules, text) => { const r = rulesOf(rules); return r.topics.some((t) => aboutTopic(t.text, text)) || r.blocks.some((b) => !(b.allow || []).length && touches(b, text)); };
+export const forgottenText = (rules, text) => { const r = rulesOf(rules); return r.topics.some((t) => aboutTopic(t.text, text)) || r.blocks.some((b) => !b.fix && !(b.allow || []).length && touches(b, text)); };
 export const visibleOlder = (rules, msgs, who) => (memoryOn(rules) ? (msgs || []).filter((m) => !m.noMemory && visibleText(rules, m.content, who)) : []);
 
 // What may be learned from, or written about. A message on a blocked subject is
@@ -130,7 +138,7 @@ export const isWithheld = (rules, m) => rulesOf(rules).blocks.some((b) => !(b.al
 // A correction (`fix`) only rules out the old statement, not the names in it.
 export function addBlock(rules, text, allow = [], now = Date.now(), fix = false) {
   const r = rulesOf(rules), salt = r.salt || ruleId();
-  const block = { id: ruleId(), at: now, s: salt, fp: print(salt, text), names: fix ? [] : namesIn(text).flatMap((n) => print(salt, n)), allow };
+  const block = { id: ruleId(), at: now, s: salt, fp: print(salt, text), names: fix ? [] : namesIn(text).flatMap((n) => print(salt, n)), allow, ...(fix ? { fix: true } : {}) };
   // The same thing again: keep one rule, with the later time.
   const twin = (b) => saltOf(b) === salt && b.fp.join() === block.fp.join() && (b.allow || []).join() === allow.join();
   return { ...r, salt, since: Math.max(r.since, now), blocks: [...r.blocks.filter((b) => !twin(b)), block] };

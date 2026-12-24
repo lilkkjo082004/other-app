@@ -6,7 +6,7 @@ Only the owner can do these. **None of them stops other development.** They do s
 
 - [x] Companion materials, furniture and rooms (approved 2026-12-24)
 - [ ] Final approval of the visual release (`release-gate.json`)
-- [ ] Sensitive memories: keep "ask me first" on by default, as built, or off (`MEMORY_CENTER.md`)
+- [x] Sensitive memories: "ask me first" stays on by default (decided 2026-12-24)
 - [ ] Which AI model answers free replies, once the comparison has run (`MODEL_COMPARISON.md`)
 
 ## Physical phones
@@ -21,7 +21,7 @@ Never share these in chat or put them in the repository.
 - [ ] `ADMIN_TOKEN` and a test spending alert (`AI_BUDGET.md`)
 - [ ] `BACKUP_KEY`, with a copy in a password manager (`ROLLBACK_PLAN.md`)
 - [ ] `RESEND_API_KEY`, then a real test email (`EMAIL_SETUP.md`)
-- [ ] API key for the model comparison (`MODEL_COMPARISON.md`) and the companion suite (`INTELLIGENCE_BENCHMARK.md`, about $0.15)
+- [ ] API key for the model comparison (`MODEL_COMPARISON.md`) and the companion suite (`INTELLIGENCE_BENCHMARK.md`, about $0.22)
 - [ ] **Release blocker:** confirm you control `other-app.com` and that each address on it reaches you, or choose other contact addresses (`TECHNICAL_AUDIT.md`)
 - [ ] Which domain sends account emails (`EMAIL_SETUP.md`)
 

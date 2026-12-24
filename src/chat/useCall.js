@@ -1,9 +1,10 @@
 import { useState, useRef } from 'react';
 import { stopSpeaking, speakAsAsync } from '../lib/voice.js';
-import { GROUP, dmId, stamp } from '../lib/conversations.js';
+import { chooseSpeakers } from '../lib/turn.js';
+import { GROUP, dmId, stamp, messagesIn } from '../lib/conversations.js';
 import { crisisKind } from '../lib/crisis.js';
 
-export function useCall({ active, post, bumpCloseness, streamReply, msgsRef }) {
+export function useCall({ onDone, active, post, bumpCloseness, streamReply, msgsRef }) {
 
   // ── Voice call mode: a hands-free, continuous conversation with one
   // companion OR all of them (group call). The loop is listen → reply(ies)
@@ -30,6 +31,8 @@ export function useCall({ active, post, bumpCloseness, streamReply, msgsRef }) {
   function startCall(comp) { beginCall([comp], false); }
   function startGroupCall() { beginCall(active, true); }
   function endCall() {
+    for (const id of callRef.current.spoke || []) onDone?.(id);      // they really did talk
+    callRef.current.spoke = null;
     callRef.current.active = false;
     try { callRef.current.rec && callRef.current.rec.stop(); } catch (e) { /* ignore */ }
     try { callRef.current.abort && callRef.current.abort.abort(); } catch (e) { /* ignore */ }
@@ -66,13 +69,8 @@ export function useCall({ active, post, bumpCloseness, streamReply, msgsRef }) {
     const um = stamp({ role: 'user', content: text }, conv);
     post(um);
     if (crisisKind(text)) post({ role: 'system', kind: 'crisis', topic: crisisKind(text) }, conv);
-    // Who answers: solo → the one companion; group → 1–2 of them, so they don't
-    // all talk over each other every turn.
-    let responders = comps;
-    if (group && comps.length > 1) {
-      const shuffled = [...comps].sort(() => Math.random() - 0.5);
-      responders = shuffled.slice(0, Math.random() > 0.5 ? 2 : 1);
-    }
+    // Who answers a group call is decided like any other group message (lib/turn.js).
+    const responders = group && comps.length > 1 ? chooseSpeakers({ text, awake: comps, history: messagesIn(msgsRef.current, GROUP).filter((m) => m.id !== um.id) }).map((x) => comps.find((c) => c.id === x.id)) : comps;
     bumpCloseness(responders.map((c) => c.id), 'message');
     const controller = new AbortController();
     callRef.current.abort = controller;
@@ -87,6 +85,7 @@ export function useCall({ active, post, bumpCloseness, streamReply, msgsRef }) {
         return;
       }
       if (!callRef.current.active) return;
+      (callRef.current.spoke ||= new Set()).add(c.id);
       setCallState('speaking');
       try { await speakAsAsync(reply, c); } catch (e) { /* ignore */ }
     }

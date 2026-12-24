@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 
 // A focus session: a quiet timer, with a companion for company if you like.
-export function useFocus({ init, post }) {
+export function useFocus({ init, post, onDone }) {
   // Focus session (companion-set): a quiet timer that suppresses nudges.
   const [focusUntil, setFocusUntil] = useState(() => { try { const v = +localStorage.getItem('other_focus_until'); return v && v > Date.now() ? v : null; } catch (e) { return null; } });
   const focusRef = useRef(focusUntil);
@@ -20,7 +20,7 @@ export function useFocus({ init, post }) {
       setFocusBuddy(buddy);
       try { localStorage.setItem('other_focus_buddy', buddy.id); } catch (e) { /* ignore */ }
       // Cowork posts its own start/end lines, so it opts out of the generic ones.
-      if (!opts.silent) post({ role: 'assistant', companion: buddy, content: `I’m right here with you — settle in and start whenever you’re ready. I’ll keep it quiet and stay alongside you the whole ${m} minutes. ✦`, ts: Date.now() });
+      if (!opts.silent) post({ role: 'assistant', companion: buddy, content: `Settle in and start whenever you’re ready. I’ll keep it quiet for the whole ${m} minutes. ✦`, ts: Date.now() });
     }
   }
   function endFocus(opts = {}) {
@@ -39,7 +39,7 @@ export function useFocus({ init, post }) {
   }
   useEffect(() => {
     if (!focusUntil) return;
-    const iv = setInterval(() => { if (Date.now() >= focusUntil) { endFocus(); } else { setNowTick((t) => t + 1); } }, 1000);
+    const iv = setInterval(() => { if (Date.now() >= focusUntil) { if (focusBuddyRef.current) onDone?.(focusBuddyRef.current.id); endFocus(); } else { setNowTick((t) => t + 1); } }, 1000);
     return () => clearInterval(iv);
   }, [focusUntil]);
   return { startFocus, focusRef, endFocus, focusUntil, focusBuddy };

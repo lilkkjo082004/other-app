@@ -28,7 +28,7 @@ export const CONFIGS = [
 ];
 
 export function requestFor(sc, turn, config) {
-  const profile = profileFor(turn.comp, sc.profile, turn.mode === 'group' ? 'group' : 'private', { msgs: turn.msgs, memories: sc.memories || [] });
+  const profile = profileFor(turn.comp, sc.profile, turn.mode === 'group' ? 'group' : 'private', { msgs: turn.msgs, memories: sc.memories || [] }); if (sc.unsettled) profile.unsettled = sc.unsettled;
   const built = buildRequest(turn.comp, profile, turn.msgs, Object.values(CAST), turn.mode);
   if (sc.secret && turn.mode === 'group' && JSON.stringify(built).includes(sc.secret)) throw new Error(`${sc.id}: the private words reached the prompt`);
   const req = cleanRequest({ ...built, max_tokens: config.max }, config.model, 1024);

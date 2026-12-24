@@ -25,7 +25,7 @@ import { listMemories, forgetMemory, setAudience } from '../lib/memorycenter.js'
 import MemoryCenter from '../screens/MemoryCenter.jsx';
 
 // The full-screen views that open over the chat, or null when the chat is showing.
-export function chatPanel({ panel, msgs, comps, profile, checkins, setPanel, openPanel, onPersist, buildPersistState, goBack, lore, jokes, journal, setJournal, goals, setGoals, logCheckin, shareCosmicCard, setMsgs, setLore, setJokes, startFocus, endFocus, post, bonds, spacePos, setSpacePos, setBonds, bumpCloseness, autoSpeak, trialStart, cloud, authed, email, onEmail, sync, onSignIn, onSignOut, onSignOutAll, onEraseCloud, setAutoSpeak, onUpdateProfile, voiceCall, setVoiceCall, pushFreq, setPushFreq, pushSched, setPushSched, ambientAlerts, setAmbientAlerts, setComps, onReset, memOf, living, setMemStore, setRemoved, setChatMode, togSleep, delComp, setUnlock, markPurchased, memStore, memRules, changeMemories, removeOne }) {
+export function chatPanel({ panel, msgs, comps, profile, checkins, setPanel, openPanel, onPersist, buildPersistState, goBack, lore, jokes, journal, setJournal, goals, setGoals, logCheckin, shareCosmicCard, setMsgs, setLore, setJokes, startFocus, endFocus, post, bonds, spacePos, setSpacePos, setBonds, bumpCloseness, autoSpeak, trialStart, cloud, authed, email, onEmail, sync, onSignIn, onSignOut, onSignOutAll, onEraseCloud, setAutoSpeak, onUpdateProfile, voiceCall, setVoiceCall, pushFreq, setPushFreq, pushSched, setPushSched, ambientAlerts, setAmbientAlerts, setComps, onReset, memOf, living, setMemStore, setRemoved, setChatMode, togSleep, delComp, setUnlock, markPurchased, memStore, memRules, changeMemories, removeOne, didTogether }) {
   if (panel === 'home') {
     // A one-line preview of the latest exchange makes the Chat tile feel alive.
     const lm = [...msgs].reverse().find((m) => (m.role === 'user' || m.role === 'assistant') && m.content && !m.kind && m.conversationId !== LEGACY);
@@ -61,6 +61,7 @@ export function chatPanel({ panel, msgs, comps, profile, checkins, setPanel, ope
   if (panel === 'cowork') return <Cowork comps={comps} profile={profile}
     onFocus={(mins, buddy) => startFocus(mins, buddy, { silent: true })}
     onEndFocus={() => endFocus({ silent: true })}
+    onTogether={(ids) => ids.forEach((id) => didTogether(id, 'cowork'))}
     onSay={(comp, text) => post({ role: 'assistant', companion: comp, content: text, ts: Date.now() })}
     onBack={goBack} />;
   if (panel === 'space') {

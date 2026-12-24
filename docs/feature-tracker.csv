@@ -273,3 +273,9 @@ Companion Dynamics,Relationship kinds and limits,"The person chooses what a comp
 Chat System,How much each companion speaks,"Less, as it comes, more, or only when named",Verified,P1,NEW; comp.talk
 Companion Dynamics,Routines and small projects,"Daily activity and a three-week project from each identity, on the device",Verified,P2,NEW; lib/presence.js
 Backend,Intelligence benchmark,Twelve areas offline in every pull request; 25 live scenarios prepared,Testing,P1,NEW; live half waits for the owner
+Data/Privacy,Contradictions and changes,Changes are taken over with their past; contradictions and anything confirmed become a question,Verified,P0,NEW; lib/memorychange.js
+Data/Privacy,"Memory history, sources and export","Earlier versions with reasons, the message a memory came from, and a copy of only the memories",Verified,P1,"NEW; memorycenter.js, dataexport.js"
+Companion Dynamics,Things done together,"Focus sessions, calls, cowork and gifts counted for the companion who was there",Verified,P2,NEW; memory.rememberDoing
+Chat System,Checked before it is shown,Replies appear and are spoken only after each sentence is checked,Verified,P0,NEW; lib/replygate.js; live timing untested
+Chat System,Mixed and unclear messages,"Two requests at once, sarcasm, vague asks and other languages get their own handling",Testing,P1,NEW; lib/turn.js; live replies unproven
+Companion Dynamics,Adjust a companion,"Talking style, humor, length, directness, interests, activities; fully undoable",Verified,P1,NEW; lib/identity.js tune

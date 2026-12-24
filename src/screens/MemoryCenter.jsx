@@ -4,8 +4,10 @@ import { Shell } from '../components/ui.jsx';
 import { Toggle } from '../settings/ui.jsx';
 import { GROUP, dmId, dmCompanion, isDm } from '../lib/conversations.js';
 import { rulesOf, learningOn, setLearning, memoryOn, reviewOn, setReview } from '../lib/memoryrules.js';
+import { mayBeOld } from '../lib/memorychange.js';
+import { downloadMemories } from '../lib/dataexport.js';
 import { neverKeep } from '../lib/subjects.js';
-import { listMemories, filterMemories, categoryOf, CATEGORIES, confirmMemory, correctMemory, forgetMemory, setAudience, addMemory, matchingTopic, blockTopic, unblockTopic, answerPending, mentions } from '../lib/memorycenter.js';
+import { listMemories, filterMemories, categoryOf, CATEGORIES, confirmMemory, correctMemory, forgetMemory, setAudience, addMemory, matchingTopic, blockTopic, unblockTopic, answerPending, answerConflict, clearHistory, mentions } from '../lib/memorycenter.js';
 
 // Everything companions remember, and what they may do with it. The rules are in
 // lib/memorycenter.js; this is only the screen.
@@ -39,18 +41,20 @@ function Audience({ comps, value, onChange }) {
   );
 }
 
-function Editor({ start, comps, onSave, onCancel, withAudience }) {
+function Editor({ start, comps, onSave, onCancel, withAudience, askWhy }) {
+  const [why, setWhy] = useState('corrected');
   const [text, setText] = useState(start.text), [kind, setKind] = useState(start.kind), [at, setAt] = useState(isoDay(start.at)), [who, setWho] = useState('everyone');
   const kinds = KINDS.some(([k]) => k === kind) ? KINDS : [...KINDS, [kind, 'How you come across']];
   const secret = neverKeep(text);
   return (
-    <form onSubmit={(e) => { e.preventDefault(); if (text.trim() && !secret) onSave({ text, kind, at: fromIso(at) }, who); }}>
+    <form onSubmit={(e) => { e.preventDefault(); if (text.trim() && !secret) onSave({ text, kind, at: fromIso(at), why }, who); }}>
       <textarea aria-label="Memory" rows={2} maxLength={200} autoFocus value={text} onChange={(e) => setText(e.target.value)} placeholder="Has a dog named Biscuit" style={{ ...input, resize: 'vertical' }} />
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
         <select aria-label="Kind" value={kind} onChange={(e) => setKind(e.target.value)} style={{ ...input, width: 'auto', flex: '1 1 160px' }}>{kinds.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select>
         {kind === 'event' && <input type="date" aria-label="Date" value={at} onChange={(e) => setAt(e.target.value)} style={{ ...input, width: 'auto', flex: '1 1 150px', colorScheme: 'dark' }} />}
       </div>
       {secret && <p role="alert" style={{ fontSize: 13, color: C.danger, margin: '8px 0 0' }}>This looks like a card, account or ID number, or a password. Companions never keep those.</p>}
+      {askWhy && text.trim().toLowerCase() !== start.text.toLowerCase() && <div role="group" aria-label="Why" style={{ display: 'flex', flexWrap: 'wrap', gap: 7, marginTop: 10 }}><button type="button" aria-pressed={why === 'corrected'} onClick={() => setWhy('corrected')} style={chip(why === 'corrected')}>It was wrong</button><button type="button" aria-pressed={why === 'changed'} onClick={() => setWhy('changed')} style={chip(why === 'changed')}>It changed since</button></div>}
       {withAudience && <Audience comps={comps} value={who} onChange={setWho} />}
       <div style={{ display: 'flex', gap: 8, marginTop: 10 }}><button disabled={!text.trim() || secret} style={btn(C.glow1, true)}>Save</button><button type="button" onClick={onCancel} style={btn()}>Cancel</button></div>
     </form>
@@ -63,6 +67,7 @@ function Card({ g, comps, open, onOpen, act, msgs, onDeleteMessage }) {
   const holders = g.holders.map(nameOf).filter(Boolean);
   const where = g.sources.map((s) => (s === GROUP ? 'the group chat' : isDm(s) && nameOf(dmCompanion(s)) ? `your private chat with ${nameOf(dmCompanion(s))}` : null)).filter(Boolean);
   const done = (fn, said) => { setMode(null); act(fn, said); };
+  const from = g.from && msgs.find((m) => m.id === g.from.id), old = mayBeOld({ ...g, ts: g.ts });
   const soon = categoryOf(g) === 'coming', still = mode === 'forget' ? mentions(g.text, msgs) : [];
   return (
     <li style={{ ...box, listStyle: 'none', borderColor: open ? C.borderLit : C.border }}>
@@ -70,21 +75,25 @@ function Card({ g, comps, open, onOpen, act, msgs, onDeleteMessage }) {
         <span style={{ display: 'block', fontSize: 15, lineHeight: 1.45, overflowWrap: 'anywhere' }}>{g.text}</span>
         <span style={{ display: 'block', fontSize: 12.5, color: C.textSoft, marginTop: 4, lineHeight: 1.45 }}>
           {g.scope === 'group' ? (comps.length > 1 && holders.length === comps.length ? 'Everyone knows' : `${names(holders)} ${holders.length === 1 ? 'knows' : 'know'}`) : `🔒 Only ${names(holders)}`}
-          {g.at && ` · ${soon ? '' : 'was '}${day(g.at)}`}{g.verified ? ' · confirmed by you' : g.confidence === 'guess' ? ' · a guess' : ''}
+          {g.at && ` · ${soon ? '' : 'was '}${day(g.at)}`}{g.count > 1 && ` · ${g.count} times`}{g.done ? ' · done' : ''}{old && !g.verified ? ' · may be out of date' : ''}{g.verified ? ' · confirmed by you' : g.confidence === 'guess' ? ' · a guess' : ''}
         </span>
       </button>
       {open && (
         <div style={{ marginTop: 10, paddingTop: 10, borderTop: `1px solid ${C.border}` }}>
           {mode !== 'edit' && <p style={{ fontSize: 12.5, color: C.textSoft, lineHeight: 1.5, margin: '0 0 10px' }}>
-            {g.heardFrom ? `Heard from ${g.heardFrom}` : g.verified ? 'You wrote or confirmed this' : g.confidence === 'guess' ? 'Picked up from how you talk' : 'You mentioned this'}{where.length ? `, in ${names(where)}` : ''}{g.createdAt ? `. Since ${day(g.createdAt)}` : ''}{g.editedAt ? `, changed ${day(g.editedAt)}` : ''}.
+            {g.kind === 'activity' ? 'Counted by the app when it happened' : g.heardFrom ? `Heard from ${g.heardFrom}` : g.verified ? 'You wrote or confirmed this' : g.confidence === 'guess' ? 'Picked up from how you talk' : 'You mentioned this'}{where.length ? `, in ${names(where)}` : ''}{g.createdAt ? `. Since ${day(g.createdAt)}` : ''}{g.editedAt ? `, changed ${day(g.editedAt)}` : ''}.
           </p>}
+          {mode !== 'edit' && g.from && <p style={{ fontSize: 13, lineHeight: 1.5, margin: '0 0 10px', paddingLeft: 10, borderLeft: `2px solid ${C.border}`, color: C.textSoft, overflowWrap: 'anywhere' }}>{from ? <>From your message on {day(from.ts)}: “{String(from.content).slice(0, 160)}”</> : `From a message on ${day(g.from.ts)} that isn’t on this device any more.`}</p>}
+          {mode !== 'edit' && g.history.length > 0 && <details style={{ margin: '0 0 12px', fontSize: 13 }}><summary style={{ cursor: 'pointer', color: C.textSoft, padding: '6px 0' }}>{g.history.length === 1 ? '1 earlier version' : `${g.history.length} earlier versions`}</summary>
+            {g.history.map((h, i) => <div key={i} style={{ padding: '6px 0', borderTop: `1px solid ${C.border}`, lineHeight: 1.45 }}>{h.text}<span style={{ display: 'block', fontSize: 12, color: C.textSoft }}>{h.why === 'changed' ? 'Changed' : 'Corrected'} {day(h.until)}{h.why === 'changed' ? '. Companions may mention it as the past.' : '. Companions never see this.'}</span></div>)}
+            <button onClick={() => act((s) => clearHistory(s, g), 'Earlier versions removed.')} style={{ ...btn(), marginTop: 6 }}>Remove earlier versions</button></details>}
           {!mode && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-            {!g.verified && <button onClick={() => done((s) => confirmMemory(s, g), 'Confirmed.')} style={btn(C.glow3)}>That’s right</button>}
-            <button onClick={() => setMode('edit')} style={btn()}>Correct it</button>
-            {comps.length > 1 && <button onClick={() => setMode('who')} style={btn()}>Who knows</button>}
+            {!g.verified && g.kind !== 'activity' && <button onClick={() => done((s) => confirmMemory(s, g), 'Confirmed.')} style={btn(C.glow3)}>That’s right</button>}
+            {g.kind !== 'activity' && <button onClick={() => setMode('edit')} style={btn()}>Correct it</button>}
+            {g.kind !== 'activity' && comps.length > 1 && <button onClick={() => setMode('who')} style={btn()}>Who knows</button>}
             <button onClick={() => setMode('forget')} style={btn(C.danger)}>Forget</button>
           </div>}
-          {mode === 'edit' && <Editor start={g} comps={comps} onCancel={() => setMode(null)} onSave={(v) => done((s) => correctMemory(s, g, v), 'Corrected. The old version won’t be learned again.')} />}
+          {mode === 'edit' && <Editor askWhy start={g} comps={comps} onCancel={() => setMode(null)} onSave={(v) => done((s) => correctMemory(s, g, v), 'Corrected. The old version won’t be learned again.')} />}
           {mode === 'who' && <Audience comps={comps} value={g.scope === 'group' ? 'everyone' : g.holders} onChange={(who) => act((s) => setAudience(s, g, who, comps.map((c) => c.id)), who === 'everyone' ? 'Everyone knows now.' : `Only ${names(comps.filter((c) => who.includes(c.id)).map((c) => c.name))} from now on.`)} />}
           {mode === 'forget' && <div>
             <p style={{ fontSize: 13.5, lineHeight: 1.5, margin: '0 0 8px' }}>Companions stop using this and won’t learn it again from old chats. What they wrote about it goes too. If you bring it up again, they’ll see that message.</p>
@@ -101,9 +110,20 @@ function Card({ g, comps, open, onOpen, act, msgs, onDeleteMessage }) {
 }
 
 // Sensitive things wait here instead of being remembered straight away.
-function ToCheck({ pending, comps, act }) {
-  if (!pending.length) return null;
-  return (
+function ToCheck({ pending: all, comps, act }) {
+  const pending = all.filter((p) => !p.vs), two = all.filter((p) => p.vs);
+  if (!all.length) return null;
+  return (<>
+    {two.length > 0 && <section aria-label="Which is right?" style={{ ...box, borderColor: C.glow2, marginBottom: 16 }}>
+      <h2 style={{ fontSize: 15, fontWeight: 700, margin: '0 0 4px' }}>Which is right?</h2>
+      <p style={{ fontSize: 13, color: C.textSoft, lineHeight: 1.5, margin: '0 0 6px' }}>Something new doesn’t fit what they remember. Nothing changes until you say.</p>
+      {two.map((p) => <div key={p.id} style={{ borderTop: `1px solid ${C.border}`, padding: '10px 0' }}>
+        <div style={{ fontSize: 14, lineHeight: 1.5, overflowWrap: 'anywhere' }}><span style={{ color: C.textSoft }}>Remembered{p.vs.sure ? ', confirmed by you' : ''}:</span> {p.vs.text}</div>
+        <div style={{ fontSize: 14, lineHeight: 1.5, margin: '2px 0 9px', overflowWrap: 'anywhere' }}><span style={{ color: C.textSoft }}>New:</span> {p.text}</div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>{[['changed', 'It changed'], ['wrong', 'The old one was wrong'], ['old', 'Keep the old one'], ['both', 'Both are true']].map(([k, t]) => <button key={k} onClick={() => act((s) => answerConflict(s, p.id, k), 'Thanks. That’s settled.')} style={btn(k === 'changed' ? C.glow3 : undefined)}>{t}</button>)}</div>
+      </div>)}
+    </section>}
+    {pending.length > 0 &&
     <section aria-label="Waiting for your answer" style={{ ...box, borderColor: C.glow2, marginBottom: 16 }}>
       <h2 style={{ fontSize: 15, fontWeight: 700, margin: '0 0 4px' }}>Should companions remember this?</h2>
       <p style={{ fontSize: 13, color: C.textSoft, lineHeight: 1.5, margin: '0 0 6px' }}>It sounds personal, so nobody keeps it unless you say so. Until then it stays on this device.</p>
@@ -113,8 +133,8 @@ function ToCheck({ pending, comps, act }) {
           <div style={{ fontSize: 12.5, color: C.textSoft, margin: '3px 0 9px' }}>{p.scope === 'group' ? `${who} would know` : `Only ${who} would know, in private`}</div>
           <div style={{ display: 'flex', gap: 8 }}><button onClick={() => act((s) => answerPending(s, p.id, true), 'Remembered.')} style={btn(C.glow3)}>Remember</button><button onClick={() => act((s) => answerPending(s, p.id, false), 'Not remembered, and won’t be asked again.')} style={btn()}>Don’t remember</button></div>
         </div>); })}
-    </section>
-  );
+    </section>}
+  </>);
 }
 
 function Limits({ rules, comps, groups, act, onChange }) {
@@ -171,6 +191,15 @@ export default function MemoryCenter({ memories, memoryRules, comps: all, msgs =
         <div role="status" style={{ fontSize: 13, color: note ? C.glow3 : C.textSoft, margin: '2px 0 10px', minHeight: 18 }}>{note || `${shown.length} ${shown.length === 1 ? 'memory' : 'memories'}`}</div>
         {shown.length > 0 ? <ul style={{ margin: 0, padding: 0 }}>{shown.map((g) => <Card key={g.key} g={g} comps={comps} open={open === g.key} onOpen={() => { setOpen(open === g.key ? null : g.key); setNote(''); }} act={act} msgs={msgs} onDeleteMessage={onDeleteMessage} />)}</ul>
           : <p style={{ fontSize: 14, color: C.textSoft, lineHeight: 1.6, padding: '14px 2px' }}>{groups.length ? 'Nothing matches. Try another word or filter.' : 'Nothing yet. Companions pick things up as you talk, or you can add something yourself.'}</p>}
+        <section aria-label="Your copy" style={{ marginTop: 26 }}>
+          <h2 style={{ fontSize: 17, fontWeight: 700, margin: '0 0 4px' }}>Your copy</h2>
+          <p style={{ fontSize: 13, color: C.textSoft, lineHeight: 1.5, margin: '0 0 10px' }}>Only what companions remember, with where it came from and earlier versions. No chats.</p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}><button onClick={() => downloadMemories({ memories, memoryRules, companions: all, messages: msgs })} style={btn()}>Download to read</button><button onClick={() => downloadMemories({ memories, memoryRules, companions: all, messages: msgs }, 'json')} style={btn()}>Download as data</button></div>
+          <details style={{ marginTop: 14, fontSize: 13, color: C.textSoft, lineHeight: 1.6 }}><summary style={{ cursor: 'pointer', padding: '6px 0', fontSize: 14, color: C.text }}>What is kept where</summary>
+            <p style={{ margin: '4px 0 8px' }}><b style={{ color: C.text }}>While you talk:</b> your message and recent ones are sent to the AI so it can answer. That includes sensitive things you type.</p>
+            <p style={{ margin: '0 0 8px' }}><b style={{ color: C.text }}>Chat history:</b> messages stay on your devices, and in your synced copy if you signed in, until you delete them.</p>
+            <p style={{ margin: 0 }}><b style={{ color: C.text }}>Memories:</b> the short notes on this page. Sensitive ones are kept only after you say yes, unless you turned that off.</p></details>
+        </section>
         <Limits rules={rules} comps={comps} groups={groups} act={act} onChange={onChange} />
       </div>
     </Shell>

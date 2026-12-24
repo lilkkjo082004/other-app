@@ -7,7 +7,8 @@ import { guardBackground, backgroundQuiet, AiPausedError, markLocal, isLocalText
 import { detectCrisis } from './crisis.js';
 import { pickAmbientPair } from './relationships.js';
 import { onDeviceActive, completeOnDevice } from './ondevice.js';
-import { checkReply, fitToSay, unfit } from './turn.js';
+import { fitToSay, unfit } from './turn.js';
+import { finish, replyGate, replyRules } from './replygate.js';
 import { steadyGrowth } from './identity.js';
 
 // ── Real responses via the Cloudflare Worker proxy ──
@@ -135,18 +136,21 @@ function placeholderGreetingText(comp, profile) {
 const delay = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** Get one companion's reply. If they were asked whether they're AI and the
- *  answer claims otherwise, it is replaced with an honest one. */
-export async function askCompanion(comp, profile, msgs, ...rest) {
-  const text = await getReply(comp, profile, msgs, ...rest);
-  const asked = [...msgs].reverse().find((m) => m.role === 'user' && !m.ephemeral);
-  if (asksIfAI(asked?.content) && claimsHuman(text)) return markLocal(honestLine(comp));
-  const done = checkReply(text, { comp, others: (rest[0] || []).filter((c) => c.id !== comp.id && c.status !== 'deleted'), recent: msgs.filter((m) => m.role === 'assistant').slice(-8).map((m) => m.content) });
-  return isLocalText(text) ? markLocal(done.text) : done.text;
+ *  answer claims otherwise, it is replaced with an honest one. `onText` gets the
+ *  whole visible text as it grows, already checked (replygate.js). */
+export async function askCompanion(comp, profile, msgs, allC, mode, signal, onText) {
+  const rules = replyRules({ comp, comps: allC, msgs, profile, mode }), gate = onText && replyGate(rules, onText);
+  let text;
+  try { text = await getReply(comp, profile, msgs, allC, mode, signal, gate?.push, () => !!gate?.shown()); }
+  catch (e) { if (e?.partial === undefined) throw e; return gate.shown(); }                 // broke off: keep the checked part
+  if (rules.asked && claimsHuman(text)) return markLocal(honestLine(comp));
+  const done = finish(text, rules);
+  return isLocalText(text) ? markLocal(done) : done;
 }
 
 // Uses the user's device or the server when available, else the built-in voice;
 // always falls back to the built-in voice on error.
-async function getReply(comp, profile, msgs, allC, mode, signal, onDelta) {
+async function getReply(comp, profile, msgs, allC, mode, signal, onDelta, began = () => false) {
   const lastUser = [...msgs].reverse().find((m) => m.role === 'user');
   // Preferred: the user's own device (free, private). Falls through on any error.
   if (onDeviceActive()) {
@@ -165,6 +169,7 @@ async function getReply(comp, profile, msgs, allC, mode, signal, onDelta) {
         : await viaProxy(comp, profile, msgs, allC, mode, signal);
     } catch (e) {
       if (e?.name === 'AbortError') throw e; // let the caller stop cleanly
+      if (began()) throw Object.assign(new Error('broke off'), { partial: true });
       return placeholder(comp, profile, lastUser?.content);
     }
   }
@@ -238,9 +243,9 @@ export async function proactiveCompanion(comp, profile, mode, allC, history, kin
       const seed = [...(history || []).filter((m) => m.role !== 'system'), { role: 'user', content: intent, ephemeral: true }];
       if (onDeviceActive()) {
         const { system, messages } = buildRequest(comp, profile, seed, allC, mode);
-        return fitToSay(await completeOnDevice(system, messages, {}));
+        return finish(await completeOnDevice(system, messages, {}), replyRules({ comp, comps: allC, msgs: history || [], profile, mode }));
       }
-      return fitToSay(await viaProxy(comp, profile, seed, allC, mode, undefined, 'proactive'));
+      return finish(await viaProxy(comp, profile, seed, allC, mode, undefined, 'proactive'), replyRules({ comp, comps: allC, msgs: history, profile, mode }));
     } catch (e) {
       // Reminders still matter without cloud AI. A stock "thinking of you" doesn't:
       // it would pretend to a thought no one had.
@@ -255,7 +260,7 @@ export async function proactiveCompanion(comp, profile, mode, allC, history, kin
       const intent = `(As ${comp.name}, warmly check in with ${profile.name} in 1-2 sentences, in character.${foc})`;
       const seed = [...(history || []).filter((m) => m.role !== 'system'), { role: 'user', content: intent, ephemeral: true }];
       const { system, messages } = buildRequest(comp, profile, seed, allC, mode);
-      return fitToSay(await completeOnDevice(system, messages, {}));
+      return finish(await completeOnDevice(system, messages, {}), replyRules({ comp, comps: allC, msgs: history || [], profile, mode }));
     } catch (e) { /* fall through */ }
   }
   await delay(400);
@@ -274,7 +279,7 @@ async function rawComplete(system, userText, maxTokens = 240, feature = 'inner_l
 }
 
 const MEMORY_SYS = `You build an evolving understanding of the USER from their chat with AI companion(s) — both the important facts AND the lighter texture of who they are — so the companions can relate to them like a close friend who really gets them. Return ONLY a JSON array, nothing else.
-Each item: {"text": string, "kind": "fact"|"preference"|"event"|"relationship"|"goal"|"emotion"|"trait", "at": number|null, "sure": boolean}
+Each item: {"text": string, "kind": "fact"|"preference"|"event"|"relationship"|"goal"|"emotion"|"trait", "at": number|null, "sure": boolean, "change": boolean}
 
 Capture TWO kinds of things:
 1) Concrete facts worth recalling for weeks — job/studies, pets, family & friends (with names), where they live, meaningful upcoming or past events, goals, notable life situations. -> kinds: fact, event, relationship, goal
@@ -283,6 +288,7 @@ Capture TWO kinds of things:
 Rules:
 - Write each "text" as a short third-person statement: "Has a dog named Biscuit", "Job interview on Friday", "Dry, self-deprecating sense of humour", "Lights up talking about basketball", "Deflects with jokes when stressed", "Texts in lowercase, very casual".
 - "at" applies to events ONLY: an absolute time in UNIX MILLISECONDS when a date is given or clearly implied (use the provided current date to resolve "Friday", "next week", etc.); otherwise null.
+- "change" is true only if the user said this is new or different from before (moved, new job, no longer, changed their mind).
 - "sure" is true only if the user plainly said it; false if you are reading between the lines.
 - Prefer specific, telling observations over generic filler. Don't restate the profile, and never capture the companion's own statements — only what reveals the user.
 - Return 0 to 10 items. If genuinely nothing was revealed, return [].`;
@@ -297,7 +303,7 @@ function parseMemoryJSON(text) {
   if (!Array.isArray(arr)) return [];
   return arr
     .filter((m) => m && typeof m.text === 'string' && m.text.trim())
-    .map((m) => ({ text: m.text.trim(), kind: m.kind, at: Number.isFinite(m.at) ? m.at : null, ...(typeof m.sure === 'boolean' ? { confidence: m.sure ? 'said' : 'guess' } : {}) }))
+    .map((m) => ({ text: m.text.trim(), kind: m.kind, at: Number.isFinite(m.at) ? m.at : null, ...(m.change === true ? { change: true } : {}), ...(typeof m.sure === 'boolean' ? { confidence: m.sure ? 'said' : 'guess' } : {}) }))
     .slice(0, 10);
 }
 
@@ -555,7 +561,7 @@ export async function reactToPhoto(comp, profile, base64, mediaType, allC, mode,
     let t = '';
     if (typeof data.text === 'string') t = data.text.trim();
     else if (Array.isArray(data.content)) t = data.content.filter((b) => b?.type === 'text').map((b) => b.text).join('').trim();
-    return t ? fitToSay(t) : offlinePhoto(comp, profile);
+    return t ? finish(t, replyRules({ comp, comps: allC, msgs: history, profile, mode })) : offlinePhoto(comp, profile);
   } catch (e) {
     if (e instanceof PlusRequiredError) throw e;
     return offlinePhoto(comp, profile);
@@ -567,7 +573,7 @@ export async function greetCompanion(comp, profile, mode, allC) {
   if (aiEnabled()) {
     try {
       const seed = [{ role: 'user', ephemeral: true, content: `First conversation. Greet ${profile.name} warmly and show your personality in 2-3 sentences.` }];
-      return fitToSay(await viaProxy(comp, profile, seed, allC, mode, undefined, 'greeting'));
+      return finish(await viaProxy(comp, profile, seed, allC, mode, undefined, 'greeting'), replyRules({ comp, comps: allC, profile, mode }));
     } catch (e) {
       return placeholderGreeting(comp, profile);
     }

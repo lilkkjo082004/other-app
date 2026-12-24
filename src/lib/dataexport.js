@@ -6,6 +6,9 @@
 import { loadHabits, streakOf, freqLabel, scheduleLabel } from './habits.js';
 import { loadValues } from './values.js';
 import { GROUP, dmCompanion, isDm } from './conversations.js';
+import { listMemories } from './memorycenter.js';
+import { memoryKindLabel } from './memory.js';
+import { rulesOf } from './memoryrules.js';
 
 const fmtDate = (ts) => { try { return new Date(ts).toLocaleString(); } catch (e) { return ''; } };
 const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
@@ -98,4 +101,36 @@ export function downloadReadableExport(session) {
   a.href = url; a.download = `other-my-data-${new Date().toISOString().slice(0, 10)}.md`;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+// Only the memories: what companions know, where it came from, and what it said
+// before. No chats, no journals, nothing about companions.
+export function memoryExport({ memories = {}, memoryRules, companions = [], messages = [] }, now = Date.now()) {
+  const comps = companions.filter((c) => c.status !== 'deleted'), name = (id) => comps.find((c) => c.id === id)?.name, r = rulesOf(memoryRules), day = (t) => (t ? new Date(t).toISOString().slice(0, 10) : null);
+  const list = listMemories(memories, comps).map((g) => ({
+    text: g.text, kind: memoryKindLabel(g.kind), known_by: g.holders.map(name).filter(Boolean), may_come_up_in_group: g.scope === 'group', confirmed_by_you: g.verified, a_guess: !g.verified && g.confidence === 'guess',
+    learned: day(g.createdAt), changed: day(g.editedAt), date: day(g.at), done: day(g.done), ...(g.count > 1 ? { times: g.count } : {}),
+    came_from: g.from ? { said_on: day(g.from.ts), message: messages.find((m) => m.id === g.from.id)?.content || null } : null,
+    earlier_versions: g.history.map((h) => ({ text: h.text, until: day(h.until), because: h.why === 'changed' ? 'it changed' : 'it was wrong' })),
+  }));
+  return { exported: new Date(now).toISOString(), memories: list, waiting_for_your_answer: r.pending.map((p) => ({ text: p.text, ...(p.vs ? { instead_of: p.vs.text } : {}) })), never_remember: r.topics.map((t) => t.text), forgotten: `${r.blocks.filter((b) => !b.fix && !(b.allow || []).length).length} things are kept from coming back. Their wording isn't stored, so it can't be listed.` };
+}
+export function memoryExportText(session, now) {
+  const x = memoryExport(session, now), L = ['# What my companions remember', '', `Exported ${x.exported.slice(0, 10)}. ${x.memories.length} memories.`, ''];
+  for (const kind of [...new Set(x.memories.map((m) => m.kind))]) {
+    L.push(`## ${kind}`, '');
+    for (const m of x.memories.filter((y) => y.kind === kind)) {
+      L.push(`- ${m.text}${m.date ? ` (${m.date})` : ''}${m.done ? `, done ${m.done}` : ''}${m.times ? `, ${m.times} times` : ''}`, `  - Known by ${m.known_by.join(', ')}${m.may_come_up_in_group ? '' : ', in private only'}. ${m.confirmed_by_you ? 'Confirmed by you' : m.a_guess ? 'A guess' : 'Said by you'}${m.learned ? `, ${m.learned}` : ''}.`);
+      if (m.came_from?.message) L.push(`  - From: "${m.came_from.message.replace(/\s+/g, ' ').slice(0, 200)}"`);
+      for (const h of m.earlier_versions) L.push(`  - Before ${h.until}: "${h.text}" (${h.because})`);
+    }
+    L.push('');
+  }
+  if (x.waiting_for_your_answer.length) L.push('## Waiting for your answer', '', ...x.waiting_for_your_answer.map((p) => `- ${p.text}${p.instead_of ? ` (instead of: ${p.instead_of})` : ''}`), '');
+  if (x.never_remember.length) L.push('## Never remember', '', ...x.never_remember.map((t) => `- ${t}`), '');
+  return [...L, x.forgotten, ''].join('\n');
+}
+export function downloadMemories(session, format = 'text') {
+  const json = format === 'json', blob = new Blob([json ? JSON.stringify(memoryExport(session), null, 2) : memoryExportText(session)], { type: json ? 'application/json' : 'text/markdown' }), url = URL.createObjectURL(blob), a = document.createElement('a');
+  a.href = url; a.download = `other-memories-${new Date().toISOString().slice(0, 10)}.${json ? 'json' : 'md'}`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
