@@ -25,7 +25,7 @@ import { listMemories, forgetMemory, setAudience } from '../lib/memorycenter.js'
 import MemoryCenter from '../screens/MemoryCenter.jsx';
 
 // The full-screen views that open over the chat, or null when the chat is showing.
-export function chatPanel({ panel, msgs, comps, profile, checkins, setPanel, openPanel, onPersist, buildPersistState, goBack, lore, jokes, journal, setJournal, goals, setGoals, logCheckin, shareCosmicCard, setMsgs, setLore, setJokes, startFocus, endFocus, post, bonds, spacePos, setSpacePos, setBonds, bumpCloseness, autoSpeak, trialStart, cloud, authed, email, onEmail, sync, onSignIn, onSignOut, onSignOutAll, onEraseCloud, setAutoSpeak, onUpdateProfile, voiceCall, setVoiceCall, pushFreq, setPushFreq, pushSched, setPushSched, ambientAlerts, setAmbientAlerts, setComps, onReset, memOf, living, setMemStore, setRemoved, setChatMode, togSleep, delComp, setUnlock, markPurchased, memStore, memRules, changeMemories }) {
+export function chatPanel({ panel, msgs, comps, profile, checkins, setPanel, openPanel, onPersist, buildPersistState, goBack, lore, jokes, journal, setJournal, goals, setGoals, logCheckin, shareCosmicCard, setMsgs, setLore, setJokes, startFocus, endFocus, post, bonds, spacePos, setSpacePos, setBonds, bumpCloseness, autoSpeak, trialStart, cloud, authed, email, onEmail, sync, onSignIn, onSignOut, onSignOutAll, onEraseCloud, setAutoSpeak, onUpdateProfile, voiceCall, setVoiceCall, pushFreq, setPushFreq, pushSched, setPushSched, ambientAlerts, setAmbientAlerts, setComps, onReset, memOf, living, setMemStore, setRemoved, setChatMode, togSleep, delComp, setUnlock, markPurchased, memStore, memRules, changeMemories, removeOne }) {
   if (panel === 'home') {
     // A one-line preview of the latest exchange makes the Chat tile feel alive.
     const lm = [...msgs].reverse().find((m) => (m.role === 'user' || m.role === 'assistant') && m.content && !m.kind && m.conversationId !== LEGACY);
@@ -94,7 +94,7 @@ export function chatPanel({ panel, msgs, comps, profile, checkins, setPanel, ope
     );
   }
   if (panel === 'memories' || panel?.memories) {
-    return <MemoryCenter key={panel.memories || 'all'} start={panel.memories || 'all'} memories={memStore} memoryRules={memRules} comps={comps} onChange={changeMemories} onBack={panel.memories ? () => setPanel({ profile: panel.memories }) : goBack} />;
+    return <MemoryCenter key={panel.memories || 'all'} start={panel.memories || 'all'} memories={memStore} memoryRules={memRules} comps={comps} msgs={msgs} onDeleteMessage={removeOne} onChange={changeMemories} onBack={panel.memories ? () => setPanel({ profile: panel.memories }) : goBack} />;
   }
   // From a profile: the same thing in every companion's memory, not one copy.
   const onMemory = (compId, id, fn) => changeMemories((st) => { const g = listMemories(st.memories, comps).find((x) => x.copies.some((c) => c.comp === compId && c.id === id)); return g ? fn(st, g) : st; });
@@ -105,7 +105,7 @@ export function chatPanel({ panel, msgs, comps, profile, checkins, setPanel, ope
       return (
         <CompanionProfile
           companion={pc} trialStart={trialStart} history={msgs.filter((m) => witnessed.has(m) || m.conversationId === LEGACY)} comps={comps} bonds={bonds}
-          memories={memOf(pc.id)} onShareMemory={living.length > 1 ? (id) => onMemory(pc.id, id, (st, g) => setAudience(st, g, 'everyone', living.map((c) => c.id))) : undefined}
+          memories={memStore[pc.id] || []} onShareMemory={living.length > 1 ? (id) => onMemory(pc.id, id, (st, g) => setAudience(st, g, 'everyone', living.map((c) => c.id))) : undefined}
           onForgetMemory={(id) => onMemory(pc.id, id, (st, g) => forgetMemory(st, g))}
           onMemories={() => setPanel({ memories: pc.id })}
           onCustomize={(updates) => setComps((p) => p.map((c) => (c.id === pc.id ? customize(c, updates) : c)))}

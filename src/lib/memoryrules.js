@@ -1,23 +1,31 @@
 // What the person has said about their memories, and making it stick.
 //
 // memoryRules, saved with the session:
-//   blocks: [{ id, at, fp, allow }]   Something forgotten (allow: []) or kept to
-//           certain companions (allow: [ids]). `fp` is a scrambled fingerprint of
-//           its main words, because keeping the words would defeat forgetting.
-//           It isn't readable, but someone holding the session could test
-//           guesses against it.
+//   blocks: [{ id, at, s, fp, names, allow }]
+//           Something forgotten (allow: []) or kept to certain companions
+//           (allow: [ids]). `fp` is a scrambled fingerprint of its main words,
+//           because keeping the words would defeat forgetting. It isn't readable,
+//           but someone holding the session could test guesses against it.
 //   topics: [{ id, at, text }]        "Never remember anything about…"
-//   learn:  { [conversation]: { on, at } }
+//   learn:  { [conversation]: { on, at } }, and '*' for memory as a whole
+//   review: { on, at }                Ask before keeping something sensitive
+//   pending: [memory]                 Waiting for that answer. Never uploaded
 //   since:  time                      Learning never reads anything said before
-//           this. It moves up each time something is forgotten or corrected, so
-//           the same old chat can't teach it again.
 //
-// Pure, and imports nothing, so storage, sync and prompts can all use it.
+// Rules never expire and are never dropped to save space. Every one of them
+// protects something the person asked for.
+//
+// THE GATE. Everything a companion is told about the person, or from old talk,
+// passes visibleMessages() or visibleText() (context.js), and everything learned
+// or written from chats starts from learnable(). Nothing else may read old words.
+//
+// Pure, and imports nothing but the subject lists, so storage, sync and prompts
+// can all use it.
+import { SUBJECTS, subjectOf, sensitive, neverKeep } from './subjects.js';
 
-export const EMPTY_RULES = { blocks: [], topics: [], learn: {}, since: 0 };
+export const EMPTY_RULES = { blocks: [], topics: [], learn: {}, pending: [], since: 0 };
 export const rulesOf = (r) => ({ ...EMPTY_RULES, ...(r || {}) });
-const MAX_BLOCKS = 400, MAX_TOPICS = 60;
-export const ruleId = () => 'r_' + (globalThis.crypto?.randomUUID?.() || Math.random().toString(36).slice(2) + Date.now().toString(36));
+export const ruleId = () => 'r_' + (globalThis.crypto?.randomUUID?.().replace(/-/g, '').slice(0, 16) || Math.random().toString(36).slice(2, 12) + Date.now().toString(36));
 
 // ── Comparing what two sentences are about ──
 const FILLER = new Set(('a an the and or but of to in on at for from with by as is are was were be been being am do does did has have had having he she they them their his her him it its this that these those who whom which what when where why how not no yes so very really just quite about into over under out up down off then than also too some any all more most much many i me my mine you your yours we us our user person someone something anything thing things lot lots bit kind sort type'
@@ -29,13 +37,31 @@ export function words(text) {
   return [...new Set(keep.length ? keep : all)];
 }
 function mix(s) { let a = 0x811c9dc5, b = 0x1000193; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 16777619); b = Math.imul(b ^ c, 0x5bd1e995) ^ (b >>> 13); } return (a >>> 0).toString(36) + (b >>> 0).toString(36); }
-const print = (id, text) => words(text).map((w) => mix(`${id}|${w}`));
+// Scrambled words of a text, remembered so a long chat isn't scrambled twice.
+const seen = new Map();
+function print(salt, text) {
+  const k = `${salt}|${text}`; let v = seen.get(k);
+  if (!v) { v = words(text).map((w) => mix(`${salt}|${w}`)); if (seen.size > 6000) seen.clear(); seen.set(k, v); }
+  return v;
+}
 // Mostly the same words, and not merely one word in common with something longer.
 const alike = (have, want) => { if (!have.length || !want.length) return false; const n = have.filter((x) => want.includes(x)).length; return n / want.length >= 0.6 && n / have.length >= 0.4; };
 export const sameThing = (a, b) => alike(words(a), words(b)) && alike(words(b), words(a));
-const hits = (block, text) => alike(print(block.id, text), block.fp);
+const saltOf = (b) => b.s || b.id;
+const hits = (block, text) => alike(print(saltOf(block), text), block.fp);
+// Does a longer text bring it up? Every name in it, or half of its words.
+const some = (block, have) => { const n = block.fp.filter((x) => have.includes(x)).length; return n / block.fp.length >= 0.5 && n >= Math.min(2, block.fp.length); };
+const touches = (block, text) => { const have = print(saltOf(block), text), names = block.names || []; return have.length > 0 && ((names.length > 0 && names.every((x) => have.includes(x))) || some(block, have)); };
+const DATES = /^(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day$|^(?:January|February|March|April|May|June|July|August|September|October|November|December|I|I'm|AI|English|Spanish|French|German)$/;
+const FIRST = /^(?!(?:Sister|Brother|Mother|Father|Mom|Mum|Dad|Partner|Wife|Husband|Friend|Boss|Son|Daughter|Family|Work|School|They|It|Their|The|This|That|He|She|We|You)\b)(\p{Lu}[\p{L}-]+)(?=['’]s |,? (?:is|has|was|and|will|got|lives|works|moved) )/u;
+export const namesIn = (text) => [String(text || '').match(FIRST)?.[1] || '', ...(String(text || '').match(/(?<=[\p{L}\p{N},;:'’"] )\p{Lu}[\p{L}'’-]+/gu) || [])].map((w) => w.replace(/[’']s$/, '')).filter((w) => w && !DATES.test(w));
 
-export const aboutTopic = (topic, text) => { const t = words(topic), w = new Set(words(text)); return t.length > 0 && t.every((x) => w.has(x)); };
+// A blocked subject: the words themselves, or anything that belongs to it when
+// it is a broad one, such as "my health".
+export function aboutTopic(topic, text) {
+  const t = words(topic), w = new Set(words(text)), broad = subjectOf(topic);
+  return (t.length > 0 && t.every((x) => w.has(x))) || (!!broad && SUBJECTS[broad].test(text));
+}
 
 // May this companion hold this memory? Something the person wrote, confirmed or
 // corrected after the rule was made wins over the rule.
@@ -49,33 +75,96 @@ export function allowed(rules, m, compId) {
 const restricted = (rules, m) => rulesOf(rules).blocks.some((b) => (b.allow || []).length && hits(b, m.text));
 
 // Newly learned things, as one companion may keep them.
-export const admit = (rules, found, compId) => (found || []).filter((m) => allowed(rules, m, compId)).map((m) => (restricted(rules, m) ? { ...m, scope: 'private' } : m));
+export const admit = (rules, found, compId) => (memoryOn(rules) ? found || [] : []).filter((m) => !neverKeep(m.text) && allowed(rules, m, compId)).map((m) => (restricted(rules, m) ? { ...m, scope: 'private' } : m));
 
-export const learningOn = (rules, conv) => rulesOf(rules).learn[conv]?.on !== false;
-// What learning may read from one conversation.
-export const readable = (rules, conv, msgs) => (learningOn(rules, conv) ? (msgs || []).filter((m) => !m.noMemory && (m.ts || 0) > rulesOf(rules).since) : []);
+// ── Switches ──
+export const memoryOn = (rules) => rulesOf(rules).learn['*']?.on !== false;
+export const learningOn = (rules, conv) => memoryOn(rules) && rulesOf(rules).learn[conv]?.on !== false;
+export const reviewOn = (rules) => rulesOf(rules).review?.on !== false;
+export const setReview = (rules, on, now = Date.now()) => ({ ...rulesOf(rules), review: { on, at: now } });
+export const setLearning = (rules, conv, on, now = Date.now()) => ({ ...rulesOf(rules), learn: { ...rulesOf(rules).learn, [conv]: { on, at: now } } });
+// Turning a switch back on doesn't reach back to what was said while it was off.
+const from = (r, conv) => Math.max(r.since, r.learn['*']?.at || 0, r.learn[conv]?.at || 0);
 
-export function addBlock(rules, text, allow = [], now = Date.now()) {
-  const r = rulesOf(rules), id = ruleId();
-  return { ...r, since: Math.max(r.since, now), blocks: [...r.blocks, { id, at: now, fp: print(id, text), allow }].slice(-MAX_BLOCKS) };
+// ── The gate ──
+// `who`: { id, mode: 'group' | 'private' }. In the group everyone listens, so
+// something kept to one companion can't be used there, even by them.
+const barred = (b, who) => !(b.allow || []).length || who.mode === 'group' || !b.allow.includes(who.id);
+
+// Old messages a companion may still be given. What is said after a rule was made
+// stays in the live chat: the person chose to say it again.
+// The message being answered always counts as live.
+export function visibleMessages(rules, msgs, who) {
+  const r = rulesOf(rules), blocks = r.blocks.filter((b) => barred(b, who)), now = (msgs || []).findLast((m) => m.role === 'user' && !m.ephemeral);
+  return blocks.length ? (msgs || []).filter((m) => m === now || m.role === 'system' || m.ephemeral || !blocks.some((b) => (m.ts || 0) <= b.at && touches(b, m.content))) : msgs || [];
+}
+// For searching far back, and for anything a companion wrote or kept: journals,
+// changed views, shared history, jokes. No date makes these safe.
+export function offLimits(rules, text, who) {
+  const r = rulesOf(rules);
+  return r.topics.some((t) => aboutTopic(t.text, text)) || r.blocks.some((b) => barred(b, who) && touches(b, text));
+}
+export const visibleText = (rules, text, who) => !!text && memoryOn(rules) && !offLimits(rules, text, who);
+// Forgotten for everyone, so what companions wrote about it is deleted too.
+export const forgottenText = (rules, text) => { const r = rulesOf(rules); return r.topics.some((t) => aboutTopic(t.text, text)) || r.blocks.some((b) => !(b.allow || []).length && touches(b, text)); };
+export const visibleOlder = (rules, msgs, who) => (memoryOn(rules) ? (msgs || []).filter((m) => !m.noMemory && visibleText(rules, m.content, who)) : []);
+
+// What may be learned from, or written about. A message on a blocked subject is
+// left out together with the replies to it, so its name never reaches the AI.
+// `writing` is for journals and the like: with review on, sensitive talk stays out.
+export function learnable(rules, msgs, { writing = false } = {}) {
+  const r = rulesOf(rules); if (!memoryOn(r)) return [];
+  let skip = false;
+  return (msgs || []).filter((m) => {
+    if (m.role === 'user') skip = false;
+    const c = m.conversationId;
+    const no = m.noMemory || !learningOn(r, c) || (m.ts || 0) <= from(r, c) || (writing && reviewOn(r) && !!sensitive(m.content)) || r.topics.some((t) => aboutTopic(t.text, m.content)) || r.blocks.some((b) => !(b.allow || []).length && some(b, print(saltOf(b), m.content)));
+    if (no && m.role === 'user') skip = true;
+    return !no && !(skip && m.role !== 'user');
+  });
+}
+export const readable = (rules, conv, msgs) => (learningOn(rules, conv) ? learnable(rules, msgs) : []);
+// Is a companion no longer given this message? For the label in the chat.
+export const isWithheld = (rules, m) => rulesOf(rules).blocks.some((b) => !(b.allow || []).length && (m.ts || 0) <= b.at && touches(b, m.content));
+
+// A correction (`fix`) only rules out the old statement, not the names in it.
+export function addBlock(rules, text, allow = [], now = Date.now(), fix = false) {
+  const r = rulesOf(rules), salt = r.salt || ruleId();
+  const block = { id: ruleId(), at: now, s: salt, fp: print(salt, text), names: fix ? [] : namesIn(text).flatMap((n) => print(salt, n)), allow };
+  // The same thing again: keep one rule, with the later time.
+  const twin = (b) => saltOf(b) === salt && b.fp.join() === block.fp.join() && (b.allow || []).join() === allow.join();
+  return { ...r, salt, since: Math.max(r.since, now), blocks: [...r.blocks.filter((b) => !twin(b)), block] };
 }
 export const blocksFor = (rules, text) => rulesOf(rules).blocks.filter((b) => hits(b, text)).map((b) => b.id);
 export const dropBlocks = (rules, ids) => ({ ...rulesOf(rules), blocks: rulesOf(rules).blocks.filter((b) => !ids.includes(b.id)) });
 export function addTopic(rules, text, now = Date.now()) {
   const r = rulesOf(rules), t = String(text || '').trim().replace(/\s+/g, ' ').slice(0, 60);
   if (!t || !words(t).length || r.topics.some((x) => x.text.toLowerCase() === t.toLowerCase())) return r;
-  return { ...r, topics: [...r.topics, { id: ruleId(), at: now, text: t }].slice(-MAX_TOPICS) };
+  return { ...r, topics: [...r.topics, { id: ruleId(), at: now, text: t }] };
 }
-export const setLearning = (rules, conv, on, now = Date.now()) => ({ ...rulesOf(rules), learn: { ...rulesOf(rules).learn, [conv]: { on, at: now } } });
+
+// ── Remembering what was removed ──
+// Ids the person removed, so another device can't bring them back. Never cut
+// short. Past 1,500, older ones are kept in a short form that still matches.
+const tiny = (id) => `~${mix(String(id))}`;
+export const isGone = (removed) => { const set = new Set(removed || []); return { has: (id) => set.has(id) || set.has(tiny(id)) }; };
+export function addRemoved(list, ids) {
+  const all = [...new Set([...(list || []), ...ids])], cut = all.length - 1500;
+  return cut <= 0 ? all : [...new Set(all.map((x, i) => (i < cut && !x.startsWith('~') ? tiny(x) : x)))];
+}
 
 // Two devices: keep every rule from both, minus any taken back on either.
 export function mergeRules(a, b, removed = []) {
-  const x = rulesOf(a), y = rulesOf(b), gone = new Set(removed);
-  const both = (k) => [...new Map([...y[k], ...x[k]].map((r) => [r.id, r])).values()].filter((r) => !gone.has(r.id)).sort((p, q) => (p.at || 0) - (q.at || 0));
+  const x = rulesOf(a), y = rulesOf(b), gone = isGone(removed);
+  const both = (k) => [...new Map([...(y[k] || []), ...(x[k] || [])].map((r) => [r.id, r])).values()].filter((r) => !gone.has(r.id)).sort((p, q) => (p.at || 0) - (q.at || 0) || (p.id < q.id ? -1 : 1));
+  const later = (p, q) => ((p?.at || 0) >= (q?.at || 0) ? p : q);
   const learn = { ...y.learn };
-  for (const [k, v] of Object.entries(x.learn)) if (!learn[k] || (v.at || 0) >= (learn[k].at || 0)) learn[k] = v;
-  return { blocks: both('blocks').slice(-MAX_BLOCKS), topics: both('topics').slice(-MAX_TOPICS), learn, since: Math.max(x.since || 0, y.since || 0) };
+  for (const [k, v] of Object.entries(x.learn)) learn[k] = later(v, learn[k]);
+  const salts = [x.salt, y.salt].filter(Boolean).sort(), review = later(x.review, y.review);
+  return { ...(salts.length ? { salt: salts[0] } : {}), blocks: both('blocks'), topics: both('topics'), learn, ...(review ? { review } : {}), pending: both('pending'), since: Math.max(x.since || 0, y.since || 0) };
 }
+// What goes to the server. Things waiting for an answer stay on this device.
+export const rulesForUpload = (r) => (r?.pending?.length ? { ...r, pending: [] } : r);
 export function forgetCompanion(rules, id) {
   if (!rules) return rules;
   const r = rulesOf(rules), learn = { ...r.learn }; delete learn[`dm:${id}`];
@@ -84,7 +173,7 @@ export function forgetCompanion(rules, id) {
 
 // One companion's memories from two devices. The latest edit of a memory wins;
 // a memory both learned separately is kept once.
-export function mergeLists(newer, older, { gone = new Set(), rules, compId } = {}) {
+export function mergeLists(newer, older, { gone = isGone(), rules, compId } = {}) {
   const byId = new Map();
   for (const m of [...(newer || []), ...(older || [])]) {
     if (!m || gone.has(m.id)) continue;
@@ -101,4 +190,14 @@ export function mergeLists(newer, older, { gone = new Set(), rules, compId } = {
     else if (m.scope === 'group' && first.scope !== 'group') seen.set(k, { ...first, scope: 'group' });
   }
   return [...seen.values()].sort((a, b) => (b.ts || 0) - (a.ts || 0));
+}
+
+// ── Asking first ──
+// Sensitive things a companion picked up wait here until the person decides.
+export function holdSensitive(rules, found, ids) {
+  const r = rulesOf(rules); if (!reviewOn(r)) return { keep: found, rules: r };
+  const keep = [], hold = [];
+  for (const m of found) (sensitive(m.text) && !r.pending.some((p) => sameThing(p.text, m.text)) ? hold : sensitive(m.text) ? [] : keep).push(m);
+  const ok = hold.filter((m) => !neverKeep(m.text) && ids.some((id) => allowed(r, m, id)));
+  return { keep, rules: ok.length ? { ...r, pending: [...r.pending, ...ok.map((m) => ({ ...m, id: ruleId(), at: m.at || null, askedAt: Date.now(), about: sensitive(m.text), for: ids }))] } : r };
 }

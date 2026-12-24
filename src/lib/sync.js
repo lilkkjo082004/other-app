@@ -7,9 +7,12 @@
 //  - A server that wants a newer app, or an older server that can't protect
 //    private chats, gets nothing. The app keeps working on this device.
 import { SCHEMA_VERSION, migrateSession, mergeSessions, verifyMigration, lastSaved } from './conversations.js';
+import { rulesForUpload } from './memoryrules.js';
 
 const KEEP = 600;                       // older messages stay in this device's archive
-export const forUpload = (s) => ((s.messages || []).length > KEEP ? { ...s, messages: s.messages.slice(-KEEP) } : s);
+// Sensitive memories still waiting for a yes never leave the device.
+const trim = (s) => ((s.messages || []).length > KEEP ? { ...s, messages: s.messages.slice(-KEEP) } : s);
+export const forUpload = (s) => { const r = rulesForUpload(s.memoryRules); return trim(r === s.memoryRules ? s : { ...s, memoryRules: r }); };
 const living = (s) => !!s && (s.companions || []).some((c) => c.status !== 'deleted');
 
 export class Sync {

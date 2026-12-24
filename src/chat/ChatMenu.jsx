@@ -3,7 +3,7 @@ import { C } from '../theme.js';
 import { isLimited } from '../lib/entitlements.js';
 import { menuBtn } from './format.jsx';
 
-export default function ChatMenu({ showMenu, setChatMode, setShowMenu, chatMode, comps, trialStart, openProfile, setUnlock, markPurchased, unread, startCall, togSleep, delComp, openPanel, living, summon, protectedCount, active, focusUntil, priv, startFocus, startGroupCall, clearChat }) {
+export default function ChatMenu({ showMenu, setChatMode, setShowMenu, chatMode, comps, trialStart, openProfile, setUnlock, markPurchased, unread, startCall, togSleep, delComp, openPanel, living, summon, protectedCount, active, focusUntil, priv, startFocus, startGroupCall, clearChat, toCheck = 0 }) {
   return (
     <>
       {showMenu && (
@@ -34,7 +34,7 @@ export default function ChatMenu({ showMenu, setChatMode, setShowMenu, chatMode,
           <button onClick={() => { setShowMenu(false); openPanel('story'); }} style={{ width: '100%', background: 'none', border: 'none', borderRadius: 7, padding: '7px 10px', color: C.text, cursor: 'pointer', textAlign: 'left', fontSize: 12, fontFamily: "'DM Sans',sans-serif", marginBottom: 4 }}>📖  Your story so far</button>
           <button onClick={() => { setShowMenu(false); openPanel('timeline'); }} style={{ width: '100%', background: 'none', border: 'none', borderRadius: 7, padding: '7px 10px', color: C.text, cursor: 'pointer', textAlign: 'left', fontSize: 12, fontFamily: "'DM Sans',sans-serif", marginBottom: 4 }}>🕰️  Timeline</button>
           <button onClick={() => { setShowMenu(false); openPanel('recap'); }} style={{ width: '100%', background: 'none', border: 'none', borderRadius: 7, padding: '7px 10px', color: C.text, cursor: 'pointer', textAlign: 'left', fontSize: 12, fontFamily: "'DM Sans',sans-serif", marginBottom: 4 }}>✨  Your recap</button>
-          <button onClick={() => { setShowMenu(false); openPanel('memories'); }} style={{ width: '100%', background: 'none', border: 'none', borderRadius: 7, padding: '7px 10px', color: C.text, cursor: 'pointer', textAlign: 'left', fontSize: 12, fontFamily: "'DM Sans',sans-serif", marginBottom: 4 }}>💭  Memories</button>
+          <button onClick={() => { setShowMenu(false); openPanel('memories'); }} style={{ width: '100%', background: 'none', border: 'none', borderRadius: 7, padding: '7px 10px', color: C.text, cursor: 'pointer', textAlign: 'left', fontSize: 12, fontFamily: "'DM Sans',sans-serif", marginBottom: 4 }}>💭  Memories{toCheck > 0 ? ` (${toCheck} to check)` : ''}</button>
           <button onClick={() => { setShowMenu(false); openPanel('journal'); }} style={{ width: '100%', background: 'none', border: 'none', borderRadius: 7, padding: '7px 10px', color: C.text, cursor: 'pointer', textAlign: 'left', fontSize: 12, fontFamily: "'DM Sans',sans-serif", marginBottom: 4 }}>📓  Journal</button>
           <button onClick={() => { setShowMenu(false); openPanel('goals'); }} style={{ width: '100%', background: 'none', border: 'none', borderRadius: 7, padding: '7px 10px', color: C.text, cursor: 'pointer', textAlign: 'left', fontSize: 12, fontFamily: "'DM Sans',sans-serif", marginBottom: 4 }}>🌱  Goals</button>
           <button onClick={() => { setShowMenu(false); openPanel('checkin'); }} style={{ width: '100%', background: 'none', border: 'none', borderRadius: 7, padding: '7px 10px', color: C.text, cursor: 'pointer', textAlign: 'left', fontSize: 12, fontFamily: "'DM Sans',sans-serif", marginBottom: 4 }}>🌤️  Daily check-in</button>

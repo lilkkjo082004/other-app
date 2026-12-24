@@ -10,7 +10,7 @@ import { SCHEMA_VERSION, GROUP, LEGACY, dmId, isDm, dmCompanion, convOfMode, mod
 import { profileFor } from '../lib/context.js';
 import { subscribe as onAiStatus, aiPause, isLocalText } from '../lib/aistatus.js';
 import { withInteraction } from '../lib/innerlife.js';
-import { admit, allowed, learningOn, readable, rulesOf } from '../lib/memoryrules.js';
+import { admit, allowed, learningOn, readable, rulesOf, memoryOn, holdSensitive, forgottenText, isWithheld } from '../lib/memoryrules.js';
 import { forgetMemory, learnedFrom } from '../lib/memorycenter.js';
 import { mergeMemories, pendingFollowups, markFollowed, gossipPick, absorbOverheard } from '../lib/memory.js';
 import { isLimited } from '../lib/entitlements.js';
@@ -98,7 +98,9 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
     if (Array.isArray(r)) { const o = {}; for (const c of init) o[c.id] = r; return o; }
     return r;
   });
-  const memOf = (id) => memStore[id] || [];
+  const memNow = useRef(null);
+  memNow.current = { memories: memStore, memoryRules: memRules, removed };
+  const memOf = (id) => (memoryOn(memRules) ? memStore[id] || [] : []);   // nothing is used while memory is off
   const active = comps.filter((c) => c.status === 'awake');
   const priv = chatMode !== 'group' ? comps.find((c) => c.id === chatMode) : null;
   const living = comps.filter((c) => c.status !== 'deleted');
@@ -150,7 +152,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
 
   // What one companion may know in one kind of chat ('group' | 'private'):
   // their own memories, minus anything private when others can hear.
-  const profFor = (c, mode) => profileFor(c, profile, mode, { msgs: msgsRef.current, memories: memOf(c.id), lore, jokes, weather, upcoming });
+  const profFor = (c, mode) => profileFor(c, profile, mode, { msgs: msgsRef.current, memories: memOf(c.id), lore, jokes, weather, upcoming, rules: memNow.current.memoryRules });
 
   // Find a companion sitting on a past event they haven't followed up on yet,
   // so they can proactively ask how it went. Picks the most recent such event.
@@ -229,25 +231,32 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
     memBusyRef.current = true;
     lastMemLenRef.current[conv] = total;
     try {
-      const found = (await extractMemories(profile, history, before.topics.map((t) => t.text))).map((m) => ({ ...m, scope, conversationId: conv }));
+      const found = (await extractMemories(profile, history)).map((m) => ({ ...m, scope, conversationId: conv }));
       const rules = rulesOf(memNow.current.memoryRules);
       if (rules.since !== before.since || !learningOn(rules, conv)) found.length = 0;   // something was forgotten meanwhile
-      if (found.length) setMemStore((s) => {
-        const next = { ...s };
-        for (const id of targets) next[id] = mergeMemories(next[id] || [], admit(rules, found, id));
-        return next;
+      if (found.length) changeMemories((s) => {
+        const held = holdSensitive(s.memoryRules, found, targets), memories = { ...s.memories };   // sensitive things wait for a yes
+        for (const id of targets) memories[id] = mergeMemories(memories[id] || [], admit(held.rules, held.keep, id));
+        return { ...s, memories, memoryRules: s.memoryRules || held.rules.pending.length ? held.rules : s.memoryRules };
       });
     } catch (e) { /* best-effort */ }
     memBusyRef.current = false;
   }
   // Every change to memories goes through here, so the rules, the memories and
   // the list of removed ids always move together.
-  const memNow = useRef(null);
-  memNow.current = { memories: memStore, memoryRules: memRules, removed };
   const changeMemories = (fn) => {
     const n = fn(memNow.current); memNow.current = n;
     setMemStore(n.memories); setMemRules(n.memoryRules); setRemoved(n.removed || []);
   };
+  // What companions wrote about something forgotten goes too, here and whenever
+  // another device brings a copy back.
+  useEffect(() => {
+    const r = memRules; if (!r?.blocks?.length && !r?.topics?.length) return;
+    const ok = (x) => !forgottenText(r, x?.text), bad = (l) => (l || []).some((x) => !ok(x));
+    if (comps.some((c) => bad(c.journal) || bad(c.growth) || (c.shift && !ok(c.shift)))) setComps((p) => p.map((c) => (bad(c.journal) || bad(c.growth) || (c.shift && !ok(c.shift)) ? { ...c, journal: (c.journal || []).filter(ok), growth: (c.growth || []).filter(ok), shift: c.shift && ok(c.shift) ? c.shift : undefined } : c)));
+    if (bad(lore)) setLore((l) => l.filter(ok));
+    if (bad(jokes)) setJokes((l) => l.filter(ok));
+  }, [memRules, comps, lore, jokes]);
   // "Don't remember this", on one message.
   function skipMemory(m) {
     const found = learnedFrom(memStore, comps, m);
@@ -285,7 +294,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
         // one can come to know something you only told another. Impressions
         // only (personality/preferences) — never private facts.
         const awakeG = comps.filter((c) => c.status === 'awake');
-        if (awakeG.length >= 2 && Math.random() < 0.5) {
+        if (awakeG.length >= 2 && memoryOn(memNow.current.memoryRules) && Math.random() < 0.5) {
           const a = awakeG[Math.floor(Math.random() * awakeG.length)];
           let b = awakeG[Math.floor(Math.random() * awakeG.length)];
           if (b.id === a.id) b = awakeG[(awakeG.indexOf(a) + 1) % awakeG.length];
@@ -362,7 +371,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
     return () => { alive = false; };
   }, []);
 
-  useInnerLife({ comps, restored, setComps, profile, lore, setLore, jokes, setJokes, post, homeOf, profFor, autoSpeak });
+  useInnerLife({ comps, restored, setComps, profile, lore, setLore, jokes, setJokes, post, homeOf, profFor, autoSpeak, rulesNow: () => memNow.current.memoryRules });
 
   const { logCheckin, answerCheckin, acceptRename, declineRename } = useMoments({ loadingRef, comps, claimBeat, profile, setComps, post, msgsRef, msgs, setMsgs, focusRef, memOf, restored, goals, checkins, setCheckins, setGoals });
 
@@ -535,11 +544,11 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
     setRemoved((r) => addRemoved(r, ids));
     setMsgs((p) => p.filter((m) => !gone(m)));
   }
-  const removeOne = (m) => removeMessages((x) => x.id === m.id, 'Delete this message? Companions won’t see it again. Anything they already remember stays until you remove it from their profile.');
+  const removeOne = (m) => removeMessages((x) => x.id === m.id, 'Delete this message? It goes from this chat and your synced copy. Deleting a message isn’t the same as forgetting: what companions already remember stays until you remove it in Memories.');
   function clearChat() {
     setShowMenu(false);
     const conv = convOfMode(chatMode);
-    removeMessages((m) => m.conversationId === conv, `Delete every message in ${priv ? `your private chat with ${priv.name}` : 'the group chat'}? It can’t be undone. What companions already remember stays until you remove it from their profiles.`);
+    removeMessages((m) => m.conversationId === conv, `Delete every message in ${priv ? `your private chat with ${priv.name}` : 'the group chat'}? It can’t be undone. What companions already remember stays until you remove it in Memories.`);
   }
 
   function markPurchased(id) {
@@ -591,7 +600,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
   }
 
   // ── Panels (full-screen views) ──
-  const panelView = panel ? chatPanel({ panel, msgs, comps, profile, checkins, setPanel, openPanel, onPersist, buildPersistState, goBack, lore, jokes, journal, setJournal, goals, setGoals, logCheckin, shareCosmicCard, setMsgs, setLore, setJokes, startFocus, endFocus, post, bonds, spacePos, setSpacePos, setBonds, bumpCloseness, autoSpeak, trialStart, cloud, authed, email, onEmail, sync, onSignIn, onSignOut, onSignOutAll, onEraseCloud, setAutoSpeak, onUpdateProfile, voiceCall, setVoiceCall, pushFreq, setPushFreq, pushSched, setPushSched, ambientAlerts, setAmbientAlerts, setComps, onReset, memOf, living, setMemStore, setRemoved, setChatMode, togSleep, delComp, setUnlock, markPurchased, memStore, memRules, changeMemories }) : null;
+  const panelView = panel ? chatPanel({ panel, msgs, comps, profile, checkins, setPanel, openPanel, onPersist, buildPersistState, goBack, lore, jokes, journal, setJournal, goals, setGoals, logCheckin, shareCosmicCard, setMsgs, setLore, setJokes, startFocus, endFocus, post, bonds, spacePos, setSpacePos, setBonds, bumpCloseness, autoSpeak, trialStart, cloud, authed, email, onEmail, sync, onSignIn, onSignOut, onSignOutAll, onEraseCloud, setAutoSpeak, onUpdateProfile, voiceCall, setVoiceCall, pushFreq, setPushFreq, pushSched, setPushSched, ambientAlerts, setAmbientAlerts, setComps, onReset, memOf, living, setMemStore, setRemoved, setChatMode, togSleep, delComp, setUnlock, markPurchased, memStore, memRules, changeMemories, removeOne }) : null;
   if (panelView) return panelView;
 
   const { inConv, searching, totalResults, dayJump, protectedCount, visible, histHits, q, decorated, openConv, lastAssistant } = arrangeMessages({ chatMode, msgs, ambient, searchAll, search, comps, priv, memOf, lore, jokes });
@@ -626,7 +635,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
 
       <ChatNotes {...{ protectedCount, visible, openPanel, limited, setUnlock, markPurchased }} />
 
-      <ChatMenu {...{ showMenu, setChatMode, setShowMenu, chatMode, comps, trialStart, openProfile, setUnlock, markPurchased, unread, startCall, togSleep, delComp, openPanel, living, summon, protectedCount, active, focusUntil, priv, startFocus, startGroupCall, clearChat }} />
+      <ChatMenu {...{ showMenu, setChatMode, setShowMenu, chatMode, comps, trialStart, openProfile, setUnlock, markPurchased, unread, startCall, togSleep, delComp, openPanel, living, summon, protectedCount, active, focusUntil, priv, startFocus, startGroupCall, clearChat, toCheck: (memRules?.pending || []).length }} />
 
       <div ref={scrollRef} onScroll={onScroll} role="log" aria-live="polite" aria-label="Conversation" style={{ flex: 1, overflowY: 'auto', padding: '10px 10px 4px', position: 'relative' }}>
         {searching && totalResults > 0 && (
@@ -635,7 +644,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
         <HistoryHits {...{ searching, histHits, q, decorated }} />
         {decorated.map(({ m, idx, dayLabel, ambientHead }, i) => (
           <React.Fragment key={i}>
-            <MessageRow {...{ ambientHead, ambientArriving, dayLabel, m, playingVN, playVoiceNote, setMsgs, checkins, profile, answerCheckin, idx, acceptRename, declineRename, msgRefs, flashIdx, chatMode, searching, jumpTo, searchAll, openConv, comps, q, living, copyMsg, i, copiedIdx, cloud, setReporting, removeOne, gcalAdded, setGcalAdded, lastAssistant, loading, regenerateLast, skipMemory }} />
+            <MessageRow {...{ ambientHead, ambientArriving, dayLabel, m, playingVN, playVoiceNote, setMsgs, checkins, profile, answerCheckin, idx, acceptRename, declineRename, msgRefs, flashIdx, chatMode, searching, jumpTo, searchAll, openConv, comps, q, living, copyMsg, i, copiedIdx, cloud, setReporting, removeOne, gcalAdded, setGcalAdded, lastAssistant, loading, regenerateLast, skipMemory, withheld: isWithheld(memRules, m) }} />
           </React.Fragment>
         ))}
         {searching && totalResults === 0 && (

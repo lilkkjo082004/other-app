@@ -3,8 +3,9 @@ import { C } from '../theme.js';
 import { Shell } from '../components/ui.jsx';
 import { Toggle } from '../settings/ui.jsx';
 import { GROUP, dmId, dmCompanion, isDm } from '../lib/conversations.js';
-import { rulesOf, learningOn, setLearning } from '../lib/memoryrules.js';
-import { listMemories, filterMemories, categoryOf, CATEGORIES, confirmMemory, correctMemory, forgetMemory, setAudience, addMemory, matchingTopic, blockTopic, unblockTopic } from '../lib/memorycenter.js';
+import { rulesOf, learningOn, setLearning, memoryOn, reviewOn, setReview } from '../lib/memoryrules.js';
+import { neverKeep } from '../lib/subjects.js';
+import { listMemories, filterMemories, categoryOf, CATEGORIES, confirmMemory, correctMemory, forgetMemory, setAudience, addMemory, matchingTopic, blockTopic, unblockTopic, answerPending, mentions } from '../lib/memorycenter.js';
 
 // Everything companions remember, and what they may do with it. The rules are in
 // lib/memorycenter.js; this is only the screen.
@@ -41,26 +42,28 @@ function Audience({ comps, value, onChange }) {
 function Editor({ start, comps, onSave, onCancel, withAudience }) {
   const [text, setText] = useState(start.text), [kind, setKind] = useState(start.kind), [at, setAt] = useState(isoDay(start.at)), [who, setWho] = useState('everyone');
   const kinds = KINDS.some(([k]) => k === kind) ? KINDS : [...KINDS, [kind, 'How you come across']];
+  const secret = neverKeep(text);
   return (
-    <form onSubmit={(e) => { e.preventDefault(); if (text.trim()) onSave({ text, kind, at: fromIso(at) }, who); }}>
+    <form onSubmit={(e) => { e.preventDefault(); if (text.trim() && !secret) onSave({ text, kind, at: fromIso(at) }, who); }}>
       <textarea aria-label="Memory" rows={2} maxLength={200} autoFocus value={text} onChange={(e) => setText(e.target.value)} placeholder="Has a dog named Biscuit" style={{ ...input, resize: 'vertical' }} />
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
         <select aria-label="Kind" value={kind} onChange={(e) => setKind(e.target.value)} style={{ ...input, width: 'auto', flex: '1 1 160px' }}>{kinds.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select>
         {kind === 'event' && <input type="date" aria-label="Date" value={at} onChange={(e) => setAt(e.target.value)} style={{ ...input, width: 'auto', flex: '1 1 150px', colorScheme: 'dark' }} />}
       </div>
+      {secret && <p role="alert" style={{ fontSize: 13, color: C.danger, margin: '8px 0 0' }}>This looks like a card, account or ID number, or a password. Companions never keep those.</p>}
       {withAudience && <Audience comps={comps} value={who} onChange={setWho} />}
-      <div style={{ display: 'flex', gap: 8, marginTop: 10 }}><button disabled={!text.trim()} style={btn(C.glow1, true)}>Save</button><button type="button" onClick={onCancel} style={btn()}>Cancel</button></div>
+      <div style={{ display: 'flex', gap: 8, marginTop: 10 }}><button disabled={!text.trim() || secret} style={btn(C.glow1, true)}>Save</button><button type="button" onClick={onCancel} style={btn()}>Cancel</button></div>
     </form>
   );
 }
 
-function Card({ g, comps, open, onOpen, act }) {
+function Card({ g, comps, open, onOpen, act, msgs, onDeleteMessage }) {
   const [mode, setMode] = useState(null), [topic, setTopic] = useState('');
   const nameOf = (id) => comps.find((c) => c.id === id)?.name;
   const holders = g.holders.map(nameOf).filter(Boolean);
   const where = g.sources.map((s) => (s === GROUP ? 'the group chat' : isDm(s) && nameOf(dmCompanion(s)) ? `your private chat with ${nameOf(dmCompanion(s))}` : null)).filter(Boolean);
   const done = (fn, said) => { setMode(null); act(fn, said); };
-  const soon = categoryOf(g) === 'coming';
+  const soon = categoryOf(g) === 'coming', still = mode === 'forget' ? mentions(g.text, msgs) : [];
   return (
     <li style={{ ...box, listStyle: 'none', borderColor: open ? C.borderLit : C.border }}>
       <button aria-expanded={open} onClick={() => { setMode(null); onOpen(); }} style={{ width: '100%', background: 'none', border: 'none', padding: 0, textAlign: 'left', color: C.text, cursor: 'pointer', fontFamily: font }}>
@@ -81,10 +84,12 @@ function Card({ g, comps, open, onOpen, act }) {
             {comps.length > 1 && <button onClick={() => setMode('who')} style={btn()}>Who knows</button>}
             <button onClick={() => setMode('forget')} style={btn(C.danger)}>Forget</button>
           </div>}
-          {mode === 'edit' && <Editor start={g} comps={comps} onCancel={() => setMode(null)} onSave={(v) => done((s) => correctMemory(s, g, v), 'Corrected. The old version won’t come back.')} />}
+          {mode === 'edit' && <Editor start={g} comps={comps} onCancel={() => setMode(null)} onSave={(v) => done((s) => correctMemory(s, g, v), 'Corrected. The old version won’t be learned again.')} />}
           {mode === 'who' && <Audience comps={comps} value={g.scope === 'group' ? 'everyone' : g.holders} onChange={(who) => act((s) => setAudience(s, g, who, comps.map((c) => c.id)), who === 'everyone' ? 'Everyone knows now.' : `Only ${names(comps.filter((c) => who.includes(c.id)).map((c) => c.name))} from now on.`)} />}
           {mode === 'forget' && <div>
-            <p style={{ fontSize: 13.5, lineHeight: 1.5, margin: '0 0 8px' }}>Every companion forgets this, and won’t pick it up again from your old chats. The messages themselves stay until you delete them.</p>
+            <p style={{ fontSize: 13.5, lineHeight: 1.5, margin: '0 0 8px' }}>Companions stop using this and won’t learn it again from old chats. What they wrote about it goes too. If you bring it up again, they’ll see that message.</p>
+            {still.length > 0 && <details style={{ margin: '0 0 12px', fontSize: 13 }}><summary style={{ cursor: 'pointer', color: C.textSoft, padding: '6px 0' }}>{still.length === 1 ? '1 message mentions it' : `${still.length} messages mention it`}. Forgetting doesn’t delete messages.</summary>
+              {still.slice(-20).reverse().map((m) => <div key={m.id} style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '6px 0', borderTop: `1px solid ${C.border}` }}><span style={{ flex: 1, overflowWrap: 'anywhere', lineHeight: 1.45 }}><span style={{ color: C.textSoft }}>{m.role === 'user' ? 'You' : m.companion?.name}, {day(m.ts)}:</span> {String(m.content).slice(0, 140)}</span><button onClick={() => onDeleteMessage(m)} style={btn(C.danger)}>Delete</button></div>)}</details>}
             <label style={{ display: 'block', fontSize: 12.5, color: C.textSoft, marginBottom: 5 }} htmlFor="never">Never remember anything about (optional)</label>
             <input id="never" value={topic} maxLength={60} onChange={(e) => setTopic(e.target.value)} placeholder="a name, or a subject" style={input} />
             <div style={{ display: 'flex', gap: 8, marginTop: 10 }}><button onClick={() => done((s) => forgetMemory(s, g, { topic }), 'Forgotten.')} style={btn(C.danger, true)}>Forget it</button><button onClick={() => setMode(null)} style={btn()}>Keep it</button></div>
@@ -92,6 +97,23 @@ function Card({ g, comps, open, onOpen, act }) {
         </div>
       )}
     </li>
+  );
+}
+
+// Sensitive things wait here instead of being remembered straight away.
+function ToCheck({ pending, comps, act }) {
+  if (!pending.length) return null;
+  return (
+    <section aria-label="Waiting for your answer" style={{ ...box, borderColor: C.glow2, marginBottom: 16 }}>
+      <h2 style={{ fontSize: 15, fontWeight: 700, margin: '0 0 4px' }}>Should companions remember this?</h2>
+      <p style={{ fontSize: 13, color: C.textSoft, lineHeight: 1.5, margin: '0 0 6px' }}>It sounds personal, so nobody keeps it unless you say so. Until then it stays on this device.</p>
+      {pending.map((p) => { const who = names(p.for.map((id) => comps.find((c) => c.id === id)?.name).filter(Boolean)); return (
+        <div key={p.id} style={{ borderTop: `1px solid ${C.border}`, padding: '10px 0' }}>
+          <div style={{ fontSize: 15, lineHeight: 1.45, overflowWrap: 'anywhere' }}>{p.text}</div>
+          <div style={{ fontSize: 12.5, color: C.textSoft, margin: '3px 0 9px' }}>{p.scope === 'group' ? `${who} would know` : `Only ${who} would know, in private`}</div>
+          <div style={{ display: 'flex', gap: 8 }}><button onClick={() => act((s) => answerPending(s, p.id, true), 'Remembered.')} style={btn(C.glow3)}>Remember</button><button onClick={() => act((s) => answerPending(s, p.id, false), 'Not remembered, and won’t be asked again.')} style={btn()}>Don’t remember</button></div>
+        </div>); })}
+    </section>
   );
 }
 
@@ -109,23 +131,25 @@ function Limits({ rules, comps, groups, act, onChange }) {
   return (
     <section aria-label="What not to remember" style={{ marginTop: 26 }}>
       <h2 style={{ fontSize: 17, fontWeight: 700, margin: '0 0 4px' }}>What not to remember</h2>
-      <p style={{ fontSize: 13, color: C.textSoft, lineHeight: 1.5, margin: '0 0 10px' }}>Name a person or subject, and companions won’t keep anything about it. They can still talk about it when you bring it up.</p>
+      <p style={{ fontSize: 13, color: C.textSoft, lineHeight: 1.5, margin: '0 0 10px' }}>Name a person or subject, and companions won’t keep anything about it. They can still talk about it when you bring it up. The name is only used on your devices and your synced copy, and isn’t given to the AI as a rule. A broad subject such as “my health” covers common words for it, not every possible one.</p>
       <form onSubmit={(e) => { e.preventDefault(); add(); }} style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
         <input aria-label="Never remember" value={topic} maxLength={60} onChange={(e) => setTopic(e.target.value)} placeholder="a name, or a subject" style={input} /><button disabled={!topic.trim()} style={btn(C.glow1, true)}>Add</button>
       </form>
       {rules.topics.length > 0 && <ul style={{ margin: '0 0 12px', padding: 0, display: 'flex', flexWrap: 'wrap', gap: 7 }}>{rules.topics.map((t) => <li key={t.id} style={{ listStyle: 'none' }}><button aria-label={`Allow again: ${t.text}`} onClick={() => act((s) => unblockTopic(s, t.id), 'Companions may remember that again.')} style={chip(true)}>{t.text} ×</button></li>)}</ul>}
+      <div style={{ ...box, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 18 }}><span style={{ fontSize: 14, lineHeight: 1.45 }}>Ask me first about sensitive things<span style={{ display: 'block', fontSize: 12.5, color: C.textSoft }}>Health, money, faith and similar. It goes by common words, so it can miss some.</span></span><Toggle label="Ask me first about sensitive things" on={reviewOn(rules)} onClick={() => onChange((s) => ({ ...s, memoryRules: setReview(s.memoryRules, !reviewOn(rules)) }))} /></div>
       <h3 style={{ fontSize: 14, fontWeight: 600, margin: '18px 0 8px' }}>Learn new things from</h3>
-      {chats.map(([id, label]) => <div key={id} style={{ ...box, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}><span style={{ fontSize: 14 }}>{label}</span><Toggle label={`Learn from: ${label}`} on={learningOn(rules, id)} onClick={() => onChange((s) => ({ ...s, memoryRules: setLearning(s.memoryRules, id, !learningOn(rules, id)) }))} /></div>)}
+      {!memoryOn(rules) ? <p style={{ fontSize: 13.5, color: C.textSoft, margin: 0 }}>Memory is off, so nothing is learned from any chat.</p> : chats.map(([id, label]) => <div key={id} style={{ ...box, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}><span style={{ fontSize: 14 }}>{label}</span><Toggle label={`Learn from: ${label}`} on={learningOn(rules, id)} onClick={() => onChange((s) => ({ ...s, memoryRules: setLearning(s.memoryRules, id, !learningOn(rules, id)) }))} /></div>)}
       <p style={{ fontSize: 12.5, color: C.textSoft, lineHeight: 1.55, margin: '10px 0 0' }}>Turning one off stops new memories from that chat. For a single message, use “don’t remember” under it. Your profile, goals, habits and companions’ own journals aren’t memories, and have their own screens.</p>
     </section>
   );
 }
 
-export default function MemoryCenter({ memories, memoryRules, comps: all, start = 'all', onChange, onBack }) {
+export default function MemoryCenter({ memories, memoryRules, comps: all, msgs = [], onDeleteMessage, start = 'all', onChange, onBack }) {
   const comps = all.filter((c) => c.status !== 'deleted'), rules = rulesOf(memoryRules);
   const [who, setWho] = useState(start), [what, setWhat] = useState('all'), [query, setQuery] = useState(''), [open, setOpen] = useState(null), [adding, setAdding] = useState(false), [note, setNote] = useState('');
   const groups = useMemo(() => listMemories(memories, all), [memories, all]);
   const shown = filterMemories(groups, { who, what, query });
+  const on = memoryOn(rules);
   const act = (fn, said) => { onChange(fn); setNote(said); };
   return (
     <Shell fill>
@@ -135,12 +159,17 @@ export default function MemoryCenter({ memories, memoryRules, comps: all, start 
         <button onClick={() => { setAdding(!adding); setNote(''); }} aria-expanded={adding} style={btn(C.glow1, true)}>Add</button>
       </div>
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '14px 16px 44px' }}>
+        <div style={{ ...box, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 14, borderColor: on ? C.border : C.glow2 }}>
+          <span style={{ fontSize: 15, fontWeight: 600 }}>Memory<span style={{ display: 'block', fontSize: 12.5, fontWeight: 400, color: C.textSoft, lineHeight: 1.5, marginTop: 2 }}>{on ? 'Companions learn from your chats and use what they know.' : 'Off. Companions learn nothing and don’t use anything below. They still see recent messages in the chat you’re in. Nothing was deleted.'}</span></span>
+          <Toggle label="Memory" on={on} onClick={() => { onChange((s) => ({ ...s, memoryRules: setLearning(s.memoryRules, '*', !on) })); setNote(on ? 'Memory is off.' : 'Memory is on. Nothing said while it was off will be learned.'); }} />
+        </div>
+        <ToCheck pending={rules.pending} comps={comps} act={act} />
         {adding && <div style={box}><Editor withAudience start={{ text: '', kind: 'fact', at: null }} comps={comps} onCancel={() => setAdding(false)} onSave={(v, w) => { act((s) => addMemory(s, v, w, comps.map((c) => c.id)), 'Added.'); setAdding(false); }} /></div>}
         <input type="search" aria-label="Search memories" placeholder="Search what they remember" value={query} onChange={(e) => setQuery(e.target.value)} style={{ ...input, marginBottom: 10 }} />
         {comps.length > 1 && <Chips label="Who knows" value={who} onPick={setWho} options={[['all', 'Everyone’s'], ['group', 'Shared'], ...comps.map((c) => [c.id, c.name])]} />}
         <Chips label="Kind" value={what} onPick={setWhat} options={CATEGORIES} />
         <div role="status" style={{ fontSize: 13, color: note ? C.glow3 : C.textSoft, margin: '2px 0 10px', minHeight: 18 }}>{note || `${shown.length} ${shown.length === 1 ? 'memory' : 'memories'}`}</div>
-        {shown.length > 0 ? <ul style={{ margin: 0, padding: 0 }}>{shown.map((g) => <Card key={g.key} g={g} comps={comps} open={open === g.key} onOpen={() => { setOpen(open === g.key ? null : g.key); setNote(''); }} act={act} />)}</ul>
+        {shown.length > 0 ? <ul style={{ margin: 0, padding: 0 }}>{shown.map((g) => <Card key={g.key} g={g} comps={comps} open={open === g.key} onOpen={() => { setOpen(open === g.key ? null : g.key); setNote(''); }} act={act} msgs={msgs} onDeleteMessage={onDeleteMessage} />)}</ul>
           : <p style={{ fontSize: 14, color: C.textSoft, lineHeight: 1.6, padding: '14px 2px' }}>{groups.length ? 'Nothing matches. Try another word or filter.' : 'Nothing yet. Companions pick things up as you talk, or you can add something yourself.'}</p>}
         <Limits rules={rules} comps={comps} groups={groups} act={act} onChange={onChange} />
       </div>

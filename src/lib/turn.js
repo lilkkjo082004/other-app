@@ -74,7 +74,7 @@ const GAP = 6 * 36e5;
 const ago = (ms) => { const h = ms / 36e5; return h < 24 ? 'earlier today' : h < 48 ? 'yesterday' : h < 24 * 14 ? `${Math.round(h / 24)} days ago` : h < 24 * 60 ? `${Math.round(h / 168)} weeks ago` : 'a while ago'; };
 
 // Advice for this one reply. `convo` is what this companion may see.
-export function turnNote({ comp, convo, name = 'them', mode }) {
+export function turnNote({ comp, convo, name = 'them', mode, mayQuote = () => true }) {
   const lastUser = convo.findLastIndex((m) => m.role === 'user' && !m.ephemeral); if (lastUser < 0 || convo.at(-1)?.ephemeral && !convo.slice(0, -1).some((m) => m.role === 'user')) return '';
   if (convo.at(-1)?.role === 'user' && convo.at(-1).ephemeral) return '';           // the app's own instruction leads
   const said = convo[lastUser].content, turn = readTurn(said), out = [];
@@ -86,7 +86,7 @@ export function turnNote({ comp, convo, name = 'them', mode }) {
   const opener = mine.at(-1) && low(mine.at(-1).content).split(/\s+/).slice(0, 2).join(' '); if (opener) out.push(`Don't open with "${opener.replace(/"/g, '')}" again.`);
   if (mode === 'group' && others.length) out.push(`${[...new Set(others.map((m) => m.companion.name))].join(' and ')} already answered. Add something they didn't say, or disagree. If you have little to add, one short line is plenty.`);
   const before = convo[lastUser - 1], gap = before?.ts && convo[lastUser].ts ? convo[lastUser].ts - before.ts : 0;
-  if (gap > GAP && turn.kind !== 'recall') { const topic = [...convo.slice(0, lastUser)].reverse().find((m) => m.role === 'user' && !m.ephemeral && words(m.content) > 5); if (topic) out.push(`You last talked ${ago(gap)}. ${name} had said: "${String(topic.content).replace(/\s+/g, ' ').slice(0, 140)}". Pick it up only if it fits. Don't mention the time apart.`); }
+  if (gap > GAP && turn.kind !== 'recall') { const topic = [...convo.slice(0, lastUser)].reverse().find((m) => m.role === 'user' && !m.ephemeral && words(m.content) > 5 && mayQuote(m)); if (topic) out.push(`You last talked ${ago(gap)}. ${name} had said: "${String(topic.content).replace(/\s+/g, ' ').slice(0, 140)}". Pick it up only if it fits. Don't mention the time apart.`); }
   if (turn.words > 80) out.push('They wrote a lot. Answer the part that matters most to them.');
   return out.length ? `\nTHIS REPLY: ${out.join(' ')}` : '';
 }

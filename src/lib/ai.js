@@ -300,10 +300,11 @@ function parseMemoryJSON(text) {
     .slice(0, 10);
 }
 
-/** Extract long-term memories about the user from recent history. Returns an
+/** Extract long-term memories about the user from recent history. Blocked subjects
+ *  are left out of `messages` beforehand (memoryrules.js) and never named here. Returns an
  *  array of {text, kind, at} (possibly empty); never throws. AI-only — returns
  *  [] when no proxy is configured. */
-export async function extractMemories(profile, messages, avoid = []) {
+export async function extractMemories(profile, messages) {
   if (!aiEnabled()) return [];
   const convo = (messages || []).filter((m) => m.role !== 'system');
   if (convo.length < 2) return [];
@@ -313,9 +314,8 @@ export async function extractMemories(profile, messages, avoid = []) {
     .join('\n');
   const today = new Date().toDateString();
   const ask = `Current date: ${today}.\nExtract long-term memories about ${profile?.name || 'the user'} from this conversation:\n\n${transcript}`;
-  const never = avoid.length ? `\n\n${profile?.name || 'The user'} has asked that NOTHING about these topics ever be remembered. Leave out anything that touches on them, even indirectly: ${JSON.stringify(avoid)}` : '';
   let text;
-  try { text = await rawComplete(MEMORY_SYS + never, ask, 700, 'memory'); } catch (e) { return []; }
+  try { text = await rawComplete(MEMORY_SYS, ask, 700, 'memory'); } catch (e) { return []; }
   return parseMemoryJSON(text);
 }
 
