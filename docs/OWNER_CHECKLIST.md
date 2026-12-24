@@ -1,6 +1,6 @@
 # Deferred owner checklist
 
-Only the owner can do these. **None of them stops other development.** They do stop a release. Details live in the linked documents; this page is the single list.
+Only the owner can do these. **None of them stops other development.** They do stop a release: the workflow checks `release-blockers.json`, and the visual update also needs `release-gate.json`. Details live in the linked documents; this page is the single list.
 
 ## Approvals and choices
 
@@ -21,7 +21,8 @@ Never share these in chat or put them in the repository.
 - [ ] `BACKUP_KEY`, with a copy in a password manager (`ROLLBACK_PLAN.md`)
 - [ ] `RESEND_API_KEY`, then a real test email (`EMAIL_SETUP.md`)
 - [ ] API key for the model comparison (`MODEL_COMPARISON.md`) and the companion suite (`COMPANION_INTELLIGENCE.md`, about $0.10)
-- [ ] Which domain sends email, and whether you control `other-app.com` (`TECHNICAL_AUDIT.md`)
+- [ ] **Release blocker:** confirm you control `other-app.com` and that each address on it reaches you, or choose other contact addresses (`TECHNICAL_AUDIT.md`)
+- [ ] Which domain sends account emails (`EMAIL_SETUP.md`)
 
 ## Legal review
 
