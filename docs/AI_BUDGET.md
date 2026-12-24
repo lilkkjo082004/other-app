@@ -31,7 +31,13 @@ The per-person limit and the background share were added so one visitor or idle 
 
 Until step 3 is done, alerts are recorded on the owner page but reach nobody.
 
+## Model testing
+
+Comparing models may use at most **$2.00 in total**, and counts inside the $2.50 day and $75 month. The tool (`server/evals/compare.mjs`) reserves each call at its highest possible cost, remembers earlier runs, and stops itself. It isn't connected to the live ledger, so it asks what the app has already spent. **Used so far: $0.00.**
+
 ## Changing models or prices
+
+The owner page changes the free model at once. Compare first: `MODEL_COMPARISON.md`.
 
 Prices are in `server/src/budget.js` (`PRICES`), checked 2026-12-24 against platform.claude.com/docs/en/about-claude/pricing. A model missing from that list is never used. Paid voices stay off until `AI_TTS_USD_PER_1K_CHARS` is set to your ElevenLabs plan's price.
 
