@@ -23,7 +23,7 @@
    "orientation": "front",
    "theme": "botanical-sanctuary",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Botanical Sanctuary",
    "category": "surfaces",
    "fixtures": [
@@ -48,7 +48,7 @@
       2.2
      ],
      "radius": 2.0,
-     "power": 0.16
+     "power": 0.26
     },
     {
      "at": [
@@ -57,14 +57,52 @@
       2.2
      ],
      "radius": 2.0,
-     "power": 0.16
+     "power": 0.26
     }
    ],
    "tone": [
-    1.02,
-    1.2,
-    0.84
-   ]
+    1.0,
+    1.13,
+    0.93
+   ],
+   "grade": {
+    "morning": {
+     "contrast": [
+      0.08,
+      150
+     ]
+    },
+    "afternoon": {
+     "ambient": [
+      1.0,
+      0.99,
+      0.94
+     ],
+     "shaft": 1.35,
+     "contrast": [
+      0.12,
+      165
+     ]
+    },
+    "evening": {
+     "contrast": [
+      0.12,
+      95
+     ]
+    },
+    "night": {
+     "ambient": [
+      1.04,
+      1.04,
+      1.0
+     ],
+     "shaft": 1.2,
+     "contrast": [
+      0.18,
+      78
+     ]
+    }
+   }
   },
   {
    "id": "sofa",
@@ -81,7 +119,7 @@
    "orientation": "front",
    "theme": "botanical-sanctuary",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Meadow sofa",
    "category": "seating",
    "footprint": [
@@ -134,7 +172,8 @@
     "anchor": [
      168,
      182
-    ]
+    ],
+    "status": "in-review"
    }
   },
   {
@@ -153,7 +192,7 @@
    "orientation": "front",
    "theme": "botanical-sanctuary",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Meadow coffee table",
    "category": "tables",
    "footprint": [
@@ -193,7 +232,7 @@
    "orientation": "front",
    "theme": "botanical-sanctuary",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Meadow bookshelf",
    "category": "storage",
    "footprint": [
@@ -237,7 +276,8 @@
     "anchor": [
      129,
      267
-    ]
+    ],
+    "status": "in-review"
    }
   },
   {
@@ -255,7 +295,7 @@
    "orientation": "front",
    "theme": "botanical-sanctuary",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Meadow leafy plant",
    "category": "plants",
    "footprint": [
@@ -295,7 +335,7 @@
    "orientation": "front",
    "theme": "botanical-sanctuary",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Meadow potting table",
    "category": "plants",
    "footprint": [
@@ -327,7 +367,8 @@
     "anchor": [
      95,
      130
-    ]
+    ],
+    "status": "in-review"
    }
   },
   {
@@ -346,7 +387,7 @@
    "orientation": "front",
    "theme": "botanical-sanctuary",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Meadow floor lamp",
    "category": "lighting",
    "footprint": [
@@ -374,7 +415,8 @@
     "anchor": [
      25,
      179
-    ]
+    ],
+    "status": "in-review"
    }
   },
   {
@@ -393,7 +435,7 @@
    "orientation": "front",
    "theme": "botanical-sanctuary",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Meadow table lamp",
    "category": "lighting",
    "footprint": [
@@ -427,7 +469,7 @@
    "orientation": "front",
    "theme": "botanical-sanctuary",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Meadow rug",
    "category": "rugs",
    "footprint": [
@@ -452,7 +494,7 @@
    "orientation": "front",
    "theme": "botanical-sanctuary",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Meadow round cushion",
    "category": "seating",
    "footprint": [
@@ -496,7 +538,7 @@
    "orientation": "front",
    "theme": "botanical-sanctuary",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Meadow square cushion",
    "category": "seating",
    "footprint": [
@@ -539,7 +581,7 @@
    "orientation": "front",
    "theme": "botanical-sanctuary",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Meadow sleeping nest",
    "category": "bedroom",
    "footprint": [
@@ -618,7 +660,8 @@
     "anchor": [
      47,
      124
-    ]
+    ],
+    "status": "in-review"
    }
   },
   {
@@ -673,7 +716,8 @@
     "anchor": [
      97,
      155
-    ]
+    ],
+    "status": "in-review"
    }
   },
   {
@@ -734,7 +778,8 @@
     "anchor": [
      97,
      124
-    ]
+    ],
+    "status": "in-review"
    }
   },
   {
@@ -784,7 +829,8 @@
     "anchor": [
      33,
      154
-    ]
+    ],
+    "status": "approved"
    }
   },
   {
@@ -802,7 +848,7 @@
    "orientation": "front",
    "theme": "botanical-sanctuary",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Meadow glass terrarium",
    "category": "plants",
    "footprint": [
@@ -841,7 +887,7 @@
    "orientation": "front",
    "theme": "botanical-sanctuary",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Meadow fern stand",
    "category": "plants",
    "footprint": [

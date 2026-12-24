@@ -46,11 +46,11 @@ export const APPROVED = {
 };
 export const STRONGER = {
   jelly:    M('Translucent jelly', { body: .95, gloss: .95, rim: .62, inner: .85, inside: 'bubbles', count: 6 }),
-  opal:     M('Opalescent gel', { body: .97, gloss: .60, rim: .70, inner: .35, base: 'milky', count: 3 }),
-  frosted:  M('Frosted gel', { body: 1, gloss: 0, rim: .85, inner: .30, base: 'matte', inside: 'none', count: 0 }),
-  iris:     M('Iridescent jelly', { body: .95, gloss: .90, rim: .60, inner: .40, base: 'pearl', count: 3 }),
-  starlit:  M('Starlit jelly', { body: .98, gloss: .70, rim: .50, inner: .45, base: 'deep', count: 16 }),
-  gradient: M('Gradient jelly', { body: .95, gloss: .80, rim: .50, inner: .20, base: 'blend', count: 4 }),
+  opal:     M('Opalescent gel', { body: .97, gloss: .62, rim: .70, inner: .35, base: 'milky', count: 2 }),
+  frosted:  M('Frosted gel', { body: 1, gloss: .12, rim: .85, inner: .30, base: 'matte', texture: 'frost', inside: 'none', count: 0 }),
+  iris:     M('Iridescent jelly', { body: .95, gloss: .90, rim: .60, inner: .40, base: 'pearl', texture: 'film', count: 2 }),
+  starlit:  M('Starlit jelly', { body: .98, gloss: .70, rim: .50, inner: .40, base: 'deep', texture: 'nebula', count: 12 }),
+  gradient: M('Gradient jelly', { body: .95, gloss: .80, rim: .50, inner: .20, base: 'blend', texture: 'layers', count: 3 }),
 };
 export const MATERIALS = APPROVED;
 const LOOKS = {

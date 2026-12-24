@@ -23,7 +23,7 @@
    "orientation": "front",
    "theme": "cottage-hideaway",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Cottage Hideaway",
    "category": "surfaces",
    "fixtures": [
@@ -130,7 +130,8 @@
     "anchor": [
      167,
      182
-    ]
+    ],
+    "status": "approved"
    }
   },
   {
@@ -149,7 +150,7 @@
    "orientation": "front",
    "theme": "cottage-hideaway",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Hearthside coffee table",
    "category": "tables",
    "footprint": [
@@ -189,7 +190,7 @@
    "orientation": "front",
    "theme": "cottage-hideaway",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Hearthside bookshelf",
    "category": "storage",
    "footprint": [
@@ -233,7 +234,8 @@
     "anchor": [
      130,
      267
-    ]
+    ],
+    "status": "in-review"
    }
   },
   {
@@ -251,7 +253,7 @@
    "orientation": "front",
    "theme": "cottage-hideaway",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Hearthside leafy plant",
    "category": "plants",
    "footprint": [
@@ -291,7 +293,7 @@
    "orientation": "front",
    "theme": "cottage-hideaway",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Hearthside potting table",
    "category": "plants",
    "footprint": [
@@ -323,7 +325,8 @@
     "anchor": [
      100,
      130
-    ]
+    ],
+    "status": "in-review"
    }
   },
   {
@@ -342,7 +345,7 @@
    "orientation": "front",
    "theme": "cottage-hideaway",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Hearthside floor lamp",
    "category": "lighting",
    "footprint": [
@@ -370,7 +373,8 @@
     "anchor": [
      25,
      179
-    ]
+    ],
+    "status": "in-review"
    }
   },
   {
@@ -423,7 +427,7 @@
    "orientation": "front",
    "theme": "cottage-hideaway",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Hearthside rug",
    "category": "rugs",
    "footprint": [
@@ -448,7 +452,7 @@
    "orientation": "front",
    "theme": "cottage-hideaway",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Hearthside round cushion",
    "category": "seating",
    "footprint": [
@@ -492,7 +496,7 @@
    "orientation": "front",
    "theme": "cottage-hideaway",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Hearthside square cushion",
    "category": "seating",
    "footprint": [
@@ -535,7 +539,7 @@
    "orientation": "front",
    "theme": "cottage-hideaway",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Hearthside sleeping nest",
    "category": "bedroom",
    "footprint": [
@@ -614,7 +618,8 @@
     "anchor": [
      47,
      124
-    ]
+    ],
+    "status": "in-review"
    }
   },
   {
@@ -632,7 +637,7 @@
    "orientation": "front",
    "theme": "cottage-hideaway",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Hearthside armchair",
    "category": "seating",
    "footprint": [
@@ -669,7 +674,8 @@
     "anchor": [
      94,
      155
-    ]
+    ],
+    "status": "in-review"
    }
   },
   {
@@ -730,7 +736,8 @@
     "anchor": [
      102,
      124
-    ]
+    ],
+    "status": "in-review"
    }
   },
   {
@@ -780,7 +787,8 @@
     "anchor": [
      34,
      154
-    ]
+    ],
+    "status": "in-review"
    }
   },
   {
@@ -799,7 +807,7 @@
    "orientation": "front",
    "theme": "cottage-hideaway",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Hearthside fireplace",
    "category": "decor",
    "footprint": [
@@ -848,7 +856,8 @@
     "anchor": [
      123,
      212
-    ]
+    ],
+    "status": "in-review"
    }
   },
   {
@@ -866,7 +875,7 @@
    "orientation": "front",
    "theme": "cottage-hideaway",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Hearthside flower churn",
    "category": "plants",
    "footprint": [

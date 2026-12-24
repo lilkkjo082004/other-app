@@ -1,5 +1,5 @@
 import React from 'react';
-import { LEGACY, isDm, dmCompanion, classifyLegacy, GROUP, witnessedBy, addRemoved } from '../lib/conversations.js';
+import { LEGACY, isDm, dmCompanion, classifyLegacy, GROUP, witnessedBy, addRemoved, customize } from '../lib/conversations.js';
 import Home from '../screens/Home.jsx';
 import PlacesNearby from '../screens/PlacesNearby.jsx';
 import StorySoFar from '../screens/StorySoFar.jsx';
@@ -108,7 +108,7 @@ export function chatPanel({ panel, msgs, comps, profile, checkins, setPanel, ope
           memories={memOf(pc.id)} onShareMemory={living.length > 1 ? (id) => onMemory(pc.id, id, (st, g) => setAudience(st, g, 'everyone', living.map((c) => c.id))) : undefined}
           onForgetMemory={(id) => onMemory(pc.id, id, (st, g) => forgetMemory(st, g))}
           onMemories={() => setPanel({ memories: pc.id })}
-          onCustomize={(updates) => setComps((p) => p.map((c) => (c.id === pc.id ? { ...c, ...updates } : c)))}
+          onCustomize={(updates) => setComps((p) => p.map((c) => (c.id === pc.id ? customize(c, updates) : c)))}
           onBack={goBack}
           onPrivate={() => { setChatMode(pc.id); setPanel(null); }}
           onSleepToggle={() => { togSleep(pc.id); setPanel(null); }}

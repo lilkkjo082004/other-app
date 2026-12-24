@@ -61,6 +61,17 @@ function personalityBounce(comp) {
   return 0.55;
 }
 
+// Surface detail for each finish, drawn once and clipped to the body. Soft and
+// low in contrast, so faces stay easy to read. Fixed shapes, no filters: cheap on phones.
+const dots = (n, seed, r0, r1) => { const r = mulberry32(seed); let d = ''; for (let i = 0; i < n; i++) { const x = 12 + r() * 96, y = 14 + r() * 86, q = r0 + r() * (r1 - r0); d += `M${(x - q).toFixed(1)} ${y.toFixed(1)}a${q.toFixed(2)} ${q.toFixed(2)} 0 1 0 ${(q * 2).toFixed(2)} 0a${q.toFixed(2)} ${q.toFixed(2)} 0 1 0 ${(-q * 2).toFixed(2)} 0`; } return d; };
+const FROST = [dots(190, 5, .25, .6), dots(60, 9, .5, 1)], DUST = dots(70, 21, .18, .5);
+const Texture = React.memo(({ kind, color, id }) => {
+  if (kind === 'frost') return <g fill="#fff"><path d={FROST[0]} opacity="0.42" /><path d={FROST[1]} opacity="0.20" /></g>;
+  if (kind === 'nebula') return <g><defs><radialGradient id={`${id}n`}><stop offset="0%" stopColor={shift(lighten(color, 0.45), 40)} stopOpacity="0.75" /><stop offset="100%" stopColor={shift(color, 40)} stopOpacity="0" /></radialGradient></defs><ellipse cx="66" cy="80" rx="46" ry="13" transform="rotate(-24 66 80)" fill={`url(#${id}n)`} /><path d={DUST} fill="#fff" opacity="0.7" /></g>;
+  if (kind === 'film') return <g fill="none" strokeLinecap="round">{[['M8 84C30 62 40 98 62 80S96 60 114 72', '#fff', 11, .10], ['M8 84C30 62 40 98 62 80S96 60 114 72', '#fff', 5, .13], ['M10 40C34 22 52 38 70 22s28-8 42 0', '#ffd0f2', 10, .16], ['M8 98C34 80 44 108 68 94s30-14 48-8', '#aef6ff', 9, .18]].map(([d, c, w, o], k) => <path key={k} d={d} stroke={c} strokeWidth={w} opacity={o} />)}</g>;
+  return <g><path d="M0 74C22 66 36 82 60 74s38-10 60-2v50H0z" fill={shift(color, 40)} opacity="0.34" /><path d="M0 90C24 82 40 98 64 90s36-8 56-2v40H0z" fill={shift(lighten(color, 0.2), 78)} opacity="0.42" /></g>;
+});
+
 export default function JellyBlob({ comp, size = 110, interactive = false, poke = null, pokes = null, bump = 0, grabbed = false, softness = null, vitality = 1, mood = null, face = true, glow = true, sigil = true, poseRef = null, set = null, awake = false, style }) {
   const color = comp?.color?.primary || '#7c5bf5';
   const glowC = comp?.color?.glow || `${color}66`;
@@ -344,6 +355,7 @@ export default function JellyBlob({ comp, size = 110, interactive = false, poke 
         {mat.base === 'milky' && <g opacity="0.62"><ellipse cx={CX - 24} cy={CY + 8} rx="26" ry="24" fill={`url(#${gid}p)`} /><ellipse cx={CX + 26} cy={CY + 12} rx="28" ry="24" fill={`url(#${gid}q)`} /><ellipse cx={CX + 16} cy={CY - 24} rx="22" ry="16" fill={`url(#${gid}y)`} /></g>}
         {mat.base === 'pearl' && <rect x="10" y="0" width="100" height="100" fill={`url(#${gid}i)`} opacity="0.62" />}
         {mat.base === 'matte' && <ellipse cx={CX - 9} cy={CY - 12} rx="34" ry="26" fill={`url(#${gid}g)`} opacity="0.55" />}
+        {mat.texture && <Texture kind={mat.texture} color={color} id={gid} />}
         <g ref={innerRef}>
           <ellipse cx={CX + 6} cy={CY + 23} rx="38" ry="17" fill={`url(#${gid}g)`} opacity={mat.inner} />
           {/* identity constellation (hidden when the companion turns the sigil off) */}

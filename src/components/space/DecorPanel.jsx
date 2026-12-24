@@ -18,6 +18,7 @@ export default function DecorPanel({ layout, count, selected, canUndo, canRedo, 
       <div className="sp-row">{themes.filter(only).map((t) => <button key={t.id} role="radio" aria-checked={value === t.id} className="sp-chip" data-on={value === t.id || undefined} onClick={() => onPick(t.id)}><Swatch c={t.swatch} />{t.name}</button>)}</div></div>);
   return (
     <section className="sp-decor" aria-label="Decorate the room">
+      <div className="sp-bar" role="toolbar" aria-label="Decorating tools">
       <div className="sp-row" style={{ justifyContent: 'space-between', flexWrap: 'nowrap' }}>
         <div className="sp-row" style={{ flexWrap: 'nowrap' }}>
           <button className="sp-chip" onClick={onUndo} disabled={!canUndo}>Undo</button><button className="sp-chip" onClick={onRedo} disabled={!canRedo}>Redo</button>
@@ -28,9 +29,11 @@ export default function DecorPanel({ layout, count, selected, canUndo, canRedo, 
       {selected ? (
         <div className="sp-row" style={{ alignItems: 'center' }}>
           <b style={{ fontSize: 13.5, flex: 1, minWidth: 120 }}>{selected.name}</b>
-          {selected.turned && <button className="sp-chip" onClick={onTurn}>Turn</button>}<button className="sp-chip" onClick={onRemove}>Remove</button>
+          <button className="sp-chip" onClick={onTurn} disabled={!selected.turned}>Turn</button><button className="sp-chip" onClick={onRemove}>Remove</button>
         </div>) : <div style={{ fontSize: 12.5, color: C.textSoft }}>Tap a piece in the room to move it, or add one from below.</div>}
       <div className="sp-row" role="tablist" aria-label="What to change"><Tab id="furniture">Furniture</Tab><Tab id="surfaces">Walls and floor</Tab><Tab id="rooms">Whole rooms</Tab></div>
+      </div>
+      <div className="sp-tray">
       {failed && <div role="alert" style={{ fontSize: 13, color: C.textSoft }}>The collections couldn’t load. Check your connection and open decorating again.</div>}
       {!cat && !failed && <div style={{ fontSize: 13, color: C.textSoft }}>Opening the collections…</div>}
       {cat && tab === 'furniture' && <>
@@ -42,6 +45,7 @@ export default function DecorPanel({ layout, count, selected, canUndo, canRedo, 
       </>}
       {cat && tab === 'surfaces' && <><Look label="Walls and window" value={layout.walls} onPick={onWalls} /><Look label="Floor" value={layout.floor} onPick={onFloor} only={(t) => cat[`${t.id}:floor`] && cat[`${layout.walls}:floor`]} /></>}
       {cat && tab === 'rooms' && <div className="sp-scroll">{themes.map((t) => <button key={t.id} className="sp-room" onClick={() => onRoom(t.id)} aria-label={`Use the whole ${t.name} room`}><img src={urlOf(cat[`${t.id}:shell`], cat[`${t.id}:shell`].files.base)} alt="" loading="lazy" /><b>{t.name}</b><span>{t.mood}</span></button>)}</div>}
+      </div>
     </section>
   );
 }
