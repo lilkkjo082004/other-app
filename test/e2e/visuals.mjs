@@ -1,6 +1,6 @@
 // The visual update, in the real app: the release switch, the choice of body,
 // and the room.  node test/e2e/visuals.mjs <build without it> <build with it>
-import { startServer, launch, newPage, profile, ava, ben, PORT } from './harness.mjs';
+import { startServer, launch, newPage, profile, openChat, ava, ben, PORT } from './harness.mjs';
 
 let passed = 0, failed = 0;
 const ok = (c, m, extra = '') => { if (c) { passed++; console.log('  ✓', m); } else { failed++; console.log('  ✗', m, extra); } };
@@ -42,13 +42,15 @@ console.log('the room: view, zoom and decorating');
 {
   const srv = await startServer(on), p = await newPage(browser, { session: session() }); await space(p); const btn = (n) => p.getByRole('button', { name: n, exact: true });
   const scale = () => p.evaluate(() => new DOMMatrix(getComputedStyle(document.querySelector('.sp-scene')).transform).a), room = async () => (await saved(p)).spacePos?._room, settle = () => p.waitForTimeout(900);
-  const s0 = await scale(); await btn('Zoom in').click(); await settle(); const s1 = await scale(); ok(s1 > s0 * 1.2, 'the zoom button zooms in'); await p.locator('.sp-stage').focus(); await p.keyboard.press('0'); await settle(); ok(await scale() < s1, 'zero on the keyboard shows the whole room again');
+  const s0 = await scale(); await btn('Zoom in').click(); await settle(); const s1 = await scale(); ok(s1 > s0 * 1.2, 'the zoom button zooms in'); await btn('Fit room').click(); await settle(); ok(await scale() < s1 && await btn('Fit room').isDisabled(), 'Fit room shows the whole room'); await btn('Zoom in').click(); await settle(); await p.locator('.sp-stage').focus(); await p.keyboard.press('0'); await settle(); ok(await scale() < s1, 'zero on the keyboard shows the whole room again');
   const size = await p.locator('.sp-tools button').first().boundingBox(); ok(size.width >= 44 && size.height >= 44, 'zoom buttons are full-size touch targets');
-  await btn('View').click(); await p.getByRole('radio', { name: 'Hidden' }).click(); ok(await p.locator('.sp-tag').count() === 0, 'names can be hidden'); await p.getByRole('radio', { name: 'When selected' }).click(); ok(await p.locator('.sp-tag').count() === 0, 'or wait until someone is selected'); await p.getByRole('radio', { name: 'Always' }).click(); ok(await p.locator('.sp-tag').count() === 2, 'or always show'); await p.getByRole('radio', { name: 'Hidden' }).click(); await p.getByRole('radio', { name: 'Night' }).click(); await p.getByRole('radio', { name: 'Off' }).click();
+  await p.locator('.sp-card button').first().click(); await p.waitForTimeout(300); const acts = p.locator('.sp-acts button:visible'), seen = await acts.evaluateAll((l) => l.every((e) => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.height >= 44; })); ok(await acts.count() >= 6 && seen, 'every activity is on screen at once, at touch size'); await acts.filter({ hasText: 'Read' }).click(); await p.waitForTimeout(400); ok(await acts.filter({ hasText: 'Read' }).getAttribute('aria-pressed') === 'true', 'and shows what they are doing'); await p.locator('.sp-card button').first().click();
+  await btn('View').click(); await p.getByRole('radio', { name: 'Hidden' }).click(); ok(await p.locator('.sp-tag').count() === 0, 'names can be hidden'); await p.getByRole('radio', { name: 'When selected' }).click(); ok(await p.locator('.sp-tag').count() === 0, 'or wait until someone is selected'); await p.getByRole('radio', { name: 'Always' }).click(); ok(await p.locator('.sp-tag, .sp-say').count() === 2, 'or always show, unless a speech bubble is there'); await p.getByRole('radio', { name: 'Hidden' }).click(); await p.getByRole('radio', { name: 'Night' }).click(); await p.getByRole('radio', { name: 'Off' }).click();
   const r1 = await room(); ok(r1.names === 'hidden' && r1.light === 'night' && r1.motion === false, 'view choices are saved');
   await btn('Immersive view').click(); await settle(); ok(await p.locator('.sp-roster').count() === 0 && await btn('Leave the immersive view').isVisible(), 'the immersive view hides everything but the room, with a way out'); await p.keyboard.press('Escape'); await p.waitForTimeout(300); ok(await p.locator('.sp-roster').count() === 1, 'Escape leaves it too');
   await btn('Decorate').click(); await p.waitForTimeout(900); const layout0 = JSON.stringify((await room()).layout);
   await btn('Add the Sunlit cushion').or(p.locator('.sp-piece').nth(4)).first().click(); await p.waitForTimeout(500); ok(await btn('Undo').isEnabled() && await btn('Remove').isVisible(), 'a new piece appears, already selected');
+  await p.locator('.sp-tray').evaluate((e) => { e.scrollTop = 9999; }); ok(await btn('Save room').isVisible() && await p.locator('.sp-bar').evaluate((e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }), 'the toolbar stays put while the collection scrolls');
   const picks = await p.locator('.sp-pick').count(); await btn('Undo').click(); await p.waitForTimeout(400); ok(await p.locator('.sp-pick').count() === picks - 1, 'undo takes it back'); await btn('Redo').click(); await p.waitForTimeout(400); ok(await p.locator('.sp-pick').count() === picks, 'redo returns it');
   await p.locator('.sp-pick').last().focus(); await p.keyboard.press('Delete'); await p.waitForTimeout(400); ok(await p.locator('.sp-pick').count() === picks - 1, 'the keyboard removes it');
   await p.locator('.sp-pick').nth(1).focus(); await p.keyboard.press('ArrowLeft'); await p.waitForTimeout(400); await btn('Cancel').click(); await p.waitForTimeout(700); ok(JSON.stringify((await room()).layout) === layout0, 'cancelling leaves the room as it was');
@@ -65,5 +67,24 @@ console.log('the room: view, zoom and decorating');
   // Posture may change when someone starts something new; nothing may drift in between.
   const look = () => p.evaluate(() => [...document.querySelectorAll('.sp-body')].map((e) => [e.getAttribute('aria-label'), e.style.transform, e.parentElement.style.transform].join())); let still = 0, moved = 0; for (let i = 0; i < 10; i++) { const a = await look(); await p.waitForTimeout(300); const b = await look(); a.forEach((x, k) => { const doing = (s) => s.split('Press')[0]; if (doing(x) === doing(b[k])) { if (x === b[k]) still++; else moved++; } }); }
   ok(still >= 14 && moved <= 1, 'with reduced motion, bodies hold still', `${still} still, ${moved} moved`); ok(await p.evaluate(() => ![...document.querySelectorAll('.sp-stage *')].some((e) => /sptwinkle|spsway|spdrape|spflame|seasonalDrift/.test(getComputedStyle(e).animationName))), 'and the room\u2019s own animations are off'); srv.close();
+}
+console.log('two devices, one account');
+{
+  const srv = await startServer(on), { mock } = srv, extra = { other_token: 'tok', other_email: 'sam@example.com' }; await mock.seed(session());
+  const phone = await newPage(browser, { session: session(), extra }), laptop = await newPage(browser, { session: session(), extra }); await phone.waitForTimeout(1200);
+  await openChat(laptop); await openChat(phone); const btn = (p, n) => p.getByRole('button', { name: n, exact: true });
+  const toSpace = async (p) => { await p.getByRole('button', { name: 'Menu', exact: true }).click(); await p.waitForTimeout(250); await p.locator('text=The Space').first().click(); await p.waitForTimeout(2200); };
+  const wake = async (p) => { await p.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); window.dispatchEvent(new Event('focus')); window.dispatchEvent(new Event('online')); }); await p.waitForTimeout(1500); };
+  await toSpace(laptop); await toSpace(phone);
+  await btn(phone, 'Decorate').click(); await phone.waitForTimeout(800); await phone.getByRole('tab', { name: 'Whole rooms' }).click(); await phone.getByRole('button', { name: /Midnight/ }).click(); await phone.waitForTimeout(1500); await btn(phone, 'Save room').click(); await phone.waitForTimeout(2500);
+  ok((await mock.cloud()).spacePos?._room?.layout?.walls === 'midnight-library', 'a room decorated on the phone reaches the cloud');
+  // The laptop had The Space open all along, and saves where companions walk.
+  await laptop.getByRole('button', { name: /^Ben,/ }).focus(); await laptop.keyboard.press('ArrowUp'); await laptop.waitForTimeout(3000);
+  ok((await mock.cloud()).spacePos._room.layout.walls === 'midnight-library', 'the laptop saving afterwards doesn\u2019t undo it'); await wake(laptop);
+  ok((await saved(laptop)).spacePos._room.layout.walls === 'midnight-library', 'and the laptop shows the new room');
+  await laptop.locator('.sp-card button', { hasText: 'Ava' }).first().click(); await laptop.getByRole('button', { name: /Open Ava/ }).click(); await laptop.waitForTimeout(500); await laptop.getByRole('radio', { name: /Personality shape/ }).click(); await laptop.waitForTimeout(2500);
+  await phone.getByRole('button', { name: /^Ben,/ }).focus(); await phone.keyboard.press('ArrowUp'); await phone.waitForTimeout(3000); await wake(phone);
+  const cloud = await mock.cloud(); ok(cloud.companions[0].look?.style === 'new' && !cloud.companions[1].look && cloud.spacePos._room.layout.walls === 'midnight-library', 'a shape chosen on the laptop survives the phone saving, and so does the room');
+  ok((await saved(phone)).companions[0].look?.style === 'new', 'and the phone shows it'); ok(!errs(phone).length && !errs(laptop).length, 'no page errors', [...errs(phone), ...errs(laptop)]); srv.close();
 }
 await browser.close(); console.log(`\n${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);

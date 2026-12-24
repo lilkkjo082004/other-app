@@ -11,6 +11,19 @@ Approved amendments to the development directive. These override anything older 
 
 *As built:* `release-blockers.json` lists what blocks a release, and the release workflow refuses to run while anything on it is open.
 
+## 2026-12-24: Visual milestone
+
+- **Room themes:** the direction of all six is approved. Celestial Retreat stays the immutable master. Botanical Sanctuary, Kawaii Dreamland and Cosmic Observatory get minor lighting and contrast refinements.
+- **Furniture:** what the reviewed pictures show is approved. Anything not yet shown is submitted first.
+- **Materials:** the approved and stronger sets are compared side by side. Each material should have a recognizable texture and finish, and stay soft and polished. *The owner hasn't chosen yet, so the approved set stays in use.*
+- **Existing companions** stay round by default, with a reversible choice to change.
+- **Mobile:** Fit room control, a decorating toolbar that stays in place, clearer activity navigation.
+- **Data:** looks and rooms must survive use on several devices.
+- Code and artwork are kept on a dedicated branch with a pull request. Not deployed or switched on.
+- Phone testing, credentials, legal reviews and release approvals are collected in `OWNER_CHECKLIST.md`. Other work continues without waiting for them.
+
+*As built:* pull request 10. Approved pieces are listed in `scripts/space-assets/approved.json`.
+
 ## 2026-12-24: Deletion, backups and legal holds
 
 - People's own deletions stay as they are, subject to legal review: their data leaves active systems and backups wherever technically possible.

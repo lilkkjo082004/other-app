@@ -23,7 +23,7 @@
    "orientation": "front",
    "theme": "kawaii-dreamland",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Kawaii Dreamland",
    "category": "surfaces",
    "fixtures": [
@@ -97,10 +97,57 @@
     }
    ],
    "tone": [
-    1.08,
-    1.0,
+    1.05,
+    0.98,
     1.0
-   ]
+   ],
+   "grade": {
+    "morning": {
+     "ambient": [
+      0.96,
+      0.95,
+      0.99
+     ],
+     "contrast": [
+      0.24,
+      205
+     ]
+    },
+    "afternoon": {
+     "ambient": [
+      0.95,
+      0.93,
+      0.96
+     ],
+     "shaft": 1.3,
+     "contrast": [
+      0.3,
+      205
+     ]
+    },
+    "evening": {
+     "ambient": [
+      0.97,
+      0.96,
+      1.0
+     ],
+     "contrast": [
+      0.2,
+      120
+     ]
+    },
+    "night": {
+     "ambient": [
+      1.02,
+      0.95,
+      0.95
+     ],
+     "contrast": [
+      0.18,
+      100
+     ]
+    }
+   }
   },
   {
    "id": "sofa",
@@ -117,7 +164,7 @@
    "orientation": "front",
    "theme": "kawaii-dreamland",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Sugarplum sofa",
    "category": "seating",
    "footprint": [
@@ -170,7 +217,8 @@
     "anchor": [
      153,
      182
-    ]
+    ],
+    "status": "in-review"
    }
   },
   {
@@ -189,7 +237,7 @@
    "orientation": "front",
    "theme": "kawaii-dreamland",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Sugarplum coffee table",
    "category": "tables",
    "footprint": [
@@ -229,7 +277,7 @@
    "orientation": "front",
    "theme": "kawaii-dreamland",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Sugarplum bookshelf",
    "category": "storage",
    "footprint": [
@@ -273,7 +321,8 @@
     "anchor": [
      116,
      267
-    ]
+    ],
+    "status": "in-review"
    }
   },
   {
@@ -291,7 +340,7 @@
    "orientation": "front",
    "theme": "kawaii-dreamland",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Sugarplum leafy plant",
    "category": "plants",
    "footprint": [
@@ -331,7 +380,7 @@
    "orientation": "front",
    "theme": "kawaii-dreamland",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Sugarplum potting table",
    "category": "plants",
    "footprint": [
@@ -363,7 +412,8 @@
     "anchor": [
      89,
      130
-    ]
+    ],
+    "status": "in-review"
    }
   },
   {
@@ -382,7 +432,7 @@
    "orientation": "front",
    "theme": "kawaii-dreamland",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Sugarplum floor lamp",
    "category": "lighting",
    "footprint": [
@@ -410,7 +460,8 @@
     "anchor": [
      24,
      179
-    ]
+    ],
+    "status": "in-review"
    }
   },
   {
@@ -429,7 +480,7 @@
    "orientation": "front",
    "theme": "kawaii-dreamland",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Sugarplum table lamp",
    "category": "lighting",
    "footprint": [
@@ -463,7 +514,7 @@
    "orientation": "front",
    "theme": "kawaii-dreamland",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Sugarplum rug",
    "category": "rugs",
    "footprint": [
@@ -532,7 +583,7 @@
    "orientation": "front",
    "theme": "kawaii-dreamland",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Sugarplum square cushion",
    "category": "seating",
    "footprint": [
@@ -575,7 +626,7 @@
    "orientation": "front",
    "theme": "kawaii-dreamland",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Sugarplum sleeping nest",
    "category": "bedroom",
    "footprint": [
@@ -623,7 +674,7 @@
    "orientation": "front",
    "theme": "kawaii-dreamland",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Sugarplum telescope",
    "category": "decor",
    "footprint": [
@@ -654,7 +705,8 @@
     "anchor": [
      47,
      124
-    ]
+    ],
+    "status": "in-review"
    }
   },
   {
@@ -709,7 +761,8 @@
     "anchor": [
      82,
      155
-    ]
+    ],
+    "status": "in-review"
    }
   },
   {
@@ -770,7 +823,8 @@
     "anchor": [
      95,
      124
-    ]
+    ],
+    "status": "in-review"
    }
   },
   {
@@ -820,7 +874,8 @@
     "anchor": [
      33,
      154
-    ]
+    ],
+    "status": "in-review"
    }
   },
   {
@@ -838,7 +893,7 @@
    "orientation": "front",
    "theme": "kawaii-dreamland",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Sugarplum bear",
    "category": "decor",
    "footprint": [
@@ -869,7 +924,8 @@
     "anchor": [
      31,
      107
-    ]
+    ],
+    "status": "in-review"
    }
   },
   {
@@ -887,7 +943,7 @@
    "orientation": "front",
    "theme": "kawaii-dreamland",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Sugarplum heart cushion",
    "category": "seating",
    "footprint": [

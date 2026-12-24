@@ -23,7 +23,7 @@
    "orientation": "front",
    "theme": "cosmic-observatory",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Cosmic Observatory",
    "category": "surfaces",
    "fixtures": [
@@ -186,7 +186,51 @@
     1.0,
     1.08,
     1.08
-   ]
+   ],
+   "lampTint": [
+    1.0,
+    0.76,
+    0.46
+   ],
+   "grade": {
+    "morning": {
+     "shaft": 1.4,
+     "contrast": [
+      0.16,
+      110
+     ]
+    },
+    "afternoon": {
+     "ambient": [
+      1.06,
+      1.04,
+      1.0
+     ],
+     "shaft": 1.9,
+     "contrast": [
+      0.2,
+      115
+     ]
+    },
+    "evening": {
+     "contrast": [
+      0.16,
+      85
+     ]
+    },
+    "night": {
+     "ambient": [
+      1.0,
+      1.04,
+      0.98
+     ],
+     "shaft": 1.25,
+     "contrast": [
+      0.22,
+      70
+     ]
+    }
+   }
   },
   {
    "id": "sofa",
@@ -203,7 +247,7 @@
    "orientation": "front",
    "theme": "cosmic-observatory",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Nebula sofa",
    "category": "seating",
    "footprint": [
@@ -256,7 +300,8 @@
     "anchor": [
      159,
      182
-    ]
+    ],
+    "status": "in-review"
    }
   },
   {
@@ -315,7 +360,7 @@
    "orientation": "front",
    "theme": "cosmic-observatory",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Nebula bookshelf",
    "category": "storage",
    "footprint": [
@@ -359,7 +404,8 @@
     "anchor": [
      124,
      267
-    ]
+    ],
+    "status": "in-review"
    }
   },
   {
@@ -377,7 +423,7 @@
    "orientation": "front",
    "theme": "cosmic-observatory",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Nebula leafy plant",
    "category": "plants",
    "footprint": [
@@ -449,7 +495,8 @@
     "anchor": [
      90,
      130
-    ]
+    ],
+    "status": "in-review"
    }
   },
   {
@@ -468,7 +515,7 @@
    "orientation": "front",
    "theme": "cosmic-observatory",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Nebula floor lamp",
    "category": "lighting",
    "footprint": [
@@ -496,7 +543,8 @@
     "anchor": [
      24,
      179
-    ]
+    ],
+    "status": "in-review"
    }
   },
   {
@@ -549,7 +597,7 @@
    "orientation": "front",
    "theme": "cosmic-observatory",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Nebula rug",
    "category": "rugs",
    "footprint": [
@@ -574,7 +622,7 @@
    "orientation": "front",
    "theme": "cosmic-observatory",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Nebula round cushion",
    "category": "seating",
    "footprint": [
@@ -618,7 +666,7 @@
    "orientation": "front",
    "theme": "cosmic-observatory",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Nebula square cushion",
    "category": "seating",
    "footprint": [
@@ -661,7 +709,7 @@
    "orientation": "front",
    "theme": "cosmic-observatory",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Nebula sleeping nest",
    "category": "bedroom",
    "footprint": [
@@ -709,7 +757,7 @@
    "orientation": "front",
    "theme": "cosmic-observatory",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Nebula telescope",
    "category": "decor",
    "footprint": [
@@ -740,7 +788,8 @@
     "anchor": [
      47,
      124
-    ]
+    ],
+    "status": "in-review"
    }
   },
   {
@@ -795,7 +844,8 @@
     "anchor": [
      87,
      155
-    ]
+    ],
+    "status": "in-review"
    }
   },
   {
@@ -856,7 +906,8 @@
     "anchor": [
      95,
      124
-    ]
+    ],
+    "status": "approved"
    }
   },
   {
@@ -906,7 +957,8 @@
     "anchor": [
      33,
      154
-    ]
+    ],
+    "status": "in-review"
    }
   },
   {
@@ -925,7 +977,7 @@
    "orientation": "front",
    "theme": "cosmic-observatory",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Nebula orrery",
    "category": "decor",
    "footprint": [
@@ -974,7 +1026,7 @@
    "orientation": "front",
    "theme": "cosmic-observatory",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Nebula star globe",
    "category": "lighting",
    "footprint": [
