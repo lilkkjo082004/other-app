@@ -13,6 +13,8 @@ const srv = createServer((q, r) => { const f = join(dist, decodeURIComponent(q.u
 let passed = 0, failed = 0; const ok = (c, m, x = '') => { if (c) passed++; else failed++; console.log(c ? '  ✓' : '  ✗', m, c ? '' : x); };
 const browser = await launch(), ctx = await browser.newContext({ viewport: { width: 1300, height: 1000 }, reducedMotion: 'reduce' }), page = await ctx.newPage();
 await page.route(/fonts\.(googleapis|gstatic)/, (r) => r.abort()); await page.goto('http://localhost:8131/'); mkdirSync(dir, { recursive: true });
+// Captions depend on the machine's fonts. The artwork doesn't.
+await page.addStyleTag({ content: '.row b,.row small,.grid small{display:none!important}.grid{grid-template-columns:repeat(6,minmax(0,1fr))!important}' });
 await page.waitForFunction(() => document.querySelectorAll('#themes canvas').length >= 6 && [...document.querySelectorAll('#themes canvas')].every((c) => c.width > 400), null, { timeout: 60000 });
 const shots = {};
 for (const h of ['morning', 'afternoon', 'evening', 'night']) {
