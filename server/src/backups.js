@@ -69,6 +69,13 @@ export async function restoreMissing(env, uid) {
   return rev === null ? null : { messages_restored: merged.messages.length - (now.messages || []).length };
 }
 
+// For each database export still kept: how many people have erased data since it
+// was made. Those copies need `backup.mjs clean` (docs/BACKUP_INVENTORY.md).
+async function exportsAndErasures(env) {
+  const gone = await env.store.listErasures();
+  return { exports: (await env.store.inventory()).map((x) => ({ ...x, to_clean: x.deleted_at ? 0 : new Set(gone.filter((e) => e.at > x.made_at).map((e) => e.user_id)).size })) };
+}
+
 export async function retention(env, now = Date.now()) {
   const c = await env.store.getConfig();
   const start = Number(c.backup_retention_start) || 0;
@@ -77,7 +84,7 @@ export async function retention(env, now = Date.now()) {
     ...(await env.store.backupCounts()), encrypted: backupsReady(env),
     started_at: start, expires_at: end, days_left: start ? Math.ceil((end - now) / DAY) : null,
     // Kept unless the owner has recorded that legal review is finished.
-    hold: c.backup_hold !== 'clear', exports: await env.store.inventory(),
+    hold: c.backup_hold !== 'clear', ...(await exportsAndErasures(env)),
   };
 }
 
@@ -89,6 +96,10 @@ export async function backupUpkeep(env, now = Date.now()) {
     if (r.damaged) await env.store.alertClaim(`b:damaged:${new Date(now).toISOString().slice(0, 10)}`, 1, now, `${r.damaged} pre-upgrade backup(s) failed their check. Open the owner page and press Check backups.`);
   }
   const r = await retention(env, now);
+  // Nobody's erased data should sit in an old export for more than a month.
+  const month = new Date(now).toISOString().slice(0, 7);
+  if (r.exports.some((x) => x.to_clean)) await env.store.alertClaim(`b:clean:${month}`, 1, now, 'A database export you keep still holds data that people have since erased. Clean or delete it: see the owner page.');
+  for (const h of await env.store.listHolds()) if (h.review_at < now + 7 * DAY) await env.store.alertClaim(`b:hold:${h.placed_at}:${h.review_at}`, 1, now, 'A legal hold is due for review. Renew it with written authorization, or release it.');
   if (!r.started_at || !r.count) return;
   const due = NOTICE_DAYS.filter((d) => r.days_left <= d).pop();
   if (due === undefined) return;

@@ -15,6 +15,11 @@ database_id = "13f0f67b-bbc2-432f-82c4-fdb9df3e20ba"
 # the VAPID public key, origin, and mailto are already public in the web build.)
 [vars]
 ALLOWED_ORIGIN = "https://lilkkjo082004.github.io"
+# Where emailed links lead. Never taken from the request.
+APP_URL = "https://lilkkjo082004.github.io/other-app/"
+# Who account emails come from. Until a domain is verified at Resend, only the
+# address of the Resend account itself can receive them (docs/EMAIL_SETUP.md).
+EMAIL_FROM = "Other <onboarding@resend.dev>"
 VAPID_PUBLIC = "BF_oz9i57Om2HKGoM_OFSMagZCD8iUmKzRaYLBRbJwkbbBoBePyoE0OFZjnh54CZpk-ub3Z03-acBA60jCn7tS0"
 VAPID_SUBJECT = "mailto:lilkkjo082004@gmail.com"
 AI_RATE_LIMIT = "30"
@@ -67,6 +72,8 @@ PLUS_DAILY_PREMIUM = "150"
 #                        Accounts can't upgrade without it. If it is lost, the
 #                        backups can't be opened, so keep a copy in a password
 #                        manager.
+#   RESEND_API_KEY     — sends account emails (docs/EMAIL_SETUP.md). Without it,
+#                        password reset says it isn't available yet.
 #   ADMIN_TOKEN        — opens the owner page at /admin (24+ random characters)
 #   ALERT_WEBHOOK_URL  — optional, budget alerts to Slack/Discord/etc.
 

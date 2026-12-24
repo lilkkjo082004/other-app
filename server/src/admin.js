@@ -3,6 +3,8 @@
 import { report, limits, sendToOwner, timeZone, MICRO, PRICES } from './budget.js';
 import { periodsAt } from './tz.js';
 import { checkBackups, restoreMissing } from './backups.js';
+import { sendEmail } from './email.js';
+import { placeHold, releaseHold } from './holds.js';
 
 const reply = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 
@@ -83,6 +85,19 @@ export async function admin(request, env, path) {
     }
     return reply(await report(env));
   }
+  if (path === '/admin/erasures' && request.method === 'GET') return reply({ made_at: new Date().toISOString(), erasures: await env.store.listErasures() });
+  if (path === '/admin/test-email' && request.method === 'POST') {
+    const to = String(b.email || '').trim().toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) return reply({ error: 'Enter an email address.' }, 400);
+    const r = await sendEmail(env, 'test', to);
+    return r.ok ? reply({ ok: true }) : reply({ error: r.why === 'off' ? 'Email is off. Set the RESEND_API_KEY secret.' : r.status === 403 ? 'Resend refused it. Until your own domain is verified there, it only delivers to the address of your Resend account.' : `Not sent: ${r.why}${r.status ? ` (${r.status})` : ''}.` }, 409);
+  }
+  if (path === '/admin/hold' && request.method === 'POST') {
+    const uid = await account();
+    if (!uid) return reply({ error: 'No account with that email.' }, 404);
+    if (b.release) { await releaseHold(env, uid); return reply({ ok: true }); }
+    const r = await placeHold(env, uid, b); return reply(r.body, r.status);
+  }
   if (path === '/admin/report-done' && request.method === 'POST') { await env.store.deleteReport(String(b.id || '')); return reply(await report(env)); }
 
   if (path === '/admin/test-alert' && request.method === 'POST') {
@@ -107,7 +122,9 @@ button{padding:10px 16px;font:600 14px system-ui;color:#fff;background:#6d4fe0;b
 <h2>Alerts at 80%, 95% and 100%</h2><form id="alerts"><label>Your account email in Other<input id="e" type="email"></label><p id="chan"></p><button>Save email</button> <button type="button" class="alt" id="test">Send a test alert</button></form>
 <h2>Free model</h2><form id="model"><label>Who answers free replies<select id="fm"><option value="claude-haiku-4-5-20251001">Claude Haiku 4.5</option><option value="claude-haiku-5-5">Claude Haiku 5.5</option></select></label><p>Applies right away. If the chosen model is unavailable, Haiku 4.5 answers instead. Compare them first: docs/MODEL_COMPARISON.md.</p><button>Save model</button></form>
 <h2>Pre-upgrade backups</h2><p id="bk"></p><button type="button" class="alt" id="check">Check backups</button> <button type="button" class="alt" id="start">Upgrade succeeded: start the 60 days</button> <button type="button" class="alt" id="hold"></button><p></p><p>Backups are never deleted automatically, and there is no button for it.</p>
-<form id="exp"><div class="row"><label>Database export: fingerprint<input id="xs"></label><label>Where it is kept<input id="xl"></label></div><button>Add to inventory</button></form><div id="xt"></div>
+<form id="exp"><div class="row"><label>Database export: fingerprint<input id="xs"></label><label>Where it is kept<input id="xl"></label></div><button>Add to inventory</button> <button type="button" class="alt" id="er">Download erasure list</button></form><div id="xt"></div><p>If an export says it needs cleaning, run <code>backup.mjs clean</code> with the erasure list, or delete it.</p>
+<h2>Account emails</h2><p id="ml"></p><form id="tm"><label>Send a test to<input id="te" type="email" required></label><p></p><button>Send test email</button></form>
+<h2>Legal holds</h2><p id="lh"></p>
 <h2>Help one person</h2><form id="help"><label>Their account email<input id="he" type="email" required></label><p>Only with their agreement. Restoring adds back anything the upgrade lost and keeps everything newer. Clearing the age lock lets them correct a mistyped birth date.</p><button type="button" class="alt" id="restore">Restore missing items</button> <button type="button" class="alt" id="age">Clear age lock</button></form>
 <h2>Reported messages</h2><div id="reports"></div>
 <h2>Sync and the private-chat upgrade</h2><p id="sync"></p><button type="button" class="alt" id="pause"></button><p></p><p>Pausing stops all synced saves. Everyone keeps working on their own device, and saves catch up afterwards.</p>
@@ -120,7 +137,9 @@ function meter(title,p,tz){const pct=p.limit_usd>0?p.used_usd/p.limit_usd*100:10
 function table(title,rows,name){if(!rows.length)return;const h=el('h2',title),w=el('div'),t=el('table'),r=el('tr');w.className='wrap';for(const c of [name,'Calls','Cost','Per call'])r.append(el('th',c));t.append(r);for(const x of rows){const q=el('tr');q.append(el('td',x.name??'Not signed in'),el('td',x.calls),el('td',usd(x.cost/${MICRO})),el('td',usd(x.cost/${MICRO}/x.calls,4)));t.append(q)}w.append(t);$('tables').append(h,w)}
 function show(s){$('login').hidden=true;$('app').hidden=false;$('meters').replaceChildren(meter('Today',s.day,s.timezone),meter('This month',s.month,s.timezone));$('d').value=s.day.limit_usd;$('m').value=s.month.limit_usd;$('u').value=s.person_daily_limit_usd;$('g').value=s.guests.each_usd;$('e').value=s.alerts_to.email;paused=s.sync.paused;$('sync').textContent=s.sync.upgraded+' accounts upgraded, '+s.sync.waiting+' not yet. '+(s.sync.stray?s.sync.stray+' readable originals left by an older server version: ask a developer. ':'')+(paused?'Sync is PAUSED.':'Sync is on.')+' Guests have used '+usd(s.guests.used_usd)+' of '+usd(s.guests.limit_usd)+' today.';$('pause').textContent=paused?'Resume sync':'Pause sync';$('chan').textContent=s.alerts_to.webhook?'Alerts also go to your webhook.':'Alerts arrive as push notifications on devices where this account has them turned on.';$('tables').replaceChildren();
 $('fm').value=s.free_model;const b=s.backups;hold=b.hold;$('bk').textContent=(b.encrypted?'':'BACKUP_KEY IS NOT SET. Accounts can\u2019t upgrade until it is. ')+b.count+' kept, encrypted. '+(b.damaged?b.damaged+' DAMAGED. ':'')+(b.unchecked?b.unchecked+' not checked yet. ':b.count?'All checked since '+new Date(b.oldest_check).toLocaleDateString()+'. ':'')+(b.started_at?(b.days_left>0?b.days_left+' days left, until '+new Date(b.expires_at).toLocaleDateString()+'.':'The 60 days have ended. They are still kept.'):'The 60 days have not started.')+(hold?' Legal review is open: keep them.':' Legal review is marked finished.');$('start').hidden=!!b.started_at;$('hold').textContent=hold?'Legal review finished':'Reopen legal review';
-$('xt').replaceChildren(...b.exports.map(x=>{const p=el('p',new Date(x.made_at).toLocaleDateString()+', '+x.location+', '+x.sha.slice(0,12)+(x.deleted_at?', deleted '+new Date(x.deleted_at).toLocaleDateString():' '));if(!x.deleted_at){const d=el('button','I deleted it');d.className='alt';d.onclick=act(async()=>show(await api('/admin/exports','POST',{deleted:x.id})));p.append(d)}return p}));
+$('xt').replaceChildren(...b.exports.map(x=>{const p=el('p',new Date(x.made_at).toLocaleDateString()+', '+x.location+', '+x.sha.slice(0,12)+(x.to_clean?'. NEEDS CLEANING: '+x.to_clean+' people erased data since':'')+(x.deleted_at?', deleted '+new Date(x.deleted_at).toLocaleDateString():' '));if(!x.deleted_at){const d=el('button','I deleted it');d.className='alt';d.onclick=act(async()=>show(await api('/admin/exports','POST',{deleted:x.id})));p.append(d)}return p}));
+$('ml').textContent=(s.email.on?'On, from '+s.email.from+'.':'Off: the RESEND_API_KEY secret isn\u2019t set.')+(s.email.week.length?' Last 7 days: '+s.email.week.map(x=>x.n+' '+x.kind.replace('_',' ')+' '+x.result).join(', ')+'.':' Nothing sent in the last 7 days.');
+$('lh').textContent=s.holds.on?(s.holds.list.length?s.holds.list.map(h=>h.reference+', review by '+new Date(h.review_at).toLocaleDateString()+', '+h.copies+' copies').join('; '):'Available, none active.'):'Off. None can be placed.'+(s.holds.list.length?' BUT '+s.holds.list.length+' ON RECORD: ask a developer.':'');
 $('reports').replaceChildren(...(s.reports.length?s.reports.map(x=>{const d=el('div');d.append(el('p',new Date(x.ts).toLocaleString()+', '+x.reason.replace('_',' ')),el('blockquote',x.content));if(x.note)d.append(el('p','They said: '+x.note));const k=el('button','Done, delete');k.className='alt';k.onclick=act(async()=>show(await api('/admin/report-done','POST',{id:x.id})));d.append(k);return d}):[el('p','None.')]));
 table('This month by activity',s.by_feature,'Activity');table('Conversation or background',s.by_kind,'Type');table('By model',s.by_model,'Model');table('By account',s.by_account,'Account');table('By companion',s.by_companion,'Companion');table('By day',s.by_day,'Day');table('By month',s.by_month,'Month');
 if(s.alerts.length){$('tables').append(el('h2','Recent alerts'));for(const a of s.alerts)$('tables').append(el('p',new Date(a.ts).toLocaleString()+': '+(a.period[0]=='b'?a.detail:a.level+'% of '+(a.period[0]=='m'?'month':'day'))+(a.delivered?', sent by '+a.delivered:', NOT delivered yet')))}}
@@ -133,6 +152,8 @@ $('start').onclick=act(async()=>{if(confirm('Start the 60-day period today? This
 $('hold').onclick=act(async()=>{if(confirm(hold?'Record that legal review is finished? Nothing is deleted by this.':'Mark legal review as open again?'))show(await api('/admin/settings','PUT',{backup_hold:!hold}))});
 $('exp').onsubmit=act(async()=>{show(await api('/admin/exports','POST',{sha:$('xs').value.trim(),location:$('xl').value}));$('xs').value=$('xl').value=''});
 $('model').onsubmit=act(async()=>{const m=$('fm').value;if(!confirm('Use '+$('fm').selectedOptions[0].text+' for all free replies from now on?'))return;show(await api('/admin/settings','PUT',{free_model:m}));$('msg').textContent='Model saved.'});
+$('tm').onsubmit=act(async()=>{await api('/admin/test-email','POST',{email:$('te').value});show(await api('/admin/usage'));$('msg').textContent='Resend accepted it. Check that inbox, and its spam folder.'});
+$('er').onclick=act(async()=>{const a=el('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(await api('/admin/erasures'))],{type:'application/json'}));a.download='erasures.json';a.click()});
 $('help').onsubmit=(e)=>e.preventDefault();
 $('restore').onclick=act(async()=>{if(!confirm('Restore missing items for '+$('he').value+'?'))return;const r=await api('/admin/restore','POST',{email:$('he').value});$('msg').textContent=r.messages_restored+' messages restored.'});
 $('age').onclick=act(async()=>{if(!confirm('Clear the age lock for '+$('he').value+'?'))return;await api('/admin/clear-age','POST',{email:$('he').value});$('msg').textContent='Age lock cleared. It is set again from their profile at the next save.'});

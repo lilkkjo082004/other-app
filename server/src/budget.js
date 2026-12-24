@@ -17,6 +17,8 @@ import { periodsAt } from './tz.js';
 import { importVapid, sendPush } from './webpush.js';
 import { retention } from './backups.js';
 import { freeModel } from './models.js';
+import { emailReady } from './email.js';
+import { holdsOn } from './holds.js';
 
 export const MICRO = 1_000_000;
 export const LEVELS = [80, 95, 100];
@@ -221,6 +223,8 @@ export async function report(env, now = Date.now()) {
     guests: { used_usd: (used[`u:guests:${p.day}`] || 0) / MICRO, limit_usd: L.daily * L.guestShare, each_usd: L.guest },
     sync: { ...(await env.store.stateCounts()), paused: (await env.store.getConfig()).sync_paused === '1' },
     backups: await retention(env, now), free_model: await freeModel(env), reports: await env.store.listReports(),
+    email: { on: emailReady(env), from: env.EMAIL_FROM || '', week: await env.store.emailReport(now - 7 * 86400000) },
+    holds: { on: holdsOn(env), list: (await env.store.listHolds()).map(({ user_id, ...h }) => h) },
     timezone: timeZone(env),
     day: { key: p.day, used_usd: (used[`d:${p.day}`] || 0) / MICRO, limit_usd: L.daily, resets_at: p.dayEnds },
     month: { key: p.month, used_usd: (used[`m:${p.month}`] || 0) / MICRO, limit_usd: L.monthly, resets_at: p.monthEnds },

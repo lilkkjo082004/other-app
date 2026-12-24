@@ -202,7 +202,7 @@ for (const [label, make] of [['memory', memoryStore], ['sqlite', sqliteStore]]) 
 console.log('backups stay out of ordinary processing');
 {
   const src = new URL('../src/', import.meta.url), users = readdirSync(src).filter((f) => /getBackup|state_backups|backupsToCheck/.test(readFileSync(new URL(f, src), 'utf8')));
-  ok(users.sort().join() === 'backups.js,store-d1.js,store-memory.js', `only the backup code reads them (${users.join(', ')})`);
+  ok(users.sort().join() === 'backups.js,holds.js,store-d1.js,store-memory.js', `only the backup code, and legal holds while they are switched on, read them (${users.join(', ')})`);
   ok(!/DELETE FROM state_backups(?! WHERE user_id = \?)/.test(readFileSync(new URL('store-d1.js', src), 'utf8')), 'and no statement can delete them in bulk');
 }
 

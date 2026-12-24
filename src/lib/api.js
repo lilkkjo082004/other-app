@@ -50,6 +50,8 @@ export function logout() {
   if (getToken()) call('/auth/logout', { method: 'POST' }).catch(() => { /* it expires by itself */ });
   setToken(''); setEmail('');
 }
+// After a reset the server has already ended it; just forget it here.
+export function forgetSignIn() { setToken(''); setEmail(''); }
 // End every other sign-in. This device gets a fresh one.
 export async function logoutEverywhere() { setToken((await call('/auth/logout-all', { method: 'POST' })).token); }
 
@@ -83,4 +85,21 @@ export const disableCalendarFeed = () => call('/calendar', { method: 'DELETE' })
 export async function fetchEntitlement() {
   if (!isAuthed()) return { tier: 'free', active: false };
   try { return await call('/entitlement'); } catch (e) { return { tier: 'free', active: false }; }
+}
+
+// Account recovery and security (server/src/account.js).
+export const forgotPassword = (email) => call('/auth/forgot', { method: 'POST', body: { email } });
+export const resetPassword = (token, password) => call('/auth/reset', { method: 'POST', body: { token, password } });
+export const confirmEmail = (token) => call('/auth/verify', { method: 'POST', body: { token } });
+export const sendConfirmation = () => call('/auth/verify/send', { method: 'POST' });
+export async function changePassword(current, password) { setToken((await call('/auth/password', { method: 'POST', body: { current, password } })).token); }
+export const accountInfo = () => call('/account');
+export const serverData = () => call('/account/export');
+
+// A link from an email: '#reset=…' or '#verify=…'. Taken out of the address bar
+// at once, so it isn't left in history, screenshots, or a shared address.
+export function takeEmailLink() {
+  const m = /^#(reset|verify)=([A-Za-z0-9_-]{20,90})$/.exec(window.location.hash);
+  if (m) window.history.replaceState(null, '', window.location.pathname + window.location.search);
+  return m ? { kind: m[1], token: m[2] } : null;
 }
