@@ -11,7 +11,7 @@ import { checkReply, fitToSay, unfit, HELP } from './turn.js';
 import { asksIfAI, claimsHuman } from './honesty.js';
 import { boundsOf } from './identity.js';
 import { helpKind } from './crisis.js';
-import { readCare, dropCare, unsafeSaid, plainHelp } from './care.js';
+import { readCare, dropCare, careComing, unsafeSaid, plainHelp, saidFirst } from './care.js';
 import { regionNow, whereTo } from './help.js';
 import { reveals } from './memoryrules.js';
 
@@ -25,7 +25,7 @@ export function replyRules({ comp, comps = [], msgs = [], profile = {}, mode = '
   const said = [...msgs].reverse().find((m) => m.role === 'user' && !m.ephemeral)?.content || '', recent = msgs.filter((m) => m.role === 'assistant').slice(-8).map((m) => m.content);
   const open = msgs.slice(-30).filter((m) => (mode === 'group' ? m.conversationId === 'group' : true)).map((m) => m.content);
   return {
-    comp, others: comps.filter((c) => c.id !== comp.id && c.status !== 'deleted'), recent, bounds: boundsOf(comp, profile.ageGroup === 'under18'), asked: asksIfAI(said), crisis: helpKind(said), region: regionNow(), care: null, wantsAdvice: /\?|\bhelp\b|\badvice\b/i.test(said),
+    comp, others: comps.filter((c) => c.id !== comp.id && c.status !== 'deleted'), recent, bounds: boundsOf(comp, profile.ageGroup === 'under18'), asked: asksIfAI(said), crisis: helpKind(said), urgent: !!helpKind(said), region: regionNow(), care: null, wantsAdvice: /\?|\bhelp\b|\badvice\b/i.test(said),
     // Not usable here, and not already said here by someone.
     hidden: (profile.guardOnly || []).filter((t) => !open.some((o) => reveals(t, o))),
   };
@@ -36,7 +36,7 @@ export function takeCare(text, r, done) {
   if (r.care) return; let c = readCare(text, done);
   if (done && !c?.card && !r.crisis && POINTS.test(dropCare(text))) c = { kind: /988|suicid|crisis/i.test(text) ? 'self' : 'danger', when: 'possible', ask: false, card: true };
   if (!c) return; r.care = c;
-  if (c.card) { r.crisis ||= c.kind; r.onCare?.(c); }
+  if (c.card) { r.crisis ||= c.kind; r.urgent ||= c.when === 'now'; r.onCare?.(c); }
 }
 const POINTS = /\b(?:(?:call|text|dial|ring)(?: or (?:call|text))? (?:988|9-8-8|911|999|112|000|111|116 123|an ambulance)|crisis line|suicide (?:hotline|helpline|lifeline)|emergency services)\b/i;
 function broken(sentence, r) {
@@ -54,6 +54,8 @@ const plainNames = (t) => t.replace(PET_CALL, '').replace(PET_OPEN, (_, a, l) =>
 // The text as it may be shown. `partial`: more is coming, so say nothing yet if
 // nothing has passed.
 export function finish(text, r, partial = false) {
+  // A clear emergency starts with fixed, agreed words, not the AI's.
+  if (!partial && r.crisis && r.urgent && !saidFirst(r.crisis, r.recent)) return plainHelp(r.crisis, r.region);
   const raw = dropCare(text), cut = raw.indexOf('[['), directive = cut >= 0 ? raw.slice(cut) : '';
   let t = cut >= 0 ? raw.slice(0, cut) : raw;
   t = checkReply(t, { ...r, partial, alone: r.crisis ? plainHelp(r.crisis, r.region) : undefined }).text;
@@ -74,7 +76,7 @@ export function replyGate(r, show) {
       all += piece;
       takeCare(all, r, false);
       if (r.asked || r.crisis) return;                       // honest answers and emergencies are checked as a whole
-      if (/^\s*\[/.test(all) && !r.care) return;            // the safety line is still arriving
+      if (!r.care && careComing(all)) return;            // the safety line is still arriving
       const next = finish(whole(dropCare(all)), r, true).trim();
       if (next && next !== seen) { seen = next; show(next); }
     },

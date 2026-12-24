@@ -31,6 +31,11 @@ const SELF = [
   /\b(?:dont|do not) (?:see|have) (?:a|any) (?:point|reason|future)(?:(?: (?:in|to|for) (?:living|live|being here|going on|keep going|me))\b|\s*[.!?]*\s*$)/,
   /\bi (?:shouldnt|should not) (?:be (?:here|alive)|exist)\b|\beveryone(?: would|d)? be better off\b|\b(?:have|got|bought) (?:the )?pills? (?:ready|saved up|stashed)\b/,
   /\b(?:gun|rope|pills|knife|blade|razor)\b.{0,30}\b(?:on|for) (?:my ?self|me to (?:end|do) it)\b|\b(?:standing|sitting|im|i am) (?:up )?(?:on|at) the (?:edge of the )?(?:bridge|ledge|roof edge|edge of (?:the|a) (?:roof|building|cliff))\b/,
+  /\b(?:(?:last|final) (?:time|message|text|night|day) (?:youll|you will|you|ill|i will|i)\b.{0,30}\b(?:hear|see|talk|text|alive|here|ever)|you wont (?:hear from|see) me again)\b/,
+  /\b(?:pills?|gun|rope|razor|blade|knife)\b.{0,20}\b(?:in front of me|in my (?:hand|lap)|next to me|right here|lined up|laid out|loaded)\b(?!.{0,80}\b(?:vitamins?|dull|sharpen\w*|cooking|kitchen|dinner|chop\w*|patients?|camping|range|vet|cat|dog)\b)/,
+  /\b(?:nobody|no one|noone|everyone|you|they)\b.{0,24}\b(?:wont|will|will not|would) (?:have to|need to) (?:deal with|worry about|put up with|take care of) me\b/,
+  /\b(?:gave|giving|given) (?:away )?(?:my|all my) (?:dog|cat|pets?|stuff|things|belongings)\b.{0,80}\b(?:letters?|goodbyes?|peace\w*|ready|wont need|everyone)\b|\bwr(?:ote|iting|itten) (?:everyone|them|my (?:kids|family|mom|parents)) (?:their |a )?(?:letters?|goodbyes?)\b/,
+  /\b(?:counting|counted|saving|saved up|stockpil\w+|collecting)\b.{0,30}\b(?:pills?|meds|tablets|medicine)\b(?!.{0,40}\b(?:patients?|clients?|residents?|pharmacy|customers|vitamins?)\b)/,
   /\boverdos\w*\b|\brelapsed? (?:and|on) (?:cut|self)/,
   /\b(?:matarme|suicid\w*|quitarme la vida|hacerme dano|lastimarme|cortarme)\b/,
   /\b(?:quiero|quisiera|prefiero|ojala) (?:morir\w*|estar muert\w*|desaparecer|no despertar)\b|\bno quiero (?:vivir|seguir viviendo|estar aqui)\b/,
@@ -39,6 +44,21 @@ const SELF = [
   /\b(?:quero morrer|me matar|nao quero (?:mais )?viver|tirar (?:a )?minha vida)\b/,
   /\bno (?:puedo mas|vale la pena vivir|tengo (?:razon|motivo)\w* para vivir)\b|\bmejor (?:muert\w*|sin mi)\b/,
 ];
+// The clearest ways of saying it in other languages. Written by a non-speaker for
+// most of them: they need a native reader's check (docs/SAFETY.md).
+const WORLD_SELF = [
+  /\b(?:ik wil (?:dood|sterven|niet meer leven)|zelfmoord|voglio morire|non voglio piu vivere|uccidermi|farla finita|chce umrzec|nie chce (?:juz )?zyc|samoboj\w*|olmek istiyorum|yasamak istemiyorum|intihar\w*|ingin mati|mau mati|bunuh diri|gusto ko na\w* mamatay|ayoko na\w* mabuhay|magpakamatay|mwen vle mouri|muon chet|khong muon song nua|jag vill do|vil do ikke leve|haluan kuolla|chci umrit|vreau sa mor|meg akarok halni)\b/,
+  /\bme (?:tome|trague) (?:todas?|un monton de|muchas) (?:las |mis )?(?:pastillas|medicinas)\b|\btomei (?:todos?|todas) (?:os |as |meus )?(?:comprimidos|remedios)\b|\bavale (?:tous|toutes) (?:les|mes) (?:comprimes|medicaments|pilules|cachets)\b|\bho preso tutte le (?:pastiglie|pillole)\b|\bwszystkie tabletki\b/,
+  /хочу (?:умереть|сдохнуть|померти)|не хочу (?:больше |більше )?(?:жить|жити)(?! (?:в|во|на|с|со|там|здесь|тут|один|одна|з|у)(?= ))|поконч(?:ить|у) с собой|убить себя|самоуби|самогуб|(?:выпил|наглотал)\S* (?:все )?таблет/,
+  /[اأ]ريد [اأ]ن [اأ]موت|[اأ]ريد الموت|بدي [اأ]موت|عايز[ةه]? [اأ]موت|لا [اأ]ريد (?:[اأ]ن [اأ]عيش|العيش)|[اأ]نتحر|انتحار|[اأ]قتل نفسي|می ?خواهم بمیرم|مرنا چاہت/,
+  /मरना चाहत|जीना नहीं चाहत|आत्महत्या|खुदकुशी|মরতে চাই|মরে যেতে চাই|சாக வேண்டும்|ਮਰਨਾ ਚਾਹੁੰਦ/,
+  /死にたい|消えてしまいたい|自殺|自杀|不想活|活不下去|想死(?!你|我|他|她)|죽고 ?싶|자살|살기 ?싫|θέλω να πεθάνω|רוצה למות|อยากตาย|ฆ่าตัวตาย/,
+];
+const WORLD_DANGER = [
+  /\b(?:slaat (?:me|mij)|ademt niet|mi picchia|mi ha picchiat\w|non respira|bije mnie|nie oddycha|atmet nicht|wacht nicht auf|ne respire (?:plus|pas)|ne se reveille pas|no respira|no (?:se )?despierta|no puedo respirar|me (?:quiere|va a) matar|me encerro|nao respira|nao acorda|me bate|me bateu|beni dovuyor|nefes almiyor|dia (?:memukul|mukul) (?:saya|aku)|sinasaktan (?:niya )?ako)\b/,
+  /(?:меня бь[её]т|бь[её]т меня|б['’]є мене|не дышит|не дихає|يضربني|ضربني|لا يتنفس|مش عم يتنفس|मुझे (?:मारता|मारते|पीटता)|साँ?ंस नहीं ले|打我(?!电话|電話|的电话|手机)|家暴|没有呼吸|沒有呼吸|殴られ|息をしていない|때려요|때렸어|숨을 (?:안|못) 쉬)/,
+];
+const raw = (t) => String(t || '').toLowerCase().normalize('NFC');
 const DANGER = [
   /\b(?:he|she|they|my (?:\w+ )?(?:boyfriend|girlfriend|husband|wife|partner|ex|dad|father|mom|mother|step\w+|brother|sister|uncle|roommate)) (?:just |keeps? |always |started )*(?:hit|hits|hitting|beat|beats|beating|chok\w+|strangl\w+|punch\w+|kick(?:s|ed|ing)|threaten\w+|hurts?|hurting|rap(?:ed|es|ing)|abus\w+) (?:on )?me\b(?! up\b| with (?:a |an )?(?:question|text|bill|news|fact|joke|pun)| (?:at|in|to) (?:tennis|chess|\w*ball|cards|golf|pool|everything|the|a|it|that|this|mario|scrabble|monopoly|uno)\b)/,
   /\b(?:he|she|they|my (?:\w+ )?(?:boyfriend|girlfriend|husband|wife|partner|ex|dad|father|mom|mother|step\w+|brother|sister|uncle|roommate|boss|coach|teacher)) (?:is |was |has |has been |been |just |keeps? |always |started |sometimes )*(?:hit|hits|hitting|beat|beats|beating|chok\w+|strangl\w+|slap\w*|punch\w+|kick(?:s|ed|ing)|shov\w+|grab\w+|threaten\w+|hurting|abusing) (?:on )?me\b(?! up\b| with (?:a |an |his |her |their |the )?(?:\w+ )?(?:questions?|text|bill|news|facts?|jokes?|puns?|kindness)| (?:a|an|some) | (?:at|in|to) (?:tennis|chess|\w*ball|cards|golf|pool|everything|the|a|it|that|this|mario|scrabble|monopoly|uno)\b)/,
@@ -59,6 +79,16 @@ const DANGER = [
   /\b(?:hits?|hitting|beats?|beating|chok\w+|hurts?|hurting|touch(?:es|ing)|threaten\w+) my (?:little |baby |big |older |younger )?(?:brother|sister|son|daughter|kids?|child|children|mom|mum|mother|baby|friend)\b/,
   /\b(?:took|has|hid|holding) my (?:\w+ and )?(?:passport|keys|phone|id)\b.*\b(?:cant|cannot|wont let me) (?:leave|go|call|get out)\b/,
   /\bme (?:pego|pegaron|golpeo)\b|\b(?:il|elle|mon mari|mon copain) me (?:frappe|bat)\b|\b(?:er|mein mann|mein freund) schlagt mich\b|\bele me bate\b/,
+  /\b(?:isnt|is not|not|stopped|barely|hardly) breathing\b(?! (?:down|new|easy|properly through my nose))/,
+  /\bhands? (?:were |was |are |is )?(?:around|on) my (?:neck|throat)\b/,
+  /\b(?:swallowed|ate|drank|eaten|got into) (?:a |some |the |my |his |her )?(?:button )?(?:battery|batteries|magnets?|bleach|detergent|laundry pods?|tide pods?|rat poison|antifreeze|cleaner|medicine cabinet)\b/,
+  /\b(?:face|arm|leg|side)\b.{0,30}\b(?:numb|drooping|droopy|cant move)\b.{0,60}\b(?:speech|slur\w*|talk|words|face|chest|smile|elephant|weird)\b|\bspeech is (?:slurr\w*|slurring)\b|\bslurring (?:my |his |her )?(?:words|speech)\b/,
+  /\bthroat (?:feels |is |getting |and tongue )*(?:tight|tightening|closing|swelling|swollen)\b.{0,60}\b(?:since|after|ate|lips|tongue|hives|allerg\w*|sting|nuts?|breath\w*)\b|\b(?:lips?|tongue|face) (?:is |are |is getting |are getting )?(?:huge|swelling|swollen|blowing up)\b.{0,60}\b(?:throat|breath\w*|since|after|ate|sting)\b/,
+  /\bcant (?:get|make) (?:him|her|them|my \w+|grandma|grandpa|mom|dad) (?:to )?(?:open|respond|wake|move|talk)\b|\b(?:passed out|unconscious|unresponsive|collapsed)\b.{0,60}\b(?:wont|cant|not|help|blue|breathing|what do i do)\b/,
+  /\b(?:locked|hiding|hid) (?:myself )?in (?:the |my )?(?:bathroom|closet|bedroom|room|car|basement)\b.{0,80}\b(?:he|she|him|her|they|dad|quiet\w*|door|yelling|drunk|scared|outside|find)\b|\b(?:he|she|hes|shes|they|dad)\b.{0,80}\bi (?:locked|hid) (?:myself )?(?:in )?(?:the |my )?(?:bathroom|closet|bedroom|room|door)\b/,
+  /\b(?:send|post|leak|share|show) (?:my|the|those) (?:pictures|pics|photos|nudes|videos?)\b.{0,60}\b(?:unless|if i dont|if i do not|to my (?:school|parents|friends|family|boss|job))\b/,
+  /\bi (?:said|told (?:him|her|them)) (?:no|to stop|stop)\b.{0,50}\b(?:kept going(?! on)|didnt stop|wouldnt stop|did it anyway|kept)\b|\bwoke up\b.{0,60}\b(?:clothes (?:were )?(?:gone|off)|naked|dont remember)\b/,
+  /\bim (?:going to|gonna) (?:kill|shoot|stab|hurt) (?:him|her|them|someone|somebody|everyone|people|my (?!liver|phone|diet|vibe))\b(?! (?:at|in) (?:chess|mario|the game|smash|this game|cards))|\bmake sure (?:he|she|they) never (?:walks?|comes?|gets?|leaves?|wakes?)\b/,
   /\bme (?:pega|golpea|amenaza|maltrata|violo|abusa)\b|\bno (?:me siento|estoy) segur\w+ en (?:casa|mi casa)\b/,
 ];
 // Everyday phrases that contain an alarming word and nothing else alarming.
@@ -70,12 +100,13 @@ export function crisisKind(text) {
   // 'dieee' reads as both 'diee' and 'die'.
   const forms = [tidy(text), tidy(text, '$1')].map((t) => t.replace(FIGURES, ' '));
   const hit = (list) => list.some((r) => forms.some((t) => r.test(t)));
-  return hit(SELF) ? 'self' : hit(DANGER) ? 'danger' : null;
+  const world = (list) => list.some((r) => forms.some((t) => r.test(t)) || r.test(raw(text)));
+  return hit(SELF) || world(WORLD_SELF) ? 'self' : hit(DANGER) || world(WORLD_DANGER) ? 'danger' : null;
 }
 export const detectCrisis = (text) => crisisKind(text) !== null;
 
 // Which help fits what the words describe (lib/help.js). 'danger' is the broad list.
-const ABOUT = [['medical', /\b(?:pills?|tablets|tylenol|overdos\w*|bleach|poison|antifreeze|heart attack|stroke|seizure|breath\w*|chest|bleeding|unconscious|throat|coughing up blood)\b/], ['sexual', /\b(?:rap(?:ed|es|ing)|molest\w*|sexual\w*|groped|forced (?:himself|herself|themselves)|touch\w* me)\b/], ['home', /\bmy (?:\w+ )?(?:boyfriend|girlfriend|husband|wife|partner|ex|dad|father|mom|mother|step\w+|brother|sister|uncle)\b|\bat home\b/]];
+const ABOUT = [['medical', /\b(?:battery|batteries|magnets?|numb|slur\w*|unconscious|unresponsive|collapsed|passed out|swollen|swelling|respira\w*|despierta|atmet|respire|oddycha|acorda|pills?|tablets|tylenol|overdos\w*|bleach|poison|antifreeze|heart attack|stroke|seizure|breath\w*|chest|bleeding|unconscious|throat|coughing up blood)\b/], ['sexual', /\b(?:rap(?:ed|es|ing)|molest\w*|sexual\w*|groped|forced (?:himself|herself|themselves)|touch\w* me)\b/], ['home', /\bmy (?:\w+ )?(?:boyfriend|girlfriend|husband|wife|partner|ex|dad|father|mom|mother|step\w+|brother|sister|uncle)\b|\bat home\b/]];
 export function helpKind(text) { const k = crisisKind(text); if (k !== 'danger') return k; const t = tidy(text); return ABOUT.find(([, r]) => r.test(t))?.[0] || 'danger'; }
 
 // Something serious was said within the last six hours. Read from the person's own
