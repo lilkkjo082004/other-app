@@ -1,5 +1,6 @@
 // Auth primitives built on Web Crypto (available in Workers and Node 18+).
-// PBKDF2 for password hashing, HMAC-SHA256 for stateless session tokens.
+// PBKDF2 for password hashing, HMAC-SHA256 for signed tokens. An account's token
+// also names a sign-in row, so it can be revoked (`uid~signInId`).
 const enc = new TextEncoder();
 
 function toHex(buf) {

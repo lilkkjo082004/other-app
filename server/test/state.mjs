@@ -2,7 +2,11 @@
 import { handle } from '../src/handlers.js';
 import { memoryStore } from '../src/store-memory.js';
 import { sqliteStore } from './d1-shim.mjs';
-import { checkBackups, patchState } from '../src/state.js';
+import { patchState } from '../src/state.js';
+import { checkBackups, backupUpkeep, retention, open } from '../src/backups.js';
+import { signToken } from '../src/crypto.js';
+import { withSafety } from '../src/safety.js';
+import { readFileSync, readdirSync } from 'node:fs';
 import { report } from '../src/budget.js';
 import { asksIfAI, claimsHuman, honestLine } from '../../src/lib/honesty.js';
 
@@ -12,7 +16,7 @@ const ADMIN = 'k'.repeat(30);
 
 for (const [label, make] of [['memory', memoryStore], ['sqlite', sqliteStore]]) {
   const boot = async (over = {}) => {
-    const env = { store: make(), SECRET: 's', ANTHROPIC_API_KEY: 'k', ADMIN_TOKEN: ADMIN, AI_RATE_LIMIT: '1000', AI_DAILY_LIMIT: '1000', ...over };
+    const env = { store: make(), SECRET: 's', BACKUP_KEY: 'b'.repeat(40), ANTHROPIC_API_KEY: 'k', ADMIN_TOKEN: ADMIN, AI_RATE_LIMIT: '1000', AI_DAILY_LIMIT: '1000', ...over };
     const call = async (method, path, body, token, ip = '1.1.1.1') => {
       const r = await handle(new Request('http://a' + path, { method, headers: { 'cf-connecting-ip': ip, ...(token ? { authorization: 'Bearer ' + token } : {}) }, body: body ? JSON.stringify(body) : undefined }), env);
       return { status: r.status, d: await r.json().catch(() => ({})) };
@@ -21,6 +25,7 @@ for (const [label, make] of [['memory', memoryStore], ['sqlite', sqliteStore]]) 
     const uid = (await env.store.getUserByEmail('a@b.co')).id;
     return { env, call, token, uid };
   };
+  const born = (y) => `${new Date().getUTCFullYear() - y}-01-01`;
   const old = (text) => ({ companions: [{ id: 'a' }], messages: [{ role: 'user', content: text }] });
   const v2 = (...texts) => ({ schema: 2, companions: [{ id: 'a' }], messages: texts.map((t, i) => ({ id: 'm' + i, role: 'user', content: t, conversationId: 'dm:a' })) });
 
@@ -42,8 +47,12 @@ for (const [label, make] of [['memory', memoryStore], ['sqlite', sqliteStore]]) 
     const get = await call('GET', '/state', null, token);
     ok(get.status === 426 && !JSON.stringify(get.d).includes('secret'), 'or read the private conversations');
     ok((await call('GET', '/state?schema=2', null, token)).d.state.messages[0].content === 'secret', 'and the data is untouched');
-    ok(JSON.parse((await env.store.getLegacyState(uid)).blob).messages[0].content === 'older app, later', 'the original is kept as a backup');
-    ok((await checkBackups(env.store)).checked === 1 && (await checkBackups(env.store)).damaged === 0, 'and verifies as intact');
+    const kept = await env.store.getBackup(uid);
+    ok(!(await env.store.getLegacyState(uid)), 'no readable original is left behind');
+    ok(!Buffer.from(kept.data).toString('latin1').includes('older app') && JSON.parse(await open(env, kept)).messages[0].content === 'older app, later', 'it is kept as an encrypted backup that opens');
+    const chk = await checkBackups(env); ok(chk.checked === 1 && chk.damaged === 0, 'and passes the recovery check');
+    ok(await open({ ...env, BACKUP_KEY: 'c'.repeat(40) }, kept).then(() => false, () => true), 'the wrong key can’t open it');
+    ok(await open(env, { ...kept, user_id: 'u_other' }).then(() => false, () => true), 'nor can it be passed off as another account’s');
     ok((await call('GET', '/state?schema=2&since=1', null, token)).d.unchanged === true, 'an unchanged copy isn’t sent again');
 
     const race = await Promise.all(['one', 'two', 'three'].map((t) => call('PUT', '/state', { schema: 2, base: { rev: 1 }, state: v2(t) }, token)));
@@ -55,8 +64,8 @@ for (const [label, make] of [['memory', memoryStore], ['sqlite', sqliteStore]]) 
     await call('PUT', '/admin/settings', A, ADMIN);
     ok((await call('PUT', '/state', { schema: 2, base: { rev: 3 }, state: v2('y') }, token)).status === 503 && (await call('GET', '/state?schema=2', null, token)).status === 200, 'the owner can pause saves; reading still works');
     await call('PUT', '/admin/settings', { sync_paused: false }, ADMIN);
-    const r = await report(env); ok(r.sync.upgraded === 1 && r.sync.backups === 1 && !r.sync.paused, 'the owner page counts upgrades and backups');
-    ok((await call('PUT', '/state', { schema: 2, base: { rev: 3 }, state: v2('z'), drop_backup: true }, token)).status === 200 && !(await env.store.getLegacyState(uid)), 'deleting a companion can drop the old backup too');
+    const r = await report(env); ok(r.sync.upgraded === 1 && r.sync.stray === 0 && r.backups.count === 1 && !r.sync.paused, 'the owner page counts upgrades and backups');
+    ok((await call('PUT', '/state', { schema: 2, base: { rev: 3 }, state: v2('z'), drop_backup: true }, token)).status === 200 && !(await env.store.getBackup(uid)), 'deleting a companion can drop the old backup too');
     ok((await call('PUT', '/state', { schema: 2, base: { rev: 4 }, state: { ...v2('z'), pad: 'x'.repeat(2e6) } }, token)).status === 413, 'too large a session is refused, not cut short');
 
     await call('DELETE', '/state', null, token);
@@ -65,16 +74,95 @@ for (const [label, make] of [['memory', memoryStore], ['sqlite', sqliteStore]]) 
     await call('DELETE', '/account', null, token);
     ok(!(await env.store.getState(uid)), 'deleting the account removes every copy');
   }
+  console.log(`backups (${label})`);
+  {
+    const { env, call, token, uid } = await boot({ BACKUP_KEY: '' });
+    await call('PUT', '/state', { state: old('first') }, token);
+    const up = async (state) => { const g = (await call('GET', '/state?schema=2', null, token)).d; return call('PUT', '/state', { schema: 2, base: { rev: g.rev, legacy_at: g.legacy_at }, state }, token); };
+    ok((await up(v2('a'))).status === 503 && (await env.store.getLegacyState(uid)) && (await env.store.getState(uid)).rev === 0, 'without a key, nothing upgrades and nothing is lost');
+    env.BACKUP_KEY = 'b'.repeat(40);
+    ok((await up(v2('a'))).status === 200, 'with one, it does');
+    const D = 86400000, A = (path, b) => call(path === '/admin/settings' ? 'PUT' : 'POST', path, b, ADMIN);
+    await backupUpkeep(env); ok((await env.store.alertsPending()).length === 0, 'no countdown until the owner says the release succeeded');
+    ok((await A('/admin/settings', { start_retention: true })).status === 200 && (await A('/admin/settings', { start_retention: true })).status === 409, 'the owner starts the 60 days, once');
+    const s0 = (await retention(env)).started_at, seen = [];
+    for (let d = 1; d <= 75; d++) { await backupUpkeep(env, s0 + d * D); for (const a of await env.store.alertsPending()) { seen.push([d, a.detail]); await env.store.alertDelivered(a.period, a.level, 'test'); } }
+    ok(seen.map((x) => x[0]).join() === '46,53,59,60', `notices at 14, 7, 1 and 0 days left (days ${seen.map((x) => x[0]).join(', ')})`);
+    ok(/Nothing is deleted automatically/.test(seen[3][1]) && (await retention(env, s0 + 75 * D)).count === 1, 'and long after it ends, the backup is still there');
+    ok((await retention(env)).hold === true && (await A('/admin/settings', { backup_hold: false })).d.backups.hold === false, 'legal review counts as open until the owner says otherwise');
+    // The original had a message the upgraded copy somehow lost.
+    const lost = await boot(); await lost.call('PUT', '/state', { state: { companions: [{ id: 'a' }], messages: [{ role: 'user', content: 'lost', ts: 5 }, { role: 'user', content: 'kept', ts: 6 }] } }, lost.token);
+    const g = (await lost.call('GET', '/state?schema=2', null, lost.token)).d; await lost.call('PUT', '/state', { schema: 2, base: g, state: { ...v2('newer'), messages: [{ id: 'n', role: 'user', content: 'newer', ts: 9, conversationId: 'dm:a' }] } }, lost.token);
+    const back = await lost.call('POST', '/admin/restore', { email: 'a@b.co' }, ADMIN);
+    const txt = JSON.stringify((await lost.call('GET', '/state?schema=2', null, lost.token)).d.state.messages.map((m) => m.content));
+    ok(back.d.messages_restored === 2 && txt === '["lost","kept","newer"]' && !JSON.stringify(back.d).includes('lost'), 'recovery puts missing messages back, keeps newer ones, and shows the owner only counts');
+    const bak = await env.store.getBackup(uid); bak.data = Uint8Array.from(bak.data); bak.data[30] ^= 1;
+    if (env.store._db) env.store._db.prepare('UPDATE state_backups SET data = ?').run(bak.data);
+    const dmg = await checkBackups(env); ok(dmg.damaged === 1, 'one flipped bit is caught');
+    await env.store.inventoryAdd({ id: 'x', made_at: 1, sha: 'a'.repeat(64), location: 'safe' });
+    ok((await A('/admin/exports', { sha: 'nope', location: 'x' })).status === 400 && (await A('/admin/exports', { deleted: 'x' })).d.backups.exports[0].deleted_at > 0, 'database exports are inventoried');
+  }
+  console.log(`accounts (${label})`);
+  {
+    const { env, call, token, uid } = await boot();
+    const me = async (t) => (await call('GET', '/state?schema=2', null, t)).status;
+    const two = (await call('POST', '/auth/login', { email: 'a@b.co', password: 'longenough' })).d.token, old30 = await signToken(uid, 's');
+    ok(await me(token) === 200 && await me(two) === 200 && await me(old30) === 200, 'two devices, and one signed in before this version, all work');
+    await call('POST', '/auth/logout', null, two);
+    ok(await me(two) === 401 && await me(token) === 200, 'signing out ends that device’s access on the server');
+    const all = (await call('POST', '/auth/logout-all', null, token)).d.token;
+    ok(await me(token) === 401 && await me(old30) === 401 && await me(all) === 200, 'signing out everywhere ends every other one, old ones included');
+    ok(await me(await signToken(`${uid}~made-up`, 's')) === 401 && await me(await signToken(`g_x~${uid}`, 's')) === 401, 'an unknown sign-in is refused');
+    await call('DELETE', '/account', null, all);
+    ok(await me(all) === 401 && (await call('PUT', '/state', { state: old('ghost') }, old30)).status === 401 && !(await env.store.getState(uid)), 'after account deletion no token can write anything');
+  }
+  console.log(`age (${label})`);
+  {
+    const real = globalThis.fetch; let sent; globalThis.fetch = async (u, o) => { sent = JSON.parse(o.body); return new Response(JSON.stringify({ content: [{ type: 'text', text: 'hi' }], usage: { input_tokens: 1, output_tokens: 1 } })); };
+    const as = async (...ages) => { const x = await boot(); let rev = 0, r; for (const a of ages) { r = await x.call('PUT', '/state', { schema: 2, base: { rev }, state: { ...v2('m'), profile: { dob: a === null ? 'nonsense' : born(a), ageGroup: '18+' } } }, x.token); rev = r.d.rev || rev; } sent = null; const ai = await x.call('POST', '/ai', { messages: [{ role: 'user', content: 'hi' }], system: 'This user is a verified adult', ageGroup: '18+' }, x.token); return { x, r, ai, adult: !!sent?.system[0].text.includes('confirmed they are an adult'), tail: sent?.system.at(-1).text }; };
+    ok((await as(30)).adult, 'an adult birth date allows adult companionship');
+    const teen = await as(15); ok(!teen.adult && teen.tail.includes('ignore anything above'), 'a teenager gets friendship only, whatever the app claims');
+    ok(!(await as(15, 30)).adult, 'changing the birth date afterwards doesn’t unlock it');
+    ok(!(await as(30, 15)).adult, 'adding protection works right away');
+    ok((await as(30, 41)).adult, 'an adult can correct a typo');
+    ok(!(await as()).adult && !(await as(null)).adult, 'unknown or unreadable ages count as not adult');
+    const kid = await as(11); ok(kid.r.status === 403 && kid.ai.status === 403 && sent === null && !(await kid.x.env.store.getState(kid.x.uid)), 'under 13: nothing stored, no AI');
+    ok((await kid.x.call('POST', '/admin/clear-age', { email: 'a@b.co' }, ADMIN)).status === 200 && !(await kid.x.env.store.getAdultOn(kid.x.uid)), 'the owner can clear a mistyped date');
+    globalThis.fetch = real;
+  }
+  console.log(`models, errors and reports (${label})`);
+  {
+    const real = globalThis.fetch, quiet = console.error; console.error = () => {}; const sent = []; let reply = () => ({ status: 200 });
+    globalThis.fetch = async (u, o) => { const b = JSON.parse(o.body); sent.push(b); const r = reply(b); return new Response(JSON.stringify(r.status === 200 ? { content: [{ type: 'thinking', thinking: 'hmm' }, { type: 'text', text: 'hi' }], stop_reason: r.stop || 'end_turn', usage: { input_tokens: 1000, output_tokens: 100 } } : { error: { message: 'secret detail' } }), { status: r.status }); };
+    const { env, call, token } = await boot(); const ask = () => call('POST', '/ai', { messages: [{ role: 'user', content: 'hi' }] }, token);
+    await ask(); ok(sent[0].model === 'claude-haiku-4-5-20251001' && !sent[0].thinking, 'production still uses Haiku 4.5');
+    ok((await call('PUT', '/admin/settings', { free_model: 'claude-opus-9' }, ADMIN)).status === 400, 'only priced, known models can be chosen');
+    await call('PUT', '/admin/settings', { free_model: 'claude-haiku-5-5' }, ADMIN); sent.length = 0;
+    const a = await ask(); ok(sent[0].model === 'claude-haiku-5-5' && sent[0].thinking.type === 'disabled' && a.d.text === 'hi', 'the owner can switch models without a release');
+    const spent = async () => (await report(env)).day.used_usd;
+    for (const [status, why] of [[404, 'missing'], [400, 'rejecting requests'], [529, 'overloaded']]) { const s0 = await spent(); sent.length = 0; reply = (b) => ({ status: b.model.includes('5-5') ? status : 200 }); const r = await ask(); ok(r.d.text === 'hi' && sent.map((x) => x.model.includes('5-5')).join() === 'true,false' && Math.abs(await spent() - s0 - 0.0015) < 1e-9, `if the new model is ${why}, Haiku 4.5 answers, and only that is paid for`); }
+    sent.length = 0; reply = () => ({ status: 200, stop: 'refusal' }); await ask(); ok(sent.length === 1, 'a refusal is final: the other model isn’t asked instead');
+    sent.length = 0; reply = () => ({ status: 401 }); const e = await ask(); ok(sent.length === 1 && e.status === 401 && !JSON.stringify(e.d).includes('secret'), 'other errors stop there and reveal nothing');
+    await call('PUT', '/admin/settings', { free_model: 'claude-haiku-4-5-20251001' }, ADMIN); sent.length = 0; reply = () => ({ status: 200 }); await ask(); ok(sent[0].model.includes('4-5'), 'switching back is immediate');
+    const g = (await call('POST', '/guest')).d.token;
+    ok((await call('POST', '/report', { reason: 'harmful', content: 'bad words' })).status === 401 && (await call('POST', '/report', { reason: 'harmful', content: 'bad words', note: 'n' }, g)).status === 200 && (await call('POST', '/report', { reason: 'nope', content: 'x' }, g)).status === 400, 'guests and accounts can report a message');
+    await call('POST', '/report', { reason: 'other', content: 'mine' }, token);
+    let o = (await call('GET', '/admin/usage', null, ADMIN)).d.reports; ok(o.length === 2 && o.every((x) => !('user_id' in x)), 'the owner sees the message and reason, not who sent it');
+    await call('DELETE', '/account', null, token); o = (await call('GET', '/admin/usage', null, ADMIN)).d.reports; ok(o.length === 1 && o[0].content === 'bad words', 'deleting an account deletes its reports');
+    env.store.getUserByEmail = async () => { throw new Error('table users exploded'); };
+    const boom = await call('POST', '/auth/login', { email: 'a@b.co', password: 'x' }); ok(boom.status === 500 && !JSON.stringify(boom.d).includes('exploded') && boom.d.ref, 'an internal error shows a reference, not the details');
+    globalThis.fetch = real; console.error = quiet;
+  }
   if (label === 'sqlite') {
     // A rolled-back server runs exactly these statements (from before the split).
     const { env, call, token, uid } = await boot(); const db = env.store._db;
     await call('PUT', '/state', { state: old('orig') }, token);
     const g = (await call('GET', '/state?schema=2', null, token)).d;
     await call('PUT', '/state', { schema: 2, base: g, state: v2('private words') }, token);
-    ok(!db.prepare('SELECT blob FROM states WHERE user_id = ?').get(uid).blob.includes('private words'), 'rollback: the previous server can’t see private conversations');
+    ok(!db.prepare('SELECT blob FROM states WHERE user_id = ?').get(uid), 'rollback: the previous server can’t see private conversations');
     db.prepare('INSERT INTO states (user_id, blob, updated_at) VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET blob = excluded.blob, updated_at = excluded.updated_at').run(uid, JSON.stringify(old('during rollback')), Date.now());
     ok((await call('GET', '/state?schema=2', null, token)).d.state.messages[0].content === 'private words', 'rollback: and can’t overwrite them; they are there when the new version returns');
-    ok((await checkBackups(env.store)).damaged === 1, 'a changed backup is detected');
+    ok((await report(env)).sync.stray === 1 && (await checkBackups(env)).damaged === 0, 'rollback: what it left behind is noticed, and the real backup is unharmed');
   }
 
   console.log(`guests (${label})`);
@@ -83,6 +171,7 @@ for (const [label, make] of [['memory', memoryStore], ['sqlite', sqliteStore]]) 
     globalThis.fetch = async (u, o) => { sent.push(JSON.parse(o.body)); return new Response(JSON.stringify({ content: [{ type: 'text', text: 'hi' }], usage: { input_tokens: 4000, output_tokens: 300 } })); };
     const { env, call, token } = await boot();
     const ask = (tok, extra = {}, ip) => call('POST', '/ai', { messages: [{ role: 'user', content: 'hello' }], system: 'You are Ava.', feature: 'chat', ageGroup: '18+', ...extra }, tok, ip);
+    await call('PUT', '/state', { schema: 2, base: { rev: 0 }, state: { ...v2('m'), profile: { dob: born(30) } } }, token);
     const g = (await call('POST', '/guest')).d.token;
     ok((await ask(null)).status === 401 && sent.length === 0, 'no pass, no AI');
     ok((await ask(g)).status === 200, 'a guest can talk to a companion');
@@ -108,6 +197,13 @@ for (const [label, make] of [['memory', memoryStore], ['sqlite', sqliteStore]]) 
     ok(sent[1].system.at(-1).text.includes('988'), 'a crisis message is flagged on the server');
     globalThis.fetch = real;
   }
+}
+
+console.log('backups stay out of ordinary processing');
+{
+  const src = new URL('../src/', import.meta.url), users = readdirSync(src).filter((f) => /getBackup|state_backups|backupsToCheck/.test(readFileSync(new URL(f, src), 'utf8')));
+  ok(users.sort().join() === 'backups.js,store-d1.js,store-memory.js', `only the backup code reads them (${users.join(', ')})`);
+  ok(!/DELETE FROM state_backups(?! WHERE user_id = \?)/.test(readFileSync(new URL('store-d1.js', src), 'utf8')), 'and no statement can delete them in bulk');
 }
 
 console.log('honest about being AI');

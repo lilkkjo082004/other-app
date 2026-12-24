@@ -4,6 +4,7 @@ import { importVapid, sendPush } from './webpush.js';
 import { wallToInstant } from './tz.js';
 import { patchState } from './state.js';
 import { deliverAlerts, pruneBudget } from './budget.js';
+import { backupUpkeep } from './backups.js';
 
 // --- Timezone-aware check-in scheduling -----------------------------------
 // The cron runs in UTC; users pick wall-clock times ("09:00") in their own
@@ -257,7 +258,10 @@ export default {
       FREE_MODEL: env.FREE_MODEL,
       PLUS_MODEL: env.PLUS_MODEL,
       PLUS_DAILY_PREMIUM: env.PLUS_DAILY_PREMIUM,
+      FREE_MODEL_FALLBACK: env.FREE_MODEL_FALLBACK,
+      BACKUP_KEY: env.BACKUP_KEY,
       BILLING_WEBHOOK_SECRET: env.BILLING_WEBHOOK_SECRET,
+      BILLING_SANDBOX: env.BILLING_SANDBOX,
       ELEVENLABS_API_KEY: env.ELEVENLABS_API_KEY,
       ELEVEN_VOICE_IDS: env.ELEVEN_VOICE_IDS,
       ELEVEN_MODEL: env.ELEVEN_MODEL,
@@ -275,8 +279,10 @@ export default {
     try {
       const store = d1Store(env.DB);
       await store.ensureSchema();
+      await backupUpkeep({ ...env, store }).catch((e) => console.error('backup upkeep failed', e));
       await deliverAlerts({ ...env, store });
       await pruneBudget({ ...env, store });
+      await store.pruneAccounts(Date.now());
     } catch (e) { console.error('budget upkeep failed', e); }
     if (!env.VAPID_PRIVATE || !env.VAPID_PUBLIC) return;
     const store = d1Store(env.DB);

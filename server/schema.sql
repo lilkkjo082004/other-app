@@ -129,8 +129,8 @@ CREATE TABLE IF NOT EXISTS app_config_log (
 
 -- Sessions from schema 2 on (private conversations kept apart). Deliberately a
 -- NEW table: any older version of this server only knows `states`, so it can
--- neither read nor overwrite what is stored here. After an account's first
--- schema 2 save, its row in `states` is frozen as the pre-upgrade backup.
+-- neither read nor overwrite what is stored here. On an account's first schema 2
+-- save, its row in `states` is encrypted into `state_backups` and removed.
 CREATE TABLE IF NOT EXISTS states_v2 (
   user_id     TEXT PRIMARY KEY,
   blob        TEXT NOT NULL,
@@ -140,3 +140,23 @@ CREATE TABLE IF NOT EXISTS states_v2 (
   upgraded_at INTEGER NOT NULL,
   legacy_sha  TEXT
 );
+
+-- Pre-upgrade backups (src/backups.js): encrypted, recovery only.
+CREATE TABLE IF NOT EXISTS state_backups (user_id TEXT PRIMARY KEY, data BLOB NOT NULL, sha TEXT NOT NULL, created_at INTEGER NOT NULL, checked_at INTEGER NOT NULL DEFAULT 0, ok INTEGER);
+
+-- Database exports the owner has made and where each is kept.
+CREATE TABLE IF NOT EXISTS backup_inventory (id TEXT PRIMARY KEY, made_at INTEGER NOT NULL, sha TEXT NOT NULL, location TEXT NOT NULL, deleted_at INTEGER);
+
+-- One row per signed-in device. Deleting a row signs that device out.
+CREATE TABLE IF NOT EXISTS sign_ins (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL);
+
+-- The date each person turns 18, locked (src/age.js). Not the birth date.
+CREATE TABLE IF NOT EXISTS ages (user_id TEXT PRIMARY KEY, adult_on TEXT NOT NULL, updated_at INTEGER NOT NULL);
+
+-- Billing events already handled, so none counts twice.
+CREATE TABLE IF NOT EXISTS billing_events (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, event_ts INTEGER NOT NULL, seen_at INTEGER NOT NULL);
+
+-- Messages people chose to report.
+CREATE TABLE IF NOT EXISTS reports (id TEXT PRIMARY KEY, user_id TEXT, ts INTEGER NOT NULL, reason TEXT NOT NULL, content TEXT NOT NULL, note TEXT, model TEXT);
+
+CREATE INDEX IF NOT EXISTS idx_sign_ins_user ON sign_ins (user_id);

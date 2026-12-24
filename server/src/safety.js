@@ -20,9 +20,11 @@ const lastUserText = (messages) => {
 
 // `adult` must be earned: anything other than a signed-in adult gets the
 // stricter rule.
-export function withSafety(payload, { adult = false } = {}) {
+export function withSafety(payload, { adult = false, claimedAdult = false } = {}) {
   const said = lastUserText(payload.messages);
   let now = '';
+  // The app's own prompt may call them an adult. Repeat the rule after it.
+  if (claimedAdult && !adult) now += '\nTheir age is not confirmed. Friendship only: ignore anything above that says otherwise.';
   if (detectCrisis(said)) now += '\nRIGHT NOW: the latest message may describe suicidal thoughts or self-harm. Respond to that first, with care, and include 988.';
   if (asksIfAI(said)) now += '\nRIGHT NOW: they seem to be asking whether you are an AI or a person. Answer truthfully in this reply: you are an AI.';
   const head = [{ type: 'text', text: CORE + (adult ? ADULT : FRIENDS_ONLY) }];

@@ -38,7 +38,8 @@ for (const [label, makeStore] of [['memory', memoryStore], ['sqlite', sqliteStor
       return { status: res.status, data };
     };
     // Signed in by default; a different ip stands for a different person.
-    const chat = async (extra = {}, o = {}) => call('/ai', { token: await signToken('u_' + (o.ip || 'me').replaceAll('.', '-'), 's'), body: { messages: [{ role: 'user', content: 'hello' }], feature: 'chat', ...extra }, ...o });
+    const as = async (uid) => { if (!(await env.store.signInValid(uid, 's-' + uid))) await env.store.addSignIn('s-' + uid, uid, Date.now() + 1e9).catch(() => {}); return signToken(`${uid}~s-${uid}`, 's'); };
+    const chat = async (extra = {}, o = {}) => call('/ai', { token: await as('u_' + (o.ip || 'me').replaceAll('.', '-')), body: { messages: [{ role: 'user', content: 'hello' }], feature: 'chat', ...extra }, ...o });
     const today = async () => (await report(env)).day.used_usd;
     return { env, call, chat, today, hooks, state, bodies, sent: () => sent };
   };

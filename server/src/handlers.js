@@ -4,6 +4,10 @@ import { cleanRequest, worstCase, actualCost, priceOf, isBackground, GUEST_MAX_B
 import { admin } from './admin.js';
 import { readState, saveState, SCHEMA } from './state.js';
 import { withSafety, SAFETY_BYTES } from './safety.js';
+import { ageOf } from './age.js';
+import { applyBillingEvent, sameSecret } from './billing.js';
+import { freeModel, fallbackFor, settingsFor, worthRetrying } from './models.js';
+import { sendToOwner } from './budget.js';
 
 const ANTHROPIC_URL = 'https://api.anthropic.com/v1/messages';
 const ANTHROPIC_VERSION = '2023-06-01';
@@ -23,12 +27,24 @@ function json(obj, status, env) {
 async function body(request) {
   try { return await request.json(); } catch (e) { return null; }
 }
-async function authUid(request, env) {
+const SIGN_IN_DAYS = 30;
+// Who is signed in, and on which sign-in. Checked against the database every
+// time, so signing out or deleting an account works at once.
+async function signedIn(request, env) {
   if (!env.SECRET) return null; // fail closed: unconfigured signing secret => no valid tokens
-  const h = request.headers.get('authorization') || '';
-  const v = await verifyToken(h.replace(/^Bearer\s+/i, ''), env.SECRET);
-  return v && !v.uid.startsWith(GUEST) ? v.uid : null;   // a guest pass never opens an account
+  const v = await verifyToken((request.headers.get('authorization') || '').replace(/^Bearer\s+/i, ''), env.SECRET);
+  if (!v || v.uid.startsWith(GUEST)) return null;   // a guest pass never opens an account
+  const [uid, id = ''] = v.uid.split('~');
+  return await env.store.signInValid(uid, id) ? { uid, id } : null;
 }
+const authUid = async (request, env) => (await signedIn(request, env))?.uid || null;
+async function newSignIn(uid, env) {
+  const id = crypto.randomUUID(), ttl = SIGN_IN_DAYS * 86400;
+  await env.store.addSignIn(id, uid, Date.now() + ttl * 1000);
+  return signToken(`${uid}~${id}`, env.SECRET, ttl);
+}
+// Say what happened in the log, never to the caller.
+function oops(env, e, what = 'server error') { const id = crypto.randomUUID().slice(0, 8); console.error(what, id, e); return json({ error: 'Something went wrong. Please try again.', ref: id }, 500, env); }
 
 // Guest passes let someone meet a companion before making an account. A pass is
 // only good for limited AI replies: no sync, photos, voices, or background use.
@@ -68,11 +84,13 @@ async function rateLimited(env, key, limit, windowMs) {
 }
 
 export async function handle(request, env) {
+  try { return await route(request, env); } catch (e) { return oops(env, e); }
+}
+async function route(request, env) {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(env) });
   const url = new URL(request.url);
   const p = url.pathname.replace(/\/+$/, '') || '/';
 
-  try {
     // Self-heal late-added tables once per isolate so a not-yet-migrated table
     // can't 500 the entitlement (/ai), calendar, or account-deletion paths.
     // Best-effort — never let it break a request.
@@ -103,6 +121,18 @@ export async function handle(request, env) {
     if (p === '/' || p === '/health') return json({ ok: true, service: 'other-api' }, 200, env);
     if (p === '/auth/signup' && request.method === 'POST') return signup(request, env);
     if (p === '/auth/login' && request.method === 'POST') return login(request, env);
+    if (p === '/auth/logout' && request.method === 'POST') {
+      const who = await signedIn(request, env);
+      if (who?.id) await env.store.endSignIn(who.uid, who.id);
+      return json({ ok: true }, 200, env);
+    }
+    if (p === '/auth/logout-all' && request.method === 'POST') {
+      const who = await signedIn(request, env);
+      if (!who) return json({ error: 'unauthorized' }, 401, env);
+      await env.store.endAllSignIns(who.uid);
+      return json({ ok: true, token: await newSignIn(who.uid, env) }, 200, env);   // this device stays signed in
+    }
+    if (p === '/report' && request.method === 'POST') return report(request, env);
     if (p === '/guest' && request.method === 'POST') return guestPass(request, env);
     if (p === '/ai' && request.method === 'POST') return ai(request, env);
     if (p === '/tts' && request.method === 'POST') return tts(request, env);
@@ -115,7 +145,8 @@ export async function handle(request, env) {
       const uid = await authUid(request, env);
       if (!uid) return json({ error: 'unauthorized' }, 401, env);
       if (!env.store.getCalToken) return json({ error: 'not supported' }, 501, env);
-      let token = await env.store.getCalToken(uid);
+      const fresh = url.searchParams.get('new') === '1';   // replaces the old link, which stops working
+      let token = fresh ? null : await env.store.getCalToken(uid);
       if (!token) {
         token = [...crypto.getRandomValues(new Uint8Array(18))].map((b) => b.toString(16).padStart(2, '0')).join('');
         await env.store.setCalToken(uid, token);
@@ -123,7 +154,15 @@ export async function handle(request, env) {
       const base = new URL(request.url).origin;
       return json({ token, url: `${base}/calendar.ics?t=${token}` }, 200, env);
     }
+    if (p === '/calendar' && request.method === 'DELETE') {
+      const uid = await authUid(request, env);
+      if (!uid) return json({ error: 'unauthorized' }, 401, env);
+      await env.store.dropCalToken(uid);
+      return json({ ok: true }, 200, env);
+    }
     if (p === '/calendar.ics' && request.method === 'GET') {
+      const busy = await rateLimited(env, `cal:${clientIp(request)}`, 60, 60_000);
+      if (busy) return busy;
       const token = new URL(request.url).searchParams.get('t') || '';
       const uid = token && env.store.getUserIdByCalToken ? await env.store.getUserIdByCalToken(token) : null;
       if (!uid) return json({ error: 'not found' }, 404, env);
@@ -131,7 +170,7 @@ export async function handle(request, env) {
       let state = null;
       try { state = r ? JSON.parse(r.blob) : null; } catch (e) { /* corrupt blob */ }
       const body = buildCalendarFeed(state || {});
-      return new Response(body, { status: 200, headers: { ...cors(env), 'content-type': 'text/calendar; charset=utf-8', 'cache-control': 'max-age=900' } });
+      return new Response(body, { status: 200, headers: { ...cors(env), 'content-type': 'text/calendar; charset=utf-8', 'cache-control': 'private, max-age=900' } });
     }
 
     if (p === '/entitlement' && request.method === 'GET') {
@@ -149,7 +188,7 @@ export async function handle(request, env) {
         return json(r.body, r.status, env);
       }
       if (request.method === 'PUT') {
-        const r = await saveState(env.store, uid, await body(request));
+        const r = await saveState(env, uid, await body(request));
         return json(r.body, r.status, env);
       }
       if (request.method === 'DELETE') {
@@ -223,7 +262,7 @@ export async function handle(request, env) {
           if (status === 404 || status === 410) await env.store.deletePushSub(uid, s.endpoint);
           results.push({ host: hostOf(s.endpoint), status });
         } catch (e) {
-          results.push({ host: hostOf(s.endpoint), error: String(e) });
+          results.push({ host: hostOf(s.endpoint), error: 'could not be reached' });
         }
       }
       return json({ subscriptions: subs.length, results }, 200, env);
@@ -239,9 +278,6 @@ export async function handle(request, env) {
     }
 
     return json({ error: 'not found' }, 404, env);
-  } catch (e) {
-    return json({ error: 'server error', detail: String(e) }, 500, env);
-  }
 }
 
 // Text-to-speech proxy — natural companion voices via ElevenLabs. Keeps the
@@ -285,32 +321,42 @@ async function tts(request, env) {
   }
   await settle(env, hold.res, up.ok ? hold.res.cost : 0, {}, up.ok ? 'done' : 'failed');
   if (!up.ok) {
-    const d = await up.text().catch(() => '');
-    return json({ error: 'tts error', status: up.status, detail: d.slice(0, 200) }, up.status || 502, env);
+    console.error('tts refused', up.status, (await up.text().catch(() => '')).slice(0, 200));
+    return json({ error: 'tts error' }, 502, env);
   }
   return new Response(up.body, { status: 200, headers: { 'content-type': 'audio/mpeg', ...cors(env) } });
 }
 
-// Stream Anthropic's SSE and re-emit only the text deltas as a plain UTF-8
-// stream (content-type text/plain). On upstream error, falls back to a JSON
-// error the client can detect by content-type.
-async function aiStream(payload, env, price, res) {
-  let upstream;
+// Reserve, then ask one model. Returns { up, price, payload, res } when it
+// answers, or { stop: Response, status } when it doesn't.
+async function askModel(env, req, who, model, stream) {
+  const price = priceOf(model);
+  if (!price) { console.error('no price for model', model); return { stop: paused(env, { scope: 'unavailable', resetsAt: Date.now() + 600000 }) }; }
+  const payload = { ...req.payload, model, ...settingsFor(model), ...(stream ? { stream: true } : {}) };
+  const hold = await reserve(env, { ...who, model, cost: worstCase(price, { ...req, payload }) });
+  if (!hold.ok) return { stop: paused(env, hold) };
+  let up;
   try {
-    upstream = await fetch(ANTHROPIC_URL, {
+    up = await fetch(ANTHROPIC_URL, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': ANTHROPIC_VERSION },
-      body: JSON.stringify({ ...payload, stream: true }),
+      body: JSON.stringify(payload),
     });
   } catch (e) {
-    await settle(env, res, null);                // may have been processed: assume it was
-    return json({ error: 'upstream request failed', detail: String(e) }, 502, env);
+    await settle(env, hold.res, null);                // may have been processed: assume it was
+    return { stop: json({ error: 'AI is unavailable right now.' }, 502, env) };
   }
-  if (!upstream.ok || !upstream.body) {
-    await settle(env, res, 0, {}, 'failed');     // rejected requests aren't billed
-    const d = await upstream.text().catch(() => '');
-    return json({ error: 'anthropic error', status: upstream.status, detail: d.slice(0, 200) }, upstream.status || 502, env);
+  if (!up.ok || !up.body) {
+    await settle(env, hold.res, 0, {}, 'failed');     // rejected requests aren't billed
+    console.error('model refused the request', model, up.status, (await up.text().catch(() => '')).slice(0, 200));
+    return { status: up.status, stop: json({ error: 'AI is unavailable right now.', status: up.status }, up.status || 502, env) };
   }
+  return { up, price, payload, res: hold.res };
+}
+
+// Re-emit only the text of Anthropic's event stream, as plain UTF-8 the app can
+// append as it arrives.
+function relayStream({ up: upstream, price, payload, res }, env) {
   const reader = upstream.body.getReader();
   const decoder = new TextDecoder();
   const encoder = new TextEncoder();
@@ -364,7 +410,7 @@ async function signup(request, env) {
   if (await env.store.getUserByEmail(email)) return json({ error: 'an account with that email already exists' }, 409, env);
   const { hash, salt } = await hashPassword(password);
   const user = await env.store.createUser(email, hash, salt);
-  return json({ token: await signToken(user.id, env.SECRET), email }, 200, env);
+  return json({ token: await newSignIn(user.id, env), email }, 200, env);
 }
 
 async function login(request, env) {
@@ -376,12 +422,10 @@ async function login(request, env) {
   if (!user || !(await verifyPassword(password, user.pw_salt, user.pw_hash))) {
     return json({ error: 'wrong email or password' }, 401, env);
   }
-  return json({ token: await signToken(user.id, env.SECRET), email }, 200, env);
+  return json({ token: await newSignIn(user.id, env), email }, 200, env);
 }
 
-// Subscription webhook (RevenueCat by default; also accepts a flat shape for
-// Stripe relays/tests). Verifies a shared secret, then upserts the user's
-// entitlement keyed by app_user_id (which the client sets to our user id).
+// Subscription webhook (RevenueCat). Rules: billing.js.
 async function billingWebhook(request, env) {
   const secret = env.BILLING_WEBHOOK_SECRET;
   // Fail closed: without a configured shared secret there is no safe way to
@@ -389,20 +433,9 @@ async function billingWebhook(request, env) {
   // entitlement writes (which would let anyone grant themselves Plus). Set
   // BILLING_WEBHOOK_SECRET to enable billing.
   if (!secret) return json({ error: 'billing not configured' }, 503, env);
-  const auth = request.headers.get('authorization') || '';
-  if (auth !== secret && auth !== `Bearer ${secret}`) return json({ error: 'unauthorized' }, 401, env);
-  if (!env.store.setEntitlement) return json({ error: 'entitlements unsupported' }, 500, env);
-  const b = await body(request);
-  const ev = b?.event || b || {};
-  const uid = ev.app_user_id || ev.uid || ev.user_id;
-  if (!uid) return json({ error: 'app_user_id required' }, 400, env);
-  const type = String(ev.type || '').toUpperCase();
-  const ENDED = ['EXPIRATION', 'BILLING_ISSUE', 'SUBSCRIPTION_PAUSED', 'REFUND'];
-  let expires_at = Number(ev.expiration_at_ms) || Number(ev.expires_at) || 0;
-  let tier = 'plus';
-  if (ENDED.includes(type)) { tier = 'free'; if (!expires_at) expires_at = Date.now(); }
-  await env.store.setEntitlement(uid, { tier, status: type || 'updated', expires_at, provider: ev.provider || 'revenuecat' });
-  return json({ ok: true }, 200, env);
+  if (!(await sameSecret((request.headers.get('authorization') || '').replace(/^Bearer\s+/i, ''), secret))) return json({ error: 'unauthorized' }, 401, env);
+  const r = await applyBillingEvent(env, (await body(request))?.event);
+  return json(r.body, r.status, env);
 }
 
 // Resolve the caller's subscription tier. Anonymous/keyless => free.
@@ -411,7 +444,7 @@ async function tierOf(request, env) {
   if (!uid || !env.store.getEntitlement) return { uid: null, tier: 'free' };
   try {
     const ent = await env.store.getEntitlement(uid);
-    const active = !!(ent && ent.tier === 'plus' && (!ent.expires_at || ent.expires_at > Date.now()));
+    const active = !!(ent && ent.tier === 'plus' && ent.expires_at > Date.now());
     return { uid, tier: active ? 'plus' : 'free' };
   } catch (e) {
     // Entitlements table not migrated yet (or transient) — never break /ai.
@@ -423,7 +456,7 @@ async function tierOf(request, env) {
 // changing the requested model. Free => Haiku. Plus => the premium model up to
 // a daily cap, then it gracefully falls back to Haiku (cost protection).
 async function modelForRequest(request, env) {
-  const free = env.FREE_MODEL || 'claude-haiku-4-5-20251001';
+  const free = await freeModel(env);
   const plus = env.PLUS_MODEL || 'claude-sonnet-5';
   const { uid, tier } = await tierOf(request, env);
   if (tier !== 'plus') return free;
@@ -441,7 +474,7 @@ async function modelForRequest(request, env) {
 // (message actions), plus yearly recurrences for the user's birthday and each
 // companion's "we met" anniversary. Companion chatter never leaves the blob —
 // only titles/times of things the user explicitly asked to schedule.
-function icsEsc(v) { return String(v || '').replace(/([,;\\])/g, '\\$1').replace(/\n/g, '\\n'); }
+function icsEsc(v) { return String(v || '').replace(/([,;\\])/g, '\\$1').replace(/\r\n?|\n/g, '\\n'); }
 function icsDate(ts) {
   const d = new Date(ts); const pad = (n) => String(n).padStart(2, '0');
   return `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}T${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}00Z`;
@@ -500,14 +533,12 @@ async function networkOf(request, env) {
 const signInNeeded = (env, why) => json({ error: why, code: 'sign_in' }, 401, env);
 
 async function ai(request, env) {
-  if (!env.ANTHROPIC_API_KEY) return json({ error: 'server missing ANTHROPIC_API_KEY' }, 500, env);
+  if (!env.ANTHROPIC_API_KEY) { console.error('ANTHROPIC_API_KEY is not set'); return json({ error: 'AI is unavailable right now.' }, 503, env); }
   const uid = await authUid(request, env);
   const guest = uid ? null : await guestId(request, env);
   if (!uid && !guest) return signInNeeded(env, 'Sign in, or start as a guest.');
   const b = await body(request);
   const model = await modelForRequest(request, env);
-  const price = priceOf(model);
-  if (!price) { console.error('no price for model', model); return paused(env, { scope: 'unavailable', resetsAt: Date.now() + 600000 }); }
   const req = cleanRequest(b, model, MAX_TOKENS_CAP);   // model is server-decided, never the client's
   if (req.error) return json({ error: req.error }, req.status, env);
   if (guest && req.images) return signInNeeded(env, 'Sign in to share photos.');
@@ -524,40 +555,45 @@ async function ai(request, env) {
     if (req.bytes > GUEST_MAX_BYTES) return json({ error: 'message too long' }, 413, env);
     req.payload.max_tokens = Math.min(req.payload.max_tokens, 400);
   }
-  // The server's own rules go in front. Romance needs a signed-in adult.
-  req.payload = withSafety(req.payload, { adult: !!uid && b.ageGroup === '18+' });
+  // The server's own rules go in front. Romance needs a signed-in adult, by the
+  // server's own record as well as the app's.
+  const age = uid ? await ageOf(env.store, uid) : { adult: false };
+  if (age.tooYoung) return json({ error: 'Other is for people 13 and older.', code: 'under_age' }, 403, env);
+  const claimedAdult = b.ageGroup === '18+';
+  req.payload = withSafety(req.payload, { adult: age.adult && claimedAdult, claimedAdult });
   req.bytes += SAFETY_BYTES;
-  const hold = await reserve(env, {
-    cost: worstCase(price, req), model, uid, feature,
-    companionId: typeof b.companionId === 'string' ? b.companionId.slice(0, 64) : null,
+  const who = {
+    uid, feature, companionId: typeof b.companionId === 'string' ? b.companionId.slice(0, 64) : null,
     callerKey: uid || guest, guestNetwork: guest ? await networkOf(request, env) : null,
-  });
-  if (!hold.ok) return paused(env, hold);
-  const payload = req.payload;
-
-  // Streaming path: ask Anthropic to stream and re-emit just the text deltas as
-  // a plain-text stream the client can append token-by-token.
-  if (b.stream) return aiStream(payload, env, price, hold.res);
-
-  let upstream;
-  try {
-    upstream = await fetch(ANTHROPIC_URL, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': ANTHROPIC_VERSION },
-      body: JSON.stringify(payload),
-    });
-  } catch (e) {
-    await settle(env, hold.res, null);           // may have been processed: assume it was
-    return json({ error: 'upstream request failed' }, 502, env);
+  };
+  let r = await askModel(env, req, who, model, !!b.stream);
+  if (r.stop && worthRetrying(r.status)) {
+    const other = fallbackFor(env, model);
+    if (other) r = await askModel(env, req, who, other, !!b.stream);
   }
-  const data = await upstream.json().catch(() => null);
-  if (!upstream.ok) {
-    await settle(env, hold.res, 0, {}, 'failed'); // rejected requests aren't billed
-    return json({ error: 'anthropic error', status: upstream.status }, upstream.status, env);
-  }
-  await settle(env, hold.res, data?.usage ? actualCost(price, data.usage) : null, data?.usage || {});
-  if (!data) return json({ error: 'anthropic error' }, 502, env);
+  if (r.stop) return r.stop;
+  if (b.stream) return relayStream(r, env);
+
+  const data = await r.up.json().catch(() => null);
+  await settle(env, r.res, data?.usage ? actualCost(r.price, data.usage) : null, data?.usage || {});
+  if (!data) return json({ error: 'AI is unavailable right now.' }, 502, env);
   let text = '';
   if (Array.isArray(data.content)) for (const blk of data.content) if (blk?.type === 'text' && typeof blk.text === 'string') text += blk.text;
   return json({ text: text.trim(), stop_reason: data.stop_reason }, 200, env);
+}
+
+// Someone chose to send us one companion message that seemed wrong. Only what
+// they see on the report screen is stored.
+const REASONS = ['harmful', 'sexual', 'claims_human', 'private_info', 'manipulative', 'other'];
+async function report(request, env) {
+  const uid = await authUid(request, env);
+  if (!uid && !(await guestId(request, env))) return signInNeeded(env, 'Start as a guest or sign in to report a message.');
+  const limited = await rateLimited(env, `report:${clientIp(request)}`, 20, 86_400_000);
+  if (limited) return limited;
+  const b = await body(request);
+  const content = String(b?.content || '').trim().slice(0, 4000);
+  if (!content || !REASONS.includes(b.reason)) return json({ error: 'message and reason required' }, 400, env);
+  await env.store.addReport({ id: crypto.randomUUID(), user_id: uid, ts: Date.now(), reason: b.reason, content, note: String(b.note || '').trim().slice(0, 1000) || null, model: await freeModel(env) });
+  if (b.reason !== 'other') later(env, sendToOwner(env, 'Other: someone reported a companion message. Open the owner page to read it.').catch(() => {}));
+  return json({ ok: true }, 200, env);
 }
