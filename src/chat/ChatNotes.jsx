@@ -8,7 +8,7 @@ export default function ChatNotes({ protectedCount, visible, openPanel, limited,
         <button onClick={() => openPanel('earlier')} style={{ background: `${C.glow1}14`, border: 'none', borderBottom: `1px solid ${C.border}`, padding: '9px 14px', display: 'flex', alignItems: 'center', gap: 9, cursor: 'pointer', textAlign: 'left', fontFamily: "'DM Sans',sans-serif" }}>
           <span aria-hidden="true">🔐</span>
           <span style={{ flex: 1, fontSize: 11.5, lineHeight: 1.45, color: C.textSoft }}>Private chats are now truly separate. Your earlier messages are safe, and companions can’t see them until you say which chat they belong to.</span>
-          <span style={{ fontSize: 11.5, color: C.glow1, fontWeight: 700 }}>Review</span>
+          <span style={{ fontSize: 11.5, color: C.link, fontWeight: 700 }}>Review</span>
         </button>
       )}
 

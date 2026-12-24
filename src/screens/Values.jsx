@@ -37,7 +37,7 @@ export default function Values({ onBack }) {
           })}
         </div>
 
-        <div style={{ fontSize: 10, color: C.textDim, letterSpacing: 2, textTransform: 'uppercase', marginBottom: 8 }}>Your north star right now</div>
+        <div style={{ fontSize: 11.5, color: C.textDim, letterSpacing: 2, textTransform: 'uppercase', marginBottom: 8 }}>Your north star right now</div>
         <textarea value={v.intention} onChange={(e) => setV((p) => ({ ...p, intention: e.target.value }))} rows={3} placeholder="What are you moving toward these days? One sentence is enough." style={{ width: '100%', background: C.bg, border: `1px solid ${C.border}`, borderRadius: 12, padding: '12px 14px', fontSize: 14, color: C.text, outline: 'none', resize: 'none', lineHeight: 1.5, fontFamily: "'DM Sans',sans-serif" }} />
 
         {(v.chosen.length > 0 || v.intention) && (

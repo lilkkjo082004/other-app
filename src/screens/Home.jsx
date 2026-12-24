@@ -48,7 +48,7 @@ export default function Home({ profile, comps, checkins, lastMsg, onOpenChat, on
           <button onClick={() => onNav({ profile: cod.comp.id })} style={{ width: '100%', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 12, background: `linear-gradient(120deg, ${cod.accent}22, ${C.surface})`, border: `1px solid ${cod.accent}55`, borderRadius: 16, padding: '13px 14px', marginBottom: 8, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif", color: C.text }}>
             <Avatar comp={cod.comp} size={44} />
             <div style={{ flex: 1 }}>
-              <div style={{ fontSize: 10, color: C.textDim, letterSpacing: 1.5, textTransform: 'uppercase' }}>Companion of the day</div>
+              <div style={{ fontSize: 11.5, color: C.textDim, letterSpacing: 1.5, textTransform: 'uppercase' }}>Companion of the day</div>
               <div style={{ fontSize: 14, fontWeight: 600, marginTop: 1 }}><span style={{ color: cod.accent }}>{cod.comp.name}</span> {cod.note}</div>
             </div>
             <span style={{ color: cod.accent }}>›</span>
@@ -73,7 +73,7 @@ export default function Home({ profile, comps, checkins, lastMsg, onOpenChat, on
 
         {/* Today's habits */}
         <div style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 16, padding: '12px 14px 13px', marginBottom: 14 }}>
-          <button onClick={() => onNav('habits')} aria-label="Open habits" style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 8, background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: C.text, fontFamily: "'DM Sans',sans-serif", marginBottom: todayHabits.length ? 10 : 2 }}>
+          <button onClick={() => onNav('habits')} style={{ width: '100%', minHeight: 32, display: 'flex', alignItems: 'center', gap: 8, background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: C.text, fontFamily: "'DM Sans',sans-serif", marginBottom: todayHabits.length ? 10 : 2 }}>
             <span style={{ fontSize: 13, fontWeight: 600, flex: 1, textAlign: 'left' }}>Today's habits{todayHabits.length ? ` · ${habitsDone}/${todayHabits.length}` : ''}</span>
             <span style={{ color: C.textDim, fontSize: 14 }}>›</span>
           </button>
@@ -93,7 +93,7 @@ export default function Home({ profile, comps, checkins, lastMsg, onOpenChat, on
             </div>
           )}
           {todayHabits.length > 6 && (
-            <button onClick={() => onNav('habits')} style={{ marginTop: 8, background: 'none', border: 'none', color: C.glow1, fontSize: 11.5, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif", padding: 0 }}>+{todayHabits.length - 6} more</button>
+            <button onClick={() => onNav('habits')} style={{ marginTop: 8, background: 'none', border: 'none', color: C.link, fontSize: 11.5, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif", padding: 0 }}>+{todayHabits.length - 6} more</button>
           )}
         </div>
 

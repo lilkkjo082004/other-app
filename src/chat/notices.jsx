@@ -22,7 +22,7 @@ export function DisclosureGate({ onAck }) {
 export function DisclosureNote({ text }) {
   return (
     <div style={{ display: 'flex', justifyContent: 'center', margin: '8px 0' }}>
-      <div style={{ maxWidth: '88%', textAlign: 'center', fontSize: 10, color: C.textDim, background: C.surface, border: `1px solid ${C.border}`, borderRadius: 10, padding: '6px 12px', lineHeight: 1.5 }}>ⓘ {text}</div>
+      <div style={{ maxWidth: '88%', textAlign: 'center', fontSize: 11.5, color: C.textDim, background: C.surface, border: `1px solid ${C.border}`, borderRadius: 10, padding: '6px 12px', lineHeight: 1.5 }}>ⓘ {text}</div>
     </div>
   );
 }

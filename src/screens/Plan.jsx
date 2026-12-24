@@ -10,7 +10,7 @@ import { newGoal, addGoal } from '../lib/goals.js';
 const font = "'DM Sans',sans-serif";
 const box = { background: C.surface, border: `1px solid ${C.border}`, borderRadius: 14, padding: '12px 14px', marginBottom: 9 };
 const input = { width: '100%', boxSizing: 'border-box', background: C.bg, border: `1px solid ${C.border}`, borderRadius: 10, padding: '11px 12px', color: C.text, fontSize: 16, fontFamily: font };
-const btn = (color = C.textSoft, on = false) => ({ background: on ? `${color}22` : 'transparent', border: `1px solid ${on || color !== C.textSoft ? color : C.border}`, borderRadius: 9, color, fontSize: 13, fontWeight: 600, padding: '9px 13px', minHeight: 42, cursor: 'pointer', fontFamily: font });
+const btn = (color = C.textSoft, on = false) => ({ background: on ? `${color}22` : 'transparent', border: `1px solid ${on || color !== C.textSoft ? color : C.border}`, borderRadius: 9, color: color === C.glow1 ? C.link : color, fontSize: 13, fontWeight: 600, padding: '9px 13px', minHeight: 42, cursor: 'pointer', fontFamily: font });
 const chip = (on) => ({ background: on ? `${C.glow1}26` : 'transparent', border: `1px solid ${on ? C.glow1 : C.border}`, borderRadius: 50, color: on ? C.text : C.textSoft, fontSize: 13, padding: '8px 13px', minHeight: 40, cursor: 'pointer', fontFamily: font });
 const h2 = { fontSize: 15, fontWeight: 700, margin: '20px 0 8px' };
 const names = (l) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} and ${l.at(-1)}`);
@@ -20,7 +20,7 @@ const localIso = (at) => { if (!at) return ''; const d = new Date(at); return `$
 export const whoKnows = (w, comps) => (w === 'all' ? (comps.length > 1 ? 'Everyone knows' : `${comps[0]?.name || 'Your companion'} knows`) : w.length ? `🔒 Only ${names(comps.filter((c) => w.includes(c.id)).map((c) => c.name)) || 'you'}` : '🔒 Only you');
 
 function Check({ on, label, onClick }) {
-  return <button role="checkbox" aria-checked={on} aria-label={label} onClick={onClick} style={{ flexShrink: 0, width: 40, height: 40, margin: '-8px 0 -8px -9px', background: 'none', border: 'none', cursor: 'pointer', display: 'grid', placeItems: 'center' }}><span style={{ width: 22, height: 22, borderRadius: 7, border: `2px solid ${on ? C.glow3 : C.borderLit}`, background: on ? C.glow3 : 'transparent', color: '#0b0a12', fontSize: 14, fontWeight: 700, lineHeight: '18px', textAlign: 'center' }}>{on ? '✓' : ''}</span></button>;
+  return <button role="checkbox" aria-checked={!!on} aria-label={label} onClick={onClick} style={{ flexShrink: 0, width: 40, height: 40, margin: '-8px 0 -8px -9px', background: 'none', border: 'none', cursor: 'pointer', display: 'grid', placeItems: 'center' }}><span style={{ width: 22, height: 22, borderRadius: 7, border: `2px solid ${on ? C.glow3 : C.borderLit}`, background: on ? C.glow3 : 'transparent', color: '#0b0a12', fontSize: 14, fontWeight: 700, lineHeight: '18px', textAlign: 'center' }}>{on ? '✓' : ''}</span></button>;
 }
 function Who({ comps, value, onChange, label = 'Who knows about this' }) {
   const all = value === 'all', ids = all ? [] : value;

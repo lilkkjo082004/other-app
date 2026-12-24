@@ -30,7 +30,7 @@ export default function ChatBanners({ focusUntil, focusBuddy, endFocus, online, 
       {cloudPause && pauseSeen !== cloudPause.until && (
         <div role="status" style={{ background: `${C.glow1}14`, borderBottom: `1px solid ${C.border}`, padding: '9px 14px', display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'flex-start', fontSize: 12, lineHeight: 1.5, color: C.textSoft }}>
           <span style={{ flex: '1 1 300px' }}>{pauseText(cloudPause)}{onDeviceSupported() && !onDeviceActive() ? ' You can also run AI on this device in Settings.' : ''}</span>
-          {cloudPause.scope === 'guest' && cloud && !authed && <button onClick={onSignIn} style={{ flexShrink: 0, background: 'transparent', border: `1px solid ${C.glow1}`, color: C.glow1, borderRadius: 8, padding: '7px 11px', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>Sign in or sign up</button>}
+          {cloudPause.scope === 'guest' && cloud && !authed && <button onClick={onSignIn} style={{ flexShrink: 0, background: 'transparent', border: `1px solid ${C.glow1}`, color: C.link, borderRadius: 8, padding: '7px 11px', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>Sign in or sign up</button>}
           <button aria-label="Dismiss" onClick={() => setPauseSeen(cloudPause.until)} style={{ background: 'none', border: 'none', color: C.textSoft, fontSize: 18, cursor: 'pointer', lineHeight: 1, padding: '2px 6px' }}>×</button>
         </div>
       )}
@@ -38,7 +38,7 @@ export default function ChatBanners({ focusUntil, focusBuddy, endFocus, online, 
       {(sync === 'outdated' || sync === 'cleared' || (sync === 'signed_out' && !authed)) && (
         <div role="status" style={{ background: `${C.glow2}14`, borderBottom: `1px solid ${C.border}`, padding: '9px 14px', display: 'flex', gap: 10, alignItems: 'center', fontSize: 12, lineHeight: 1.5, color: C.textSoft }}>
           <span style={{ flex: 1 }}>{sync === 'outdated' ? 'There’s a newer version of Other. Your chats are saved on this device and will sync after you reload.' : sync === 'signed_out' ? 'You’ve been signed out. Your chats are saved on this device. Sign in to sync again.' : 'Your synced copy was erased on another device. This device still has its own.'}</span>
-          <button onClick={() => (sync === 'outdated' ? window.location.reload() : sync === 'signed_out' ? onSignIn?.() : onSyncAgain?.())} style={{ flexShrink: 0, background: 'transparent', border: `1px solid ${C.glow1}`, color: C.glow1, borderRadius: 8, padding: '7px 11px', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>{sync === 'outdated' ? 'Reload' : sync === 'signed_out' ? 'Sign in' : 'Sync this copy'}</button>
+          <button onClick={() => (sync === 'outdated' ? window.location.reload() : sync === 'signed_out' ? onSignIn?.() : onSyncAgain?.())} style={{ flexShrink: 0, background: 'transparent', border: `1px solid ${C.glow1}`, color: C.link, borderRadius: 8, padding: '7px 11px', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>{sync === 'outdated' ? 'Reload' : sync === 'signed_out' ? 'Sign in' : 'Sync this copy'}</button>
         </div>
       )}
 

@@ -13,7 +13,7 @@ export default function Composer({ hintSeen, active, msgs, dismissHint, chatMode
       )}
       {chatMode === 'group' && active.length > 1 && (
         <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', padding: '0 2px 7px' }}>
-          <span style={{ fontSize: 10, color: C.textDim }}>{directTo ? 'Asking' : 'Ask'}</span>
+          <span style={{ fontSize: 11.5, color: C.textDim }}>{directTo ? 'Asking' : 'Ask'}</span>
           {active.map((c) => {
             const on = directTo === c.id;
             return (
@@ -23,7 +23,7 @@ export default function Composer({ hintSeen, active, msgs, dismissHint, chatMode
               </button>
             );
           })}
-          {directTo && <button onClick={() => setDirectTo(null)} style={{ fontSize: 10, color: C.textDim, background: 'none', border: 'none', cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>· everyone</button>}
+          {directTo && <button onClick={() => setDirectTo(null)} style={{ fontSize: 11.5, color: C.textDim, background: 'none', border: 'none', cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>· everyone</button>}
         </div>
       )}
       {!active.length ? (

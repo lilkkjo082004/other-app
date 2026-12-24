@@ -82,15 +82,15 @@ export default function CalendarSection({ cloud, authed }) {
           <div style={{ fontSize: 11, color: C.textDim, lineHeight: 1.5, marginTop: 2 }}>Subscribe to your Other feed — companion plans, your birthday, and companion anniversaries appear automatically in Apple Calendar, Google Calendar, or Outlook.</div>
           {feedUrl ? (
             <div style={{ marginTop: 10 }}>
-              <a href={webcalUrl} style={{ display: 'inline-block', padding: '8px 16px', borderRadius: 9, background: `${C.glow1}22`, border: `1px solid ${C.glow1}`, color: C.glow1, fontSize: 12.5, fontWeight: 600, textDecoration: 'none' }}>Open in calendar app</a>
+              <a href={webcalUrl} style={{ display: 'inline-block', padding: '8px 16px', borderRadius: 9, background: `${C.glow1}22`, border: `1px solid ${C.glow1}`, color: C.link, fontSize: 12.5, fontWeight: 600, textDecoration: 'none' }}>Open in calendar app</a>
               <button onClick={copyFeed} style={{ marginLeft: 10, background: 'none', border: 'none', color: feedCopied ? C.glow3 : C.textSoft, fontSize: 12, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>{feedCopied ? '✓ Copied' : 'Copy link'}</button>
-              <div style={{ fontSize: 10.5, color: C.textDim, marginTop: 8, wordBreak: 'break-all', lineHeight: 1.5 }}>{webcalUrl}</div>
+              <div style={{ fontSize: 11.5, color: C.textDim, marginTop: 8, wordBreak: 'break-all', lineHeight: 1.5 }}>{webcalUrl}</div>
               <div style={{ fontSize: 11, color: C.textDim, marginTop: 6, lineHeight: 1.5 }}>On iPhone: tap the button above. Elsewhere: paste the link into “Add calendar → From URL.” Anyone with this link can see the feed — keep it private.</div>
-              <button onClick={() => getFeed(true)} style={{ marginTop: 6, marginRight: 14, background: 'none', border: 'none', padding: 0, color: C.glow1, fontSize: 12, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>Make a new link</button>
+              <button onClick={() => getFeed(true)} style={{ marginTop: 6, marginRight: 14, background: 'none', border: 'none', padding: 0, color: C.link, fontSize: 12, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>Make a new link</button>
               <button onClick={stopFeed} style={{ background: 'none', border: 'none', padding: 0, color: C.danger, fontSize: 12, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>Turn off</button>
             </div>
           ) : (
-            <button onClick={() => getFeed()} disabled={feedBusy} style={{ marginTop: 10, padding: '8px 16px', borderRadius: 9, background: 'transparent', border: `1px solid ${C.glow1}`, color: C.glow1, fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>{feedBusy ? 'Setting up…' : 'Get my calendar link'}</button>
+            <button onClick={() => getFeed()} disabled={feedBusy} style={{ marginTop: 10, padding: '8px 16px', borderRadius: 9, background: 'transparent', border: `1px solid ${C.glow1}`, color: C.link, fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>{feedBusy ? 'Setting up…' : 'Get my calendar link'}</button>
           )}
           {feedErr && <div style={{ fontSize: 11, color: C.danger, marginTop: 8 }}>{feedErr}</div>}
         </div>

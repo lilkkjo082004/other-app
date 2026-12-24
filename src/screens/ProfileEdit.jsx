@@ -23,7 +23,7 @@ export default function ProfileEdit({ profile, onSave, onBack }) {
   });
 
   const card = { background: C.surface, border: `1px solid ${C.border}`, borderRadius: 14, padding: 14, marginBottom: 12 };
-  const label = { fontSize: 10, color: C.textDim, letterSpacing: 2, textTransform: 'uppercase', marginBottom: 8 };
+  const label = { fontSize: 11.5, color: C.textDim, letterSpacing: 2, textTransform: 'uppercase', marginBottom: 8 };
   const input = { width: '100%', background: C.bg, border: `1px solid ${C.border}`, borderRadius: 10, padding: '11px 13px', fontSize: 14, color: C.text, outline: 'none' };
   const ta = { ...input, resize: 'none', lineHeight: 1.4, fontFamily: "'DM Sans',sans-serif" };
 
@@ -52,7 +52,7 @@ export default function ProfileEdit({ profile, onSave, onBack }) {
               <button onClick={() => photoRef.current?.click()} style={{ background: C.surfaceUp, border: `1px solid ${C.border}`, borderRadius: 9, padding: '7px 12px', fontSize: 12.5, color: C.text, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>{f.photo ? 'Change' : 'Upload'}</button>
               {f.photo && <button onClick={() => set('photo', '')} style={{ background: 'none', border: `1px solid ${C.border}`, borderRadius: 9, padding: '7px 12px', fontSize: 12.5, color: C.textSoft, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>Remove</button>}
             </div>
-            <div style={{ fontSize: 10.5, color: C.textDim, marginTop: 6 }}>Stays on your device / your account. Optional.</div>
+            <div style={{ fontSize: 11.5, color: C.textDim, marginTop: 6 }}>Stays on your device / your account. Optional.</div>
           </div>
         </div>
         <div style={card}>

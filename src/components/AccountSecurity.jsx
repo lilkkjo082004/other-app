@@ -13,7 +13,7 @@ export default function AccountSecurity({ card, email, onEmail }) {
   const run = async (fn, good) => { if (busy) return; setBusy(true); setMsg(null); try { await fn(); setMsg({ ok: true, text: good }); } catch (e) { setMsg({ text: e.message }); } setBusy(false); };
   const input = { width: '100%', boxSizing: 'border-box', background: C.bg, border: `1px solid ${C.border}`, borderRadius: 9, padding: '10px 12px', color: C.text, fontSize: 16, fontFamily: font, marginTop: 8 };
   const row = { ...card, width: '100%', textAlign: 'left', cursor: 'pointer', color: C.text, fontFamily: font, display: 'flex', justifyContent: 'space-between', alignItems: 'center' };
-  const small = { background: `${C.glow1}22`, border: `1px solid ${C.glow1}`, borderRadius: 9, color: C.glow1, fontSize: 12.5, fontWeight: 600, padding: '8px 14px', cursor: 'pointer', fontFamily: font };
+  const small = { background: `${C.glow1}22`, border: `1px solid ${C.glow1}`, borderRadius: 9, color: C.link, fontSize: 12.5, fontWeight: 600, padding: '8px 14px', cursor: 'pointer', fontFamily: font };
   async function save() {
     if (f.a !== f.b) { setMsg({ text: 'The new passwords don’t match.' }); return; }
     await run(async () => { await api.changePassword(f.current, f.a); setF({ current: '', a: '', b: '' }); setOpen(false); }, 'Password changed. Every other device was signed out.');

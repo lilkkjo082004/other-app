@@ -687,7 +687,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
 
       <div ref={scrollRef} onScroll={onScroll} role="log" aria-live="polite" aria-label="Conversation" style={{ flex: 1, overflowY: 'auto', padding: '10px 10px 4px', position: 'relative' }}>
         {searching && totalResults > 0 && (
-          <div style={{ fontSize: 10.5, color: C.textDim, textAlign: 'center', padding: '2px 0 8px' }}>Tap a message to open it in the conversation</div>
+          <div style={{ fontSize: 11.5, color: C.textDim, textAlign: 'center', padding: '2px 0 8px' }}>Tap a message to open it in the conversation</div>
         )}
         <HistoryHits {...{ searching, histHits, q, decorated }} />
         {decorated.map(({ m, idx, dayLabel, ambientHead }, i) => (
@@ -702,7 +702,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
           <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 7 }}>
             <Avatar comp={typing} size={24} glow={false} />
             <div style={{ padding: '8px 12px', borderRadius: '14px 14px 14px 4px', background: C.card, border: `1px solid ${C.border}`, display: 'flex', alignItems: 'center', gap: 6 }}>
-              {typing && chatMode === 'group' && <span style={{ fontSize: 9, color: typing.color?.primary, fontWeight: 600 }}>{typing.name}</span>}
+              {typing && chatMode === 'group' && <span style={{ fontSize: 11.5, color: typing.color?.primary, fontWeight: 600 }}>{typing.name}</span>}
               <div style={{ display: 'flex', gap: 3 }}>{[0, 1, 2].map((i) => <div key={i} style={{ width: 5, height: 5, borderRadius: '50%', background: C.textDim, animation: `typewriter 1.4s ${i * 0.15}s infinite` }} />)}</div>
             </div>
           </div>

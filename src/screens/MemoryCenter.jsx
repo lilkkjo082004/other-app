@@ -14,7 +14,7 @@ import { listMemories, filterMemories, categoryOf, CATEGORIES, confirmMemory, co
 const font = "'DM Sans',sans-serif";
 const box = { background: C.surface, border: `1px solid ${C.border}`, borderRadius: 14, padding: '12px 14px', marginBottom: 9 };
 const input = { width: '100%', boxSizing: 'border-box', background: C.bg, border: `1px solid ${C.border}`, borderRadius: 10, padding: '10px 12px', color: C.text, fontSize: 16, fontFamily: font };
-const btn = (color = C.textSoft, on = false) => ({ background: on ? `${color}22` : 'transparent', border: `1px solid ${on || color !== C.textSoft ? color : C.border}`, borderRadius: 9, color, fontSize: 13, fontWeight: 600, padding: '9px 13px', minHeight: 40, cursor: 'pointer', fontFamily: font });
+const btn = (color = C.textSoft, on = false) => ({ background: on ? `${color}22` : 'transparent', border: `1px solid ${on || color !== C.textSoft ? color : C.border}`, borderRadius: 9, color: color === C.glow1 ? C.link : color, fontSize: 13, fontWeight: 600, padding: '9px 13px', minHeight: 40, cursor: 'pointer', fontFamily: font });
 const chip = (on) => ({ flexShrink: 0, background: on ? `${C.glow1}26` : 'transparent', border: `1px solid ${on ? C.glow1 : C.border}`, borderRadius: 50, color: on ? C.text : C.textSoft, fontSize: 13, padding: '8px 13px', minHeight: 38, cursor: 'pointer', fontFamily: font, whiteSpace: 'nowrap' });
 const KINDS = [['fact', 'About you'], ['relationship', 'A person'], ['preference', 'Something you like or don’t'], ['goal', 'A goal'], ['event', 'An event']];
 const day = (t) => { try { return new Date(t).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' }); } catch (e) { return ''; } };

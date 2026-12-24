@@ -54,7 +54,7 @@ export default function LocationSection() {
             <button onClick={turnOffLocation} style={{ background: 'none', border: 'none', color: C.danger, fontSize: 12, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>Turn off</button>
           </div>
           <div style={{ display: 'flex', gap: 14, marginTop: 10 }}>
-            {locationSupported() && <button onClick={useMyLocation} disabled={locBusy} style={{ background: 'none', border: 'none', color: C.glow1, fontSize: 12, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif", padding: 0 }}>{locBusy ? 'Updating…' : 'Update location'}</button>}
+            {locationSupported() && <button onClick={useMyLocation} disabled={locBusy} style={{ background: 'none', border: 'none', color: C.link, fontSize: 12, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif", padding: 0 }}>{locBusy ? 'Updating…' : 'Update location'}</button>}
             <button onClick={() => { setLocManual(true); setLocInput(locArea || ''); }} style={{ background: 'none', border: 'none', color: C.textSoft, fontSize: 12, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif", padding: 0 }}>Edit area</button>
           </div>
           {locErr && <div style={{ fontSize: 11, color: C.danger, marginTop: 8 }}>{locErr}</div>}
@@ -65,7 +65,7 @@ export default function LocationSection() {
           <div style={{ fontSize: 11, color: C.textDim, lineHeight: 1.5, marginTop: 2 }}>Let companions tailor suggestions to where you are. Your precise location stays on this device — only a general area is used.</div>
           <div style={{ display: 'flex', gap: 14, marginTop: 10 }}>
             {locationSupported() && <button className="bp" onClick={useMyLocation} disabled={locBusy} style={{ padding: '8px 16px', fontSize: 12 }}>{locBusy ? 'Locating…' : 'Use my location'}</button>}
-            <button onClick={() => { setLocManual(true); setLocInput(''); }} style={{ background: 'none', border: 'none', color: C.glow1, fontSize: 12, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>Enter manually</button>
+            <button onClick={() => { setLocManual(true); setLocInput(''); }} style={{ background: 'none', border: 'none', color: C.link, fontSize: 12, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>Enter manually</button>
           </div>
           {locErr && <div style={{ fontSize: 11, color: C.danger, marginTop: 8 }}>{locErr}</div>}
         </div>
@@ -94,7 +94,7 @@ export default function LocationSection() {
           {locationSupported() ? (
             <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
               <input value={favName} onChange={(e) => setFavName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && addFav()} placeholder="Name this spot (e.g. The Coffee Place)" style={{ flex: 1, background: C.bg, border: `1px solid ${C.border}`, borderRadius: 8, padding: '9px 12px', fontSize: 13, color: C.text, outline: 'none' }} />
-              <button onClick={addFav} disabled={favBusy} style={{ background: `${C.glow1}22`, border: `1px solid ${C.glow1}`, borderRadius: 8, color: C.glow1, fontSize: 13, fontWeight: 600, padding: '0 14px', cursor: 'pointer', fontFamily: "'DM Sans',sans-serif", whiteSpace: 'nowrap' }}>{favBusy ? 'Saving…' : 'Add here'}</button>
+              <button onClick={addFav} disabled={favBusy} style={{ background: `${C.glow1}22`, border: `1px solid ${C.glow1}`, borderRadius: 8, color: C.link, fontSize: 13, fontWeight: 600, padding: '0 14px', cursor: 'pointer', fontFamily: "'DM Sans',sans-serif", whiteSpace: 'nowrap' }}>{favBusy ? 'Saving…' : 'Add here'}</button>
             </div>
           ) : <div style={{ fontSize: 11, color: C.textDim, marginTop: 8 }}>This device can't access location.</div>}
           {favErr && <div style={{ fontSize: 11, color: C.danger, marginTop: 8 }}>{favErr}</div>}

@@ -1,6 +1,7 @@
 // Written by an independent reviewer on 2026-12-24 (memory, privacy, sharing, sync,
 // and what companions appear to do). All 38 failed when written. H3 states when the
 // message was shared; nothing else was changed when the problems were fixed.
+import { settle, sourceOf } from '../src/lib/memorychange.js';
 import * as MC from '../src/lib/memorycenter.js';
 import * as R from '../src/lib/memoryrules.js';
 import { mergeMemories, rememberDoing } from '../src/lib/memory.js';

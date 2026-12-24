@@ -26,7 +26,7 @@ export function Prog({ s, t }) {
       {Array.from({ length: t }).map((_, i) => (
         <div key={i} style={{ flex: 1, height: 2, borderRadius: 2, background: i <= s ? C.glow1 : C.border, transition: 'background 0.4s' }} />
       ))}
-      <span style={{ fontSize: 10, color: C.textDim, marginLeft: 6 }}>{s + 1}/{t}</span>
+      <span style={{ fontSize: 11.5, color: C.textDim, marginLeft: 6 }}>{s + 1}/{t}</span>
     </div>
   );
 }
@@ -61,7 +61,7 @@ export function Checks({ opts, sel, onTog }) {
           <button key={v} onClick={() => onTog(v)} style={{ display: 'flex', alignItems: 'center', gap: 10, background: isOn ? `${C.glow1}12` : C.surface, border: `1px solid ${isOn ? C.glow1 : C.border}`, borderRadius: 12, padding: '11px 14px', fontSize: 13, color: C.text, cursor: 'pointer', textAlign: 'left', transition: 'all 0.2s', fontFamily: "'DM Sans',sans-serif" }}>
             {em && <span style={{ fontSize: 16 }}>{em}</span>}
             <span style={{ fontWeight: 500, flex: 1 }}>{l}</span>
-            <div style={{ width: 18, height: 18, borderRadius: 5, border: `2px solid ${isOn ? C.glow1 : C.border}`, background: isOn ? C.glow1 : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, color: '#fff', flexShrink: 0 }}>{isOn && '✓'}</div>
+            <div style={{ width: 18, height: 18, borderRadius: 5, border: `2px solid ${isOn ? C.glow1 : C.border}`, background: isOn ? C.glow1 : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11.5, color: '#fff', flexShrink: 0 }}>{isOn && '✓'}</div>
           </button>
         );
       })}

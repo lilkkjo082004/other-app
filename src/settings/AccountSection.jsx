@@ -58,8 +58,8 @@ export default function AccountSection({ onSignOutAll, onEraseCloud, onReset, cl
             </>
           ) : (
             <button onClick={onSignIn} style={{ ...card, width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: "'DM Sans',sans-serif", border: `1px solid ${C.glow1}55`, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div><div style={{ fontSize: 13, color: C.glow1, fontWeight: 500 }}>Sign in / Create account</div><div style={{ fontSize: 11, color: C.textDim }}>Sync your companions across devices</div></div>
-              <span style={{ color: C.glow1 }}>›</span>
+              <div><div style={{ fontSize: 13, color: C.link, fontWeight: 500 }}>Sign in / Create account</div><div style={{ fontSize: 11, color: C.textDim }}>Sync your companions across devices</div></div>
+              <span style={{ color: C.link }}>›</span>
             </button>
           )}
         </>

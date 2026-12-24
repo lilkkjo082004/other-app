@@ -157,7 +157,7 @@ export default function Cowork({ comps, profile, onFocus, onEndFocus, onTogether
                   style={{ background: 'none', border: 'none', cursor: phase === 'setup' ? 'pointer' : 'default', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5, opacity: dim ? 0.4 : 1, animation: phase === 'working' ? `${['floatA', 'floatB', 'floatC'][i % 3]} ${7 + i}s ease-in-out infinite` : 'none' }}>
                   <SquishyBlob comp={c} size={72} glow vitality={onBreak ? 0.6 : 0.9} />
                   <span style={{ fontSize: 12, color: C.textSoft, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 4 }}>
-                    {phase === 'setup' && <span style={{ width: 13, height: 13, borderRadius: 4, border: `1px solid ${on ? C.glow1 : C.border}`, background: on ? C.glow1 : 'transparent', color: '#0b0a12', fontSize: 10, lineHeight: '12px', textAlign: 'center' }}>{on ? '✓' : ''}</span>}
+                    {phase === 'setup' && <span style={{ width: 13, height: 13, borderRadius: 4, border: `1px solid ${on ? C.glow1 : C.border}`, background: on ? C.glow1 : 'transparent', color: '#0b0a12', fontSize: 11.5, lineHeight: '12px', textAlign: 'center' }}>{on ? '✓' : ''}</span>}
                     {c.name}
                   </span>
                 </button>
@@ -186,7 +186,7 @@ export default function Cowork({ comps, profile, onFocus, onEndFocus, onTogether
                 </>
               )}
 
-              <div style={{ fontSize: 10, color: C.textDim, letterSpacing: 2, textTransform: 'uppercase', marginBottom: 10 }}>Background vibes</div>
+              <div style={{ fontSize: 11.5, color: C.textDim, letterSpacing: 2, textTransform: 'uppercase', marginBottom: 10 }}>Background vibes</div>
               {ambChips}
               {volRow}
               <button onClick={begin} disabled={!party.length} className="bp" style={{ marginTop: 24, minWidth: 200, opacity: party.length ? 1 : 0.5 }}>Start coworking</button>
@@ -204,7 +204,7 @@ export default function Cowork({ comps, profile, onFocus, onEndFocus, onTogether
                 <span style={{ color: onBreak ? (C.glow3 || C.glow1) : party[0]?.color?.primary, fontStyle: 'normal', fontWeight: 600 }}>{onBreak ? 'Rest' : (party.length > 1 ? 'We’re' : `${party[0]?.name} is`)}{onBreak ? '' : ' here'}</span> — {onBreak ? `${pick(BREAK_TIPS)}.` : ENCOURAGE[encIdx % ENCOURAGE.length]}
               </div>
               <div style={{ marginTop: 'auto', paddingTop: 26 }}>
-                <div style={{ fontSize: 10, color: C.textDim, letterSpacing: 2, textTransform: 'uppercase', marginBottom: 10 }}>Background vibes</div>
+                <div style={{ fontSize: 11.5, color: C.textDim, letterSpacing: 2, textTransform: 'uppercase', marginBottom: 10 }}>Background vibes</div>
                 {ambChips}
                 {volRow}
                 <button onClick={stop} className="bg2" style={{ marginTop: 22 }}>End session</button>

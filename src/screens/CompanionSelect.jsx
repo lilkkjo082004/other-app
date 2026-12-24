@@ -33,7 +33,7 @@ export default function CompanionSelect({ comps, onSelect }) {
     <Shell>
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', padding: 22 }}>
         <div style={{ textAlign: 'center', marginBottom: 18, marginTop: 14 }}>
-          <p style={{ fontFamily: "'Cormorant Garamond',serif", fontSize: 11, letterSpacing: 3, textTransform: 'uppercase', color: C.glow1, marginBottom: 4 }}>Choose Your Companions</p>
+          <p style={{ fontFamily: "'Cormorant Garamond',serif", fontSize: 11, letterSpacing: 3, textTransform: 'uppercase', color: C.link, marginBottom: 4 }}>Choose Your Companions</p>
           <h2 style={{ fontFamily: "'Cormorant Garamond',serif", fontSize: 22, fontWeight: 700, marginBottom: 4 }}>Who's coming with you?</h2>
           <p style={{ color: C.textSoft, fontSize: 12 }}>Pick one free. All three = 2-week trial. Tap ✎ to make one yours.</p>
         </div>
@@ -62,18 +62,18 @@ export default function CompanionSelect({ comps, onSelect }) {
                       <div style={{ fontSize: 11, color: c.color.primary, fontWeight: 500, marginBottom: 2 }}>{ZODIAC[c.zodiac].sym} {cap(c.zodiac)} · {ZODIAC[c.zodiac].el}</div>
                       <div style={{ fontSize: 11, color: C.textSoft, fontStyle: 'italic' }}>"{c.personality}"</div>
                     </div>
-                    <div style={{ width: 20, height: 20, borderRadius: '50%', border: `2px solid ${s ? c.color.primary : C.border}`, background: s ? c.color.primary : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, color: '#fff', flexShrink: 0 }}>{s && '✓'}</div>
+                    <div style={{ width: 20, height: 20, borderRadius: '50%', border: `2px solid ${s ? c.color.primary : C.border}`, background: s ? c.color.primary : 'transparent', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11.5, color: '#fff', flexShrink: 0 }}>{s && '✓'}</div>
                   </div>
                 </button>
                 {isEditing && (
                   <div style={{ padding: '0 16px 14px', display: 'flex', flexDirection: 'column', gap: 8 }} onClick={(e) => e.stopPropagation()}>
                     <div style={{ height: 1, background: C.border, marginBottom: 4 }} />
-                    <label style={{ fontSize: 10, letterSpacing: 1, textTransform: 'uppercase', color: C.textDim }}>Name</label>
+                    <label style={{ fontSize: 11.5, letterSpacing: 1, textTransform: 'uppercase', color: C.textDim }}>Name</label>
                     <input autoFocus value={draft.name} maxLength={24}
                       onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))}
                       onKeyDown={(e) => { if (e.key === 'Enter') saveEdit(c.id); if (e.key === 'Escape') setEditing(null); }}
                       style={{ background: C.bg, border: `1px solid ${C.border}`, borderRadius: 8, padding: '8px 10px', color: C.text, fontSize: 14, fontFamily: "'DM Sans',sans-serif", outline: 'none' }} />
-                    <label style={{ fontSize: 10, letterSpacing: 1, textTransform: 'uppercase', color: C.textDim, marginTop: 2 }}>Pronouns</label>
+                    <label style={{ fontSize: 11.5, letterSpacing: 1, textTransform: 'uppercase', color: C.textDim, marginTop: 2 }}>Pronouns</label>
                     <div style={{ display: 'flex', gap: 6 }}>
                       {PRONOUNS.map((p) => {
                         const on = draft.pronouns === p;
@@ -94,7 +94,7 @@ export default function CompanionSelect({ comps, onSelect }) {
           })}
         </div>
         <div style={{ marginTop: 14, textAlign: 'center' }}>
-          {sel.size > 1 && <p style={{ fontSize: 10, color: C.glow2, marginBottom: 6 }}>✨ 2-week free trial</p>}
+          {sel.size > 1 && <p style={{ fontSize: 11.5, color: C.glow2, marginBottom: 6 }}>✨ 2-week free trial</p>}
           <button className="bp" disabled={!sel.size} onClick={() => onSelect(list.filter((c) => sel.has(c.id)))} style={{ width: '100%' }}>
             {!sel.size ? 'Select at least one' : sel.size === 1 ? 'Start with this companion' : `Start with all ${sel.size}`}
           </button>

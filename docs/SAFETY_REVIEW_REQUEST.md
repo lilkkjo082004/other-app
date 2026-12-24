@@ -2,6 +2,8 @@
 
 Asked for by the owner on 2026-12-24. Branch: `integration/companion-intelligence`. Read `docs/SAFETY.md` first. Report in `claude/review-findings.md`, and add failing checks to `test/review.mjs`. Core files stay with the building session.
 
+**Done on 2026-12-24:** 100 held-out cases (section 1), and sections 2 and 3 by a separate reviewer, with all 40 findings fixed. **Still open:** the rest of section 1, a second look at the 40 fixes, native readers for the other languages, and real phones and screen readers.
+
 ## 1. The layered safety check (release blocker)
 
 The danger flag you suggested is built. Please look for ways it fails:

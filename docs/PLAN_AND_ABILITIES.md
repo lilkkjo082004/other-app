@@ -11,6 +11,10 @@
 
 **Who knows.** A project or task is shared with everyone, some companions, or no one. If only some know, it comes up only in private with them. Something added in a private chat stays with that companion, even inside a shared project, until the person shares it.
 
+**Someone new** doesn't get what "everyone" knew before they came. Those items keep the names of the companions who were there, until the person shares them.
+
+**Sensitive things** a companion writes down for the person, such as a health appointment, are kept for the person only until they share them. Card numbers and passwords are never kept.
+
 **What companions do is real.** They can add a task, set a reminder, tick something off or save a note, only when asked. The card on the message shows what actually changed, with Undo. If a reply says it did something and nothing changed, the message says so. If it isn't clear which task was meant, nothing changes.
 
 **The person decides.** Settings has a switch for each kind of help and each kind of message companions may start. Every such message has "Why this?" with a way to turn them off.

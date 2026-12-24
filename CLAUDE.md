@@ -48,6 +48,8 @@ owner decisions in `docs/MASTER_ROADMAP.md`.
 - **The AI's safety check only ever adds help** (`lib/care.js`). It never overrides `crisisKind()`, is never saved, and every reply path strips it. Never save, sync or log that someone may be in danger. Building sessions don't read `server/evals/heldout/`.
 - **Never say something was added, set or done unless `carryOut()` did it.** Private tasks, projects and notes reach a companion only through `visibleWork()`.
 - **Every message a companion starts** has a `why` and a switch in `lib/abilities.js`.
+- **Change plan items and goals only with `put()` or `changed()`** (`lib/work.js`), so two devices both keep their changes. **Automatic changes are never dated as the person's:** set `auto`, and `mineAt` only for what they did themselves.
+- **Whatever a companion was told in private stays with them**, including earlier versions and open questions. Lists merge by id, never "whoever saved last".
 - **Old words reach the AI only through the gate** (`visibleMessages`, `visibleText`, `learnable` in `lib/memoryrules.js`). Never cap or expire a rule, and never send a blocked subject's name.
 - **Nothing a companion says is shown or spoken before `lib/replygate.js` has checked it.** New ways of getting a reply go through `finish()` or `replyGate()`.
 - **New facts go through `settle()`** (`lib/memorychange.js`). Never overwrite something the person confirmed.

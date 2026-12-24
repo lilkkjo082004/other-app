@@ -85,7 +85,7 @@ export default function CompanionProfile({ companion: c, under18, trialStart, hi
   };
 
   const card = { width: '100%', background: C.surface, border: `1px solid ${C.border}`, borderRadius: 14, padding: 16, marginBottom: 10, textAlign: 'left' };
-  const label = { fontSize: 10, color: C.textDim, letterSpacing: 2, textTransform: 'uppercase', marginBottom: 8 };
+  const label = { fontSize: 11.5, color: C.textDim, letterSpacing: 2, textTransform: 'uppercase', marginBottom: 8 };
   const traits = c.builderTraits ? Object.values(c.builderTraits).flat().filter(Boolean) : [];
   const bond = bondInfo(history || []);
   const rels = relationshipsFor(c, comps || [], bonds || {});
@@ -104,7 +104,7 @@ export default function CompanionProfile({ companion: c, under18, trialStart, hi
         <div style={{ width: 210, height: 210, margin: '4px auto 0', display: 'flex', alignItems: 'center', justifyContent: 'center', touchAction: 'none' }}>
           <SquishyBlob comp={c} size={200} interactive vitality={sleeping ? 0.3 : vitality(c, history || [])} softness={typeof c.blob === 'number' ? c.blob : null} mood={companionMood(c, history || [])} />
         </div>
-        <div style={{ fontSize: 10.5, color: C.textDim, marginTop: 2 }}>Poke, drag & stretch {c.name} with one or two fingers — they're slime ✦</div>
+        <div style={{ fontSize: 11.5, color: C.textDim, marginTop: 2 }}>Poke, drag & stretch {c.name} with one or two fingers — they're slime ✦</div>
         {editingName ? (
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, margin: '16px 0 0' }}>
             <input autoFocus value={draftName} maxLength={24}
@@ -120,7 +120,7 @@ export default function CompanionProfile({ companion: c, under18, trialStart, hi
           </h1>
         )}
         <p style={{ fontSize: 13, color: C.textSoft }}>{c.pronouns}</p>
-        <div style={{ display: 'inline-block', margin: '8px 0 24px', padding: '4px 12px', borderRadius: 20, background: `${col}1f`, border: `1px solid ${col}66`, fontSize: 11, color: col, fontWeight: 600 }}>{sleeping ? '💤 Sleeping' : (c.status === 'deleted' ? 'Gone' : '● Awake')}</div>
+        <div style={{ display: 'inline-block', margin: '8px 0 24px', padding: '4px 12px', borderRadius: 20, background: `${col}1f`, border: `1px solid ${col}66`, fontSize: 12, color: `color-mix(in srgb, ${col} 78%, white)`, fontWeight: 600 }}>{sleeping ? '💤 Sleeping' : (c.status === 'deleted' ? 'Gone' : '● Awake')}</div>
 
         <div style={card}><div style={label}>Astrology</div><div style={{ fontSize: 14 }}>{z.sym} {cap(c.zodiac)}</div><div style={{ fontSize: 12, color: C.textSoft }}>{z.el} · {z.trait}</div></div>
         {c.status !== 'deleted' && <div style={card}><div style={label}>Right now</div><div style={{ fontSize: 14, fontStyle: 'italic' }}>{c.name} is {layers.activity.doing}.</div>{!sleeping && <div style={{ fontSize: 13, lineHeight: 1.5, color: C.textSoft, marginTop: 6 }}>Working on: {layers.activity.project.name} ({layers.activity.project.stage}). Mood: {layers.mood.mood}.</div>}<div style={{ fontSize: 11.5, color: C.textDim, marginTop: 6 }}>A simulation the app runs for {c.name}. It passes, and doesn’t change who they are.</div></div>}
@@ -145,7 +145,7 @@ export default function CompanionProfile({ companion: c, under18, trialStart, hi
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 4 }}>
               {c.letters.slice(0, 5).map((l, i) => (
                 <div key={i} style={{ borderLeft: `2px solid ${col}`, paddingLeft: 10 }}>
-                  <div style={{ fontSize: 10, color: C.textDim, marginBottom: 3 }}>{(() => { try { return new Date(l.ts).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' }); } catch (x) { return ''; } })()}</div>
+                  <div style={{ fontSize: 11.5, color: C.textDim, marginBottom: 3 }}>{(() => { try { return new Date(l.ts).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' }); } catch (x) { return ''; } })()}</div>
                   <div style={{ fontSize: 13, lineHeight: 1.55, color: C.text, whiteSpace: 'pre-wrap' }}>{l.text}</div>
                 </div>
               ))}
@@ -159,7 +159,7 @@ export default function CompanionProfile({ companion: c, under18, trialStart, hi
             <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
               {c.growth.slice(0, 6).map((g, i) => (
                 <div key={i}>
-                  <div style={{ fontSize: 10, color: C.textDim, marginBottom: 2 }}>{(() => { try { return new Date(g.ts).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' }); } catch (x) { return ''; } })()}</div>
+                  <div style={{ fontSize: 11.5, color: C.textDim, marginBottom: 2 }}>{(() => { try { return new Date(g.ts).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' }); } catch (x) { return ''; } })()}</div>
                   <div style={{ fontSize: 13, lineHeight: 1.5, fontStyle: 'italic', color: C.text }}>"{g.text}"</div>
                 </div>
               ))}
@@ -185,7 +185,7 @@ export default function CompanionProfile({ companion: c, under18, trialStart, hi
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 4 }}>
               {c.journal.slice(0, 8).map((e, i) => (
                 <div key={i}>
-                  <div style={{ fontSize: 10, color: C.textDim, marginBottom: 2 }}>{(() => { try { return new Date(e.ts).toLocaleDateString([], { month: 'short', day: 'numeric' }); } catch (x) { return ''; } })()}</div>
+                  <div style={{ fontSize: 11.5, color: C.textDim, marginBottom: 2 }}>{(() => { try { return new Date(e.ts).toLocaleDateString([], { month: 'short', day: 'numeric' }); } catch (x) { return ''; } })()}</div>
                   <div style={{ fontSize: 13, lineHeight: 1.5, fontStyle: 'italic', color: C.text }}>"{e.text}"</div>
                 </div>
               ))}
@@ -302,7 +302,7 @@ export default function CompanionProfile({ companion: c, under18, trialStart, hi
                             <button onClick={() => setLV({ voiceId: p.id, name: p.name })}
                               style={{ textAlign: 'left', background: 'none', border: 'none', padding: '7px 11px', cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>
                               <div style={{ fontSize: 12, color: on ? col : C.text, fontWeight: 600 }}>{p.name}</div>
-                              <div style={{ fontSize: 10, color: C.textDim }}>{p.vibe}</div>
+                              <div style={{ fontSize: 11.5, color: C.textDim }}>{p.vibe}</div>
                             </button>
                           </div>
                         );
@@ -333,7 +333,7 @@ export default function CompanionProfile({ companion: c, under18, trialStart, hi
                           <button onClick={() => onCustomize({ voice: { kind: 'natural', voiceId: p.id, name: p.name } })}
                             style={{ textAlign: 'left', background: 'none', border: 'none', padding: '7px 11px', cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>
                             <div style={{ fontSize: 12, color: on ? col : C.text, fontWeight: 600 }}>{p.name}</div>
-                            <div style={{ fontSize: 10, color: C.textDim }}>{p.vibe}</div>
+                            <div style={{ fontSize: 11.5, color: C.textDim }}>{p.vibe}</div>
                           </button>
                         </div>
                       );
@@ -380,7 +380,7 @@ export default function CompanionProfile({ companion: c, under18, trialStart, hi
                           <option value="">Auto voice</option>
                           {ranked.map((v) => <option key={v.voiceURI} value={v.voiceURI}>{v.name}{isNaturalVoice(v) ? ' · Natural' : ''}</option>)}
                         </select>
-                        {hasNatural && <div style={{ fontSize: 10, color: C.textDim, marginBottom: 12 }}>Voices marked “Natural” sound the most human — try one of those first.</div>}
+                        {hasNatural && <div style={{ fontSize: 11.5, color: C.textDim, marginBottom: 12 }}>Voices marked “Natural” sound the most human — try one of those first.</div>}
                       </>
                     ) : (
                       <div style={{ fontSize: 11, color: C.textDim, marginBottom: 10 }}>No system voices detected — the sliders still apply.</div>
@@ -438,7 +438,7 @@ export default function CompanionProfile({ companion: c, under18, trialStart, hi
                   <div key={m.id} style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
                     <span style={{ width: 6, height: 6, borderRadius: '50%', background: col, marginTop: 7, flexShrink: 0 }} />
                     <span style={{ fontSize: 13, lineHeight: 1.4, flex: 1, color: C.text }}>{m.text}
-                      {onShareMemory && m.scope !== 'group' && <button title={`Only ${c.name} knows this`} onClick={() => { if (window.confirm(`Let your other companions know this too? "${m.text}"`)) onShareMemory(m.id); }} style={{ display: 'block', background: 'none', border: 'none', color: C.textDim, cursor: 'pointer', fontSize: 10.5, padding: '2px 0 0', fontFamily: "'DM Sans',sans-serif" }}>🔒 only {c.name} · share</button>}
+                      {onShareMemory && m.scope !== 'group' && <button title={`Only ${c.name} knows this`} onClick={() => { if (window.confirm(`Let your other companions know this too? "${m.text}"`)) onShareMemory(m.id); }} style={{ display: 'block', background: 'none', border: 'none', color: C.textDim, cursor: 'pointer', fontSize: 11.5, padding: '2px 0 0', fontFamily: "'DM Sans',sans-serif" }}>🔒 only {c.name} · share</button>}
                     </span>
                     {onForgetMemory && (
                       <button aria-label={`Forget: ${m.text}`} onClick={() => { if (window.confirm(`Forget “${m.text}”? Every companion forgets it, and won’t pick it up again from your old chats.`)) onForgetMemory(m.id); }}
@@ -453,7 +453,7 @@ export default function CompanionProfile({ companion: c, under18, trialStart, hi
             <>
               {memCard(`What ${c.name} remembers about you`, 'Facts picked up from your conversations. Tap × and every companion forgets it.', core)}
               {memCard(`${c.name}'s sense of you`, 'How you come across — humour, interests, the way you talk. Built up over time.', persona)}
-              {onMemories && <button onClick={onMemories} style={{ ...card, width: '100%', textAlign: 'left', cursor: 'pointer', color: C.glow1, fontSize: 13, fontWeight: 600, fontFamily: "'DM Sans',sans-serif" }}>Correct, share or limit what {c.name} remembers ›</button>}
+              {onMemories && <button onClick={onMemories} style={{ ...card, width: '100%', textAlign: 'left', cursor: 'pointer', color: C.link, fontSize: 13, fontWeight: 600, fontFamily: "'DM Sans',sans-serif" }}>Correct, share or limit what {c.name} remembers ›</button>}
             </>
           );
         })()}

@@ -26,11 +26,12 @@ for (const [w, hgt] of [[320, 568], [412, 860]]) {
   for (const [name, go] of Object.entries(SCREENS)) {
     const p = await h.newPage(b, { session: session() }); await p.setViewportSize({ width: w, height: hgt });
     try { await tab(p, 'Chat'); await p.waitForTimeout(150); await h.dismissGate(p); await go(p); } catch (e) { ok(false, `${name}: opens`, e.message.split('\n')[0]); await p.context().close(); continue; }
-    await p.waitForTimeout(350); if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/${w}-${name.replace(/ /g, '_')}.png` });
+    await p.waitForTimeout(350);
+    if (name === 'Chat menu') { const last = p.getByRole('button', { name: /Settings/ }).last(); await last.scrollIntoViewIfNeeded(); const box = await last.boundingBox(); ok(box && box.y + box.height <= hgt, 'Chat menu: its last items can be reached'); } if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/${w}-${name.replace(/ /g, '_')}.png` });
     await p.evaluate(axe);
     const r = await p.evaluate(async () => {
       const vis = (e) => { const x = e.getBoundingClientRect(), s = getComputedStyle(e); return x.width > 0 && x.height > 0 && s.visibility !== 'hidden' && s.opacity !== '0'; }, label = (e) => (e.getAttribute('aria-label') || e.innerText || e.tagName).trim().slice(0, 36);
-      const scrolls = (e) => { for (let x = e.parentElement; x; x = x.parentElement) if (/auto|scroll/.test(getComputedStyle(x).overflowX) && x.scrollWidth > x.clientWidth + 1 && getComputedStyle(x).overflowY === 'visible') return true; return false; };
+      const scrolls = (e) => { for (let x = e.parentElement; x; x = x.parentElement) if (/auto|scroll/.test(getComputedStyle(x).overflowX) && x.scrollWidth > x.clientWidth + 1 && x.clientHeight < 90) return true; return false; };      // a row of choices meant to be swiped
       const wide = document.documentElement.scrollWidth > innerWidth + 1, off = [...document.querySelectorAll('button,a,input,textarea,select,h1,h2,p')].filter((e) => vis(e) && !scrolls(e) && (e.getBoundingClientRect().right > innerWidth + 1 || e.getBoundingClientRect().left < -1)).map(label), inner = [...document.querySelectorAll('*')].filter((e) => /auto|scroll/.test(getComputedStyle(e).overflowY) && e.clientHeight > 150 && e.scrollWidth > e.clientWidth + 2).map((e) => e.scrollWidth - e.clientWidth);
       const small = [...document.querySelectorAll('button,a[href],input,select,summary,[role=switch]')].filter((e) => { if (!vis(e) || (e.tagName === 'A' && getComputedStyle(e).display === 'inline')) return false; const x = e.getBoundingClientRect(); return x.height < 24 || x.width < 24; }).map((e) => { const x = e.getBoundingClientRect(); return `${label(e)} ${Math.round(x.width)}×${Math.round(x.height)}`; });
       const a = await window.axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] });

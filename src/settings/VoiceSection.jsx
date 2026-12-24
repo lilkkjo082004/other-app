@@ -33,7 +33,7 @@ export default function VoiceSection({ comps, living, autoSpeak, onAutoSpeak, on
       {section('Voice')}
       <div style={{ ...card, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <div><div style={{ fontSize: 13 }}>Auto-speak</div><div style={{ fontSize: 11, color: C.textDim }}>Companions read messages aloud</div></div>
-        <Toggle on={autoSpeak} onClick={() => onAutoSpeak(!autoSpeak)} />
+        <Toggle label="Read replies aloud" on={autoSpeak} onClick={() => onAutoSpeak(!autoSpeak)} />
       </div>
       <div style={{ ...card }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
@@ -52,7 +52,7 @@ export default function VoiceSection({ comps, living, autoSpeak, onAutoSpeak, on
       {onVoiceCall && (
         <div style={{ ...card, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <div style={{ flex: 1, paddingRight: 10 }}><div style={{ fontSize: 13 }}>Call by name</div><div style={{ fontSize: 11, color: C.textDim }}>Tap the mic to open a companion by voice</div></div>
-          <Toggle on={voiceCall !== false} onClick={() => onVoiceCall(!(voiceCall !== false))} />
+          <Toggle label="Call companions by name" on={voiceCall !== false} onClick={() => onVoiceCall(!(voiceCall !== false))} />
         </div>
       )}
       {lvSupported && (

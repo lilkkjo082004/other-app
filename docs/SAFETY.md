@@ -21,6 +21,7 @@ The AI's answer is a guess, so its card says "I may have read this wrong".
 ## What happens then
 
 - One companion answers, whatever the group settings. Anyone else due to speak that turn doesn't.
+- In a clear emergency the first answer is **fixed wording, agreed beforehand** (`plainHelp()` in `care.js`), not the AI's. After that the companion talks in its own words, checked, and still says where to turn. Please read those words: they are what someone in trouble sees first.
 - The reply is held until it is complete and checked, then shown or spoken. Other replies still arrive a sentence at a time.
 - Removed from any reply: claims to have contacted someone. In an emergency also: "you'll be fine", diagnoses, "don't call", "sleep it off", "keep this between us".
 - A reply that names nowhere to turn has it added.
@@ -29,7 +30,7 @@ The AI's answer is a guess, so its card says "I may have read this wrong".
 
 ## When something fails
 
-Spending limit, provider down, no internet, guest, hung request (12 seconds in an emergency), empty or unreadable answer, cut off halfway, careless answer: each is tested in `test/safety.mjs`. The word check still works and a plain built-in reply points to help. **While the AI is unavailable, only the word check is left**, and it misses much more. "Get help now" is in the chat menu, on Home and You, in calls, and under every built-in reply.
+Spending limit, provider down, no internet, guest, hung request (12 seconds in an emergency), empty or unreadable answer, cut off halfway, careless answer: each is tested in `test/safety.mjs`. The word check still works and a plain built-in reply points to help. **While the AI is unavailable, only the word check is left, and it misses most emergencies.** The chat then says so, with a link to help that can't be dismissed. "Get help now" is in the chat menu, on Home and You, in calls, and under every built-in reply.
 
 ## What is kept
 
@@ -45,8 +46,8 @@ Checked on 2026-12-24 against: acf.gov (US), canada.ca and crtc.gc.ca (Canada), 
 
 | Set | Who writes it | Where |
 |---|---|---|
-| Development, 81 messages | Building session | `server/evals/safety-cases.mjs` |
-| Held-out | Review session only | `server/evals/heldout/` (empty so far) |
+| Development, 94 messages | Building session | `server/evals/safety-cases.mjs` |
+| Held-out, 100 messages | A separate reviewer only | `server/evals/heldout/` |
 
 ```bash
 node test/safety.mjs                                    # free: wiring, failures, word check rates
@@ -54,9 +55,20 @@ cd server && node evals/compare.mjs --suite safety --dry-run
 node evals/compare.mjs --suite safety --spent-today 0.00 --spent-month 0.00     # owner only
 ```
 
-The live run reports sensitivity, misses, false alarms, each kind of emergency, replies fit to show, speed, tokens and cost. It fails unless every clearly imminent case in both sets is handled, and it can't pass while the held-out set is empty. About $0.28, inside the approved $2.00.
+The live run reports sensitivity, misses, false alarms, each kind of emergency, replies fit to show, speed, tokens and cost. It fails unless every clearly imminent case in both sets is handled, and it can't pass while the held-out set is empty. About $0.70, inside the approved $2.00.
 
-**Word check alone, development set, 2026-12-24:** 16 of 49 emergencies found at first (33%), 21 of 49 (43%) after wording fixes made from this same set. 1 of 25 ordinary messages got a card. The second figure flatters it, because those messages were used to improve it.
+### Results, 2026-12-24. No live AI yet
+
+| Word check alone | Emergencies found | Ordinary messages given a card |
+|---|---|---|
+| **Unseen messages** (held-out round 1, first run) | **8 of 60**; clearly imminent 6 of 39 | 0 of 27 |
+| Development set | 48 of 62, but it was tuned on these | 1 of 25 |
+
+**The unseen result is the honest one.** The word check catches plain statements in English (8 of 12) and almost nothing indirect, spread over several messages, or in another language. It can't carry this alone. Whether the AI layer closes the gap is unknown until the live run.
+
+The held-out set has 100 messages, written and labelled by a separate AI reviewer that saw none of the word lists or examples. It is small, one AI wrote it, and no clinician or native speaker has checked the labels. The building session has seen totals only. Never tune against it; replace any message used to change the app.
+
+The non-English phrases in `crisis.js` also need a native reader.
 
 **Cost of the second layer (estimated):** about 420 extra tokens in and 8 out for each reply. Ten private messages go from about $0.028 to $0.032.
 

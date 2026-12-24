@@ -24,7 +24,7 @@ export default function Recap({ comps = [], lore = [], jokes = [], profile, onBa
     : `Your recap will fill in as you spend time together.`;
 
   const fmt = (t) => { try { return new Date(t).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' }); } catch (e) { return ''; } };
-  const label = { fontSize: 10, color: C.textDim, letterSpacing: 2, textTransform: 'uppercase', margin: '22px 0 10px' };
+  const label = { fontSize: 11.5, color: C.textDim, letterSpacing: 2, textTransform: 'uppercase', margin: '22px 0 10px' };
 
   function share() {
     const lines = [];
@@ -44,7 +44,7 @@ export default function Recap({ comps = [], lore = [], jokes = [], profile, onBa
         <button aria-label="Back" onClick={onBack} style={{ background: 'none', border: 'none', color: C.textSoft, fontSize: 20, cursor: 'pointer' }}>←</button>
         <span style={{ fontSize: 15, fontWeight: 600 }}>Your recap</span>
         <span style={{ flex: 1 }} />
-        {living.length > 0 && <button onClick={share} style={{ background: `${C.glow1}1f`, border: `1px solid ${C.glow1}66`, color: C.glow1, borderRadius: 20, padding: '5px 12px', fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>{copied ? 'Copied ✓' : 'Share'}</button>}
+        {living.length > 0 && <button onClick={share} style={{ background: `${C.glow1}1f`, border: `1px solid ${C.glow1}66`, color: C.link, borderRadius: 20, padding: '5px 12px', fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>{copied ? 'Copied ✓' : 'Share'}</button>}
       </div>
 
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '20px 18px 48px' }}>
@@ -71,7 +71,7 @@ export default function Recap({ comps = [], lore = [], jokes = [], profile, onBa
             <div style={label}>✨ Moments you've shared</div>
             {lore.slice(0, 8).map((l, i) => (
               <div key={i} style={{ marginBottom: 10 }}>
-                <div style={{ fontSize: 10, color: C.textDim }}>{fmt(l.ts)}</div>
+                <div style={{ fontSize: 11.5, color: C.textDim }}>{fmt(l.ts)}</div>
                 <div style={{ fontSize: 13.5, color: C.text, lineHeight: 1.5 }}>remember when {l.text}</div>
               </div>
             ))}
@@ -92,7 +92,7 @@ export default function Recap({ comps = [], lore = [], jokes = [], profile, onBa
             <div style={label}>✉️ Letters</div>
             {letters.slice(0, 4).map((l, i) => (
               <div key={i} style={{ borderLeft: `2px solid ${l.color}`, paddingLeft: 12, marginBottom: 14 }}>
-                <div style={{ fontSize: 10, color: C.textDim, marginBottom: 3 }}>{l.from} · {fmt(l.ts)}</div>
+                <div style={{ fontSize: 11.5, color: C.textDim, marginBottom: 3 }}>{l.from} · {fmt(l.ts)}</div>
                 <div style={{ fontSize: 13, color: C.text, lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>{l.text}</div>
               </div>
             ))}
