@@ -5,6 +5,7 @@
 // user to read/keep/take with them (GDPR/CCPA portability spirit).
 import { loadHabits, streakOf, freqLabel, scheduleLabel } from './habits.js';
 import { loadValues } from './values.js';
+import { GROUP, dmCompanion, isDm } from './conversations.js';
 
 const fmtDate = (ts) => { try { return new Date(ts).toLocaleString(); } catch (e) { return ''; } };
 const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
@@ -71,12 +72,17 @@ export function buildReadableExport(session = {}) {
 
   const msgs = (session.messages || []).filter((m) => m.role === 'user' || (m.role === 'assistant' && m.content));
   if (msgs.length) {
-    L.push('## Conversation transcript', '');
-    for (const m of msgs) {
-      const who = m.role === 'user' ? (p.name || 'You') : (m.companion?.name || 'Companion');
-      const when = m.ts ? ` _(${fmtDate(m.ts)})_` : '';
-      const body = m.kind === 'photo' ? '[shared a photo]' : (m.content || '');
-      if (body) L.push(`**${who}**${when}: ${body}`, '');
+    // One section per conversation, so private chats stay identifiable.
+    const names = new Map((session.companions || []).map((c) => [c.id, c.name]));
+    const convs = [...new Set(msgs.map((m) => m.conversationId))];
+    for (const conv of convs) {
+      L.push(conv === GROUP ? '## Group chat' : isDm(conv) ? `## Private chat with ${names.get(dmCompanion(conv)) || 'a companion'}` : '## Earlier chats (from before private and group were separated)', '');
+      for (const m of msgs.filter((x) => x.conversationId === conv)) {
+        const who = m.role === 'user' ? (p.name || 'You') : (m.companion?.name || 'Companion');
+        const when = m.ts ? ` _(${fmtDate(m.ts)})_` : '';
+        const body = m.kind === 'photo' ? '[shared a photo]' : (m.content || '');
+        if (body) L.push(`**${who}**${when}: ${body}`, '');
+      }
     }
   }
 

@@ -2,7 +2,7 @@
 // global Web APIs (Request/Response/fetch/crypto). No network or D1 needed.
 import { handle } from '../src/handlers.js';
 import { memoryStore } from '../src/store-memory.js';
-import { inQuietHours, scheduleDue, dueEventReminders, dueHabitReminders } from '../src/worker.js';
+import { inQuietHours, scheduleDue, dueEventReminders, dueHabitReminders, checkinLine } from '../src/worker.js';
 
 const env = { store: memoryStore(), SECRET: 'test-secret', ALLOWED_ORIGIN: '*' };
 let passed = 0, failed = 0;
@@ -336,6 +336,17 @@ console.log('security: fail closed on missing secrets');
   }), noBilling);
   ok(res.status === 503, 'billing webhook fails closed with no BILLING_WEBHOOK_SECRET');
   ok((await noBilling.store.getEntitlement('u_forged')) == null, 'no entitlement written when billing unconfigured');
+}
+
+console.log('private content stays off the lock screen');
+{
+  const all = (kind, item) => Array.from({ length: 30 }, () => checkinLine(kind, 'Ava', item)).join('|');
+  ok(!all('followup', { text: 'the biopsy', scope: 'private' }).includes('biopsy'), 'a private follow-up never quotes the memory');
+  ok(!all('inner', { text: 'the biopsy' }).includes('biopsy'), 'unlabelled content is treated as private');
+  ok(all('followup', { text: 'the picnic', scope: 'group' }).includes('picnic'), 'group memories still make a specific check-in');
+  const now = Date.now();
+  const r = dueEventReminders({ companions: [{ id: 'b', name: 'Ben', status: 'awake' }], messages: [{ conversationId: 'dm:a', companion: { id: 'a', name: 'Ava' }, action: { type: 'reminder', text: 'call', at: new Date(now + 6e5).toISOString() } }] }, now);
+  ok(r.length === 1 && !r[0].line.includes('Ben'), 'a private plan is not announced by a different companion');
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

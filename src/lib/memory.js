@@ -24,14 +24,18 @@ const norm = (s) => (s || '').toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(/
 const keyOf = (m) => `${m.kind}:${norm(m.text)}`;
 const rid = () => 'm_' + Math.random().toString(36).slice(2, 10);
 
-export function makeMemory({ text, kind = 'fact', at = null, ts, source, from } = {}) {
+// scope: 'private' = only usable in a private chat with the companion holding it
+// (the default, so an unlabelled memory can't leak); 'group' = common knowledge.
+export function makeMemory({ text, kind = 'fact', at = null, ts, source, from, scope = 'private', conversationId } = {}) {
   const m = {
     id: rid(),
     text: String(text || '').slice(0, 200),
     kind: MEMORY_KINDS.includes(kind) ? kind : 'fact',
     at: Number.isFinite(at) ? at : null,
     ts: ts || nowMs(),
+    scope,
   };
+  if (conversationId) m.conversationId = conversationId;
   if (source) m.source = source;   // e.g. 'overheard'
   if (from) m.from = from;          // which companion shared it
   return m;
@@ -52,14 +56,14 @@ export function relativeTime(ts, now = nowMs()) {
 // Impressions a companion will share socially — never private facts/events.
 const SHAREABLE = new Set(['preference', 'trait']);
 export function gossipPick(memories = []) {
-  const c = (memories || []).filter((m) => m && m.text && SHAREABLE.has(m.kind) && m.source !== 'overheard');
+  const c = (memories || []).filter((m) => m && m.text && m.scope === 'group' && SHAREABLE.has(m.kind) && m.source !== 'overheard');
   return c.length ? c[Math.floor(Math.random() * c.length)] : null;
 }
 export function absorbOverheard(toMemories = [], item, fromName) {
   if (!item) return toMemories;
   const exists = (toMemories || []).some((m) => m.text && m.text.toLowerCase() === item.text.toLowerCase());
   if (exists) return toMemories;
-  return mergeMemories(toMemories, [{ text: item.text, kind: item.kind, source: 'overheard', from: fromName }]);
+  return mergeMemories(toMemories, [{ text: item.text, kind: item.kind, source: 'overheard', from: fromName, scope: 'group' }]);
 }
 
 // Date.now() is fine in the browser; guarded so this module is also unit-testable.
@@ -78,6 +82,7 @@ export function mergeMemories(existing = [], incoming = []) {
       const prev = byKey.get(k);
       prev.ts = m.ts;
       if (m.at && !prev.at) prev.at = m.at;
+      if (m.scope === 'group') prev.scope = 'group';   // since said in front of everyone
     } else {
       byKey.set(k, m);
     }
@@ -88,6 +93,15 @@ export function mergeMemories(existing = [], incoming = []) {
   const core = all.filter((m) => !PERSONA_KINDS.has(m.kind)).slice(0, CORE_CAP);
   const persona = all.filter((m) => PERSONA_KINDS.has(m.kind)).slice(0, PERSONA_CAP);
   return [...core, ...persona].sort((a, b) => (b.ts || 0) - (a.ts || 0));
+}
+
+// The user chooses to let everyone know something one companion was told.
+export function shareMemory(store = {}, compId, id, companionIds = []) {
+  const mem = (store[compId] || []).find((m) => m.id === id);
+  if (!mem) return store;
+  const next = { ...store, [compId]: store[compId].map((m) => (m.id === id ? { ...m, scope: 'group' } : m)) };
+  for (const o of companionIds) if (o !== compId) next[o] = mergeMemories(next[o] || [], [{ ...mem, scope: 'group' }]);
+  return next;
 }
 
 export function removeMemory(list = [], id) {

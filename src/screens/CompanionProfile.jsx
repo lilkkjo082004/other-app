@@ -14,7 +14,7 @@ import SquishyBlob from '../components/SquishyBlob.jsx';
 import { currentActivity } from '../lib/presence.js';
 import { closenessStage, knownDuration, vitality } from '../lib/innerlife.js';
 
-export default function CompanionProfile({ companion: c, trialStart, history, comps, bonds, memories, onForgetMemory, onCustomize, onPrivate, onSleepToggle, onDelete, onUnlock, onBack }) {
+export default function CompanionProfile({ companion: c, trialStart, history, comps, bonds, memories, onForgetMemory, onShareMemory, onCustomize, onPrivate, onSleepToggle, onDelete, onUnlock, onBack }) {
   const col = c.color.primary;
   const z = ZODIAC[c.zodiac];
   const sleeping = c.status === 'sleeping';
@@ -370,7 +370,9 @@ export default function CompanionProfile({ companion: c, trialStart, history, co
                 {items.slice(0, 30).map((m) => (
                   <div key={m.id} style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
                     <span style={{ width: 6, height: 6, borderRadius: '50%', background: col, marginTop: 7, flexShrink: 0 }} />
-                    <span style={{ fontSize: 13, lineHeight: 1.4, flex: 1, color: C.text }}>{m.text}</span>
+                    <span style={{ fontSize: 13, lineHeight: 1.4, flex: 1, color: C.text }}>{m.text}
+                      {onShareMemory && m.scope !== 'group' && <button title={`Only ${c.name} knows this`} onClick={() => { if (window.confirm(`Let your other companions know this too? "${m.text}"`)) onShareMemory(m.id); }} style={{ display: 'block', background: 'none', border: 'none', color: C.textDim, cursor: 'pointer', fontSize: 10.5, padding: '2px 0 0', fontFamily: "'DM Sans',sans-serif" }}>🔒 only {c.name} · share</button>}
+                    </span>
                     {onForgetMemory && (
                       <button aria-label={`Forget: ${m.text}`} onClick={() => onForgetMemory(m.id)}
                         style={{ background: 'none', border: 'none', color: C.textDim, cursor: 'pointer', fontSize: 16, lineHeight: 1, padding: '0 2px', flexShrink: 0 }}>×</button>

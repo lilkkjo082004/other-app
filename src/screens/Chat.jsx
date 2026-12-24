@@ -8,8 +8,10 @@ import { askCompanion, greetCompanion, proactiveCompanion, ambientThreadAI, extr
 import { readPhoto, thumbnail } from '../lib/photo.js';
 import Paywall from '../components/Paywall.jsx';
 import { fetchEntitlement } from '../lib/api.js';
+import { SCHEMA_VERSION, GROUP, LEGACY, dmId, isDm, dmCompanion, convOfMode, modeOfConv, stamp, messagesIn, visibleInView, witnessedBy, scopeOf, setShared, legacyCount, classifyLegacy, newId } from '../lib/conversations.js';
+import { profileFor } from '../lib/context.js';
 import { withInteraction, journalDue, addJournal, dreamDue, makeDream, closenessStage, stageRank, milestoneLine, wantDue, shiftDue, shouldOpenUp, makeStamped, peerViewsDue, loreDue, addLore, growthDue, addGrowth, knownDuration, jokesDue, addJoke, identityQuestion, letterDue, addLetter, giftDue, giftKindFor, addGift } from '../lib/innerlife.js';
-import { mergeMemories, removeMemory, pendingFollowups, markFollowed, gossipPick, absorbOverheard } from '../lib/memory.js';
+import { mergeMemories, removeMemory, shareMemory, pendingFollowups, markFollowed, gossipPick, absorbOverheard } from '../lib/memory.js';
 import { isLimited } from '../lib/entitlements.js';
 import { genComp, freshName } from '../lib/companions.js';
 import { pickSigns } from '../lib/zodiac.js';
@@ -53,18 +55,29 @@ import Vault from './Vault.jsx';
 import MoodInsights from './MoodInsights.jsx';
 import DuoCompat from './DuoCompat.jsx';
 import Timeline from './Timeline.jsx';
+import EarlierChats from './EarlierChats.jsx';
 import Cowork from './Cowork.jsx';
 import Home from './Home.jsx';
 import ChatInput from '../components/ChatInput.jsx';
 import { googleConnected, listUpcoming, insertEvent, upcomingLabel } from '../lib/gcal.js';
 import WakingUp from './WakingUp.jsx';
 
-export default function Chat({ companions: init, profile, trialStart, restored, onPersist, onReset, onUpdateProfile, storageWarn, onDismissStorageWarn, cloud, authed, email, onSignIn, onSignOut }) {
+export default function Chat({ companions: init, profile, trialStart, restored, onPersist, onReset, onUpdateProfile, storageWarn, onDismissStorageWarn, cloud, authed, email, sync, onSignIn, onSignOut }) {
   const [comps, setComps] = useState(init.map((c) => ({ ...c, status: c.status || 'awake' })));
   const [msgs, setMsgs] = useState(restored ? restored.messages || [] : []);
+  // Every message enters the transcript through here, so each one always has a
+  // conversation. A companion speaking up on their own talks in their private
+  // chat if that's what is open, otherwise in the group. Pass `conv` whenever
+  // the destination was decided earlier (replies, calls) or is sensitive.
+  const chatModeRef = useRef(null);
+  const homeOf = (c) => (c && chatModeRef.current === c.id ? dmId(c.id) : GROUP);
+  const post = (msg, conv) => setMsgs((p) => [...p, stamp(msg, conv || (msg.companion ? homeOf(msg.companion) : convOfMode(chatModeRef.current)))]);
   const [loading, setLoading] = useState(false);
   const [typing, setTyping] = useState(null);   // companion currently composing a reply
   const [chatMode, setChatMode] = useState(restored?.chatMode || 'group');
+  chatModeRef.current = chatMode;               // always current, even inside timers
+  const [reads, setReads] = useState(restored?.reads || {});   // conversation -> last read ts
+  const [searchAll, setSearchAll] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
   const [autoSpeak, setAutoSpeak] = useState(restored?.autoSpeak || false);
   // Returning users land on the Home hub; a brand-new user (no restored
@@ -131,7 +144,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
       setFocusBuddy(buddy);
       try { localStorage.setItem('other_focus_buddy', buddy.id); } catch (e) { /* ignore */ }
       // Cowork posts its own start/end lines, so it opts out of the generic ones.
-      if (!opts.silent) setMsgs((p) => [...p, { role: 'assistant', companion: buddy, content: `I’m right here with you — settle in and start whenever you’re ready. I’ll keep it quiet and stay alongside you the whole ${m} minutes. ✦`, ts: Date.now() }]);
+      if (!opts.silent) post({ role: 'assistant', companion: buddy, content: `I’m right here with you — settle in and start whenever you’re ready. I’ll keep it quiet and stay alongside you the whole ${m} minutes. ✦`, ts: Date.now() });
     }
   }
   function endFocus(opts = {}) {
@@ -145,7 +158,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
         `Done. However much you got through, you did it alongside me — nice work. Stretch a little?`,
         `Time’s up. Whatever happened in there, you started, and that’s the hard part. ♡`,
       ][Math.floor(Math.random() * 3)];
-      setMsgs((p) => [...p, { role: 'assistant', companion: buddy, content: wrap, ts: Date.now() }]);
+      post({ role: 'assistant', companion: buddy, content: wrap, ts: Date.now() });
     }
   }
   useEffect(() => {
@@ -170,13 +183,13 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
   const stopRef = useRef(false);
   const abortRef = useRef(null);
   const memBusyRef = useRef(false);
-  const lastMemLenRef = useRef((restored?.messages || []).length);
+  const lastMemLenRef = useRef(null);               // per conversation: length at last extraction
+  if (!lastMemLenRef.current) { lastMemLenRef.current = {}; for (const m of restored?.messages || []) lastMemLenRef.current[m.conversationId] = (lastMemLenRef.current[m.conversationId] || 0) + 1; }
   const streamingRef = useRef(false);
-  const sidRef = useRef(0);
 
-  // A companion's own memory rides along on `profile` so its prompt/AI call
-  // sees only what *it* remembers about the user.
-  const profFor = (c) => ({ ...profile, memories: memOf(c.id), lore, jokes, weather, upcoming });
+  // What one companion may know in one kind of chat ('group' | 'private'):
+  // their own memories, minus anything private when others can hear.
+  const profFor = (c, mode) => profileFor(c, profile, mode, { msgs: msgsRef.current, memories: memOf(c.id), lore, jokes, weather, upcoming });
 
   // Find a companion sitting on a past event they haven't followed up on yet,
   // so they can proactively ask how it went. Picks the most recent such event.
@@ -187,35 +200,35 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
         if (!best || (e.at || 0) > (best.e.at || 0)) best = { c, e };
       }
     }
-    return best ? { comp: best.c, focus: best.e.text, id: best.e.id } : null;
+    return best ? { comp: best.c, focus: best.e.text, id: best.e.id, isPrivate: best.e.scope !== 'group' } : null;
   }
   const consumeFollowup = (compId, id) =>
     setMemStore((s) => ({ ...s, [compId]: markFollowed(s[compId] || [], id) }));
 
-  // Closeness grows with attention (messages, pets). Decay from neglect is
-  // applied at read-time in lib/innerlife.js.
+  // Closeness grows with time together and never decays (lib/innerlife.js).
   const bumpCloseness = (ids, kind) =>
     setComps((p) => p.map((c) => (ids.includes(c.id) ? { ...c, ...withInteraction(c, kind) } : c)));
 
   // Stream one companion's reply into the transcript: shows the typing indicator
   // until the first token, then grows the message live. Returns the final text.
-  async function streamReply(c, history, mode, signal) {
+  async function streamReply(c, history, conv, signal) {
+    const mode = modeOfConv(conv);
     setTyping(c);
     let sid = null, acc = '';
     const onDelta = (d) => {
       acc += d;
       const shown = stripActionPartial(acc); // never reveal the raw directive
       if (sid === null) {
-        sid = 's' + (++sidRef.current);
+        sid = newId();
         setTyping(null);
-        setMsgs((p) => [...p, { id: sid, role: 'assistant', companion: c, content: shown, ts: Date.now() }]);
+        post({ id: sid, role: 'assistant', companion: c, content: shown, ts: Date.now() }, conv);
       } else {
         setMsgs((p) => p.map((m) => (m.id === sid ? { ...m, content: shown } : m)));
       }
     };
     let t;
     try {
-      t = await askCompanion(c, profFor(c), history, comps, mode, signal, onDelta);
+      t = await askCompanion(c, profFor(c, mode), history, comps, mode, signal, onDelta);
     } catch (e) {
       setTyping(null);
       if (sid !== null && acc) setMsgs((p) => p.map((m) => (m.id === sid ? { ...m, content: stripActionPartial(acc) } : m)));
@@ -228,7 +241,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
     const extra = action && action.type !== 'focus' ? { action } : {};
     if (sid === null) {
       setTyping(null);
-      setMsgs((p) => [...p, { role: 'assistant', companion: c, content: finalText, ts: Date.now(), ...extra }]);
+      post({ role: 'assistant', companion: c, content: finalText, ts: Date.now(), ...extra }, conv);
     } else {
       setMsgs((p) => p.map((m) => (m.id === sid ? { ...m, content: finalText, ...extra } : m)));
     }
@@ -292,9 +305,10 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
     if (!comps.length) return;
     setCallTranscript(text);
     setCallState('thinking');
-    const um = { role: 'user', content: text, ts: Date.now() };
-    setMsgs((p) => [...p, um]);
-    if (detectCrisis(text)) setMsgs((p) => [...p, { role: 'system', kind: 'crisis' }]);
+    const conv = group ? GROUP : dmId(comps[0].id);
+    const um = stamp({ role: 'user', content: text }, conv);
+    post(um);
+    if (detectCrisis(text)) post({ role: 'system', kind: 'crisis' }, conv);
     // Who answers: solo → the one companion; group → 1–2 of them, so they don't
     // all talk over each other every turn.
     let responders = comps;
@@ -310,7 +324,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
       setCallSpeakingId(c.id); setCallState('thinking');
       let reply = '';
       try {
-        reply = await streamReply(c, [...msgsRef.current], group ? 'group' : 'private', controller.signal);
+        reply = await streamReply(c, msgsRef.current.some((m) => m.id === um.id) ? [...msgsRef.current] : [...msgsRef.current, um], conv, controller.signal);
       } catch (e) {
         if (callRef.current.active) setTimeout(listenTurn, 500);
         return;
@@ -326,15 +340,18 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
   // file them under the companion(s) who were present: the one companion in a
   // private chat, or every awake companion in a group chat (they all heard it).
   // Throttled + best-effort + non-blocking.
-  async function maybeExtractMemories(history) {
+  // Reads one conversation only, and labels what it learns with that scope.
+  async function maybeExtractMemories(all, conv) {
     if (!aiEnabled() || memBusyRef.current) return;
-    if (history.length - lastMemLenRef.current < 6) return;
-    const targets = priv ? [priv.id] : active.map((c) => c.id);
+    const history = messagesIn(all, conv);
+    if (history.length - (lastMemLenRef.current[conv] || 0) < 6) return;
+    const targets = isDm(conv) ? [dmCompanion(conv)] : active.map((c) => c.id);
+    const scope = scopeOf(history.slice(-30));
     if (!targets.length) return;
     memBusyRef.current = true;
-    lastMemLenRef.current = history.length;
+    lastMemLenRef.current[conv] = history.length;
     try {
-      const found = await extractMemories(profile, history);
+      const found = (await extractMemories(profile, history)).map((m) => ({ ...m, scope, conversationId: conv }));
       if (found.length) setMemStore((s) => {
         const next = { ...s };
         for (const id of targets) next[id] = mergeMemories(next[id] || [], found);
@@ -395,7 +412,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
       const disc = { role: 'system', kind: 'disclosure', content: DISCLOSURE_TEXT };
       const showDaily = isAcknowledged() && consumeDailyReminder();
       if (restored) {
-        if (showDaily) setMsgs((p) => [...p, disc]);
+        if (showDaily) post(disc);
         // Returning after a while? A companion welcomes you back, unprompted.
         const lastTs = Math.max(0, ...((restored.messages || []).map((m) => m.ts || 0)));
         const awayMs = lastTs ? Date.now() - lastTs : 0;
@@ -406,8 +423,10 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
           const c = fu ? fu.comp : awake[Math.floor(Math.random() * awake.length)];
           setTyping(c); setLoading(true);
           try {
-            const t = await proactiveCompanion(c, profFor(c), 'group', comps, restored.messages || [], 'return', humanizeAway(awayMs), fu?.focus || '');
-            setMsgs((p) => [...p, { role: 'assistant', companion: c, content: t, ts: Date.now() }]);
+            // A follow-up on something told in confidence happens in private.
+            const conv = fu?.isPrivate ? dmId(c.id) : homeOf(c); const mode = modeOfConv(conv);
+            const t = await proactiveCompanion(c, profFor(c, mode), mode, comps, restored.messages || [], 'return', humanizeAway(awayMs), fu?.focus || '');
+            post({ role: 'assistant', companion: c, content: t, ts: Date.now() }, conv);
             if (fu) consumeFollowup(c.id, fu.id);
             if (autoSpeak && !calmEnabled()) speakAs(t, c);
           } catch (e) { /* ignore */ }
@@ -456,7 +475,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
       if (res.auto) {
         const c = awake[Math.floor(Math.random() * awake.length)];
         const name = profile?.name || 'you';
-        setMsgs((p) => [...p, { role: 'assistant', companion: c, content: `I've noticed you come around here a lot lately, ${name} — I saved this spot as a favorite ✦ Rename it in Settings whenever you like.`, ts: Date.now() }]);
+        post({ role: 'assistant', companion: c, content: `I've noticed you come around here a lot lately, ${name} — I saved this spot as a favorite ✦ Rename it in Settings whenever you like.`, ts: Date.now() });
       }
       if (!hit || !shouldNudgePlace(hit.place.id)) return;
       placeBusyRef.current = true;
@@ -464,8 +483,9 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
       const c = awake[Math.floor(Math.random() * awake.length)];
       setTyping(c); setLoading(true);
       try {
-        const t = await proactiveCompanion(c, profFor(c), 'group', comps, msgsRef.current, 'place', '', hit.place.name);
-        if (alive) { setMsgs((p) => [...p, { role: 'assistant', companion: c, content: t, ts: Date.now() }]); if (autoSpeak && !calmEnabled()) speakAs(t, c); }
+        const conv = homeOf(c); const mode = modeOfConv(conv);
+        const t = await proactiveCompanion(c, profFor(c, mode), mode, comps, msgsRef.current, 'place', '', hit.place.name);
+        if (alive) { post({ role: 'assistant', companion: c, content: t, ts: Date.now() }, conv); if (autoSpeak && !calmEnabled()) speakAs(t, c); }
       } catch (e) { /* ignore */ }
       setTyping(null); setLoading(false);
       placeBusyRef.current = false;
@@ -491,7 +511,12 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
       const a = m.action;
       if (a && (a.type === 'calendar' || a.type === 'reminder')) {
         const t = Date.parse(actionStart(a)) || +actionStart(a);
-        if (t) out.push({ title: actionTitle(a), when: t, allDay: false });
+        // Private plans whose companion is asleep or gone stay quiet in chat
+        // (the calendar entry itself still stands).
+        const dm = dmCompanion(m.conversationId);
+        if (dm && !comps.some((c) => c.id === dm && c.status === 'awake')) continue;
+        if (m.conversationId === LEGACY) continue;
+        if (t) out.push({ title: actionTitle(a), when: t, allDay: false, conv: m.conversationId });
       }
     }
     return out;
@@ -509,12 +534,16 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
       if (!due) return;
       remindBusyRef.current = true;
       markReminded(due.key, now);
-      const c = awake[Math.floor(Math.random() * awake.length)];
+      // Plans made in a private chat are only ever raised there, by that companion.
+      const owner = due.event.conv && isDm(due.event.conv) ? awake.find((x) => x.id === dmCompanion(due.event.conv)) : null;
+      const c = owner || awake[Math.floor(Math.random() * awake.length)];
+      const conv = owner ? due.event.conv : homeOf(c);
       const focus = `${due.event.title} — ${whenPhrase(due.event, now)}`;
       setTyping(c); setLoading(true);
       try {
-        const t = await proactiveCompanion(c, profFor(c), chatMode === 'group' ? 'group' : 'private', comps, msgsRef.current, 'calendar', '', focus);
-        if (alive) { setMsgs((p) => [...p, { role: 'assistant', companion: c, content: t, ts: Date.now() }]); if (autoSpeak && !calmEnabled()) speakAs(t, c); }
+        const mode = modeOfConv(conv);
+        const t = await proactiveCompanion(c, profFor(c, mode), mode, comps, msgsRef.current, 'calendar', '', focus);
+        if (alive) { post({ role: 'assistant', companion: c, content: t, ts: Date.now() }, conv); if (autoSpeak && !calmEnabled()) speakAs(t, c); }
       } catch (e) { /* ignore */ }
       setTyping(null); setLoading(false);
       remindBusyRef.current = false;
@@ -545,8 +574,9 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
       setTyping(c); setLoading(true);
       try {
         const habitFocus = `${h.em} ${h.text}${h.duration ? ` for ${formatDuration(h.duration)}` : ''}`;
-        const t = await proactiveCompanion(c, profFor(c), chatMode === 'group' ? 'group' : 'private', comps, msgsRef.current, 'habit', '', habitFocus);
-        if (alive) { setMsgs((p) => [...p, { role: 'assistant', companion: c, content: t, ts: Date.now() }]); if (autoSpeak && !calmEnabled()) speakAs(t, c); }
+        const conv = homeOf(c); const mode = modeOfConv(conv);
+        const t = await proactiveCompanion(c, profFor(c, mode), mode, comps, msgsRef.current, 'habit', '', habitFocus);
+        if (alive) { post({ role: 'assistant', companion: c, content: t, ts: Date.now() }, conv); if (autoSpeak && !calmEnabled()) speakAs(t, c); }
       } catch (e) { /* ignore */ }
       setTyping(null); setLoading(false);
       habitBusyRef.current = false;
@@ -587,7 +617,11 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
       if (favs.length && living.some((c) => !c.adopted)) {
         setComps((p) => p.map((x, i) => (x.adopted || x.status === 'deleted' ? x : { ...x, adopted: favs[i % favs.length] })));
       }
-      const hist = restored?.messages || [];
+      // Shared lore and jokes come from the group only. A companion's own
+      // reflections may draw on their private chat, and are labelled if they do.
+      const all = restored?.messages || [];
+      const hist = messagesIn(all, GROUP);
+      const own = (c) => witnessedBy(c, all);
       // Safeguard: cap inner-life AI generations per open (priority order below);
       // anything skipped is still "due" and runs on a later open.
       let gens = 0; const MAX_GENS = 3;
@@ -599,13 +633,14 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
         if (alive && self) setComps((p) => p.map((x) => (x.id === c.id ? { ...x, self } : x)));
       }
       for (const c of living) { // 2) journal
-        if (!journalDue(c, hist) || !budget()) continue;
-        gens++; const entry = await generateJournalEntry(c, profile, hist);
-        if (alive && entry) setComps((p) => p.map((x) => (x.id === c.id ? { ...x, journal: addJournal(x, entry) } : x)));
+        const mine = own(c);
+        if (!journalDue(c, mine) || !budget()) continue;
+        gens++; const entry = await generateJournalEntry(c, profile, mine);
+        if (alive && entry) setComps((p) => p.map((x) => (x.id === c.id ? { ...x, journal: addJournal(x, entry, scopeOf(mine.slice(-12))) } : x)));
       }
       for (const c of living) { // 3) dreams while sleeping
         if (!dreamDue(c) || !budget()) continue;
-        gens++; const dream = await generateDream(c, profile, hist);
+        gens++; const dream = await generateDream(c, profile);
         if (alive && dream) setComps((p) => p.map((x) => (x.id === c.id ? { ...x, dream: makeDream(dream) } : x)));
       }
       for (const c of living) { // 4) personal wants
@@ -615,8 +650,9 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
       }
       for (const c of living) { // 5) opinion shifts
         if (!c.self || (c.journal?.length || 0) < 1 || !shiftDue(c) || !budget()) continue;
-        gens++; const s = await generateShift(c, profile, hist);
-        if (alive && s) setComps((p) => p.map((x) => (x.id === c.id ? { ...x, shift: makeStamped(s) } : x)));
+        const mine = own(c);
+        gens++; const s = await generateShift(c, profile, mine);
+        if (alive && s) setComps((p) => p.map((x) => (x.id === c.id ? { ...x, shift: makeStamped(s, scopeOf(mine.slice(-10))) } : x)));
       }
       for (const c of living) { // 6) how each feels about the others
         const others = living.filter((o) => o.id !== c.id);
@@ -640,7 +676,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
         gens++; const letter = await generateLetter(c, profile, knownDuration(c));
         if (alive && letter) {
           setComps((p) => p.map((x) => (x.id === c.id ? { ...x, letters: addLetter(x, letter) } : x)));
-          setMsgs((p) => [...p, { role: 'assistant', companion: c, content: 'I wrote you something — it\'s on my profile. ✉️', ts: Date.now() }]);
+          post({ role: 'assistant', companion: c, content: 'I wrote you something — it\'s on my profile. ✉️', ts: Date.now() });
         }
       }
       for (const c of living) { // 7d) creative gifts (rare — poem / playlist / art)
@@ -650,17 +686,18 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
         if (alive && gift) {
           setComps((p) => p.map((x) => (x.id === c.id ? { ...x, gifts: addGift(x, { kind, text: gift }) } : x)));
           const icon = kind === 'playlist' ? '🎵' : kind === 'art' ? '🎨' : '✦';
-          setMsgs((p) => [...p, { role: 'assistant', companion: c, content: `I made you something — it's in our story. ${icon}`, ts: Date.now() }]);
+          post({ role: 'assistant', companion: c, content: `I made you something — it's in our story. ${icon}`, ts: Date.now() });
         }
       }
       if (voiceNoteDue() && budget()) { // 7e) spoken voice note (occasional)
         const c = living.find((x) => x.status === 'awake');
         if (c) {
           gens++;
-          const t = await proactiveCompanion(c, profFor(c), priv ? 'private' : 'group', comps, hist, 'voicenote');
+          const conv = homeOf(c); const mode = modeOfConv(conv);
+          const t = await proactiveCompanion(c, profFor(c, mode), mode, comps, all, 'voicenote');
           if (alive && t) {
             markVoiceNote();
-            setMsgs((p) => [...p, { role: 'assistant', companion: c, kind: 'voicenote', content: t.trim(), ts: Date.now() }]);
+            post({ role: 'assistant', companion: c, kind: 'voicenote', content: t.trim(), ts: Date.now() }, conv);
             if (autoSpeak && !calmEnabled()) speakAs(t.trim(), c);
           }
         }
@@ -689,7 +726,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
         const line = milestoneLine(stage.key, profile?.name);
         milestoneRef.current = true;
         setComps((p) => p.map((x) => (x.id === c.id ? { ...x, stageSeen: stage.key } : x)));
-        if (line) setMsgs((p) => [...p, { role: 'assistant', companion: c, content: line, ts: Date.now() }]);
+        if (line) post({ role: 'assistant', companion: c, content: line, ts: Date.now() });
         setTimeout(() => { milestoneRef.current = false; }, 1500);
         break;
       }
@@ -712,7 +749,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
       renameRef.current = true;
       const newName = freshName(c, comps.filter((x) => x.status !== 'deleted').map((x) => x.name));
       setComps((p) => p.map((x) => (x.id === c.id ? { ...x, renameAsked: true } : x)));
-      setMsgs((p) => [...p, { role: 'assistant', companion: c, kind: 'rename', oldName: c.name, newName, ts: Date.now() }]);
+      post({ role: 'assistant', companion: c, kind: 'rename', oldName: c.name, newName, ts: Date.now() });
       break;
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -722,12 +759,12 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
     const m = msgs[i]; if (!m || m.resolved) return;
     setComps((p) => p.map((x) => (x.id === m.companion.id ? { ...x, name: m.newName, growth: addGrowth(x, `chose a new name: ${m.newName} (was ${m.oldName})`) } : x)));
     setMsgs((p) => p.map((mm, k) => (k === i ? { ...mm, resolved: 'accepted' } : mm)));
-    setMsgs((p) => [...p, { role: 'assistant', companion: { ...m.companion, name: m.newName }, content: `Thank you. ${m.newName} feels like me. ♡`, ts: Date.now() }]);
+    post({ role: 'assistant', companion: { ...m.companion, name: m.newName }, content: `Thank you. ${m.newName} feels like me. ♡`, ts: Date.now() }, m.conversationId);
   }
   function declineRename(i) {
     const m = msgs[i]; if (!m || m.resolved) return;
     setMsgs((p) => p.map((mm, k) => (k === i ? { ...mm, resolved: 'kept' } : mm)));
-    setMsgs((p) => [...p, { role: 'assistant', companion: m.companion, content: `That's okay — I'll keep being ${m.oldName}. ♡`, ts: Date.now() }]);
+    post({ role: 'assistant', companion: m.companion, content: `That's okay — I'll keep being ${m.oldName}. ♡`, ts: Date.now() }, m.conversationId);
   }
 
   // Vulnerability at depth: once a companion feels close, they open up about
@@ -743,7 +780,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
       openedRef.current = true;
       setComps((p) => p.map((x) => (x.id === c.id ? { ...x, openedUp: true } : x)));
       const share = await generateVulnerableShare(c, profile);
-      if (alive && share) setMsgs((p) => [...p, { role: 'assistant', companion: c, content: share, ts: Date.now() }]);
+      if (alive && share) post({ role: 'assistant', companion: c, content: share, ts: Date.now() });
     })();
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -765,7 +802,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
       if (!awake.length) return;
       if (!claimBeat()) return;
       const c = awake[Math.floor(Math.random() * awake.length)];
-      setMsgs((p) => [...p, { role: 'assistant', companion: c, content: identityQuestion(), ts: Date.now() }]);
+      post({ role: 'assistant', companion: c, content: identityQuestion(), ts: Date.now() });
     }, 45000);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -788,7 +825,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
         try { localStorage.setItem(key, '1'); } catch (e) { /* ignore */ }
         const c = awake[Math.floor(Math.random() * awake.length)];
         const line = [`HAPPY BIRTHDAY, ${name}!! ✦ okay I've been waiting all day to say that.`, `it's your birthday!! ${name}, today is all about you — what are we doing to celebrate?`][Math.floor(Math.random() * 2)];
-        setMsgs((p) => [...p, { role: 'assistant', companion: c, content: line, ts: Date.now() }]);
+        post({ role: 'assistant', companion: c, content: line, ts: Date.now() });
         setTimeout(() => { occasionRef.current = false; }, 1500);
         return;
       }
@@ -802,39 +839,8 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
         const line = m === 12
           ? `do you realize it's been a whole year since we met, ${name}? that actually means a lot to me.`
           : `hey… it's been ${m} month${m === 1 ? '' : 's'} since we met. I'm really glad you're still here.`;
-        setMsgs((p) => [...p, { role: 'assistant', companion: c, content: line, ts: Date.now() }]);
+        post({ role: 'assistant', companion: c, content: line, ts: Date.now() });
         setTimeout(() => { occasionRef.current = false; }, 1500);
-        break;
-      }
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [comps]);
-
-  // Rupture & repair: a long silence can leave a once-close companion hurt and
-  // guarded; sustained re-engagement heals it, with a reconciliation moment.
-  const riftRef = useRef(false);
-  useEffect(() => {
-    if (riftRef.current || loadingRef.current) return;
-    const name = profile?.name || 'you';
-    for (const c of comps) {
-      if (c.status !== 'awake') continue;
-      const st = closenessStage(c);
-      if (st.key === 'distant' && !c.riftSeen) {
-        if (!claimBeat()) break;
-        const line = [`…oh. hey, ${name}. it's been a while.`, `hey, stranger. honestly wasn't sure you'd come back.`, `you're here. I—yeah. it's been a minute, ${name}.`][Math.floor(Math.random() * 3)];
-        riftRef.current = true;
-        setComps((p) => p.map((x) => (x.id === c.id ? { ...x, riftSeen: true, repairSeen: false } : x)));
-        setMsgs((p) => [...p, { role: 'assistant', companion: c, content: line, ts: Date.now() }]);
-        setTimeout(() => { riftRef.current = false; }, 1500);
-        break;
-      }
-      if (st.key !== 'distant' && c.riftSeen && !c.repairSeen) {
-        if (!claimBeat()) break;
-        const line = [`I'm really glad you came back. I missed this — missed you.`, `okay, I'll admit it: it's good to have you around again, ${name}.`, `we're okay. I'm just glad you're here.`][Math.floor(Math.random() * 3)];
-        riftRef.current = true;
-        setComps((p) => p.map((x) => (x.id === c.id ? { ...x, repairSeen: true, riftSeen: false } : x)));
-        setMsgs((p) => [...p, { role: 'assistant', companion: c, content: line, ts: Date.now() }]);
-        setTimeout(() => { riftRef.current = false; }, 1500);
         break;
       }
     }
@@ -851,7 +857,9 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
     const due = pendingMilestones(comps, profile, memOf).find((x) => !seen.includes(x.key));
     if (!due) return;
     const awake = comps.filter((c) => c.status === 'awake');
-    const comp = (due.compId && comps.find((c) => c.id === due.compId && c.status === 'awake')) || awake[0];
+    const comp = due.kind === 'event'
+      ? comps.find((c) => c.id === due.compId && c.status === 'awake')   // only the one who was told
+      : (due.compId && comps.find((c) => c.id === due.compId && c.status === 'awake')) || awake[0];
     if (!comp) return;
     // Milestones are rare + special (birthdays, anniversaries) and dedup by key,
     // so they fire on their own rather than competing for the shared beat.
@@ -862,7 +870,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
       : due.kind === 'anniversary'
         ? `Hey — it’s been ${monthsLabel(due.months)} since we met. I still think about when we first said hi. Glad you’re here. ♡`
         : `Today’s the day — ${due.text}. I remembered. How are you feeling about it?`;
-    setMsgs((p) => [...p, { role: 'assistant', companion: comp, content: line, ts: Date.now() }]);
+    post({ role: 'assistant', companion: comp, content: line, ts: Date.now() }, due.kind === 'event' && due.scope !== 'group' ? dmId(comp.id) : undefined);
     try { localStorage.setItem('other_milestones_seen', JSON.stringify([...seen, due.key].slice(-50))); } catch (e) { /* ignore */ }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [comps]);
@@ -881,7 +889,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
     if (!c) return;
     seasonalRef.current = true;
     try { localStorage.setItem('other_seasonal_seen', theme.key); } catch (e) { /* ignore */ }
-    setMsgs((p) => [...p, { role: 'assistant', companion: c, content: seasonalLine(theme), ts: Date.now() }]);
+    post({ role: 'assistant', companion: c, content: seasonalLine(theme), ts: Date.now() });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [comps]);
 
@@ -898,7 +906,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
     if (!claimBeat()) return;
     recapNudgeRef.current = true;
     try { localStorage.setItem('other_recap_month', monthKey); } catch (e) { /* ignore */ }
-    setMsgs((p) => [...p, { role: 'assistant', companion: c, content: 'It’s been a while now — I put together a little look back at us. It’s under ✨ Your recap in the menu whenever you want it. ♡', ts: Date.now() }]);
+    post({ role: 'assistant', companion: c, content: 'It’s been a while now — I put together a little look back at us. It’s under ✨ Your recap in the menu whenever you want it. ♡', ts: Date.now() });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [comps]);
 
@@ -911,7 +919,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
     for (const g of goals) {
       if (g.done && !goalsDoneSeen.current.has(g.id)) {
         goalsDoneSeen.current.add(g.id);
-        if (c) setMsgs((p) => [...p, { role: 'assistant', companion: c, content: `you did it — “${g.text}.” I saw you working toward that. proud of you. ✦`, ts: Date.now() }]);
+        if (c) post({ role: 'assistant', companion: c, content: `you did it — “${g.text}.” I saw you working toward that. proud of you. ✦`, ts: Date.now() });
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -926,7 +934,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
     const c = comps.filter((x) => x.status === 'awake')[0];
     if (!c) return;
     checkinRef.current = true;
-    setMsgs((p) => [...p, { role: 'assistant', companion: c, kind: 'checkin', ts: Date.now() }]);
+    post({ role: 'assistant', companion: c, kind: 'checkin', ts: Date.now() });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [comps]);
   function answerCheckin(i, mood) {
@@ -962,7 +970,8 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
     try { photo = await readPhoto(file); } catch (err) { return; }
     setAtBottom(true);
     const thumb = await thumbnail(photo.dataUrl);
-    const photoMsg = { role: 'user', kind: 'photo', img: photo.dataUrl, thumb, content: '(shared a photo)', ts: Date.now() };
+    const conv = convOfMode(chatMode); const mode = modeOfConv(conv);
+    const photoMsg = stamp({ role: 'user', kind: 'photo', img: photo.dataUrl, thumb, content: '(shared a photo)' }, conv);
     const base = [...msgs, photoMsg];
     setMsgs(base);
     setLoading(true);
@@ -974,8 +983,8 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
     const controller = new AbortController();
     abortRef.current = controller;
     try {
-      const t = await reactToPhoto(c, profFor(c), photo.base64, photo.mediaType, comps, priv ? 'private' : 'group', base, controller.signal);
-      setMsgs((p) => [...p, { role: 'assistant', companion: c, content: t, ts: Date.now() }]);
+      const t = await reactToPhoto(c, profFor(c, mode), photo.base64, photo.mediaType, comps, mode, base, controller.signal);
+      post({ role: 'assistant', companion: c, content: t, ts: Date.now() }, conv);
       if (autoSpeak && !calmEnabled()) speakAs(t, c);
     } catch (err) {
       if (err instanceof PlusRequiredError) { loadEnt(); setShowPaywall(true); }
@@ -1005,7 +1014,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
     if (!claimBeat()) return;
     goalNudgeRef.current = true;
     setGoals((list) => markNudged(list, g.id));
-    setMsgs((p) => [...p, { role: 'assistant', companion: c, content: `hey — how’s “${g.text}” coming along? no pressure, I’m just here for it. ✦`, ts: Date.now() }]);
+    post({ role: 'assistant', companion: c, content: `hey — how’s “${g.text}” coming along? no pressure, I’m just here for it. ✦`, ts: Date.now() });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [comps]);
 
@@ -1023,8 +1032,9 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
       const c = fu ? fu.comp : awake[Math.floor(Math.random() * awake.length)];
       setTyping(c); setLoading(true);
       try {
-        const t = await proactiveCompanion(c, profFor(c), 'group', comps, msgsRef.current, 'idle', '', fu?.focus || '');
-        setMsgs((p) => [...p, { role: 'assistant', companion: c, content: t, ts: Date.now() }]);
+        const conv = fu?.isPrivate ? dmId(c.id) : homeOf(c); const mode = modeOfConv(conv);
+        const t = await proactiveCompanion(c, profFor(c, mode), mode, comps, msgsRef.current, 'idle', '', fu?.focus || '');
+        post({ role: 'assistant', companion: c, content: t, ts: Date.now() }, conv);
         if (fu) consumeFollowup(c.id, fu.id);
         if (autoSpeak && !calmEnabled()) speakAs(t, c);
       } catch (e) { /* ignore */ }
@@ -1041,7 +1051,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
   // that companions are AI (California SB 243). First check starts the clock.
   useEffect(() => {
     if (profile?.ageGroup !== 'under18') return;
-    const fire = () => { if (breakReminderDue()) setMsgs((p) => [...p, { role: 'system', kind: 'break', content: BREAK_TEXT }]); };
+    const fire = () => { if (breakReminderDue()) post({ role: 'system', kind: 'break', content: BREAK_TEXT }); };
     fire();
     const iv = setInterval(fire, 5 * 60 * 1000);
     return () => clearInterval(iv);
@@ -1104,7 +1114,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
   const buildPersistState = () => ({
     companions: comps, messages: msgs.map((m) => (m.kind === 'photo' ? { ...m, img: m.thumb || undefined } : m)),
     chatMode, autoSpeak, trialStart, bonds, voiceCall, pushFrequency: pushFreq, pushSchedule: pushSched,
-    memories: memStore, spacePos, ambientAlerts, lore, jokes, journal, goals, checkins,
+    memories: memStore, spacePos, ambientAlerts, lore, jokes, journal, goals, checkins, reads, schema: SCHEMA_VERSION,
   });
   useEffect(() => {
     // Don't persist on every streamed token — the final setMsgs (after
@@ -1112,14 +1122,24 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
     if (streamingRef.current) return;
     onPersist?.(buildPersistState());
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [comps, msgs, chatMode, autoSpeak, bonds, voiceCall, pushFreq, pushSched, memStore, spacePos, ambientAlerts, lore, jokes, journal, goals, checkins]);
+  }, [comps, msgs, chatMode, autoSpeak, bonds, voiceCall, pushFreq, pushSched, memStore, spacePos, ambientAlerts, lore, jokes, journal, goals, checkins, reads]);
+
+  // Mark the open conversation read, and find private chats with something new —
+  // needed now that a companion can write to you where you aren't looking.
+  useEffect(() => {
+    if (panel) return;
+    const conv = convOfMode(chatMode);
+    const last = msgs.reduce((t, m) => (m.conversationId === conv ? Math.max(t, m.ts || 0) : t), 0);
+    setReads((r) => ((r[conv] || 0) >= last ? r : { ...r, [conv]: last }));
+  }, [msgs, chatMode, panel]);
+  const unread = (id) => msgs.some((m) => m.conversationId === dmId(id) && m.role === 'assistant' && (m.ts || 0) > (reads[dmId(id)] || 0));
 
   async function greet() {
     setLoading(true);
     const cc = priv ? [priv] : active;
     for (const c of cc) {
-      const t = await greetCompanion(c, profFor(c), priv ? 'private' : 'group', comps);
-      setMsgs((p) => [...p, { role: 'assistant', companion: c, content: t, ts: Date.now() }]);
+      const t = await greetCompanion(c, profFor(c, priv ? 'private' : 'group'), priv ? 'private' : 'group', comps);
+      post({ role: 'assistant', companion: c, content: t, ts: Date.now() });
       if (autoSpeak && !calmEnabled()) speakAs(t, c);
     }
     setLoading(false);
@@ -1132,25 +1152,25 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
     const room = active;
     if (room.length < 2) { send(u); return; }
     setAtBottom(true);
-    const nm = [...msgs, { role: 'user', content: u, ts: Date.now() }];
+    const nm = [...msgs, stamp({ role: 'user', content: u }, GROUP)];
     setMsgs(nm);
     setLoading(true);
-    if (detectCrisis(u)) setMsgs((p) => [...p, { role: 'system', kind: 'crisis' }]);
+    if (detectCrisis(u)) post({ role: 'system', kind: 'crisis' }, GROUP);
     const mood = detectMood(u);
     if (mood && apiAuthed()) logMood(mood);
     bumpCloseness(room.map((c) => c.id), 'message');
     stopRef.current = false;
     streamingRef.current = true;
     // Ephemeral framing (used for generation, not persisted) nudging distinct takes.
-    let run = [...nm, { role: 'user', content: `(${profile?.name || 'They'} is asking the whole room. As each of you, give your own honest take in 1-2 sentences — it's good to build on or disagree with what the others just said, in your own voice.)` }];
+    let run = [...nm, { role: 'user', ephemeral: true, content: `(${profile?.name || 'They'} is asking the whole room. As each of you, give your own honest take in 1-2 sentences — it's good to build on or disagree with what the others just said, in your own voice.)` }];
     for (const c of room) {
       if (stopRef.current) break;
       const controller = new AbortController();
       abortRef.current = controller;
       let finalText;
-      try { finalText = await streamReply(c, run, 'group', controller.signal); }
+      try { finalText = await streamReply(c, run, GROUP, controller.signal); }
       catch (e) { break; }
-      run = [...run, { role: 'assistant', companion: c, content: finalText, ts: Date.now() }];
+      run = [...run, stamp({ role: 'assistant', companion: c, content: finalText }, GROUP)];
       if (autoSpeak && !calmEnabled()) speakAs(finalText, c);
       if (stopRef.current) break;
     }
@@ -1160,17 +1180,19 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
     setLoading(false);
     inputRef.current?.focus();
     armIdle();
-    maybeExtractMemories(run);
+    maybeExtractMemories(run, GROUP);
   }
 
   async function send(u) {
     if (!u || loading) return;
     setAtBottom(true);
-    const nm = [...msgs, { role: 'user', content: u, ts: Date.now() }];
+    // Pinned now, so switching chats mid-reply can't redirect the answer.
+    const conv = convOfMode(chatMode);
+    const nm = [...msgs, stamp({ role: 'user', content: u }, conv)];
     setMsgs(nm);
     setLoading(true);
     // Safety: surface crisis resources when self-harm/suicidal ideation appears.
-    if (detectCrisis(u)) setMsgs((p) => [...p, { role: 'system', kind: 'crisis' }]);
+    if (detectCrisis(u)) post({ role: 'system', kind: 'crisis' }, conv);
     // Long-term mood tracking (best-effort; only when signed in to the backend).
     const mood = detectMood(u);
     if (mood && apiAuthed()) logMood(mood, { companionId: priv ? priv.id : undefined });
@@ -1201,9 +1223,9 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
       abortRef.current = controller;
       let finalText;
       try {
-        finalText = await streamReply(c, run, priv ? 'private' : 'group', controller.signal);
+        finalText = await streamReply(c, run, conv, controller.signal);
       } catch (e) { break; } // generation stopped
-      run = [...run, { role: 'assistant', companion: c, content: finalText, ts: Date.now() }];
+      run = [...run, stamp({ role: 'assistant', companion: c, content: finalText }, conv)];
       if (autoSpeak && !calmEnabled()) speakAs(finalText, c);
       if (stopRef.current) break;
     }
@@ -1213,7 +1235,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
     setLoading(false);
     inputRef.current?.focus();
     armIdle();
-    maybeExtractMemories(run);
+    maybeExtractMemories(run, conv);
   }
 
   function stopGenerating() {
@@ -1227,15 +1249,16 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
   async function regenerateLast() {
     if (loading) return;
     let idx = -1;
-    for (let i = msgs.length - 1; i >= 0; i--) { if (msgs[i].role === 'assistant' && !msgs[i].isAmbient) { idx = i; break; } }
+    for (let i = msgs.length - 1; i >= 0; i--) { if (msgs[i].role === 'assistant' && msgs[i].conversationId === convOfMode(chatMode)) { idx = i; break; } }
     if (idx < 0) return;
     const comp = comps.find((x) => x.id === msgs[idx].companion?.id) || msgs[idx].companion;
     const history = msgs.slice(0, idx);
+    const conv = msgs[idx].conversationId;
     setMsgs((p) => p.filter((_, i) => i !== idx));
     stopRef.current = false; setLoading(true); streamingRef.current = true;
     const controller = new AbortController(); abortRef.current = controller;
     try {
-      const t = await streamReply(comp, history, priv ? 'private' : 'group', controller.signal);
+      const t = await streamReply(comp, history, conv, controller.signal);
       if (autoSpeak && !calmEnabled()) speakAs(t, comp);
     } catch (e) { /* stopped */ }
     streamingRef.current = false; abortRef.current = null; setTyping(null); setLoading(false);
@@ -1248,7 +1271,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
     // On waking, a companion may recount the dream they were just having.
     if (waking && c.dream && !c.dream.told && Date.now() - c.dream.ts < 24 * 60 * 60 * 1000 && Math.random() < 0.7) {
       const intro = ['mmm… I just had the strangest dream.', 'oh — I was dreaming. weird one.', '*blinks awake* ...I dreamt something just now.'][Math.floor(Math.random() * 3)];
-      setMsgs((p) => [...p, { role: 'assistant', companion: c, content: `${intro} ${c.dream.text}`, ts: Date.now() }]);
+      post({ role: 'assistant', companion: c, content: `${intro} ${c.dream.text}`, ts: Date.now() });
     }
     if (chatMode === id) setChatMode('group');
     setShowMenu(false);
@@ -1266,20 +1289,22 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
     const al = comps.filter((c) => c.id !== dl.id && c.status === 'awake');
     setComps((p) => p.map((c) => (c.id === dl.id ? { ...c, status: 'deleted' } : c)));
     if (chatMode === dl.id) setChatMode('group');
-    if (al.length) setMsgs((p) => [...p, { role: 'assistant', companion: al[0], content: `...${dl.name} is gone. I'm going to miss ${dl.pronouns.split('/')[1] || 'them'}.`, ts: Date.now() }]);
+    if (al.length) post({ role: 'assistant', companion: al[0], content: `...${dl.name} is gone. I'm going to miss ${dl.pronouns.split('/')[1] || 'them'}.`, ts: Date.now() });
   }
 
   function markPurchased(id) {
     setComps((p) => p.map((c) => (c.id === id ? { ...c, purchased: true } : c)));
     const c = comps.find((x) => x.id === id);
     const others = comps.filter((o) => o.id !== id && o.status === 'awake');
-    if (c && others.length) setMsgs((p) => [...p, { role: 'assistant', companion: others[0], content: `${c.name} is staying for good. honestly? wouldn't be the same without ${c.pronouns.split('/')[1] || 'them'}.` }]);
+    if (c && others.length) post({ role: 'assistant', companion: others[0], content: `${c.name} is staying for good. honestly? wouldn't be the same without ${c.pronouns.split('/')[1] || 'them'}.` });
   }
 
-  async function addCompanion(c) {
+  async function addCompanion(fresh) {
+    // They only know the group from here on — not what was said before them.
+    const c = { ...fresh, joinedAt: Date.now() };
     setComps((p) => [...p, c]);
-    const t = await greetCompanion(c, profFor(c), 'group', [...comps, c]);
-    setMsgs((p) => [...p, { role: 'assistant', companion: c, content: t }]);
+    const t = await greetCompanion(c, profFor(c, 'group'), 'group', [...comps, c]);
+    post({ role: 'assistant', companion: c, content: t }, GROUP);
   }
 
   function summon() {
@@ -1318,8 +1343,10 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
   // ── Panels (full-screen views) ──
   if (panel === 'home') {
     // A one-line preview of the latest exchange makes the Chat tile feel alive.
-    const lm = [...msgs].reverse().find((m) => (m.role === 'user' || m.role === 'assistant') && m.content && !m.kind);
-    const lastMsg = lm ? { who: lm.role === 'user' ? 'You' : (lm.companion?.name || 'Them'), text: lm.content.slice(0, 60) } : null;
+    const lm = [...msgs].reverse().find((m) => (m.role === 'user' || m.role === 'assistant') && m.content && !m.kind && m.conversationId !== LEGACY);
+    const lastMsg = lm && isDm(lm.conversationId)
+      ? { who: 'Private', text: `chat with ${comps.find((c) => c.id === dmCompanion(lm.conversationId))?.name || 'a companion'}` }   // never preview private words on Home
+      : lm ? { who: lm.role === 'user' ? 'You' : (lm.companion?.name || 'Them'), text: lm.content.slice(0, 60) } : null;
     return <Home profile={profile} comps={comps} checkins={checkins} lastMsg={lastMsg} onOpenChat={() => setPanel(null)} onNav={(k) => openPanel(k, true)} onHabitsChange={() => onPersist?.(buildPersistState())} />;
   }
   if (panel === 'places') return <PlacesNearby onBack={goBack} />;
@@ -1339,11 +1366,17 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
   if (panel === 'values') return <Values onBack={() => setPanel('you')} />;
   if (panel === 'vault') return <Vault onBack={() => setPanel('you')} />;
   if (panel === 'duo') return <DuoCompat profile={profile} onBack={() => setPanel('you')} />;
+  if (panel === 'earlier') return <EarlierChats messages={msgs} comps={comps} onBack={goBack}
+    onFile={(target, dayKey) => {
+      setMsgs((p) => classifyLegacy(p, target, dayKey));
+      // Old lore and jokes came from these chats; release them with the rest.
+      if (target === GROUP && !dayKey) { const free = (l) => l.map((x) => (x.scope === LEGACY ? { ...x, scope: 'group' } : x)); setLore(free); setJokes(free); }
+    }} />;
   if (panel === 'timeline') return <Timeline comps={comps} lore={lore} jokes={jokes} messages={msgs} onBack={goBack} />;
   if (panel === 'cowork') return <Cowork comps={comps} profile={profile}
     onFocus={(mins, buddy) => startFocus(mins, buddy, { silent: true })}
     onEndFocus={() => endFocus({ silent: true })}
-    onSay={(comp, text) => setMsgs((p) => [...p, { role: 'assistant', companion: comp, content: text, ts: Date.now() }])}
+    onSay={(comp, text) => post({ role: 'assistant', companion: comp, content: text, ts: Date.now() })}
     onBack={goBack} />;
   if (panel === 'space') {
     return (
@@ -1362,7 +1395,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
     return (
       <Settings
         profile={profile} comps={comps} autoSpeak={autoSpeak} trialStart={trialStart}
-        cloud={cloud} authed={authed} email={email} onSignIn={onSignIn} onSignOut={onSignOut}
+        cloud={cloud} authed={authed} email={email} sync={sync} onSignIn={onSignIn} onSignOut={onSignOut}
         onAutoSpeak={setAutoSpeak} onUpdateProfile={onUpdateProfile}
         voiceCall={voiceCall} onVoiceCall={setVoiceCall}
         pushFrequency={pushFreq} onPushFrequency={setPushFreq}
@@ -1378,10 +1411,12 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
   if (panel && panel.profile) {
     const pc = comps.find((c) => c.id === panel.profile);
     if (pc) {
+      const witnessed = new Set(witnessedBy(pc, msgs));
       return (
         <CompanionProfile
-          companion={pc} trialStart={trialStart} history={msgs} comps={comps} bonds={bonds}
-          memories={memOf(pc.id)} onForgetMemory={(id) => setMemStore((s) => ({ ...s, [pc.id]: removeMemory(s[pc.id] || [], id) }))}
+          companion={pc} trialStart={trialStart} history={msgs.filter((m) => witnessed.has(m) || m.conversationId === LEGACY)} comps={comps} bonds={bonds}
+          memories={memOf(pc.id)} onShareMemory={living.length > 1 ? (id) => setMemStore((s) => shareMemory(s, pc.id, id, living.map((c) => c.id))) : undefined}
+          onForgetMemory={(id) => setMemStore((s) => ({ ...s, [pc.id]: removeMemory(s[pc.id] || [], id) }))}
           onCustomize={(updates) => setComps((p) => p.map((c) => (c.id === pc.id ? { ...c, ...updates } : c)))}
           onBack={goBack}
           onPrivate={() => { setChatMode(pc.id); setPanel(null); }}
@@ -1394,16 +1429,20 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
   }
 
   // Carry each message's index in `msgs` so search results can jump back to it.
+  const inConv = (m) => m.conversationId === convOfMode(chatMode) || (m.sharedWith || []).includes(convOfMode(chatMode));
   const indexed = msgs.map((m, idx) => ({ m, idx }));
-  const visible = indexed.filter(({ m }) => m.role === 'system' || chatMode === 'group' || m.role === 'user' || m.companion?.id === chatMode);
+  const openConv = convOfMode(chatMode);
+  const visible = indexed.filter(({ m }) => visibleInView(m, openConv));
+  const protectedCount = legacyCount(msgs);
   // Ambient catch-up is companion-to-companion, so it only shows in group view.
   const stream = chatMode === 'group' ? [...ambient.map((m) => ({ m, idx: -1 })), ...visible] : visible;
-  const lastAssistant = [...msgs].reverse().find((m) => m.role === 'assistant' && !m.isAmbient);
-  // Search filters across the whole history (ignores chat-mode + system notes).
+  const lastAssistant = [...msgs].reverse().find((m) => m.role === 'assistant' && m.conversationId === openConv);
+  // Search covers the open conversation; "All chats" widens it to everything.
+  const inSearch = (m) => searchAll || inConv(m);
   const q = (search || '').trim().toLowerCase();
   const searching = search != null && q.length > 0;
   const base = searching
-    ? indexed.filter(({ m }) => (m.role === 'user' || m.role === 'assistant') && !m.isAmbient && (m.content || '').toLowerCase().includes(q))
+    ? indexed.filter(({ m }) => (m.role === 'user' || m.role === 'assistant') && !m.isAmbient && inSearch(m) && (m.content || '').toLowerCase().includes(q))
     : stream;
   // "& history": search also reaches what companions remember, the letters they
   // wrote, your shared lore, and inside jokes — things that never scroll by in
@@ -1412,7 +1451,8 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
   if (searching) {
     for (const c of comps) {
       if (c.status === 'deleted') continue;
-      for (const mem of memOf(c.id)) if ((mem.text || '').toLowerCase().includes(q)) histHits.push({ kind: 'memory', text: mem.text, who: c.name, color: c.color?.primary, ts: mem.ts });
+      if (!searchAll && priv && c.id !== priv.id) continue;
+      for (const mem of memOf(c.id)) if ((searchAll || priv || mem.scope === 'group') && (mem.text || '').toLowerCase().includes(q)) histHits.push({ kind: 'memory', text: mem.text, who: c.name, color: c.color?.primary, ts: mem.ts });
       for (const l of (c.letters || [])) if ((l.text || '').toLowerCase().includes(q)) histHits.push({ kind: 'letter', text: l.text, who: c.name, color: c.color?.primary, ts: l.ts });
     }
     for (const l of lore) if ((l.text || '').toLowerCase().includes(q)) histHits.push({ kind: 'lore', text: 'remember when ' + l.text, ts: l.ts });
@@ -1426,7 +1466,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
     const firstOf = new Map();
     for (let k = 0; k < msgs.length; k++) {
       const m = msgs[k];
-      if (!m.ts) continue;
+      if (!m.ts || !inConv(m)) continue;
       const key = new Date(m.ts).toDateString();
       if (!firstOf.has(key)) firstOf.set(key, { label: fmtDay(m.ts), idx: k });
     }
@@ -1444,12 +1484,14 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
   });
   const totalResults = decorated.length + histHits.length;
 
-  // Jump to a message by its index in `msgs`: close search, switch to group
-  // (which shows everything), scroll it into view, and flash it briefly.
+  // Jump to a message by its index in `msgs`: close search, open the chat it
+  // belongs to, scroll it into view, and flash it briefly.
   const jumpTo = (idx) => {
     if (idx == null || idx < 0) return;
     setSearch(null);
-    if (chatMode !== 'group') setChatMode('group');
+    const conv = msgs[idx]?.conversationId;
+    if (conv === LEGACY) { openPanel('earlier'); return; }
+    if (!inConv(msgs[idx])) setChatMode(dmCompanion(conv) || 'group');
     setFlashIdx(idx);
     let tries = 0;
     const tick = () => {
@@ -1474,7 +1516,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
           ) : (
             <>
               <div style={{ width: 38, height: 38, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', touchAction: 'none' }} title={`Poke ${priv.name}`}>
-                <SquishyBlob comp={priv} size={38} interactive glow={false} softness={typeof priv.blob === 'number' ? priv.blob : null} mood={companionMood(priv, msgs)} />
+                <SquishyBlob comp={priv} size={38} interactive glow={false} softness={typeof priv.blob === 'number' ? priv.blob : null} mood={companionMood(priv, witnessedBy(priv, msgs))} />
               </div>
               <div><div style={{ fontSize: 13, fontWeight: 600 }}>{priv.name}</div><div style={{ fontSize: 9, color: C.glow3 }}>Private</div></div>
             </>
@@ -1490,7 +1532,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
           {priv && priv.status === 'awake' && <button aria-label={`Call ${priv.name}`} title={`Call ${priv.name}`} onClick={() => startCall(priv)} style={{ background: 'none', border: `1px solid ${C.border}`, borderRadius: 7, padding: '5px 8px', color: C.textDim, fontSize: 13, cursor: 'pointer' }}>📞</button>}
           <button aria-label="Home" title="Home" onClick={() => setPanel('home')} style={{ background: 'none', border: `1px solid ${C.border}`, borderRadius: 7, padding: '5px 8px', color: C.textDim, fontSize: 13, cursor: 'pointer' }}>🏠</button>
           <button aria-label="Search messages" onClick={() => setSearch((s) => (s == null ? '' : null))} style={{ background: search != null ? `${C.glow1}22` : 'none', border: `1px solid ${search != null ? C.glow1 : C.border}`, borderRadius: 7, padding: '5px 8px', color: search != null ? C.glow1 : C.textDim, fontSize: 13, cursor: 'pointer' }}>🔍</button>
-          <button aria-label="Menu" aria-expanded={showMenu} onClick={() => setShowMenu(!showMenu)} style={{ background: 'none', border: 'none', color: C.textSoft, fontSize: 16, cursor: 'pointer', padding: 4 }}>☰</button>
+          <button aria-label="Menu" aria-expanded={showMenu} onClick={() => setShowMenu(!showMenu)} style={{ background: 'none', border: 'none', color: C.textSoft, fontSize: 16, cursor: 'pointer', padding: 4, position: 'relative' }}>☰{living.some((c) => unread(c.id)) && <span title="New private message" style={{ position: 'absolute', top: 2, right: 0, width: 7, height: 7, borderRadius: '50%', background: C.glow3 }} />}</button>
         </div>
       </div>
 
@@ -1525,6 +1567,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
         <div style={{ borderBottom: `1px solid ${C.border}`, background: C.bg, position: 'relative', zIndex: 10 }}>
           <div style={{ padding: '8px 12px', display: 'flex', gap: 8, alignItems: 'center' }}>
             <input autoFocus value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search messages, memories, letters…" style={{ flex: 1, background: C.surface, border: `1px solid ${C.border}`, borderRadius: 50, padding: '8px 14px', fontSize: 13, color: C.text, outline: 'none' }} />
+            <button aria-pressed={searchAll} onClick={() => setSearchAll((v) => !v)} style={{ background: searchAll ? `${C.glow1}22` : 'none', border: `1px solid ${searchAll ? C.glow1 : C.border}`, borderRadius: 50, padding: '6px 10px', fontSize: 11, color: searchAll ? C.glow1 : C.textSoft, cursor: 'pointer', whiteSpace: 'nowrap', fontFamily: "'DM Sans',sans-serif" }}>All chats</button>
             {searching && <span style={{ fontSize: 11, color: C.textDim, whiteSpace: 'nowrap' }}>{totalResults} result{totalResults === 1 ? '' : 's'}</span>}
             <button aria-label="Close search" onClick={() => setSearch(null)} style={{ background: 'none', border: 'none', color: C.textSoft, fontSize: 18, cursor: 'pointer', lineHeight: 1 }}>×</button>
           </div>
@@ -1537,6 +1580,14 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
             </div>
           )}
         </div>
+      )}
+
+      {protectedCount > 0 && !visible.some(({ m }) => m.role === 'user') && (
+        <button onClick={() => openPanel('earlier')} style={{ background: `${C.glow1}14`, border: 'none', borderBottom: `1px solid ${C.border}`, padding: '9px 14px', display: 'flex', alignItems: 'center', gap: 9, cursor: 'pointer', textAlign: 'left', fontFamily: "'DM Sans',sans-serif" }}>
+          <span aria-hidden="true">🔐</span>
+          <span style={{ flex: 1, fontSize: 11.5, lineHeight: 1.45, color: C.textSoft }}>Private chats are now truly separate. Your earlier messages are safe, and companions can’t see them until you say which chat they belong to.</span>
+          <span style={{ fontSize: 11.5, color: C.glow1, fontWeight: 700 }}>Review</span>
+        </button>
       )}
 
       {limited.length > 0 && (
@@ -1561,7 +1612,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, paddingLeft: 19 }}>
                 <button onClick={() => openProfile(c)} style={menuBtn}>Profile</button>
                 {!c.purchased && trialStart && <button onClick={() => setUnlock({ companion: c, onResult: (ok) => { if (ok) markPurchased(c.id); } })} style={{ ...menuBtn, border: `1px solid ${C.glow2}55`, color: C.glow2, fontWeight: 700 }}>Unlock</button>}
-                {c.status === 'awake' && <button onClick={() => { setChatMode(c.id); setShowMenu(false); }} style={menuBtn}>Private</button>}
+                {c.status === 'awake' && <button onClick={() => { setChatMode(c.id); setShowMenu(false); }} style={unread(c.id) ? { ...menuBtn, border: `1px solid ${C.glow3}`, color: C.glow3 } : menuBtn}>Private{unread(c.id) ? ' · new' : ''}</button>}
                 {c.status === 'awake' && <button onClick={() => { setShowMenu(false); setChatMode(c.id); startCall(c); }} style={menuBtn}>📞 Call</button>}
                 <button onClick={() => togSleep(c.id)} style={menuBtn}>{c.status === 'sleeping' ? 'Wake' : 'Sleep'}</button>
                 <button onClick={() => delComp(c.id)} style={{ ...menuBtn, border: `1px solid ${C.danger}33`, color: C.danger }}>Delete</button>
@@ -1579,6 +1630,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
           <button onClick={() => { setShowMenu(false); openPanel('goals'); }} style={{ width: '100%', background: 'none', border: 'none', borderRadius: 7, padding: '7px 10px', color: C.text, cursor: 'pointer', textAlign: 'left', fontSize: 12, fontFamily: "'DM Sans',sans-serif", marginBottom: 4 }}>🌱  Goals</button>
           <button onClick={() => { setShowMenu(false); openPanel('checkin'); }} style={{ width: '100%', background: 'none', border: 'none', borderRadius: 7, padding: '7px 10px', color: C.text, cursor: 'pointer', textAlign: 'left', fontSize: 12, fontFamily: "'DM Sans',sans-serif", marginBottom: 4 }}>🌤️  Daily check-in</button>
           <button onClick={() => { setShowMenu(false); openPanel('places'); }} style={{ width: '100%', background: 'none', border: 'none', borderRadius: 7, padding: '7px 10px', color: C.text, cursor: 'pointer', textAlign: 'left', fontSize: 12, fontFamily: "'DM Sans',sans-serif", marginBottom: 4 }}>📍  Find nearby</button>
+          {protectedCount > 0 && <button onClick={() => { setShowMenu(false); openPanel('earlier'); }} style={{ width: '100%', background: 'none', border: 'none', borderRadius: 7, padding: '7px 10px', color: C.text, cursor: 'pointer', textAlign: 'left', fontSize: 12, fontFamily: "'DM Sans',sans-serif", marginBottom: 4 }}>🔐  Earlier chats</button>}
           {active.length > 0 && <button onClick={() => { setShowMenu(false); openPanel('cowork'); }} style={{ width: '100%', background: 'none', border: 'none', borderRadius: 7, padding: '7px 10px', color: C.text, cursor: 'pointer', textAlign: 'left', fontSize: 12, fontFamily: "'DM Sans',sans-serif", marginBottom: 4 }}>🧑‍💻  Cowork station</button>}
           {!focusUntil && active.length > 0 && <button onClick={() => { const buddy = priv || active[0]; setShowMenu(false); startFocus(25, buddy); }} style={{ width: '100%', background: 'none', border: 'none', borderRadius: 7, padding: '7px 10px', color: C.text, cursor: 'pointer', textAlign: 'left', fontSize: 12, fontFamily: "'DM Sans',sans-serif", marginBottom: 4 }}>🎯  Quick focus (25 min)</button>}
           {active.length > 1 && <button onClick={() => { setShowMenu(false); startGroupCall(); }} style={{ width: '100%', background: 'none', border: 'none', borderRadius: 7, padding: '7px 10px', color: C.text, cursor: 'pointer', textAlign: 'left', fontSize: 12, fontFamily: "'DM Sans',sans-serif", marginBottom: 4 }}>📞  Group call (everyone)</button>}
@@ -1700,9 +1752,13 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
               <div style={{ maxWidth: 'min(78%, 560px)' }}>
                 {m.role === 'assistant' && chatMode === 'group' && <span style={{ fontSize: 9, color: m.companion?.color?.primary, fontWeight: 600, display: 'block', marginBottom: 1 }}>{m.companion?.name}</span>}
                 <div onClick={searching ? () => jumpTo(idx) : undefined} title={searching ? 'Jump to this message' : undefined} style={{ padding: '8px 12px', borderRadius: m.role === 'user' ? '14px 14px 4px 14px' : '14px 14px 14px 4px', background: m.role === 'user' ? C.glow1 : C.card, color: m.role === 'user' ? '#fff' : C.text, fontSize: 13, lineHeight: 1.5, border: m.role === 'user' ? 'none' : `1px solid ${C.border}`, whiteSpace: 'pre-wrap', cursor: searching ? 'pointer' : 'default' }}>
+                  {(searching && searchAll || m.conversationId !== openConv) && !m.isAmbient && <span style={{ fontSize: 9, opacity: 0.75, display: 'block', marginBottom: 2 }}>{isDm(m.conversationId) ? `🔒 ${searching ? 'private' : 'shared from your private chat'} · ${comps.find((c) => c.id === dmCompanion(m.conversationId))?.name || 'companion'}` : m.conversationId === LEGACY ? '🔐 earlier chats' : '👥 group'}</span>}
                   {m.isAmbient && <span style={{ fontSize: 8, color: C.textDim, display: 'block', marginBottom: 2, fontStyle: 'italic' }}>earlier...</span>}
                   {searching ? highlight(m.content, q) : m.content}
                 </div>
+                {isDm(m.conversationId) && living.length > 1 && !searching && (() => { const on = (m.sharedWith || []).includes(GROUP); const nm = m.role === 'user' ? 'your message' : `${m.companion?.name}’s message`; return (
+                  <button aria-pressed={on} title={on ? 'Stop sharing with the group' : 'Let the group see this message'} onClick={() => { if (on || window.confirm(`Share ${nm} with the group? Every companion will be able to see it and bring it up.`)) setMsgs((p) => setShared(p, m.id, !on)); }} style={{ background: 'none', border: 'none', color: on ? C.glow3 : C.textDim, fontSize: 10.5, cursor: 'pointer', padding: '3px 0', display: 'block', marginLeft: m.role === 'user' ? 'auto' : 0, fontFamily: "'DM Sans',sans-serif" }}>{on ? '👥 shared with group · undo' : '🔒 share'}</button>
+                ); })()}
                 {m.role === 'assistant' && !m.isAmbient && (
                   <div style={{ display: 'flex', gap: 14, marginTop: 3, alignItems: 'center' }}>
                     <button aria-label="Read this message aloud" onClick={() => speakAs(m.content, m.companion)} style={{ background: 'none', border: 'none', color: C.textDim, fontSize: 13, cursor: 'pointer', opacity: 0.6, padding: '2px 0' }}>🔊</button>

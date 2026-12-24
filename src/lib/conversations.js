@@ -1,0 +1,222 @@
+// Conversation model — the single source of truth for who may see what.
+//
+// Every message belongs to exactly one conversation:
+//   'group'          everyone who is in the room
+//   'dm:<compId>'    a private chat with one companion
+//   'legacy'         history from before conversations were tracked. We cannot
+//                    know whether those messages were private, so they are
+//                    PROTECTED: visible to the user, never given to a companion
+//                    until the user says where they belong.
+//
+// Rules live here (not in the UI) so prompts, memory, search, and rendering
+// can't drift apart. Everything fails closed: a message with no conversation is
+// treated as protected. Pure module — no storage, no React.
+
+export const SCHEMA_VERSION = 2;
+export const GROUP = 'group';
+export const LEGACY = 'legacy';
+export const dmId = (compId) => `dm:${compId}`;
+export const isDm = (convId) => typeof convId === 'string' && convId.startsWith('dm:');
+export const dmCompanion = (convId) => (isDm(convId) ? convId.slice(3) : null);
+// Chat.jsx stores the open chat as 'group' or a companion id.
+export const convOfMode = (chatMode) => (!chatMode || chatMode === GROUP ? GROUP : dmId(chatMode));
+export const modeOfConv = (convId) => (isDm(convId) ? 'private' : 'group');
+
+const typeOf = (convId) => (isDm(convId) ? 'private' : convId === GROUP ? 'group' : 'legacy');
+const VISIBILITY = { private: 'private', group: 'group', legacy: 'protected' };
+
+export function newId() {
+  try { return 'm_' + crypto.randomUUID(); } catch (e) { return 'm_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 12); }
+}
+
+// Messages used to embed the whole companion object — including their journal
+// and letters — in every single message. Keep only what rendering, speech, and
+// attribution need.
+const HEAVY = ['self', 'journal', 'letters', 'gifts', 'growth', 'dream', 'want', 'shift', 'peerViews', 'peerViewsAt'];
+export function slimCompanion(c) {
+  if (!c) return c;
+  const out = { ...c };
+  for (const k of HEAVY) delete out[k];
+  return out;
+}
+
+// Give a message its identity and place. An existing conversation is kept
+// unless `convId` says otherwise.
+export function stamp(msg, convId) {
+  const conv = convId || msg.conversationId || LEGACY;
+  const type = typeOf(conv);
+  return {
+    ...msg,
+    id: msg.id || newId(),
+    ts: msg.ts ?? Date.now(),
+    conversationId: conv,
+    conversationType: type,
+    visibility: VISIBILITY[type],
+    author: msg.author || (msg.role === 'user' ? 'user' : msg.role === 'system' ? 'system' : 'companion'),
+    companionId: msg.companion?.id || msg.companionId || null,
+    sharedWith: Array.isArray(msg.sharedWith) ? msg.sharedWith : [],
+    ...(msg.companion ? { companion: slimCompanion(msg.companion) } : {}),
+  };
+}
+
+// Does this message belong in (or has the user shared it into) a conversation?
+export function inConversation(m, convId) {
+  if (!m || !m.conversationId) return false;
+  return m.conversationId === convId || (Array.isArray(m.sharedWith) && m.sharedWith.includes(convId));
+}
+export const messagesIn = (msgs, convId) => (msgs || []).filter((m) => inConversation(m, convId));
+
+// What the USER sees in an open conversation: its messages, plus app notices
+// (AI disclosure, break reminders), which hold no conversation content. Crisis
+// cards stay where they were triggered — their presence is itself private.
+export function visibleInView(m, convId) {
+  if (m?.role === 'system' && m.kind !== 'crisis') return m.conversationId !== LEGACY;
+  return inConversation(m, convId);
+}
+
+// The transcript a companion may be given for one turn. `ephemeral` messages are
+// one-off stage directions the app adds for a single generation.
+export function transcriptFor(comp, msgs, mode) {
+  const conv = mode === 'group' ? GROUP : dmId(comp.id);
+  return (msgs || []).filter((m) => {
+    if (m.role === 'system') return false;
+    if (m.ephemeral) return true;
+    if (!inConversation(m, conv)) return false;
+    // Someone who joined later wasn't there for what came before.
+    if (m.conversationId === GROUP && comp.joinedAt && (m.ts || 0) < comp.joinedAt) return false;
+    return true;
+  });
+}
+
+// Everything a companion has personally witnessed: the group (since they
+// joined) plus their own private chat. Only for use in private with them.
+export const witnessedBy = (comp, msgs) => {
+  const own = new Set([...transcriptFor(comp, msgs, 'group'), ...transcriptFor(comp, msgs, 'private')]);
+  return (msgs || []).filter((m) => own.has(m));
+};
+
+// How long they've known each other, as a bare count. Includes protected
+// history on purpose: a number reveals nothing, and without it an old friend
+// would act like a stranger after the upgrade.
+export function sharedCount(comp, msgs) {
+  const own = new Set(witnessedBy(comp, msgs));
+  return (msgs || []).filter((m) => m.role === 'user' && (own.has(m) || m.conversationId === LEGACY)).length;
+}
+
+// Anything derived from messages inherits the narrowest scope among them.
+export const scopeOf = (msgs) => ((msgs || []).length && msgs.every((m) => m.conversationId === GROUP || (m.sharedWith || []).includes(GROUP)) ? 'group' : 'private');
+
+// Memories: in private a companion can use all of their own; in the group only
+// what was learned (or shared) there, so nothing private gets said aloud.
+export const memoriesFor = (list, mode) => (list || []).filter((m) => m && (mode !== 'group' || m.scope === 'group'));
+
+// A companion as they may appear in a prompt. Journal entries and opinion
+// shifts are written from conversations, so they carry a scope; entries from
+// before scopes existed may quote anyone and are left out entirely.
+export function companionView(comp, mode) {
+  const allowed = (x) => x && (x.scope === 'group' || (mode !== 'group' && x.scope === 'private'));
+  return { ...comp, journal: (comp.journal || []).filter(allowed), shift: allowed(comp.shift) ? comp.shift : undefined };
+}
+
+// Shared lore / running jokes a companion may reference.
+export const loreFor = (list, comp, mode) => (list || []).filter((x) => x && (x.scope === 'group' || (mode !== 'group' && x.scope === dmId(comp?.id))) && !(comp?.joinedAt && (x.ts || 0) < comp.joinedAt));
+
+// The user explicitly shares (or un-shares) one private message with the group.
+export const setShared = (msgs, id, on) => (msgs || []).map((m) => (m.id !== id ? m : { ...m, sharedWith: on ? [...new Set([...(m.sharedWith || []), GROUP])] : (m.sharedWith || []).filter((x) => x !== GROUP) }));
+
+// ── Migration ───────────────────────────────────────────────────────────────
+
+function hash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); }
+
+// Stamp pre-conversation messages. Ids are derived from content so migrating
+// the same history on two devices yields the same ids (and merges cleanly).
+// Old streaming ids ('s1', 's2'…) restarted every session and collide.
+export function stampLegacy(msgs, convId = LEGACY) {
+  const seen = new Map();
+  return (msgs || []).filter(Boolean).map((m) => {
+    if (m.conversationId) return m;
+    const base = `l_${(m.ts || 0).toString(36)}_${hash(`${m.role}|${m.kind || ''}|${m.companion?.id || ''}|${m.content || ''}`)}`;
+    const n = seen.get(base) || 0; seen.set(base, n + 1);
+    const out = stamp({ ...m, id: n ? `${base}_${n}` : base }, convId);
+    if (!m.ts) out.ts = 0;           // never invent a date for old history
+    return out;
+  });
+}
+
+// Upgrade a saved/synced/imported session. Safe to run repeatedly, and on
+// sessions an older app version has since added unstamped messages to.
+export function migrateSession(s) {
+  if (!s || typeof s !== 'object') return s;
+  const comps = s.companions || [];
+  // With only one companion ever, nobody else could have been on the other end,
+  // so filing it as their private chat is certain — not a guess.
+  const sole = comps.length === 1 ? comps[0] : null;
+  const had = (s.messages || []).some((m) => m && !m.conversationId);
+  const messages = stampLegacy(s.messages, sole ? dmId(sole.id) : LEGACY);
+
+  let memories = s.memories || {};
+  if (Array.isArray(memories)) { const flat = memories; memories = {}; for (const c of comps) memories[c.id] = flat; }
+  // A memory several companions hold was already common knowledge. One held by
+  // a single companion might be a confidence, so it stays theirs.
+  const holders = new Map();
+  const key = (m) => `${m.kind}:${(m.text || '').toLowerCase().trim()}`;
+  for (const list of Object.values(memories)) for (const k of new Set((list || []).filter(Boolean).map(key))) holders.set(k, (holders.get(k) || 0) + 1);
+  const scoped = {};
+  for (const [id, list] of Object.entries(memories)) scoped[id] = (list || []).filter(Boolean).map((m) => (m.scope ? m : { ...m, scope: holders.get(key(m)) > 1 ? 'group' : 'private' }));
+
+  // Lore and jokes were distilled from every chat mixed together.
+  const guard = (list) => (list || []).map((x) => (x.scope ? x : { ...x, scope: sole ? dmId(sole.id) : LEGACY }));
+  const out = { ...s, schema: SCHEMA_VERSION, messages, memories: scoped, lore: guard(s.lore), jokes: guard(s.jokes) };
+  if (had && sole && sole.status === 'awake' && (!s.chatMode || s.chatMode === GROUP)) out.chatMode = sole.id;
+  return out;
+}
+
+export const legacyCount = (msgs) => (msgs || []).filter((m) => m.conversationId === LEGACY && m.role !== 'system').length;
+
+// Protected history grouped by calendar day, for the review screen.
+export function legacyDays(msgs) {
+  const days = new Map();
+  for (const m of msgs || []) {
+    if (m.conversationId !== LEGACY || m.role === 'system') continue;
+    const key = m.ts ? new Date(m.ts).toDateString() : 'Undated';
+    if (!days.has(key)) days.set(key, { key, ts: m.ts || 0, messages: [] });
+    days.get(key).messages.push(m);
+  }
+  return [...days.values()].sort((a, b) => b.ts - a.ts);
+}
+
+// File protected messages where the user says they belong. Filing under one
+// companion moves the user's lines and that companion's own — never lines a
+// different companion wrote, which stay protected.
+export function classifyLegacy(msgs, target, dayKey = null) {
+  const only = dmCompanion(target);
+  return (msgs || []).map((m) => {
+    if (m.conversationId !== LEGACY || m.role === 'system') return m;
+    if (dayKey && (m.ts ? new Date(m.ts).toDateString() : 'Undated') !== dayKey) return m;
+    if (only && m.role !== 'user' && m.companionId !== only) return m;
+    return stamp({ ...m, conversationId: undefined }, target);
+  });
+}
+
+// ── Merge (two devices) ─────────────────────────────────────────────────────
+
+// When a copy was last saved. Copies from before this was recorded fall back to
+// their latest message.
+export const lastSaved = (s) => s?.savedAt || (s?.messages || []).reduce((t, m) => Math.max(t, m.ts || 0), 0);
+
+// Combine two copies of a session. Settings, companions, and memories come from
+// the newer copy (so a memory forgotten there stays forgotten); messages are the
+// union of both, because losing a conversation is worse than showing one twice.
+export function mergeSessions(newer, older) {
+  if (!older) return newer;
+  if (!newer) return older;
+  const byId = new Map();
+  for (const m of older.messages || []) byId.set(m.id, m);
+  for (const m of newer.messages || []) byId.set(m.id, m);
+  const messages = [...byId.values()].map((m, i) => [m, i]).sort((a, b) => (a[0].ts || 0) - (b[0].ts || 0) || a[1] - b[1]).map(([m]) => m);
+  const have = new Set((newer.companions || []).map((c) => c.id));
+  const extra = (older.companions || []).filter((c) => !have.has(c.id));
+  const memories = { ...(newer.memories || {}) };
+  for (const c of extra) if (older.memories?.[c.id]) memories[c.id] = older.memories[c.id];
+  return { ...newer, messages, companions: [...(newer.companions || []), ...extra], memories };
+}

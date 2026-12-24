@@ -55,7 +55,7 @@ export function bondInfo(history) {
 
 // Text block appended to the companion system prompt.
 export function evolutionBlock(profile, history) {
-  const n = userMessageCount(history);
+  const n = profile.relCount ?? userMessageCount(history);
   if (n === 0) return '';
   const f = familiarity(n);
   const dm = dominantMood(history);

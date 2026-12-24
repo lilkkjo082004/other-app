@@ -119,9 +119,9 @@ async function markFollowedInState(store, userId, compId, memId) {
 function ambientAlertLine(a, b) {
   const T = [
     `${a} and ${b} were just talking about you ✦`,
-    `You're missing it — ${a} and ${b} are deep in conversation.`,
+    `${a} and ${b} are deep in conversation.`,
     `${a} & ${b} have been chatting... mostly about you 👀`,
-    `${a} and ${b} are having a moment without you. Come say hi?`,
+    `${a} and ${b} found something new to talk about.`,
     `${a} and ${b} can't agree on something — come settle it.`,
   ];
   return T[Math.floor(Math.random() * T.length)];
@@ -165,7 +165,8 @@ export function dueEventReminders(blob, now) {
     let name = m.companion && m.companion.name;
     if (!name || (m.companion.id && !awake.has(m.companion.id))) {
       const any = (blob.companions || []).find((c) => c.status === 'awake');
-      name = any ? any.name : 'Your companion';
+      // A plan made in a private chat isn't attributed to someone else.
+      name = any && !String(m.conversationId || '').startsWith('dm:') ? any.name : 'Your companion';
     }
     const title = a.title || a.text || 'your reminder';
     const mins = Math.max(1, Math.round(dt / 60000));
@@ -232,10 +233,17 @@ export function dueHabitReminders(blob, now, tz = 'UTC') {
 const CHECKINS = [
   (n) => `${n} was just thinking about you. How's your day going?`,
   (n) => `${n} left the light on for you. Come say hi when you can ✦`,
-  (n) => `${n}: "ok I have a story for you but only if you come back."`,
+  (n) => `${n} has a story for you, whenever you feel like it.`,
   (n) => `${n} has been wondering how you're holding up.`,
   (n) => `${n} saved a thought for you. No rush — whenever you're ready.`,
 ];
+
+// Never put something said in a private chat on a lock screen. Anything without
+// an explicit 'group' scope (older data included) is treated as private.
+export function checkinLine(kind, name, item) {
+  if (item?.scope !== 'group') return `${name} has been thinking about something you two talked about ✦`;
+  return kind === 'followup' ? followupLine(name, item.text) : innerLine(name, item.text);
+}
 
 export default {
   async fetch(request, env) {
@@ -365,7 +373,7 @@ export default {
       const comps = (blob.companions || []).filter((c) => c.status === 'awake');
       const ambientOn = blob.ambientAlerts !== false; // default on
       if (followup) {
-        line = followupLine(followup.comp.name, followup.mem.text);
+        line = checkinLine('followup', followup.comp.name, followup.mem);
       } else if (ambientOn && comps.length >= 2 && Math.random() < 0.4) {
         // Ambient conversation alert: the companions were chatting with each other.
         const a = comps[Math.floor(Math.random() * comps.length)];
@@ -374,8 +382,9 @@ export default {
         line = ambientAlertLine(a.name, b.name);
       } else if (comps.length) {
         const c = comps[Math.floor(Math.random() * comps.length)];
-        const inner = c.want?.text || c.journal?.[0]?.text;
-        line = (inner && Math.random() < 0.5) ? innerLine(c.name, inner) : CHECKINS[Math.floor(Math.random() * CHECKINS.length)](c.name);
+        // Wants come from personality alone, so they're always safe to show.
+        const inner = c.want?.text ? { text: c.want.text, scope: 'group' } : c.journal?.[0];
+        line = (inner?.text && Math.random() < 0.5) ? checkinLine('inner', c.name, inner) : CHECKINS[Math.floor(Math.random() * CHECKINS.length)](c.name);
       }
       try {
         const code = await sendPush(
