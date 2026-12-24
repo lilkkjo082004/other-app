@@ -131,6 +131,22 @@ await step('vault', async () => {
   await p.context().close();
 });
 
+await step('spending limit reached', async () => {
+  const p = await h.newPage(b, { session: h.session2() });
+  await h.openChat(p); await h.say(p, '@Ben hi'); 
+  ok(await p.getByText('built-in reply').count() === 0, 'AI replies carry no label');
+  ok(mock.ai.every((r) => r.feature), 'every AI call says what it is for');
+  mock.budgetUntil = Date.now() + 5 * 3600000;
+  await h.say(p, '@Ben are you still there?'); await p.waitForTimeout(500);
+  ok(await p.getByText('built-in reply').count() === 1, 'a built-in reply is labelled as one');
+  ok(await p.getByText(/reached its usage limit/).count() === 1, 'a notice explains the pause');
+  await shot(p, 'paused');
+  ok((await saved(p)).messages.some((m) => m.content === '@Ben are you still there?'), 'the user’s message is kept');
+  mock.budgetUntil = 0; await h.say(p, '@Ben and now?'); await p.waitForTimeout(300);
+  ok(await p.getByText(/reached its usage limit/).count() === 0, 'and it clears when cloud AI returns');
+  await p.context().close();
+});
+
 await b.close(); close();
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

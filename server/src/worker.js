@@ -1,31 +1,12 @@
 import { handle } from './handlers.js';
 import { d1Store } from './store-d1.js';
 import { importVapid, sendPush } from './webpush.js';
+import { wallToInstant } from './tz.js';
+import { deliverAlerts, pruneBudget } from './budget.js';
 
 // --- Timezone-aware check-in scheduling -----------------------------------
 // The cron runs in UTC; users pick wall-clock times ("09:00") in their own
 // timezone. These helpers map between the two using Intl (available in Workers).
-
-// Offset (ms) such that wallClockAsUTC === instant + offset, for `tz` at `t`.
-function tzOffset(t, tz) {
-  const dtf = new Intl.DateTimeFormat('en-US', {
-    timeZone: tz, hour12: false,
-    year: 'numeric', month: '2-digit', day: '2-digit',
-    hour: '2-digit', minute: '2-digit', second: '2-digit',
-  });
-  const m = {};
-  for (const p of dtf.formatToParts(new Date(t))) m[p.type] = p.value;
-  const asUTC = Date.UTC(+m.year, +m.month - 1, +m.day, +(m.hour % 24), +m.minute, +m.second);
-  return asUTC - t;
-}
-
-// The UTC instant for wall-clock Y/M/D H:M in `tz` (DST-safe via one refine).
-function wallToInstant(y, mo, d, h, mi, tz) {
-  const guess = Date.UTC(y, mo - 1, d, h, mi);
-  let inst = guess - tzOffset(guess, tz);
-  inst = guess - tzOffset(inst, tz);
-  return inst;
-}
 
 // The UTC instant for time "HH:MM" on whatever calendar day `baseMs` falls on
 // in `tz`. Used to materialize today's/yesterday's scheduled instants.
@@ -246,8 +227,9 @@ export function checkinLine(kind, name, item) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     return handle(request, {
+      waitUntil: (p) => ctx.waitUntil(p),
       store: d1Store(env.DB),
       // No insecure fallback: if AUTH_SECRET isn't provisioned, auth fails
       // closed (handlers below) instead of silently signing tokens with a
@@ -259,6 +241,13 @@ export default {
       AUTH_RATE_LIMIT: env.AUTH_RATE_LIMIT,
       AI_DAILY_LIMIT: env.AI_DAILY_LIMIT,
       AI_DAILY_TOTAL: env.AI_DAILY_TOTAL,
+      AI_DAILY_BUDGET_USD: env.AI_DAILY_BUDGET_USD,
+      AI_MONTHLY_BUDGET_USD: env.AI_MONTHLY_BUDGET_USD,
+      AI_CALLER_DAILY_USD: env.AI_CALLER_DAILY_USD,
+      AI_BUDGET_TZ: env.AI_BUDGET_TZ,
+      AI_TTS_USD_PER_1K_CHARS: env.AI_TTS_USD_PER_1K_CHARS,
+      ADMIN_TOKEN: env.ADMIN_TOKEN,
+      ALERT_WEBHOOK_URL: env.ALERT_WEBHOOK_URL,
       FREE_MODEL: env.FREE_MODEL,
       PLUS_MODEL: env.PLUS_MODEL,
       PLUS_DAILY_PREMIUM: env.PLUS_DAILY_PREMIUM,
@@ -276,6 +265,13 @@ export default {
   // wrangler.toml ([triggers] crons); run it often (e.g. every 15 min) so
   // user-chosen times are honored. No-op until VAPID keys are configured.
   async scheduled(event, env, ctx) {
+    // Budget upkeep runs first and doesn't depend on companion notifications.
+    try {
+      const store = d1Store(env.DB);
+      await store.ensureSchema();
+      await deliverAlerts({ ...env, store });
+      await pruneBudget({ ...env, store });
+    } catch (e) { console.error('budget upkeep failed', e); }
     if (!env.VAPID_PRIVATE || !env.VAPID_PUBLIC) return;
     const store = d1Store(env.DB);
     // Self-heal late-added tables (CI can't migrate D1). Non-fatal: the blocks

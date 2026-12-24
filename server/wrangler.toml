@@ -23,6 +23,16 @@ AUTH_RATE_LIMIT = "20"
 # Per-IP/day, and an optional global/day ceiling (0 = unlimited).
 AI_DAILY_LIMIT = "200"
 AI_DAILY_TOTAL = "0"
+# AI spending limits, in US dollars (src/budget.js). These are the owner's
+# approved STARTING limits, not a forecast, and are to be revisited with real
+# beta usage. The owner page at /admin overrides them without a deploy.
+# Never raise them without the owner's approval. 0 turns paid AI off.
+AI_DAILY_BUDGET_USD = "2.50"
+AI_MONTHLY_BUDGET_USD = "75"
+# The most one account (or anonymous visitor) can use in a day.
+AI_CALLER_DAILY_USD = "0.50"
+# When "today" and "this month" begin.
+AI_BUDGET_TZ = "America/New_York"
 # Subscription model gating. Free tier => FREE_MODEL; Plus subscribers => PLUS_MODEL
 # up to PLUS_DAILY_PREMIUM calls/day, then they fall back to FREE_MODEL.
 FREE_MODEL = "claude-haiku-4-5-20251001"
@@ -33,6 +43,7 @@ PLUS_DAILY_PREMIUM = "150"
 # Natural voices (ElevenLabs) for POST /tts — optional, off unless set:
 #   ELEVEN_VOICE_IDS = "id1,id2,id3"
 #   ELEVEN_MODEL     = "eleven_turbo_v2_5"
+#   AI_TTS_USD_PER_1K_CHARS = "..."   REQUIRED for voices: your plan's price
 
 # Secrets are NOT listed here and are preserved across deploys. They must be set
 # as Cloudflare *Secrets* (encrypted), not plain-text Variables, or a deploy
@@ -41,6 +52,8 @@ PLUS_DAILY_PREMIUM = "150"
 #   ANTHROPIC_API_KEY  — sk-ant-… (enables POST /ai)
 #   VAPID_PRIVATE      — push check-ins
 #   ELEVENLABS_API_KEY — optional, POST /tts
+#   ADMIN_TOKEN        — opens the owner page at /admin (24+ random characters)
+#   ALERT_WEBHOOK_URL  — optional, budget alerts to Slack/Discord/etc.
 
 # Companion check-ins. Every 15 min so user-chosen check-in times are honored
 # (the scheduled() handler decides per-user whether a time is due).

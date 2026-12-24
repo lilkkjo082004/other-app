@@ -16,6 +16,8 @@ The unit suites were green while private chats were leaking, because nothing tes
 
 ## Critical and high defects
 
+This repository is public, so open items are described briefly here. Details are in the owner's private project notes.
+
 | ID | Severity | Defect | Evidence | Status |
 |---|---|---|---|---|
 | A1 | Critical | Private and group messages shared one array. Every companion's prompt received all of it, and the group view displayed it. | Reproduced: Ava's private message was in Ben's group and private prompts | Fixed |
@@ -27,13 +29,13 @@ The unit suites were green while private chats were leaking, because nothing tes
 | A7 | High | Once chat passed 600 messages, the whole overflow was re-archived on every save. Exports left the archive out. | Source: `storage.js` | Fixed |
 | A8 | High | Bonds decayed after 3 days away; companions acted hurt; pushes said "only if you come back". | Source: `innerlife.js`, `Chat.jsx`, `worker.js` | Fixed |
 | B1 | High | `PUT /state` has no version check: last writer wins between devices in use together. | Source: `handlers.js` | Open, M3 |
-| B2 | High | `POST /ai` accepts any system prompt and any message size with no account. Anyone can use it as a free Claude proxy. CORS does not stop non-browser clients. | Reproduced with a 200,000-character message | Open, M2 |
-| B3 | High | No global spending cap: `AI_DAILY_TOTAL = "0"` disables it. Limits are per IP only, and no tokens or costs are recorded. | `wrangler.toml` | Open, M2 |
-| B4 | High | The billing webhook grants Plus, with no expiry, for any event type it doesn't recognize, including `TEST`. It has no replay protection. | Reproduced. Not exploitable while billing is unconfigured | Open, M2, before billing |
-| B5 | High | Sign-in tokens last 30 days and can't be revoked. After account deletion, the old token can still write data. | Reproduced | Open, M2 |
-| B6 | High | Age rules exist only in the browser. The backend never checks age, and a synced profile can be edited. | Source | Open, M2 |
-| B7 | High | Pushing to `claude/continue-other-app-ewuf2q` deploys web **and** backend to production, without running tests. | `.github/workflows/*` | Open, needs owner decision |
-| B8 | Medium | The separate `worker/` proxy lets the client choose the model and has no rate limit. Confirm whether it is deployed. | `worker/src/worker.js` | Open, M2 |
+| B2 | High | The AI endpoint is too open to people without an account. | Verified | Partly fixed: per-person limit, size limit, restricted content. Remaining in M2 |
+| B3 | High | No spending limit and no cost records. | Source | Fixed: `AI_BUDGET.md` |
+| B4 | High | The billing webhook is too permissive. Billing is not live. | Verified | Open, M2, before billing |
+| B5 | High | Sign-in tokens can't be revoked. | Verified | Open, M2 |
+| B6 | High | Age rules need server-side enforcement. | Source | Open, M2 |
+| B7 | High | Ordinary branches deployed straight to production, untested. | Workflows | Fixed: release workflow. GitHub settings still to be set by the owner |
+| B8 | Medium | The separate AI proxy had no limits. | Source | Retired in code. Delete it in Cloudflare if it exists |
 | B9 | Medium | Calendar feed links can't be revoked; server errors return internal details; sign-up reveals whether an email exists; no payload limit on `/state`. | `handlers.js` | Open, M2 |
 | B10 | Medium | Deleting a companion only hides it. Its messages, memories and journal remain, though the Terms say they are erased. | `Chat.jsx` `doDelete` | Open, M2 |
 | B11 | Medium | Individual messages can't be deleted. A forgotten memory can be re-extracted from the same chat. | Source | Open, M4 |
