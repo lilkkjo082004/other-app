@@ -7,7 +7,7 @@ import { findPath, isFree } from '../src/lib/space/floor.js';
 import { createWorld, activityWeights } from '../src/lib/space/world.js';
 import { LIGHT, PHASES, lightFor, phaseAt, lampsOf, lightAt } from '../src/lib/space/light.js';
 import { appearanceOf, makeLook, switchLook, wearsNew, temperOf, outline, FORMS, MATERIALS, BASE_Y } from '../src/lib/space/look.js';
-import { mergeSessions, eraseCompanion, slimCompanion } from '../src/lib/conversations.js';
+import { customize, mergeSessions, eraseCompanion, slimCompanion } from '../src/lib/conversations.js';
 import { genComp } from '../src/lib/companions.js';
 import { NEW_VISUALS } from '../src/lib/visuals.js';
 import { EXPRESSIONS, easeExpression } from '../src/lib/space/expressions.js';
@@ -116,6 +116,23 @@ console.log('companions: choosing a look');
   const s = (c, savedAt) => ({ companions: [c], messages: [{ id: 'm1', role: 'user', content: 'hi', ts: 1, conversationId: 'group' }], memories: { a1: [{ id: 'k', kind: 'fact', text: 'likes tea', scope: 'group' }] }, bonds: { 'a1|b2': { n: 4 } }, savedAt });
   const m = mergeSessions(s(there, 2), s(old, 1)); ok(wearsNew(m.companions[0]) && m.memories.a1.length === 1 && m.bonds['a1|b2'].n === 4, 'the choice syncs between devices, with memories and bonds intact');
   ok(!('look' in eraseCompanion(s(there, 1), 'a1').companions[0]), 'deleting a companion deletes their look'); ok(!('look' in slimCompanion(there)), 'looks are not copied into every message');
+}
+console.log('two devices');
+{
+  const ava = { id: 'a', name: 'Ava', status: 'awake', personality: 'warm', color: { primary: '#111111' } }, ben = { id: 'b', name: 'Ben', status: 'awake', personality: 'shy', color: { primary: '#222222' } };
+  const view = { light: 'auto', names: 'always', motion: true }, s = (comps, room, savedAt) => ({ companions: comps, messages: [], memories: {}, savedAt, spacePos: { a: { x: .1, y: .2 }, _room: { v: 2, ...view, layout: starterLayout(), ...room } } });
+  const L1 = { ...starterLayout('midnight-library') }, L2 = { ...starterLayout('cottage-hideaway') };
+  const laptop = s([customize(ava, switchLook(ava, 'new'), 100), ben], { layout: L1, layoutAt: 100 }, 100), phone = s([ava, customize(ben, { color: { primary: '#ff0000' } }, 150)], { light: 'night', viewAt: 150, pos: { a: { gx: 1, gy: 1 } } }, 200);
+  for (const [m, n] of [[mergeSessions(phone, laptop), 'phone saved last'], [mergeSessions(laptop, phone), 'laptop saved last']]) {
+    ok(wearsNew(m.companions[0]) && m.companions[1].color.primary === '#ff0000', `${n}: a shape chosen on one and a color chosen on the other both survive`);
+    ok(m.spacePos._room.layout.walls === 'midnight-library' && m.spacePos._room.light === 'night', `${n}: the decorated room and the other device\u2019s view both survive`);
+  }
+  const back = s([customize(laptop.companions[0], switchLook(laptop.companions[0], 'original'), 300), ben], { layout: L2, layoutAt: 300 }, 300);
+  ok([mergeSessions(back, laptop), mergeSessions(laptop, back)].every((m) => !wearsNew(m.companions[0]) && m.spacePos._room.layout.walls === 'cottage-hideaway'), 'when both changed the same thing, the later choice wins from either side');
+  const slow = customize(laptop.companions[0], switchLook(laptop.companions[0], 'original'), 5); ok(slow.customized.look > 100, 'a device with a slow clock can still change its mind');
+  const oldApp = { ...phone, spacePos: { a: { x: .5, y: .5 } } }; ok(mergeSessions(oldApp, laptop).spacePos._room.layoutAt === 100, 'a version without the rooms can\u2019t erase one');
+  const gone = eraseCompanion({ ...phone, bonds: {} }, 'a'); ok(!gone.spacePos.a && !gone.spacePos._room.pos.a && gone.spacePos._room.layout, 'deleting a companion clears where they stood, and keeps the room');
+  ok(!('customized' in slimCompanion(slow)), 'none of this is copied into messages');
 }
 console.log('release switch');
 {

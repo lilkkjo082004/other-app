@@ -6,7 +6,7 @@ Covers everything in `public/space/`. The approved room has its own record and f
 |---|---|---|
 | `celestial-retreat/` | The approved visual master, 20 images | **Approved** 2026-12-24. Locked by `test/visual-master.mjs` |
 | `celestial-retreat-extras/` | Desk, armchair, easel, brush, mug, bare floor, and turned views of approved pieces | In review |
-| `botanical-sanctuary/`, `kawaii-dreamland/`, `midnight-library/`, `cottage-hideaway/`, `cosmic-observatory/` | One themed room and furniture collection each | In review |
+| `botanical-sanctuary/`, `kawaii-dreamland/`, `midnight-library/`, `cottage-hideaway/`, `cosmic-observatory/` | One themed room and furniture collection each | Rooms and the pieces in `scripts/space-assets/approved.json`: **approved** 2026-12-24. The rest in review |
 
 ## Where it came from
 

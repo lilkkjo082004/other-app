@@ -5,7 +5,12 @@ import { TILE_W, TILE_H, Z_UNIT } from './iso.js';
 
 // Each collection leans the lamplit hours toward its own warmth. The master has
 // no lean, so its approved lighting is untouched.
-export function lightFor(phase, shell) { const L = LIGHT[phase], t = shell?.tone; return t ? { ...L, ambient: L.ambient.map((v, i) => v * (1 + (t[i] - 1) * L.lamps)) } : L; }
+// `tone` tints lamplit hours; `grade` adjusts one time of day: ambient and window
+// light multipliers, and contrast [amount, pivot] around a brightness of 0-255.
+export function lightFor(phase, shell) {
+  const L = LIGHT[phase], t = shell?.tone, g = shell?.grade?.[phase]; if (!t && !g) return L;
+  return { ...L, ambient: L.ambient.map((v, i) => v * (1 + ((t?.[i] ?? 1) - 1) * L.lamps) * (g?.ambient?.[i] ?? 1)), shaft: g?.shaft ? [...L.shaft.slice(0, 3), L.shaft[3] * g.shaft] : L.shaft, contrast: g?.contrast };
+}
 export const PHASES = ['morning', 'afternoon', 'evening', 'night'];
 export function phaseAt(now = Date.now()) { const h = new Date(now).getHours(); return h >= 5 && h < 11 ? 'morning' : h >= 11 && h < 17 ? 'afternoon' : h >= 17 && h < 21 ? 'evening' : 'night'; }
 
@@ -22,7 +27,7 @@ export const turnXY = (it, [x, y]) => (it.turn === 90 ? [y, -x] : [x, y]);
 const LAMP = [.92, .62, .34];
 
 export function lampsOf(room, cat, level) {
-  const out = room.items.filter((it) => cat[it.asset]?.light).map((it) => { const l = cat[it.asset].light, [dx, dy] = turnXY(it, l.at); return { x: it.gx + dx, y: it.gy + dy, z: l.at[2], r: l.radius, p: l.power * level }; });
+  const out = room.items.filter((it) => cat[it.asset]?.light).map((it) => { const l = cat[it.asset].light, [dx, dy] = turnXY(it, l.at); return { x: it.gx + dx, y: it.gy + dy, z: l.at[2], r: l.radius, p: l.power * level, c: cat[`${room.walls}:shell`]?.lampTint }; });
   for (const l of cat[`${room.walls}:shell`]?.lamps || []) out.push({ x: l.at[0], y: l.at[1], z: l.at[2], r: l.radius, p: l.power * level, c: l.color });   // fairy lights, sconces
   return out;
 }
@@ -52,8 +57,9 @@ export function paintLit(canvas, img, glow, asset, origin, surface, L, lamps, wi
   // Light varies slowly: solve it on a coarse lattice and interpolate.
   const e = (asset.glow ?? .5) * L.lamps, gain = [e, e * .86, e * .62], Q = 6, gw = Math.ceil(w / Q) + 2, gh = Math.ceil(h / Q) + 2, G = new Float32Array(gw * gh * 3), o = [0, 0, 0], sf = { x: 0, y: 0, z: 0, nx: null, ny: 0, nz: 0 };
   for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) { surface(origin.x + i * Q / scale, origin.y + j * Q / scale, sf); lightAt(L, lamps, win, sf.x, sf.y, sf.z, sf.nx, sf.ny, sf.nz, o); const k = (j * gw + i) * 3; G[k] = o[0]; G[k + 1] = o[1]; G[k + 2] = o[2]; }
+  const [ck, cp] = L.contrast || [0, 0];
   for (let y = 0; y < h; y++) { const v = y / Q, j = v | 0, fv = v - j; for (let x = 0; x < w; x++) { const k = (y * w + x) * 4; if (!p[k + 3]) continue; const u = x / Q, i = u | 0, fu = u - i, a = (j * gw + i) * 3, b = a + gw * 3;
-    for (let c = 0; c < 3; c++) { const m = (G[a + c] * (1 - fu) + G[a + 3 + c] * fu) * (1 - fv) + (G[b + c] * (1 - fu) + G[b + 3 + c] * fu) * fv; let q = p[k + c] * m; if (gp) q += gp[k + c] * gain[c]; p[k + c] = q > 205 ? 255 - 50 * Math.exp(-(q - 205) / 50) : q; } } }   // soft shoulder, no harsh clipping
+    for (let c = 0; c < 3; c++) { const m = (G[a + c] * (1 - fu) + G[a + 3 + c] * fu) * (1 - fv) + (G[b + c] * (1 - fu) + G[b + 3 + c] * fu) * fv; let q = p[k + c] * m; if (ck) q = Math.max(0, q + (q - cp) * ck); if (gp) q += gp[k + c] * gain[c]; p[k + c] = q > 205 ? 255 - 50 * Math.exp(-(q - 205) / 50) : q; } } }   // soft shoulder, no harsh clipping
   cx.putImageData(im, 0, 0);
 }
 
