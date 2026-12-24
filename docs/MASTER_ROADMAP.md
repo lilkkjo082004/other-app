@@ -28,7 +28,7 @@ Also done: password change and recovery, email confirmation and security notices
 
 ## Visual work
 
-The Design Bible's stages run alongside M2 to M5 without holding up safety work: the owner has approved the Celestial Retreat as the visual master, so Stages 1 and 2 are settled. **Its code and artwork aren't in this repository yet.** They were built in a separate session and need their own pull request before Stage 3. Release conditions are in `OWNER_DECISIONS.md`.
+The Design Bible's stages run alongside M2 to M5 without holding up safety work: the owner has approved the Celestial Retreat as the visual master, so Stages 1 and 2 are settled. **The approved artwork is on `visual/celestial-retreat`. Its code isn't in this repository yet** and comes next on that branch (`visual/CELESTIAL_RETREAT.md`), before Stage 3. Release conditions are in `OWNER_DECISIONS.md`.
 
 ## Branches and releases
 

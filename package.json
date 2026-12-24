@@ -8,7 +8,7 @@
     "dev": "vite",
     "build": "vite build && node scripts/stamp-sw.mjs",
     "preview": "vite preview",
-    "test": "node test/client.mjs",
+    "test": "node test/client.mjs && node test/visual-master.mjs",
     "test:e2e": "VITE_API_BASE=http://localhost:8123/api vite build --outDir .e2e-dist --emptyOutDir && node test/e2e/isolation.mjs .e2e-dist"
   },
   "dependencies": {
