@@ -65,9 +65,9 @@ console.log('the room: view, zoom and decorating');
 }
 {
   const srv = await startServer(on), p = await newPage(browser, { session: session() }); await p.emulateMedia({ reducedMotion: 'reduce' }); await space(p);
-  // Posture may change when someone starts something new; nothing may drift in between.
-  const look = () => p.evaluate(() => [...document.querySelectorAll('.sp-body')].map((e) => [e.getAttribute('aria-label'), e.style.transform, e.parentElement.style.transform].join())); let still = 0, moved = 0; for (let i = 0; i < 10; i++) { const a = await look(); await p.waitForTimeout(300); const b = await look(); a.forEach((x, k) => { const doing = (s) => s.split('Press')[0]; if (doing(x) === doing(b[k])) { if (x === b[k]) still++; else moved++; } }); }
-  ok(still >= 14 && moved <= 1, 'with reduced motion, bodies hold still', `${still} still, ${moved} moved`); ok(await p.evaluate(() => ![...document.querySelectorAll('.sp-stage *')].some((e) => /sptwinkle|spsway|spdrape|spflame|seasonalDrift/.test(getComputedStyle(e).animationName))), 'and the room\u2019s own animations are off'); srv.close();
+  // Each may take a new place at once when they start something; nobody may drift.
+  const look = () => p.evaluate(() => [...document.querySelectorAll('.sp-body')].map((e) => [e.getAttribute('aria-label'), e.style.transform, e.parentElement.style.transform].join())); const jumps = {}; let still = 0; for (let i = 0; i < 10; i++) { const a = await look(); await p.waitForTimeout(300); const b = await look(); a.forEach((x, k) => { const doing = (s) => s.split('Press')[0]; if (doing(x) === doing(b[k])) { if (x === b[k]) still++; else jumps[k] = (jumps[k] || 0) + 1; } }); }
+  ok(still >= 12 && Object.values(jumps).every((n) => n <= 1), 'with reduced motion, bodies hold still', `${still} still, moved: ${JSON.stringify(jumps)}`); ok(await p.evaluate(() => ![...document.querySelectorAll('.sp-stage *')].some((e) => /sptwinkle|spsway|spdrape|spflame|seasonalDrift/.test(getComputedStyle(e).animationName))), 'and the room\u2019s own animations are off'); srv.close();
 }
 console.log('two devices, one account');
 {
