@@ -1,0 +1,60 @@
+# Security and privacy
+
+## Data inventory
+
+| Data | Where | Synced with an account | How to delete it |
+|---|---|---|---|
+| Profile, companions, chats, memories, journal, goals, check-ins | `localStorage: other_session_v1` | Yes, D1 `states` | Reset, Delete account |
+| Safety copy from the last sync merge | `other_session_backup_v1` | No | Reset |
+| Older messages (past 600) | IndexedDB `other-archive` | No | Reset |
+| Private vault | `other_vault_v2` (encrypted) | **Never** | Vault reset, Reset |
+| Habits | `other_habits_v1` | Only habits with reminders on | Remove habit, Reset |
+| Values | `other_values_v1` | No | Reset |
+| Location, favorite places, visit clusters | `other_location_v1`, `other_fav_places_v1`, `other_visit_clusters_v1` | No (coarse area is included in AI prompts) | Settings, Reset |
+| Uploaded sounds | IndexedDB `other-ambiance` | No | Settings, Reset |
+| Google Calendar token | `other_gcal_tok` | No | Disconnect, Reset |
+| Sign-in token and email | `other_token`, `other_email` | n/a | Sign out, Reset |
+| Preferences and "already shown" flags | other `other_*` keys | No | Reset |
+| Voice and on-device AI models | Browser caches | No | Clear site data (no personal data) |
+| Account, password hash | D1 `users` | n/a | Delete account |
+| Mood log | D1 `mood_events` | n/a | Delete account |
+| Push subscriptions, reminder log | D1 `push_subscriptions`, `reminder_sends` | n/a | Turn off push, Delete account |
+| Calendar feed token | D1 `cal_tokens` | n/a | Delete account |
+| Entitlement | D1 `entitlements` | n/a | Delete account |
+
+Chat text goes to the AI provider to generate replies, unless on-device AI is on. The backend stores synced sessions as readable text.
+
+**Reset** clears the cloud session first and stops if that fails, then erases this browser's data and checks that it is gone. It keeps the account and its mood log. Another signed-in device still holds its own copy and will upload it again.
+
+## Private vault
+
+- AES-256-GCM, with a new random IV for every save.
+- Key from the passphrase using PBKDF2-HMAC-SHA-256, 600,000 iterations, random 16-byte salt.
+- All of it is the browser's Web Crypto. The key can't be exported, stays in memory, and is dropped on lock.
+- Locks when the user leaves the screen, hides the app, or is idle for two minutes.
+- Upgrading from the old PIN vault encrypts the notes, proves they decrypt, then deletes the unencrypted copy.
+
+**What it does not protect against**
+
+- A weak passphrase. Someone with a copy of the device's data can guess offline.
+- A forgotten passphrase. There is no recovery.
+- Malicious code already running in the page while the vault is unlocked.
+- Traces of the old unencrypted notes that a browser may leave on disk until it reuses the space.
+- Rough size: the length of the encrypted data reveals about how much is stored.
+
+## Private conversations
+
+Rules are in `ARCHITECTURE.md`. Limits to be honest about:
+
+- Before this change, companions may have formed memories from each other's private chats. Those memories stay with the companion that already had them, are marked private to it, and can be removed on its profile. A companion's evolved personality may also carry earlier traces.
+- Old journal entries, opinion shifts, lore and jokes are left out of prompts. The user can still read them.
+- The user's own profile, goals, habits and shared Google Calendar are not tied to a conversation.
+- Lock-screen notifications don't quote private content. Reminders do show their title.
+
+## Backend review
+
+Open items B1 to B10 are in `TECHNICAL_AUDIT.md`. In place today: PBKDF2 password hashing (100,000 iterations), signed tokens, per-IP rate limits, server-side model choice, and refusal to run without its secrets.
+
+## Needs professional legal review
+
+The four mismatches listed in `TECHNICAL_AUDIT.md`, plus whether existing users should be told about the past private-chat exposure. Nothing here is a compliance claim.

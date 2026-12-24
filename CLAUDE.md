@@ -2,12 +2,29 @@
 
 ## Project Overview
 
-"Other" is an AI companion app: autonomous, emotionally intelligent companions
-matched to each user through multi-system astrological compatibility. Companions
-are NOT servants or chatbots — they have self-chosen names, pronouns, opinions,
-moods, and relationships, and they evolve over time. See
-`OTHER_App_Project_Instructions.md` for the full product spec and
-`OTHER_App_Specs.xlsx` for the feature tracker.
+Other is a personal AI social world: distinctive simulated companions who grow
+alongside the user, keep them company, and share everyday life. Read
+`docs/PRODUCT_VISION.md` first. Where `OTHER_App_Project_Instructions.md` (the
+older spec) disagrees with `docs/`, `docs/` wins; open conflicts are listed as
+owner decisions in `docs/MASTER_ROADMAP.md`.
+
+| Need | Read |
+|---|---|
+| What to build next | `docs/MASTER_ROADMAP.md`, `docs/IMPLEMENTATION_STATUS.md` |
+| How it fits together | `docs/ARCHITECTURE.md` |
+| Known defects | `docs/TECHNICAL_AUDIT.md` |
+| Data, vault, privacy | `docs/SECURITY_AND_PRIVACY.md` |
+| Companion behavior rules | `docs/COMPANION_SIMULATION.md` |
+| Tests, releases | `docs/TESTING_STRATEGY.md`, `docs/RELEASE_CHECKLIST.md` |
+
+## Rules that are easy to break
+
+- **Pushing to `main` or `claude/continue-other-app-ewuf2q` deploys to production.** Use another branch.
+- **Every message needs a conversation.** Write through `post()`/`stamp()`; read through `lib/conversations.js`. Never hand a companion the raw transcript. Anything made from messages needs a `scope`.
+- **Never punish absence** or use guilt, jealousy or pressure in any copy, prompt or notification.
+- **Never claim companions are conscious** or can suffer.
+- **Don't report success for a failed save or delete.**
+- No live billing, pricing change, secret change or production data deletion without the owner's approval.
 
 ## Tech Stack (current — web)
 
@@ -44,6 +61,9 @@ src/
 │   ├── companions.js        # name pools, personality seeds, genComp
 │   ├── voice.js             # speakAs + useSpeechRec
 │   ├── relationships.js     # inter-companion bonds + personality-aware ambient
+│   ├── conversations.js     # who may see what: conversations, migration, merge
+│   ├── context.js           # exactly what one companion is sent
+│   ├── vault.js, reset.js   # encrypted private notes; verified full reset
 │   ├── prompt.js            # per-companion system prompt builder
 │   ├── ai.js                # askCompanion / greetCompanion (proxy + placeholder)
 │   ├── api.js               # backend client: auth, cloud state sync, mood, push
@@ -93,7 +113,7 @@ Wire up real AI by deploying `worker/` (see `worker/README.md`) and creating a
 ## Current Status
 
 ### Built
-- Full 17-step onboarding (multi-select, back nav, pre-populated answers)
+- Quick Start or detailed onboarding (multi-select, back nav, pre-populated answers)
 - Multi-system astrology (Western, Chinese + element, numerology, approximate Vedic rashi + nakshatra) + compatibility
 - Surprise Me / Guide Me companion generation with optional free text
 - Companion "waking up" sequence; selection (1 free, all 3 = trial copy)
@@ -108,7 +128,7 @@ Wire up real AI by deploying `worker/` (see `worker/README.md`) and creating a
 - Accounts + cloud sync wired into the app (Auth screen, pull-on-login, push-on-change) via `server/` + `lib/api.js`
 - Companion personality evolution: mood/familiarity/bond derived from history (`lib/evolution.js`) injected into the system prompt; "Your bond" card on the profile; mood logged to the backend
 - Push notifications (Web Push): client subscribe in Settings (`lib/push.js`), SW push/notificationclick handlers, backend subscription storage + RFC 8291/8292 sender, daily cron for companion check-ins
-- In-app legal: Terms of Service (`data/legal.js`) rendered by `screens/Legal.jsx` with a tiny markdown subset; linked from Welcome, Auth (signup), and Settings via `LegalLink`. Privacy Policy slot is wired but awaiting the source document.
+- In-app legal: Terms of Service (`data/legal.js`) rendered by `screens/Legal.jsx` with a tiny markdown subset; linked from Welcome, Auth (signup), and Settings via `LegalLink`. Privacy Policy, Disclaimer and Safety documents are included.
 - Location services (opt-in, `lib/location.js`): browser geolocation or manual entry, managed in a Settings "Location" section. Per ToS §12, precise coordinates stay in device-local storage and never reach our servers; only a coarse, user-confirmable area label is injected into the companion system prompt (`locationBlock`) so companions can offer local suggestions.
 - Safety/compliance (ToS §13): recurring AI-disclosure reminders in chat (`lib/disclosure.js`, shown at open + hourly of active use, not user-disableable); crisis detection + resource card (`lib/crisis.js`) when self-harm/suicidal ideation appears, with the system prompt and offline fallback both directing to 988; account + full server-data deletion (`DELETE /account`, surfaced in Settings → Account).
 - Age verification (ToS §1, `lib/age.js`): the onboarding DOB drives a real gate — under-13 is blocked, 13–17 is locked to friendship-only, 18+ requires explicit confirmation. The age group is derived from and locked to the DOB (a false "18+" claim can't outrank an under-18 birth date), persisted as `ageVerified`, and re-checked on resume/sync. Mature themes are gated to verified adults on the web build only (`matureContentAllowed`), feeding the system prompt.
@@ -118,7 +138,7 @@ Wire up real AI by deploying `worker/` (see `worker/README.md`) and creating a
 - UX pass: accessibility (aria-labels on controls, `role="switch"` toggles, `:focus-visible`, `prefers-reduced-motion`, contrast bump); chat quality-of-life (message timestamps + day separators, copy-with-attribution, scroll-to-bottom, multi-line textarea input, in-app delete-confirm modal); resumable + skippable onboarding (draft persisted to `localStorage`); resilience (offline banner via `navigator.onLine`, and group replies fetched concurrently).
 
 ### Needs Building (web)
-- Privacy Policy + Disclaimer source documents (drop the markdown into `data/legal.js`; the Terms reference both)
+- See `docs/MASTER_ROADMAP.md` for the full plan
 - Real payment integration (replace `lib/purchase.js`) — on hold
 - Store packaging (native wrapper for Google Play); set `window.__OTHER_NATIVE__` in that build so mature content stays web-only
 - Provisioning (needs the owner's Cloudflare account): run `server/deploy.sh` to create D1, apply the schema, set secrets (AUTH_SECRET, ANTHROPIC_API_KEY, VAPID_PRIVATE), and deploy. Rate limiting on `/ai` + auth is built in (`rate_limits` table, `AI_RATE_LIMIT`/`AUTH_RATE_LIMIT` vars).
@@ -129,7 +149,9 @@ Wire up real AI by deploying `worker/` (see `worker/README.md`) and creating a
 Feature, Description, Status, Priority, Notes) — it supersedes the stale
 `OTHER_App_Specs.xlsx`. Update it whenever a feature is added or its status
 changes, and re-import it into the owner's Google Sheet (File → Import →
-Replace). Keep statuses honest: Built / Partial / Future.
+Replace). Use the directive's statuses
+(Not started, In progress, Implemented, Testing, Verified, Blocked, Deferred).
+Older rows say Built / Partial / Future; Built means coded, not verified.
 
 ## Business Entity
 
