@@ -14,7 +14,7 @@ Baseline `6ee5216`. Updated 2026-12-24.
 | 1.5 Backend security | Testing | Audit items B1 to B10 fixed; password recovery and account emails pass automated tests. Waiting for a real delivery test |
 | 1.6 AI safety | Testing | Server rules, age record, crisis detection and reporting pass automated tests. Live model behavior is unchecked until the comparison runs |
 | 1.7 Cost controls | Verified | Limits, records, alerts, owner page. Tested on real SQL. Not deployed; owner setup needed. Model comparison built, waiting for the owner to run it |
-| 1.8 Refactoring | In progress | Conversation rules and prompt assembly extracted from `Chat.jsx` and `ai.js` |
+| 1.8 Refactoring | Verified | `Chat.jsx` went from 2,028 lines to about 640, `Settings.jsx` from 767 to about 90. The pieces are in `src/chat/` and `src/settings/` |
 | 2.3 Relationship evolution | In progress | Decay and "rupture" removed |
 | 2.5 Memory Center | Not started | Sharing a private memory from a profile exists |
 | 3 to 9 | Not started | Partial earlier versions exist: The Space, Cowork, Habits, paywall |
@@ -30,6 +30,6 @@ Baseline `6ee5216`. Updated 2026-12-24.
 ## Technical debt
 
 - Messages older than the latest 600 live only in each device's archive. Deleting a whole chat clears the archive on that device, not on others.
-- `Chat.jsx` is still too large and has no component tests.
+- The chat's pieces have browser tests but no component tests of their own.
 - The main bundle is 6 MB because the on-device AI library loads up front.
 - Archived messages (past 600) don't appear in search or in Earlier chats, only in exports.

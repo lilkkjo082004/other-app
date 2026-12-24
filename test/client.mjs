@@ -508,5 +508,24 @@ console.log('crisis detection');
   ok(seen.join() === 'signed_out' && e.stopped, 'a sign-in ended elsewhere stops syncing and says so');
 }
 
+// arrangeMessages lives in a .js file that reads one .jsx helper, so bundle it.
+{
+  const { build } = await import('esbuild');
+  const r = await build({ entryPoints: ['src/chat/arrange.js'], bundle: true, write: false, format: 'esm', platform: 'node', loader: { '.js': 'jsx' }, external: ['react'], banner: { js: '' } });
+  const { mkdtempSync, writeFileSync, rmSync } = await import('node:fs'); const { join } = await import('node:path');
+  const dir = mkdtempSync(join(process.cwd(), '.arrange-')); writeFileSync(join(dir, 'a.mjs'), r.outputFiles[0].text);
+  let arrangeMessages; try { ({ arrangeMessages } = await import(join(dir, 'a.mjs'))); } finally { rmSync(dir, { recursive: true }); }
+  console.log('what the chat shows');
+  const day = 86_400_000, T = Date.now() - 3 * day, comps = [{ id: 'a', name: 'Ava', letters: [{ text: 'dear moon', ts: 1 }] }, { id: 'b', name: 'Ben' }];
+  const m = (id, content, conversationId, ts, extra = {}) => ({ id, role: 'user', content, conversationId, ts, ...extra });
+  const msgs = [m('g1', 'moon in the group', 'group', T), m('p1', 'moon in private', 'dm:a', T + day), m('g2', 'later', 'group', T + 2 * day)];
+  const go = (o) => arrangeMessages({ chatMode: 'group', msgs, ambient: [], searchAll: false, search: null, comps, priv: null, lore: [], jokes: [], memOf: (id) => (id === 'a' ? [{ text: 'told Ava about the moon', scope: 'private' }] : []), ...o });
+  ok(go({}).decorated.map((x) => x.m.id).join() === 'g1,g2' && go({ chatMode: 'a', priv: comps[0] }).decorated.map((x) => x.m.id).join() === 'p1', 'each chat shows only its own messages');
+  ok(go({}).decorated.every((x) => x.dayLabel), 'a new day gets a label');
+  const s = go({ search: 'moon' }); ok(s.decorated.map((x) => x.m.id).join() === 'g1' && !s.histHits.some((h) => h.kind === 'memory'), 'searching the group never turns up private messages or memories');
+  ok(go({ search: 'moon', searchAll: true }).decorated.length === 2, 'All chats widens it');
+  ok(go({ search: '' }).dayJump.length === 2, 'an empty search offers days to jump to');
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

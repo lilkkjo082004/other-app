@@ -14,7 +14,7 @@ React 18 + Vite PWA on GitHub Pages; Cloudflare Worker + D1 backend in `server/`
 
 Each message carries: `id`, `conversationId`, `conversationType`, `author`, `companionId`, `ts`, `visibility`, `sharedWith`, plus its content and attachments.
 
-**Writing.** In `Chat.jsx`, every message goes through `post()` or `stamp()`, which assign the conversation. Never append to the transcript directly.
+**Writing.** In `src/screens/Chat.jsx`, every message goes through `post()` or `stamp()`, which assign the conversation. Never append to the transcript directly.
 
 **Prompting.** `src/lib/context.js` builds what a companion receives. `buildRequest` filters again, so a caller that passes too much history still can't leak it. Unlabelled messages are dropped.
 
@@ -60,3 +60,18 @@ Every paid call goes through `reserve()` and `settle()` in `server/src/budget.js
 ## Deployment
 
 Only the `Release to production` workflow deploys, only from `main`. See `RELEASE_CHECKLIST.md`.
+
+## Where the chat lives
+
+`src/screens/Chat.jsx` holds the state and passes each piece what it needs. Nothing in `src/chat/` keeps its own copy of messages or companions.
+
+| Piece | Does |
+|---|---|
+| `useReplies`, `useCall`, `usePhotos` | Sending, asking the room, calls, photos |
+| `useNudges`, `useMoments`, `useInnerLife` | What companions start themselves |
+| `useFocus`, `useStickToBottom` | Focus sessions, scrolling |
+| `arrange.js` | What the transcript or search shows. Pure, and tested |
+| `chatPanel.jsx` | Which full-screen view is open |
+| `ChatHeader`, `ChatBanners`, `ChatNotes`, `SearchBar`, `ChatMenu`, `HistoryHits`, `MessageRow`, `Composer`, `DeleteDialog` | The screen itself |
+
+The order of the `use…` calls matters: some of them compete for the one unprompted message allowed at a time.

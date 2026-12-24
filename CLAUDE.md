@@ -94,6 +94,9 @@ src/
 │   ├── evolution.js         # mood/familiarity/bond → system-prompt evolution block
 │   ├── entitlements.js      # trial/ownership rules (trialDaysLeft, isLimited)
 │   └── purchase.js          # simulated one-time unlock (swap for a real SDK)
+├── chat/                    # Chat.jsx's pieces: hooks (calls, focus, replies, nudges,
+│                            #   moments, inner life) and views (header, menu, messages)
+├── settings/                # one file per Settings section
 └── screens/
     ├── Welcome.jsx, Onboarding.jsx, ZodiacReveal.jsx,
     ├── CompanionPreference.jsx, WakingUp.jsx, CompanionSelect.jsx, Chat.jsx,
