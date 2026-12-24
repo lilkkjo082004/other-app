@@ -77,6 +77,8 @@ A reply arrives in pieces. It is shown one finished sentence at a time, and each
 | Private memories in the wrong chat | Compared on the device. The list is never sent to the AI |
 | Speaking for another companion | The rest is cut |
 
+**A sentence that points to help is never taken out**, such as one with 988, emergency services or "someone you trust".
+
 Stopping keeps only finished, checked sentences. A reply that breaks off keeps them too. **The cost** is that text appears by sentence instead of by word, so the first words come slightly later. How much is to be measured live. **The limit:** patterns catch clear cases, not every way of saying something. "No teasing" and "fewer questions" are asked of the model and not checked.
 
 ### Reading the moment

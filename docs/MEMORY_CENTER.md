@@ -97,7 +97,7 @@ Card, account and ID numbers, and passwords. Not even when typed into the Memory
 - **Contradictions are recognized for common facts**: home, job, hours, relationship, age, study, birthday, likes, numbers, and names of pets. Others are kept side by side.
 - A memory keeps its latest 20 earlier versions.
 - The source is the message that shares the most words. If none clearly does, no source is shown.
-- **It can also catch too much.** A message that shares the names or half the main words is withheld with it.
+- **It can also catch too much.** A message that shares half the main words is withheld with it. A name alone counts only when the memory was about the name ("has a dog named Pickle"), so forgetting one thing about Linda doesn't hide Linda. A correction rules out only the old statement.
 - **Blocked subjects still reach the AI while you talk about them.** The message you send, and recent ones in that chat, are part of the conversation. They aren't learned from.
 - Sensitive things and broad subjects are recognized by common English words. Some will be missed, and some ordinary things will be asked about.
 - Letters and gifts already given are the person's and stay. They aren't used in prompts.

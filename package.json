@@ -8,7 +8,7 @@
     "dev": "vite",
     "build": "vite build && node scripts/stamp-sw.mjs",
     "preview": "vite preview",
-    "test": "node test/client.mjs && node test/memory.mjs && node test/forgetting.mjs && node test/stageb.mjs && node test/visual-master.mjs && node test/space.mjs && node test/intelligence.mjs && node test/benchmark.mjs && node test/release.mjs",
+    "test": "node test/client.mjs && node test/memory.mjs && node test/forgetting.mjs && node test/stageb.mjs && node test/review.mjs && node test/visual-master.mjs && node test/space.mjs && node test/intelligence.mjs && node test/benchmark.mjs && node test/release.mjs",
     "test:e2e": "VITE_API_BASE=http://localhost:8123/api vite build --outDir .e2e-dist --emptyOutDir && node test/e2e/isolation.mjs .e2e-dist && npm run test:e2e:visuals",
     "test:e2e:visuals": "VITE_API_BASE=http://localhost:8123/api vite build --outDir .e2e-dist --emptyOutDir && VITE_NEW_VISUALS=1 VITE_API_BASE=http://localhost:8123/api vite build --outDir .e2e-dist-new --emptyOutDir && node test/e2e/visuals.mjs .e2e-dist .e2e-dist-new && npm run build:bench && node test/e2e/baseline.mjs dist-bench",
     "build:bench": "vite build -c vite.bench.config.js && node -e \"require('fs').cpSync('public/space','dist-bench/space',{recursive:true})\""

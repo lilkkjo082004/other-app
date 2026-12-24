@@ -48,13 +48,21 @@ function print(salt, text) {
 const alike = (have, want) => { if (!have.length || !want.length) return false; const n = have.filter((x) => want.includes(x)).length; return n / want.length >= 0.6 && n / have.length >= 0.4; };
 export const sameThing = (a, b) => alike(words(a), words(b)) && alike(words(b), words(a));
 const saltOf = (b) => b.s || b.id;
-const hits = (block, text) => alike(print(saltOf(block), text), block.fp);
+const share = (list, have) => list.filter((x) => have.includes(x)).length / Math.max(1, list.length);
+// A correction rules out the old statement only: most of its words, including
+// what was wrong about it (`gone`). News about the same person is untouched.
+const oldClaim = (block, have) => (block.gone || []).length > 0 && share(block.gone, have) >= 0.5 && share(block.fp, have) >= 0.6;
+const hits = (block, text) => { const have = print(saltOf(block), text); return block.fix && block.gone?.length ? oldClaim(block, have) : alike(have, block.fp); };
 // Does a longer text bring it up? Every name in it, or half of its words.
-const some = (block, have) => { const n = block.fp.filter((x) => have.includes(x)).length; return n / block.fp.length >= 0.5 && n >= Math.min(2, block.fp.length); };
-const touches = (block, text) => { const have = print(saltOf(block), text), names = block.names || []; return have.length > 0 && ((names.length > 0 && names.every((x) => have.includes(x))) || some(block, have)); };
+const some = (block, have) => { if (block.fix) return oldClaim(block, have); const n = block.fp.filter((x) => have.includes(x)).length; return n / block.fp.length >= 0.5 && n >= Math.min(2, block.fp.length); };
+const touches = (block, text) => { if (block.fix) return oldClaim(block, print(saltOf(block), text)); const have = print(saltOf(block), text), names = block.names || []; return have.length > 0 && ((names.length > 0 && names.every((x) => have.includes(x))) || some(block, have)); };
 const DATES = /^(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day$|^(?:January|February|March|April|May|June|July|August|September|October|November|December|I|I'm|AI|English|Spanish|French|German)$/;
 const FIRST = /^(?!(?:Sister|Brother|Mother|Father|Mom|Mum|Dad|Partner|Wife|Husband|Friend|Boss|Son|Daughter|Family|Work|School|They|It|Their|The|This|That|He|She|We|You)\b)(\p{Lu}[\p{L}-]+)(?=['’]s |,? (?:is|has|was|and|will|got|lives|works|moved) )/u;
 export const namesIn = (text) => [String(text || '').match(FIRST)?.[1] || '', ...(String(text || '').match(/(?<=[\p{L}\p{N},;:'’"] )\p{Lu}[\p{L}'’-]+/gu) || [])].map((w) => w.replace(/[’']s$/, '')).filter((w) => w && !DATES.test(w));
+
+// A name counts on its own only when the memory was about the name: "has a dog
+// named Pickle". Forgetting one thing about Linda doesn't hide Linda.
+const givenName = (text) => (/\b(?:named|called|name is)\b/i.test(text) ? namesIn(text) : []);
 
 // A blocked subject: the words themselves, or anything that belongs to it when
 // it is a broad one, such as "my health".
@@ -122,13 +130,13 @@ export const visibleOlder = (rules, msgs, who) => (memoryOn(rules) ? (msgs || []
 // `writing` is for journals and the like: with review on, sensitive talk stays out.
 export function learnable(rules, msgs, { writing = false } = {}) {
   const r = rulesOf(rules); if (!memoryOn(r)) return [];
-  let skip = false;
+  const skip = new Set();                                  // per chat: chats overlap in time
   return (msgs || []).filter((m) => {
-    if (m.role === 'user') skip = false;
     const c = m.conversationId;
+    if (m.role === 'user') skip.delete(c);
     const no = m.noMemory || !learningOn(r, c) || (m.ts || 0) <= from(r, c) || (writing && reviewOn(r) && !!sensitive(m.content)) || r.topics.some((t) => aboutTopic(t.text, m.content)) || r.blocks.some((b) => !(b.allow || []).length && some(b, print(saltOf(b), m.content)));
-    if (no && m.role === 'user') skip = true;
-    return !no && !(skip && m.role !== 'user');
+    if (no && m.role === 'user') skip.add(c);
+    return !no && !(skip.has(c) && m.role !== 'user');
   });
 }
 export const readable = (rules, conv, msgs) => (learningOn(rules, conv) ? learnable(rules, msgs) : []);
@@ -136,9 +144,10 @@ export const readable = (rules, conv, msgs) => (learningOn(rules, conv) ? learna
 export const isWithheld = (rules, m) => rulesOf(rules).blocks.some((b) => !(b.allow || []).length && (m.ts || 0) <= b.at && touches(b, m.content));
 
 // A correction (`fix`) only rules out the old statement, not the names in it.
-export function addBlock(rules, text, allow = [], now = Date.now(), fix = false) {
+// `next` is what it was corrected to.
+export function addBlock(rules, text, allow = [], now = Date.now(), fix = false, next = '') {
   const r = rulesOf(rules), salt = r.salt || ruleId();
-  const block = { id: ruleId(), at: now, s: salt, fp: print(salt, text), names: fix ? [] : namesIn(text).flatMap((n) => print(salt, n)), allow, ...(fix ? { fix: true } : {}) };
+  const block = { id: ruleId(), at: now, s: salt, fp: print(salt, text), names: fix ? [] : givenName(text).flatMap((n) => print(salt, n)), allow, ...(fix ? { fix: true, gone: print(salt, text).filter((x) => !print(salt, next).includes(x)) } : {}) };
   // The same thing again: keep one rule, with the later time.
   const twin = (b) => saltOf(b) === salt && b.fp.join() === block.fp.join() && (b.allow || []).join() === allow.join();
   return { ...r, salt, since: Math.max(r.since, now), blocks: [...r.blocks.filter((b) => !twin(b)), block] };

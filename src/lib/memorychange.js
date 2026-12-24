@@ -79,7 +79,7 @@ export function settle(s, found, ids, now = Date.now()) {
     const again = asked && f.confidence !== 'guess' && f.ts !== asked.ts;                                  // said a second time
     if (!sure && !(reviewOn(rules) && sensitive(f.text)) && f.confidence !== 'guess' && ((how === 'changed') || f.change || again)) {
       memories = put(memories, olds, (m) => revise(m, { text: f.text, kind: f.kind || m.kind, at: f.at ?? m.at, scope: f.scope || m.scope, conversationId: f.conversationId, sourceId: f.sourceId, sourceTs: f.sourceTs, confidence: f.confidence || 'said', ts: now }, 'changed', now));
-      rules = addBlock(rules, old.text, [], now, true);
+      rules = addBlock(rules, old.text, [], now, true, f.text);
       keep.push(f);                                                                                          // for anyone who heard it and had no earlier version
       if (asked) rules = { ...rules, pending: rules.pending.filter((p) => p !== asked) };
     } else if (!asked) rules = { ...rules, pending: [...rules.pending, { ...f, id: ruleId(), at: f.at || null, ts: f.ts || now, askedAt: now, about: 'conflict', for: ids, vs: { text: old.text, sure, ts: old.ts, ids: olds.map((x) => x.m.id) } }] };
