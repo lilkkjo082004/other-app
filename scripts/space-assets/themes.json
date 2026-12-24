@@ -1,0 +1,415 @@
+{
+ "celestial-retreat": {
+  "name": "Celestial Retreat",
+  "word": null,
+  "mood": "Intimate, magical, comforting",
+  "swatch": [
+   "#a494cb",
+   "#453a78",
+   "#e6bb66"
+  ]
+ },
+ "botanical-sanctuary": {
+  "name": "Botanical Sanctuary",
+  "word": "Meadow",
+  "mood": "Peaceful, earthy, restorative",
+  "swatch": [
+   "#a3b89c",
+   "#cf957a",
+   "#f6eddd"
+  ],
+  "shell": {
+   "window": {
+    "cy": 3.55,
+    "w": 3.7,
+    "z0": 0.72,
+    "spring": 1.45,
+    "rise": 0.76
+   },
+   "curtains": false,
+   "lamps": [
+    {
+     "at": [
+      5.65,
+      0.8,
+      2.2
+     ],
+     "radius": 2.0,
+     "power": 0.16
+    },
+    {
+     "at": [
+      0.8,
+      1.1,
+      2.2
+     ],
+     "radius": 2.0,
+     "power": 0.16
+    }
+   ],
+   "tone": [
+    1.02,
+    1.2,
+    0.84
+   ]
+  }
+ },
+ "kawaii-dreamland": {
+  "name": "Kawaii Dreamland",
+  "word": "Sugarplum",
+  "mood": "Playful, soft, whimsical",
+  "swatch": [
+   "#c4b3ea",
+   "#f3a9c1",
+   "#fff7f0"
+  ],
+  "shell": {
+   "window": {
+    "cy": 3.55,
+    "w": 2.75,
+    "z0": 0.72,
+    "spring": 1.75,
+    "rise": 0.92
+   },
+   "curtains": true,
+   "lamps": [
+    {
+     "at": [
+      1,
+      0.25,
+      3.0
+     ],
+     "radius": 1.7,
+     "power": 0.13
+    },
+    {
+     "at": [
+      2.7,
+      0.25,
+      3.0
+     ],
+     "radius": 1.7,
+     "power": 0.13
+    },
+    {
+     "at": [
+      4.4,
+      0.25,
+      3.0
+     ],
+     "radius": 1.7,
+     "power": 0.13
+    },
+    {
+     "at": [
+      6.1,
+      0.25,
+      3.0
+     ],
+     "radius": 1.7,
+     "power": 0.13
+    },
+    {
+     "at": [
+      0.25,
+      0.9,
+      3.0
+     ],
+     "radius": 1.7,
+     "power": 0.13
+    },
+    {
+     "at": [
+      0.25,
+      6.2,
+      3.0
+     ],
+     "radius": 1.7,
+     "power": 0.13
+    }
+   ],
+   "tone": [
+    1.08,
+    1.0,
+    1.0
+   ]
+  }
+ },
+ "midnight-library": {
+  "name": "Midnight Library",
+  "word": "Scholar’s",
+  "mood": "Sophisticated, intellectual, intimate",
+  "swatch": [
+   "#4d6d59",
+   "#6c4d66",
+   "#cfa14c"
+  ],
+  "shell": {
+   "window": {
+    "cy": 3.55,
+    "w": 2.3,
+    "z0": 0.8,
+    "spring": 1.72,
+    "rise": 1.06
+   },
+   "curtains": true,
+   "lamps": [
+    {
+     "at": [
+      2.45,
+      0.35,
+      2.1
+     ],
+     "radius": 1.9,
+     "power": 0.42,
+     "color": [
+      0.95,
+      0.62,
+      0.3
+     ]
+    },
+    {
+     "at": [
+      5.48,
+      0.35,
+      2.1
+     ],
+     "radius": 1.9,
+     "power": 0.42,
+     "color": [
+      0.95,
+      0.62,
+      0.3
+     ]
+    },
+    {
+     "at": [
+      0.35,
+      6.15,
+      2.1
+     ],
+     "radius": 1.9,
+     "power": 0.42,
+     "color": [
+      0.95,
+      0.62,
+      0.3
+     ]
+    }
+   ],
+   "tone": [
+    1.22,
+    1.06,
+    0.84
+   ]
+  }
+ },
+ "cottage-hideaway": {
+  "name": "Cottage Hideaway",
+  "word": "Hearthside",
+  "mood": "Homey, rustic, comfortable",
+  "swatch": [
+   "#d6a5a3",
+   "#cd8767",
+   "#bd8648"
+  ],
+  "shell": {
+   "window": {
+    "cy": 3.55,
+    "w": 2.7,
+    "z0": 0.92,
+    "spring": 2.18,
+    "rise": 0.3
+   },
+   "curtains": true,
+   "lamps": [
+    {
+     "at": [
+      2.42,
+      0.5,
+      2.1
+     ],
+     "radius": 2.4,
+     "power": 0.6,
+     "color": [
+      0.95,
+      0.62,
+      0.3
+     ]
+    }
+   ],
+   "tone": [
+    1.16,
+    1.05,
+    0.8
+   ]
+  }
+ },
+ "cosmic-observatory": {
+  "name": "Cosmic Observatory",
+  "word": "Nebula",
+  "mood": "Futuristic, peaceful, imaginative",
+  "swatch": [
+   "#9aa3da",
+   "#2c3163",
+   "#93d4e0"
+  ],
+  "shell": {
+   "window": {
+    "cy": 3.55,
+    "w": 4.9,
+    "z0": 0.62,
+    "spring": 1.42,
+    "rise": 0.58
+   },
+   "curtains": false,
+   "lamps": [
+    {
+     "at": [
+      0.9,
+      0.3,
+      0.7
+     ],
+     "radius": 1.5,
+     "power": 0.2,
+     "color": [
+      0.36,
+      0.62,
+      0.78
+     ]
+    },
+    {
+     "at": [
+      2.25,
+      0.3,
+      0.7
+     ],
+     "radius": 1.5,
+     "power": 0.2,
+     "color": [
+      0.36,
+      0.62,
+      0.78
+     ]
+    },
+    {
+     "at": [
+      3.6,
+      0.3,
+      0.7
+     ],
+     "radius": 1.5,
+     "power": 0.2,
+     "color": [
+      0.36,
+      0.62,
+      0.78
+     ]
+    },
+    {
+     "at": [
+      4.950000000000001,
+      0.3,
+      0.7
+     ],
+     "radius": 1.5,
+     "power": 0.2,
+     "color": [
+      0.36,
+      0.62,
+      0.78
+     ]
+    },
+    {
+     "at": [
+      6.300000000000001,
+      0.3,
+      0.7
+     ],
+     "radius": 1.5,
+     "power": 0.2,
+     "color": [
+      0.36,
+      0.62,
+      0.78
+     ]
+    },
+    {
+     "at": [
+      0.3,
+      0.9,
+      0.7
+     ],
+     "radius": 1.5,
+     "power": 0.2,
+     "color": [
+      0.36,
+      0.62,
+      0.78
+     ]
+    },
+    {
+     "at": [
+      0.3,
+      2.25,
+      0.7
+     ],
+     "radius": 1.5,
+     "power": 0.2,
+     "color": [
+      0.36,
+      0.62,
+      0.78
+     ]
+    },
+    {
+     "at": [
+      0.3,
+      3.6,
+      0.7
+     ],
+     "radius": 1.5,
+     "power": 0.2,
+     "color": [
+      0.36,
+      0.62,
+      0.78
+     ]
+    },
+    {
+     "at": [
+      0.3,
+      4.950000000000001,
+      0.7
+     ],
+     "radius": 1.5,
+     "power": 0.2,
+     "color": [
+      0.36,
+      0.62,
+      0.78
+     ]
+    },
+    {
+     "at": [
+      0.3,
+      6.300000000000001,
+      0.7
+     ],
+     "radius": 1.5,
+     "power": 0.2,
+     "color": [
+      0.36,
+      0.62,
+      0.78
+     ]
+    }
+   ],
+   "tone": [
+    1.0,
+    1.08,
+    1.08
+   ]
+  }
+ }
+}
