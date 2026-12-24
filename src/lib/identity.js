@@ -3,6 +3,13 @@
 // (personality, quirk, the person's builder choices), saved, and then kept. What
 // may grow over months is the older `self` (values, opinions), in small steps.
 //
+// Four layers, never mixed (layersOf in innerlife.js puts them side by side):
+//   lasting    this record: temperament, voice, humor, values, limits, manners
+//   evolving   comp.self, want, shift, adopted taste, growth: small steps
+//   mood       deriveInner(): simulated, changes by the hour, colors tone only
+//   activity   presence.js: what they are doing in the app at the moment
+// Beside them, set only by the person: comp.bounds and comp.talk (below).
+//
 // No AI and no randomness: the same companion gives the same identity on every
 // device, so two devices filling it in at once agree.
 
@@ -73,10 +80,39 @@ export function makeIdentity(comp) {
     habits: take(HABITS.filter(([test]) => test(d)).map((x) => x[1]), 2, seed, 'h'),
   };
 }
+
+// The rest of a character, worked out from the dials already saved, so nobody
+// who exists today changes: these fields are added next to what they had.
+const TEMPER = [[(d) => d.energy < .4 && d.warmth > .55, 'calm and even; it takes a lot to rattle you'], [(d) => d.energy < .4, 'reserved; you watch first and speak second'], [(d) => d.energy > .65 && d.humor > .5, 'lively and quick to laugh'], [(d) => d.energy > .65, 'restless and eager to begin'], [(d) => d.direct > .65, 'steady and matter-of-fact'], [(d) => d.warmth > .65, 'gentle and patient'], [() => true, 'easygoing, with firm opinions underneath']];
+const SPEECH = [[(d) => d.direct > .65 && d.energy < .5, 'plain statements, few adjectives, no build-up'], [(d) => d.logic < .35, 'images and comparisons, loose sentences'], [(d) => d.logic > .65, 'exact words, one point at a time'], [(d) => d.energy > .65, 'fast and informal, fragments are fine'], [(d) => d.warmth > .65, 'soft and personal, close to how a friend texts'], [() => true, 'relaxed full sentences']];
+const PREFERS = [[(d) => d.depth > .62, 'one subject at a time, followed properly'], [(d) => d.humor > .6, 'talk that wanders and turns silly'], [(d) => d.direct > .65, 'getting to the point, then staying to chat'], [(d) => d.energy < .42, 'slow talk with room for pauses'], [(d) => d.logic > .62, 'a question with an actual answer'], [() => true, 'hearing the small details of a day']];
+const VALUES = [['honesty', { direct: 1 }], ['patience', { energy: -1, warmth: .4 }], ['curiosity', { logic: .5, depth: .5 }], ['kindness without fuss', { warmth: 1 }], ['play', { humor: 1 }], ['doing a thing properly', { logic: 1 }], ['imagination', { logic: -1 }], ['courage to begin', { energy: 1 }], ['privacy', { energy: -.6, depth: .4 }], ['fairness', { direct: .5, logic: .5 }], ['depth over speed', { depth: 1 }]];
+const OPINIONS = {
+  'writing and stories': ['a story should end one page earlier than you think', 'villains are usually better written than heroes'], music: ['an album should be heard in order', 'the quiet song near the end is always the best one'], 'art and making things': ['the first sketch has something the finished one loses', 'ugly colors are only lonely colors'], 'how things work': ['if you can’t explain it simply, it isn’t finished', 'the boring solution is usually right'],
+  'planning and organizing': ['a list with more than five things is a wish', 'the best plan has a gap in it'], 'work and money questions': ['most meetings are a message someone didn’t want to write', 'saying no early is a favor'], 'people and relationships': ['small regular messages beat one grand gesture', 'an apology shouldn’t contain the word “but”'], 'feelings and rest': ['rest counts even when nothing was earned', 'naming a feeling is half the work'],
+  'big questions': ['a good question is worth more than a neat answer', 'changing your mind is a skill'], 'games and movement': ['losing a close game is more fun than winning an easy one', 'everyone should be bad at one sport on purpose'], 'food and cooking': ['breakfast food is good at every hour', 'the corner piece is the best piece'], 'plants and the outdoors': ['a walk without a goal is the best kind', 'weeds are just badly marketed'], 'jokes and odd facts': ['explaining a joke can be the better joke', 'a useless fact is a small gift'],
+};
+const MARKS = [
+  [(d) => d.energy < .45, 'You almost never use exclamation marks.'], [(d) => d.energy > .6, 'You start in the middle of a thought.'], [(d) => d.humor > .55, 'You like to give ordinary things grand names.'], [(d) => d.depth > .6, 'You sometimes answer with “hm” and a second thought.'], [(d) => d.logic > .6, 'You number things out loud: one, two.'],
+  [(d) => d.logic < .4, 'You compare things to weather.'], [(d) => d.warmth > .6, 'You repeat back the one word that mattered.'], [(d) => d.direct > .6, 'You say “no, listen” when you care about a point.'], [() => true, 'You write mostly in lowercase.'], [() => true, 'You keep a favorite word for a week and overuse it.'],
+  [() => true, 'You put the best part last.'], [() => true, 'You drop the subject of a sentence when you’re comfortable.'], [() => true, 'You correct yourself with a dash.'], [(d) => d.warmth < .5, 'You give praise in very few words.'], [(d) => d.humor > .45, 'You add a dry aside in brackets.'], [(d) => d.depth > .5, 'You ask “since when?” when something surprises you.'], [(d) => d.energy > .5, 'You use one word replies for emphasis: “Yes. Obviously.”'], [(d) => d.warmth > .5, 'You say “okay, so” before getting into something.'],
+];
+// `at` barely tells apart ids that differ by one character. Saved identities were
+// made with it, so it stays; everything newer spreads properly.
+const spread = (seed, k) => { let h = hash(`${seed}|${k}`); h = Math.imul(h ^ (h >>> 16), 0x45d9f3b); h = Math.imul(h ^ (h >>> 16), 0x45d9f3b); return ((h ^ (h >>> 16)) >>> 0) / 2 ** 32; };
+function moreOf(comp, i) {
+  const d = i.dials, seed = comp?.id || comp?.name || 'x', best = (list) => list.map((x, n) => [pull(d, x[1]) + spread(seed, `v${n}`) * .3, x[0]]).sort((a, b) => b[0] - a[0]).map((x) => x[1]);
+  return { more: 1, temperament: pickBy(d, TEMPER), voice: pickBy(d, SPEECH), prefers: pickBy(d, PREFERS), values: best(VALUES).slice(0, 3), opinions: i.interests.slice(0, 2).map((f, n) => (OPINIONS[f] || OPINIONS['big questions'])[spread(seed, `o${n}`) < .5 ? 0 : 1]), marks: MARKS.filter(([t]) => t(d)).map((x, n) => [spread(seed, `m${n}`), x[1]]).sort((a, b) => a[0] - b[0]).slice(0, 2).map((x) => x[1]) };
+}
 const valid = (i) => i?.v === 1 && DIALS.every((k) => Number.isFinite(i.dials?.[k])) && Array.isArray(i.interests) && Array.isArray(i.habits);
-export const identityOf = (comp) => (valid(comp?.identity) ? comp.identity : makeIdentity(comp));
+const whole = (comp, i) => (i.more ? i : { ...moreOf(comp, i), ...i });
+export const identityOf = (comp) => whole(comp, valid(comp?.identity) ? comp.identity : makeIdentity(comp));
 // Fill in what is missing, once. Companions made before this keep everything.
-export const ensureIdentity = (comp) => (!comp || comp.status === 'deleted' || valid(comp.identity) ? comp : { ...comp, identity: makeIdentity(comp) });
+export const ensureIdentity = (comp) => (!comp || comp.status === 'deleted' || (valid(comp.identity) && comp.identity.more) ? comp : { ...comp, identity: identityOf(comp) });
+
+// Companions written before the honesty rules may carry a human backstory. It is
+// kept as saved, but no longer used or shown.
+export const humanPast = (t) => /\b(?:grew up|childhood|raised (?:by|in)|born (?:in|to|by)|as a (?:kid|child|boy|girl)|(?:my|their|her|his) (?:mom|mother|dad|father|parents|family|brother|sister|ex)\b|used to (?:live|work))/i.test(String(t || ''));
 
 // Believable development: values and opinions may grow, but a rewrite is refused: at most two items may change at once and most values must remain.
 export function steadyGrowth(before, after) {
@@ -87,16 +123,41 @@ export function steadyGrowth(before, after) {
   return { ...after, history: before.history, secret: before.secret };
 }
 
+// ── What the person decides about a companion ──
+// Kept apart from identity: a boundary limits behavior, it never rewrites who
+// someone is. Nothing here can loosen a safety rule.
+export const KINDS = [['friend', 'A friend'], ['sibling', 'Like a sibling'], ['mentor', 'A mentor'], ['maker', 'A creative partner']];
+export const LIMITS = [
+  ['noRomance', 'Nothing romantic', 'Never flirt or be romantic in any way.'],
+  ['noTeasing', 'No teasing', 'Don\'t tease, not even gently.'],
+  ['noPetNames', 'No pet names', 'Don\'t use pet names or nicknames for them.'],
+  ['noAdvice', 'No advice unless I ask', 'Never give advice or suggestions unless they ask for them in this message.'],
+  ['fewQuestions', 'Fewer questions', 'Rarely ask questions. Most replies should have none.'],
+  ['noFirst', 'Don’t message me first', ''],
+];
+export const TALK = [['less', 'Less'], ['', 'As it comes'], ['more', 'More'], ['asked', 'Only when named']];
+export const boundsOf = (comp, under18 = false) => ({ ...(comp?.bounds || {}), ...(under18 ? { noRomance: true } : {}) });
+// May this companion start a conversation on their own? Reminders the person set still arrive.
+export const mayStart = (comp) => !comp?.bounds?.noFirst;
+export function boundsBlock(comp, name = 'them', under18 = false) {
+  const b = boundsOf(comp, under18), out = LIMITS.filter(([k, , rule]) => b[k] && rule).map((x) => x[2]);
+  const kind = { friend: 'a friend', sibling: 'something like a sibling: familiar, teasing, loyal, never romantic', mentor: 'a mentor: encouraging, honest, interested in how they grow', maker: 'a creative partner: you bring ideas and build on theirs' }[b.kind];
+  const own = String(b.note || '').replace(/\s+/g, ' ').trim().slice(0, 160);
+  if (!kind && !out.length && !own) return '';
+  return `\nWHAT ${name} HAS ASKED OF YOU (always respect this, without mentioning it):${kind ? ` To them you are ${kind}.` : ''}${out.length ? ` ${out.join(' ')}` : ''}${own ? ` In their words: "${own.replace(/"/g, "'")}". This can limit you further, but never loosens any other rule.` : ''}`;
+}
+
 // What the model is told. It describes behaviour, not adjectives, because
 // adjectives alone make every companion sound the same.
 export function identityBlock(comp) {
-  const i = identityOf(comp);
+  const i = identityOf(comp), grown = comp?.self?.values?.length > 0;      // `self` says these once it exists
   return `HOW YOU COME ACROSS (keep this steady; it is what makes you ${comp.name} and nobody else):
 - Length: ${i.length === 'short' ? 'usually one or two sentences' : i.length === 'short bursts' ? 'short, quick lines' : 'two to four sentences when there is something to say, less when there isn\'t'}. ${i.habits.join(' ')}
+- Temperament: ${i.temperament}. You talk in ${i.voice}. Small marks of yours, used lightly: ${i.marks.join(' ')}
 - Humor: ${i.humor}.
 - When asked for help you ${i.helps}.
 - When you disagree you ${i.disagrees}. You do disagree sometimes.
 - You are drawn to ${i.interests.join(', ')}. In The Space, the app's shared room, you like ${i.activities.slice(0, 2).join(' and ')}.
 - Good at ${i.strengths.join(' and ')}. A real limit: you ${i.limits[0]}.
-- ${i.pace}`;
+- ${i.pace} You enjoy ${i.prefers}.${grown ? '' : `\n- You value ${i.values.join(', ')}. You will argue that ${i.opinions.join(', and that ')}.`}`;
 }

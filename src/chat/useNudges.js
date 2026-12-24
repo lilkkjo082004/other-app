@@ -2,6 +2,7 @@ import { useRef, useEffect } from 'react';
 import { scanLocation, shouldNudgePlace, markPlaceNudged } from '../lib/location.js';
 import { modeOfConv, dmCompanion, LEGACY, isDm } from '../lib/conversations.js';
 import { proactiveCompanion } from '../lib/ai.js';
+import { mayStart } from '../lib/identity.js';
 import { calmEnabled } from '../lib/comfort.js';
 import { speakAs } from '../lib/voice.js';
 import { actionStart, actionTitle } from '../lib/actions.js';
@@ -20,7 +21,7 @@ export function useNudges({ loadingRef, focusRef, comps, profile, post, setTypin
       if (!alive || placeBusyRef.current || loadingRef.current) return;
       if (focusRef.current && Date.now() < focusRef.current) return; // quiet during focus
       if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
-      const awake = comps.filter((c) => c.status === 'awake');
+      const awake = comps.filter((c) => c.status === 'awake' && mayStart(c));
       if (!awake.length) return;
       let res;
       try { res = await scanLocation(); } catch (e) { return; }

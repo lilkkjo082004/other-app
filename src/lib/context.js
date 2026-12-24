@@ -3,27 +3,41 @@
 // It re-applies the conversation filter itself, so a caller that passes too
 // much history still can't leak one companion's private chat to another.
 import { buildSystemBlocks } from './prompt.js';
+import { humanPast } from './identity.js';
 import { turnNote, roomFor } from './turn.js';
 import { recallBlock } from './recall.js';
 import { transcriptFor, witnessedBy, sharedCount, memoriesFor, loreFor } from './conversations.js';
+import { allowed, memoryOn, offLimits, visibleMessages, visibleOlder, visibleText } from './memoryrules.js';
 
 export const MAX_HISTORY = 30;
 export const MAX_CHARS = 14000;            // recent chat sent with one reply; older talk is recalled by topic
 
+// A companion as these rules allow them to appear in a prompt. What they wrote
+// about something forgotten is gone; who they are stays.
+export function withRules(comp, rules, who) {
+  const ok = (x) => visibleText(rules, x?.text, who), fine = (l) => (l || []).filter((x) => !offLimits(rules, x, who));
+  const own = (x) => !offLimits(rules, x, who) && !humanPast(x);
+  const self = comp.self && { ...comp.self, values: fine(comp.self.values), dreams: fine(comp.self.dreams), opinions: fine(comp.self.opinions), secret: own(comp.self.secret) ? comp.self.secret : '', history: own(comp.self.history) ? comp.self.history : '' };
+  return { ...comp, ...(self ? { self } : {}), journal: (comp.journal || []).filter(ok), growth: (comp.growth || []).filter(ok), shift: ok(comp.shift) ? comp.shift : undefined, want: comp.want && !offLimits(rules, comp.want.text, who) ? comp.want : undefined, adopted: memoryOn(rules) && !offLimits(rules, comp.adopted || '', who) ? comp.adopted : undefined };
+}
+
 // The user's profile as one companion may know it in one kind of chat.
-export function profileFor(comp, profile, mode, { msgs = [], memories = [], lore = [], jokes = [], ...rest } = {}) {
+export function profileFor(comp, profile, mode, { msgs = [], memories = [], lore = [], jokes = [], rules, ...rest } = {}) {
+  const who = { id: comp.id, mode }, ok = (x) => visibleText(rules, x.text, who);
   return {
-    ...profile, ...rest,
-    memories: memoriesFor(memories, mode),
-    lore: loreFor(lore, comp, mode),
-    jokes: loreFor(jokes, comp, mode),
+    ...profile, ...rest, memoryRules: rules,
+    memories: memoryOn(rules) ? memoriesFor(memories, mode).filter((m) => allowed(rules, m, comp.id)) : [],
+    lore: loreFor(lore, comp, mode).filter(ok),
+    jokes: loreFor(jokes, comp, mode).filter(ok),
     relCount: sharedCount(comp, msgs),
-    ...(mode === 'group' ? {} : { relHistory: witnessedBy(comp, msgs) }),
+    ...(mode === 'group' ? {} : { relHistory: visibleMessages(rules, witnessedBy(comp, msgs), who) }),
   };
 }
 
-export function buildRequest(comp, profile, msgs, allC, mode) {
-  const convo = transcriptFor(comp, msgs, mode);
+export function buildRequest(rawComp, profile, msgs, rawAll, mode) {
+  const rules = profile.memoryRules, who = { id: rawComp.id, mode };
+  const comp = withRules(rawComp, rules, who), allC = rawAll.map((c) => (c.id === rawComp.id ? comp : withRules(c, rules, who)));
+  const convo = visibleMessages(rules, transcriptFor(comp, msgs, mode), who);
   // Stable prefix is cached by the proxy (Anthropic prompt caching); volatile
   // tail carries live state and recall, which change turn to turn.
   const { stable, volatile } = buildSystemBlocks(comp, profile, allC, mode, convo);
@@ -35,10 +49,10 @@ export function buildRequest(comp, profile, msgs, allC, mode) {
   // user's latest line, and add them to the volatile tail as long-term recall.
   if (older.length) {
     const lastUser = [...recent].reverse().find((m) => m.role === 'user');
-    const block = recallBlock(older, lastUser?.content, profile.name);
+    const block = recallBlock(visibleOlder(rules, older, who), lastUser?.content, profile.name);
     if (block) volatileText += `\n\n${block}`;
   }
-  volatileText += turnNote({ comp, convo, name: profile.name, mode });
+  volatileText += turnNote({ comp, convo, name: profile.name, mode, mayQuote: (m) => !m.noMemory && visibleText(rules, m.content, who) });
   // systemBlocks enables prompt caching on the new worker; `system` (plain
   // string) is the backward-compatible fallback an older worker still handles,
   // so a client deploy can never outrun a worker deploy.

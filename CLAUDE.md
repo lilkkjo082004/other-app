@@ -20,7 +20,8 @@ owner decisions in `docs/MASTER_ROADMAP.md`.
 | Choosing a model | `docs/MODEL_COMPARISON.md` |
 | Data, vault, privacy | `docs/SECURITY_AND_PRIVACY.md` |
 | Memories: correcting, limiting, forgetting | `docs/MEMORY_CENTER.md` |
-| Companion identity, turns, evaluation | `docs/COMPANION_INTELLIGENCE.md` |
+| Companion identity, turns, evaluation | `docs/COMPANION_INTELLIGENCE.md`, `docs/INTELLIGENCE_BENCHMARK.md` |
+| Which branch to work from | `docs/BRANCHES.md` |
 | Companion behavior rules | `docs/COMPANION_SIMULATION.md` |
 | The Space, companion looks, art | `docs/visual/ASSET_PROVENANCE.md`, `docs/VISUAL_ARCHITECTURE.md`, `docs/SPACE_INTEGRATION_PLAN.md` |
 | Tests, releases, rollback | `docs/TESTING_STRATEGY.md`, `docs/RELEASE_CHECKLIST.md`, `docs/ROLLBACK_PLAN.md` |
@@ -42,9 +43,11 @@ owner decisions in `docs/MASTER_ROADMAP.md`.
 - **This repository is public.** No secrets, and no step-by-step detail on unfixed security problems.
 - **Every message needs a conversation.** Write through `post()`/`stamp()`; read through `lib/conversations.js`. Never hand a companion the raw transcript. Anything made from messages needs a `scope`.
 - **Anything that adds a memory goes through `admit()` or `allowed()`** (`lib/memoryrules.js`), and every change the person makes through `changeMemories()`. Otherwise forgotten things come back.
+- **Old words reach the AI only through the gate** (`visibleMessages`, `visibleText`, `learnable` in `lib/memoryrules.js`). Never cap or expire a rule, and never send a blocked subject's name.
+- **Companion, memory, chat and sync work starts from `integration/companion-intelligence`.**
 - **Never punish absence** or use guilt, jealousy or pressure in any copy, prompt or notification.
-- **Who answers and how a turn is framed** is decided in `lib/turn.js`; who a companion is, in `lib/identity.js`. Never pick speakers at random or rewrite a saved identity.
-- **Never give a companion a human past**, need, loneliness or jealousy, in prompts or built-in lines (`test/intelligence.mjs`).
+- **Who answers and how a turn is framed** is decided in `lib/turn.js`; who a companion is, in `lib/identity.js`. Never pick speakers at random or rewrite a saved identity. What the person sets (`bounds`, `talk`) limits behavior and never loosens a safety rule.
+- **Never give a companion a human past**, need, loneliness or jealousy, in prompts or built-in lines (`test/intelligence.mjs`, `test/benchmark.mjs`).
 - **Never claim companions are conscious** or can suffer.
 - **Don't report success for a failed save or delete.**
 - No live billing, pricing change, secret change or production data deletion without the owner's approval.

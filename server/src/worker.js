@@ -5,6 +5,7 @@ import { wallToInstant } from './tz.js';
 import { patchState } from './state.js';
 import { deliverAlerts, pruneBudget } from './budget.js';
 import { backupUpkeep } from './backups.js';
+import { allowed, memoryOn, visibleText } from '../../src/lib/memoryrules.js';
 
 // --- Timezone-aware check-in scheduling -----------------------------------
 // The cron runs in UTC; users pick wall-clock times ("09:00") in their own
@@ -59,13 +60,14 @@ export function scheduleDue(sched, lastNotified, now) {
 
 // Find an awake companion sitting on a past event they haven't followed up on
 // (mirrors the in-app pendingFollowups logic). Returns {comp, mem} or null.
-function pickFollowup(blob, now) {
-  const comps = (blob.companions || []).filter((c) => c.status === 'awake');
+export function pickFollowup(blob, now) {
+  if (!memoryOn(blob.memoryRules)) return null;
+  const comps = (blob.companions || []).filter((c) => c.status === 'awake' && !c.bounds?.noFirst);
   const store = blob.memories && !Array.isArray(blob.memories) ? blob.memories : {};
   let best = null;
   for (const c of comps) {
     for (const m of store[c.id] || []) {
-      if (m && m.kind === 'event' && m.at && m.at < now && !m.followed) {
+      if (m && m.kind === 'event' && m.at && m.at < now && !m.followed && allowed(blob.memoryRules, m, c.id)) {
         if (!best || (m.at || 0) > (best.mem.at || 0)) best = { comp: c, mem: m };
       }
     }
@@ -74,14 +76,10 @@ function pickFollowup(blob, now) {
 }
 
 // Turn an event memory into a warm check-in line, in the third-person voice of
-// the existing CHECKINS. e.g. "Maya has been wondering how your interview went."
+// the existing CHECKINS. e.g. "Maya: how did your interview go?"
 function followupLine(name, text) {
   const ev = (text || '').trim().replace(/^[A-Z]/, (ch) => ch.toLowerCase());
-  return [
-    `${name} has been wondering how ${ev} went.`,
-    `${name}: been thinking about you — how did ${ev} go? ✦`,
-    `${name} wanted to check in: how did ${ev} go?`,
-  ][Math.floor(Math.random() * 3)];
+  return [`${name}: how did ${ev} go?`, `${name} would like to hear how ${ev} went.`][Math.floor(Math.random() * 2)];
 }
 
 // Flip a single event memory's `followed` flag in the user's synced state,
@@ -97,30 +95,16 @@ async function markFollowedInState(store, userId, compId, memId) {
   } catch (e) { /* best-effort */ }
 }
 
-// Ambient conversation alert — the companions were chatting with each other,
-// nudging the user to come catch the moment.
-function ambientAlertLine(a, b) {
-  const T = [
-    `${a} and ${b} were just talking about you ✦`,
-    `${a} and ${b} are deep in conversation.`,
-    `${a} & ${b} have been chatting... mostly about you 👀`,
-    `${a} and ${b} found something new to talk about.`,
-    `${a} and ${b} can't agree on something — come settle it.`,
-  ];
-  return T[Math.floor(Math.random() * T.length)];
-}
-
-// Inner-life check-in — draws on what a companion personally wants or has been
-// journaling about, so the ping feels like it comes from their inner world.
+// The rules for every line here: no guilt, no waiting, no missing anyone, and no
+// claim that something happened that didn't. test/push-lines in server/test.
+export const AMBIENT = [
+  (a, b) => `${a} and ${b} have a scene for you in The Space.`,
+  (a, b) => `${a} and ${b} disagree about something small. Your call, if you like.`,
+  (a, b) => `${a} and ${b} have a new topic, if you want in.`,
+];
+const pickOne = (l) => l[Math.floor(Math.random() * l.length)];
 const snip = (s) => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > 80 ? s.slice(0, 77) + '…' : s; };
-function innerLine(name, text) {
-  const t = snip(text);
-  return [
-    `${name} has been turning something over: "${t}"`,
-    `${name} can't stop thinking about ${t}`,
-    `${name} wanted to share what's on their mind: "${t}"`,
-  ][Math.floor(Math.random() * 3)];
-}
+const innerLine = (name, text) => `${name} has something to tell you: "${snip(text)}"`;
 
 // --- Event / task reminders ------------------------------------------------
 // A companion made a calendar event or reminder ("remind me to call Mom at 6").
@@ -213,18 +197,17 @@ export function dueHabitReminders(blob, now, tz = 'UTC') {
   return out;
 }
 
-const CHECKINS = [
-  (n) => `${n} was just thinking about you. How's your day going?`,
-  (n) => `${n} left the light on for you. Come say hi when you can ✦`,
-  (n) => `${n} has a story for you, whenever you feel like it.`,
-  (n) => `${n} has been wondering how you're holding up.`,
-  (n) => `${n} saved a thought for you. No rush — whenever you're ready.`,
+export const CHECKINS = [
+  (n) => `${n} says hi. How’s your day going?`,
+  (n) => `${n} has a question for you, if you’re in the mood.`,
+  (n) => `${n} is around if you feel like talking.`,
+  (n) => `Something on your mind? ${n} is up for a chat.`,
 ];
 
 // Never put something said in a private chat on a lock screen. Anything without
 // an explicit 'group' scope (older data included) is treated as private.
 export function checkinLine(kind, name, item) {
-  if (item?.scope !== 'group') return `${name} has been thinking about something you two talked about ✦`;
+  if (item?.scope !== 'group') return `${name} has a follow-up from one of your chats.`;
   return kind === 'followup' ? followupLine(name, item.text) : innerLine(name, item.text);
 }
 
@@ -380,9 +363,10 @@ export default {
       }
       // Prefer a memory-driven follow-up ("how did your interview go?"); else a
       // generic warm check-in from a random awake companion.
-      let line = 'Your companions are thinking about you ✦';
+      if ((blob.companions || []).some((c) => c.status === 'awake') && !(blob.companions || []).some((c) => c.status === 'awake' && !c.bounds?.noFirst)) continue;   // asked not to be messaged first
+      let line = 'Your companions are up for a chat.';
       const followup = pickFollowup(blob, now);
-      const comps = (blob.companions || []).filter((c) => c.status === 'awake');
+      const comps = (blob.companions || []).filter((c) => c.status === 'awake' && !c.bounds?.noFirst);
       const ambientOn = blob.ambientAlerts !== false; // default on
       if (followup) {
         line = checkinLine('followup', followup.comp.name, followup.mem);
@@ -391,12 +375,12 @@ export default {
         const a = comps[Math.floor(Math.random() * comps.length)];
         let b = comps[Math.floor(Math.random() * comps.length)];
         if (b.name === a.name) b = comps[(comps.indexOf(a) + 1) % comps.length];
-        line = ambientAlertLine(a.name, b.name);
+        line = pickOne(AMBIENT)(a.name, b.name);
       } else if (comps.length) {
         const c = comps[Math.floor(Math.random() * comps.length)];
-        // Wants come from personality alone, so they're always safe to show.
-        const inner = c.want?.text ? { text: c.want.text, scope: 'group' } : c.journal?.[0];
-        line = (inner?.text && Math.random() < 0.5) ? checkinLine('inner', c.name, inner) : CHECKINS[Math.floor(Math.random() * CHECKINS.length)](c.name);
+        // Wants come from personality alone, so they're safe to show.
+        const inner = c.want?.text ? { text: c.want.text, scope: 'group' } : (c.journal || []).find((j) => visibleText(blob.memoryRules, j.text, { id: c.id, mode: 'group' }));
+        line = (inner?.text && Math.random() < 0.5) ? checkinLine('inner', c.name, inner) : pickOne(CHECKINS)(c.name);
       }
       try {
         const code = await sendPush(

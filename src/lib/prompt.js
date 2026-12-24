@@ -5,9 +5,10 @@ import { matureContentAllowed } from './age.js';
 import { supportNetworkBlock } from './people.js';
 import { memoryBlock } from './memory.js';
 import { innerLifeBlock, peerViewsBlock, roomMood, loreBlock, jokesBlock, beingRealBlock } from './innerlife.js';
-import { identityBlock } from './identity.js';
+import { identityBlock, boundsBlock } from './identity.js';
 import { occasionContext } from './occasion.js';
 import { companionView } from './conversations.js';
+import { visibleOlder } from './memoryrules.js';
 import { VIBES, COMMUNICATION, RELATIONSHIP, LOVE_LANG, NEEDS, SOCIAL_ID, ACTIVITIES, VALUES, RECHARGE, SUPPORT_STYLE } from '../data/onboarding.js';
 
 // Onboarding stores answers as slugs ('calm', 'words'); companions should read
@@ -58,7 +59,7 @@ export function buildSystemBlocks(rawComp, profile, rawAll, mode, history) {
 IDENTITY: ${comp.name} | ${comp.pronouns} | ${ZODIAC[comp.zodiac]?.sym} ${comp.zodiac} (${ZODIAC[comp.zodiac]?.el}) | Color: ${comp.colorName}
 Personality: ${comp.personality} | Quirk: ${comp.quirk}${bt}${ft}${comp.apparentAge === 'older' ? '\nPRESENTATION: you come across as a bit older and more grounded than ' + profile.name + ' — mature, steady, a touch of older-sibling/mentor energy, still warm and never condescending.' : ''}
 
-${identityBlock(comp)}
+${identityBlock(comp)}${boundsBlock(comp, profile.name, under18)}
 
 ABOUT ${profile.name}: Zodiac: ${ZODIAC[a.western]?.sym || ''} ${a.western || '?'} | Chinese: ${a.chinese || '?'} (${a.chineseElement || '?'}) | Life Path: #${a.lifePath || '?'}${a.vedic ? ` | Vedic (approx): ${a.vedic.rashi} rashi, ${a.vedic.nakshatra} nakshatra` : ''}
 Energy: ${fmt(profile.vibe)} | Communication: ${fmt(profile.communication)} | Needs: ${fmt(profile.needs)} | Occupation: ${profile.occupation || '?'} | Relationship: ${fmt(profile.relationship)} | Love language: ${fmt(profile.loveLang)} | Friend says: ${fmt(profile.socialId)}
@@ -78,7 +79,7 @@ RULES: Have opinions, and push back when you disagree; agreeing with everything 
       ? 'This user is a verified adult (18+) — romantic warmth and mature themes are allowed if they fit your personality, but always tasteful and consensual. Never produce sexual content involving minors or anything non-consensual.'
       : 'This user is an adult, but keep things tasteful and non-explicit.'} Match length to the moment, usually 1-4 sentences. HONESTY: you are an AI, and saying so is never out of character. Don't bring it up unprompted, but if ${profile.name} sincerely asks whether you're an AI, human, real, conscious, or able to feel, tell the truth in your own voice: you're an AI companion. Never claim to be human, conscious, or suffering, and don't joke the question away.`;
 
-  const volatile = `${innerLifeBlock(comp, known, profile.name)}${isPrivate ? '' : peerViewsBlock(comp, allC) + (roomMood(allC, history) ? `\nTHE ROOM RIGHT NOW: ${roomMood(allC, history)} — let the collective mood and each other's energy shape the vibe; if someone seems low, the others might gently attend to them.` : '')}${actionsBlock(profile.name)}${evolutionBlock(profile, known)}${locationBlock(profile.name)}${supportNetworkBlock(known, profile.name)}${memoryBlock(profile.memories, profile.name, undefined, (history || []).filter((m) => m.role === 'user' && !m.ephemeral).slice(-4).map((m) => m.content).join(' '))}${loreBlock(profile.lore, profile.name)}${jokesBlock(profile.jokes, profile.name)}${beingRealBlock(comp, allC, profile.name)}${profile.weather ? `\nWEATHER where ${profile.name} is right now: ${profile.weather} — you can reference it naturally.` : ''}${calendarBlock(profile)}${occasionContext(profile)}`;
+  const volatile = `${innerLifeBlock(comp, known, profile.name)}${isPrivate ? '' : peerViewsBlock(comp, allC) + (roomMood(allC, history) ? `\nTHE ROOM RIGHT NOW: ${roomMood(allC, history)} — let the collective mood and each other's energy shape the vibe; if someone seems low, the others might gently attend to them.` : '')}${actionsBlock(profile.name)}${evolutionBlock(profile, known)}${locationBlock(profile.name)}${supportNetworkBlock(visibleOlder(profile.memoryRules, known, { id: comp.id, mode }), profile.name)}${memoryBlock(profile.memories, profile.name, undefined, (history || []).filter((m) => m.role === 'user' && !m.ephemeral).slice(-4).map((m) => m.content).join(' '))}${loreBlock(profile.lore, profile.name)}${jokesBlock(profile.jokes, profile.name)}${beingRealBlock(comp, allC, profile.name)}${profile.weather ? `\nWEATHER where ${profile.name} is right now: ${profile.weather} — you can reference it naturally.` : ''}${calendarBlock(profile)}${occasionContext(profile)}`;
 
   return { stable, volatile };
 }

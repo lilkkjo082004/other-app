@@ -2,10 +2,10 @@
 // Each action takes { memories, memoryRules, removed } and returns a new one, so
 // nothing here touches the screen or storage. Rules: memoryrules.js.
 import { makeMemory, isPersonaKind } from './memory.js';
-import { addBlock, addTopic, blocksFor, dropBlocks, aboutTopic, rulesOf, sameThing, words } from './memoryrules.js';
+import { addBlock, addTopic, addRemoved as forgetIds, blocksFor, dropBlocks, aboutTopic, admit, isWithheld, rulesOf, sameThing, words } from './memoryrules.js';
+import { neverKeep } from './subjects.js';
 
 const DAY = 86_400_000;
-const forgetIds = (list, ids) => [...new Set([...(list || []), ...ids])].slice(-3000);
 
 // Several companions can hold the same thing. Show it once, with who knows it.
 export function listMemories(memories = {}, comps = []) {
@@ -59,10 +59,10 @@ export const confirmMemory = (s, g, now = Date.now()) => editCopies(s, g, (m) =>
 
 export function correctMemory(s, g, { text, kind = g.kind, at = g.at }, now = Date.now()) {
   const next = String(text || '').trim().slice(0, 200);
-  if (!next) return s;
+  if (!next || neverKeep(next)) return s;
   const changed = next.toLowerCase() !== g.text.toLowerCase();
   let out = lift(s, next);                                            // what they write is allowed, whatever was said before
-  if (changed) out = { ...out, memoryRules: addBlock(out.memoryRules, g.text, [], now) };
+  if (changed) out = { ...out, memoryRules: addBlock(out.memoryRules, g.text, [], now, true) };
   const when = kind === 'event' ? at || null : null;
   return editCopies(out, g, (m) => ({ ...m, text: next, kind, at: when, ...(when !== m.at ? { followed: undefined } : {}), verified: true, confidence: 'said', editedAt: now + 1 }));
 }
@@ -89,7 +89,7 @@ export function setAudience(s, g, who, living, now = Date.now()) {
 }
 
 export function addMemory(s, { text, kind = 'fact', at = null }, who, living, now = Date.now()) {
-  const t = String(text || '').trim(); if (!t) return s;
+  const t = String(text || '').trim(); if (!t || neverKeep(t)) return s;
   let out = lift(s, t); const ids = who === 'everyone' ? living : living.filter((x) => who.includes(x));
   const memories = { ...out.memories };
   for (const id of ids) memories[id] = [{ ...makeMemory({ text: t, kind, at: kind === 'event' ? at : null, ts: now, scope: who === 'everyone' ? 'group' : 'private' }), verified: true, confidence: 'said', editedAt: now + 1 }, ...(memories[id] || [])];
@@ -111,3 +111,21 @@ export function learnedFrom(memories, comps, msg, now = Date.now()) {
   return listMemories(memories, comps).filter((g) => !g.verified && (g.sources.length ? g.sources.includes(msg.conversationId) : true) && g.ts >= (msg.ts || now) && said(msg.content, g.text));
 }
 const said = (message, memory) => { const have = new Set(words(message)), want = words(memory); return want.length > 0 && want.filter((w) => have.has(w)).length / want.length >= 0.6; };
+
+// Something sensitive that waited for an answer. `keep` files it as confirmed;
+// otherwise it is treated like anything else the person asked to forget.
+export function answerPending(s, id, keep, now = Date.now()) {
+  const r = rulesOf(s.memoryRules), p = r.pending.find((x) => x.id === id); if (!p) return s;
+  const out = { ...s, removed: forgetIds(s.removed, [id]), memoryRules: { ...r, pending: r.pending.filter((x) => x.id !== id) } };
+  if (!keep) return { ...out, memoryRules: addBlock(out.memoryRules, p.text, [], now) };
+  const { for: ids, about, askedAt, id: _, ...m } = p, memories = { ...out.memories };
+  for (const c of ids) { const [mine] = admit(r, [m], c); if (mine) memories[c] = [{ ...makeMemory({ ...mine, ts: now }), verified: true, confidence: 'said', editedAt: now + 1 }, ...(memories[c] || [])]; }
+  return { ...out, memories };
+}
+
+// Messages that still mention something, so the person can delete those as well.
+// Forgetting never deletes messages, and deleting messages never forgets.
+export function mentions(text, msgs) {
+  const probe = { blocks: addBlock({}, text, [], Infinity).blocks };
+  return (msgs || []).filter((m) => (m.role === 'user' || m.role === 'assistant') && m.content && isWithheld(probe, m));
+}

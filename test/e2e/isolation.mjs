@@ -261,7 +261,7 @@ await step('memory center', async () => {
   await p.locator('div', { hasText: 'my dog Pickle' }).last().waitFor();
   for (const x of ['hello both', 'Priya might visit', 'off to work', 'so tired']) await h.say(p, x);
   await p.waitForTimeout(1200); st = await saved(p); const now = JSON.stringify(st.memories);
-  ok(learned.length > 0 && !JSON.stringify(learned).includes('Pickle') && learned[0].system.includes('Priya'), 'learning isn’t shown the old chat again, and is told what to leave out');
+  ok(learned.length > 0 && !JSON.stringify(learned).includes('Pickle') && !JSON.stringify(learned).includes('Priya'), 'learning isn’t shown the old chat again, nor anything about a blocked subject, nor its name');
   ok(now.includes('cello') && !now.includes('Pickle') && !now.includes('Priya') && !now.includes('Works nights') && now.includes('Works mornings now'), 'when the AI returns forgotten, corrected or unwanted things anyway, they are dropped; new ones are kept');
   ok(!JSON.stringify(st.memoryRules).includes('ickle'), 'what was forgotten isn’t written down');
   await p.getByRole('button', { name: 'don’t remember', exact: true }).last().click(); await p.waitForTimeout(300); ok((await saved(p)).messages.filter((m) => m.noMemory).length === 1 && await p.getByText('not remembered').count() === 1, 'one message can be left out'); await shot(p, 'memory-message');
@@ -273,6 +273,29 @@ await step('memory center', async () => {
   await q.reload(); await h.openChat(q); await q.waitForTimeout(800); ok(!JSON.stringify((await saved(q)).memories).includes('Pickle') && !JSON.stringify((await mock.cloud()).memories).includes('Pickle'), 'nor after a restart');
   ok([...p.errors, ...q.errors].filter((e) => !/waiting/.test(e)).length === 0, 'no page errors');
   mock.reply = reply; await p.context().close(); await q.context().close();
+});
+
+await step('memory switch, sensitive things and boundaries', async () => {
+  const T = Date.now() - 9e5, s0 = h.session2({ messages: [h.msg('g1', 'my dog Pickle chewed my shoes', T - 5), h.msg('g2', 'Pickle strikes again', T - 4, 'group', 'c_ava')], memories: { c_ava: [{ id: 'a1', text: 'Works nights', kind: 'fact', at: null, ts: T, scope: 'group', conversationId: 'group' }], c_ben: [] } });
+  await mock.seed(null); mock.ai.length = 0; const reply = mock.reply;
+  mock.reply = (body) => (body.feature === 'memory' ? JSON.stringify([{ text: 'Has asthma', kind: 'fact', at: null, sure: true }, { text: 'Loves the cello', kind: 'preference', at: null, sure: true }]) : 'mm, I hear you.');
+  const p = await h.newPage(b, { session: s0, extra: auth }); p.on('dialog', (d) => d.accept()); await h.openChat(p); await h.goGroup(p);
+  const menu = async () => { await p.getByRole('button', { name: 'Menu', exact: true }).click(); await p.getByRole('button', { name: /Memories/ }).click(); };
+  for (const x of ['hello both', 'wheezy today', 'off to work', 'so tired']) await h.say(p, x);
+  await p.waitForTimeout(1200); let st = await saved(p); ok(JSON.stringify(st.memories).includes('cello') && !JSON.stringify(st.memories).includes('asthma') && st.memoryRules.pending.length === 1, 'something sensitive waits for an answer instead of being remembered');
+  await p.waitForTimeout(800); ok(!JSON.stringify(await mock.cloud()).includes('asthma'), 'and isn’t uploaded meanwhile');
+  await p.getByRole('button', { name: 'Menu', exact: true }).click(); ok(await p.getByRole('button', { name: /Memories \(1 to check\)/ }).count() === 1, 'the menu says so'); await p.getByRole('button', { name: /Memories/ }).click(); await shot(p, 'memory-ask');
+  await p.getByRole('button', { name: 'Don’t remember', exact: true }).click(); await p.waitForTimeout(300); ok(!JSON.stringify(await saved(p)).includes('asthma'), 'saying no removes every trace of it');
+  const sw = p.getByRole('switch', { name: 'Use memory' }); await sw.click(); await p.getByText('Memory is off.', { exact: true }).waitFor(); await shot(p, 'memory-off'); await p.getByRole('button', { name: 'Back' }).click(); await h.goGroup(p);
+  mock.ai.length = 0; for (const x of ['still here', 'one more', 'and another', 'last one']) await h.say(p, x); await p.waitForTimeout(1000);
+  ok(mock.ai.length > 0 && !JSON.stringify(mock.ai).includes('Works nights') && !mock.ai.some((c) => c.feature === 'memory' || c.body?.feature === 'memory') && (await saved(p)).memories.c_ava.length > 0, 'with memory off nothing is used or learned, and nothing is deleted');
+  await menu(); await sw.click(); await p.getByText(/Memory is on/).waitFor(); await p.getByRole('button', { name: 'Back' }).click();
+  await p.getByRole('button', { name: 'Menu', exact: true }).click(); await p.getByRole('button', { name: 'Profile', exact: true }).nth(1).click();
+  const tie = p.getByRole('region', { name: 'Between you and Ben' }); await tie.scrollIntoViewIfNeeded(); await tie.getByRole('switch', { name: 'No teasing' }).click(); await tie.getByRole('button', { name: 'Only when named' }).click(); await tie.getByRole('button', { name: 'A mentor' }).click(); await shot(p, 'boundaries');
+  await p.waitForTimeout(300); st = await saved(p); const ben = st.companions.find((c) => c.id === 'c_ben'); ok(ben.bounds.noTeasing && ben.bounds.kind === 'mentor' && ben.talk === 'asked' && ben.customized.bounds, 'boundaries are saved, and follow the later choice between devices');
+  await p.getByRole('button', { name: 'Back' }).click(); await h.goGroup(p); mock.ai.length = 0; await h.say(p, 'pizza or tacos?'); await h.say(p, 'Ben, your call?'); await p.waitForTimeout(500);
+  const calls = JSON.stringify(mock.ai), n = (await saved(p)).messages.filter((m) => m.role === 'assistant').slice(-2).map((m) => m.companionId); ok(calls.includes("Don't tease") && calls.includes('a mentor') && n.join() === 'c_ava,c_ben', 'Ben speaks only when named, and is told what was asked of him', n.join());
+  ok(p.errors.filter((e) => !/waiting/.test(e)).length === 0, 'no page errors'); mock.reply = reply; await p.context().close();
 });
 
 await step('forgotten password', async () => {

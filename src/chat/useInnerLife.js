@@ -3,12 +3,15 @@ import { aiEnabled } from '../config.js';
 import { messagesIn, GROUP, witnessedBy, scopeOf, modeOfConv } from '../lib/conversations.js';
 import { generateSelf, generateJournalEntry, generateDream, generateWant, generateShift, generatePeerViews, generateSharedMoment, generateInsideJoke, generateLetter, generateGift, proactiveCompanion, generateGrowth } from '../lib/ai.js';
 import { journalDue, addJournal, dreamDue, makeDream, wantDue, makeStamped, shiftDue, peerViewsDue, loreDue, addLore, jokesDue, addJoke, letterDue, knownDuration, addLetter, giftDue, giftKindFor, addGift, growthDue, closenessStage, addGrowth } from '../lib/innerlife.js';
+import { learnable, visibleText } from '../lib/memoryrules.js';
+import { withRules } from '../lib/context.js';
+import { mayStart } from '../lib/identity.js';
 import { voiceNoteDue, markVoiceNote } from '../lib/voicenote.js';
 import { calmEnabled } from '../lib/comfort.js';
 import { speakAs } from '../lib/voice.js';
 
 // What companions write and think between visits. At most 3 AI calls per open.
-export function useInnerLife({ comps, restored, setComps, profile, lore, setLore, jokes, setJokes, post, homeOf, profFor, autoSpeak }) {
+export function useInnerLife({ comps, restored, setComps, profile, lore, setLore, jokes, setJokes, post, homeOf, profFor, autoSpeak, rulesNow }) {
   // Inner life (once on open): give each companion a stable self if missing, and
   // let them write a journal entry when due. Sequential to avoid an AI burst.
   useEffect(() => {
@@ -26,9 +29,11 @@ export function useInnerLife({ comps, restored, setComps, profile, lore, setLore
       }
       // Shared lore and jokes come from the group only. A companion's own
       // reflections may draw on their private chat, and are labelled if they do.
-      const all = (restored?.messages || []).filter((m) => !m.noMemory);
-      const hist = messagesIn(all, GROUP);
-      const own = (c) => witnessedBy(c, all);
+      const all = () => learnable(rulesNow(), restored?.messages || [], { writing: true });   // read each time: rules can change meanwhile
+      const hist = () => messagesIn(all(), GROUP);
+      const own = (c) => witnessedBy(c, all());
+      const seen = (c, mode) => withRules(c, rulesNow(), { id: c.id, mode });
+      const fine = (c, text, mode) => alive && text && visibleText(rulesNow(), text, { id: c?.id, mode });
       // Safeguard: cap inner-life AI generations per open (priority order below);
       // anything skipped is still "due" and runs on a later open.
       let gens = 0; const MAX_GENS = 3;
@@ -43,7 +48,7 @@ export function useInnerLife({ comps, restored, setComps, profile, lore, setLore
         const mine = own(c);
         if (!journalDue(c, mine) || !budget()) continue;
         gens++; const entry = await generateJournalEntry(c, profile, mine);
-        if (alive && entry) setComps((p) => p.map((x) => (x.id === c.id ? { ...x, journal: addJournal(x, entry, scopeOf(mine.slice(-12))) } : x)));
+        if (fine(c, entry, 'private')) setComps((p) => p.map((x) => (x.id === c.id ? { ...x, journal: addJournal(x, entry, scopeOf(mine.slice(-12))) } : x)));
       }
       for (const c of living) { // 3) dreams while sleeping
         if (!dreamDue(c) || !budget()) continue;
@@ -59,7 +64,7 @@ export function useInnerLife({ comps, restored, setComps, profile, lore, setLore
         if (!c.self || (c.journal?.length || 0) < 1 || !shiftDue(c) || !budget()) continue;
         const mine = own(c);
         gens++; const s = await generateShift(c, profile, mine);
-        if (alive && s) setComps((p) => p.map((x) => (x.id === c.id ? { ...x, shift: makeStamped(s, scopeOf(mine.slice(-10))) } : x)));
+        if (fine(c, s, 'private')) setComps((p) => p.map((x) => (x.id === c.id ? { ...x, shift: makeStamped(s, scopeOf(mine.slice(-10))) } : x)));
       }
       for (const c of living) { // 6) how each feels about the others
         const others = living.filter((o) => o.id !== c.id);
@@ -70,24 +75,24 @@ export function useInnerLife({ comps, restored, setComps, profile, lore, setLore
         for (const o of others) if (map[o.name]) pv[o.id] = { text: map[o.name], ts: Date.now() };
         if (Object.keys(pv).length) setComps((p) => p.map((x) => (x.id === c.id ? { ...x, peerViews: { ...(x.peerViews || {}), ...pv }, peerViewsAt: Date.now() } : x)));
       }
-      if (loreDue(lore, hist) && budget()) { // 7) shared history
-        gens++; const moment = await generateSharedMoment(living, profile, hist);
-        if (alive && moment) setLore((l) => addLore(l, moment));
+      if (loreDue(lore, hist()) && budget()) { // 7) shared history
+        gens++; const moment = await generateSharedMoment(living, profile, hist());
+        if (fine(null, moment, 'group')) setLore((l) => addLore(l, moment));
       }
-      if (jokesDue(jokes, hist) && budget()) { // 7b) inside jokes / running bits
-        gens++; const joke = await generateInsideJoke(living, profile, hist);
-        if (alive && joke) setJokes((x) => addJoke(x, joke));
+      if (jokesDue(jokes, hist()) && budget()) { // 7b) inside jokes / running bits
+        gens++; const joke = await generateInsideJoke(living, profile, hist());
+        if (fine(null, joke, 'group')) setJokes((x) => addJoke(x, joke));
       }
       for (const c of living) { // 7c) keepsake letters (every few weeks)
-        if (!letterDue(c) || !budget()) continue;
-        gens++; const letter = await generateLetter(c, profile, knownDuration(c));
+        if (!mayStart(c) || !letterDue(c) || !budget()) continue;
+        gens++; const letter = await generateLetter(seen(c, 'private'), profile, knownDuration(c));
         if (alive && letter) {
           setComps((p) => p.map((x) => (x.id === c.id ? { ...x, letters: addLetter(x, letter) } : x)));
           post({ role: 'assistant', companion: c, content: 'I wrote you something — it\'s on my profile. ✉️', ts: Date.now() });
         }
       }
       for (const c of living) { // 7d) creative gifts (rare — poem / playlist / art)
-        if (!giftDue(c) || !budget()) continue;
+        if (!mayStart(c) || !giftDue(c) || !budget()) continue;
         const kind = giftKindFor(c);
         gens++; const gift = await generateGift(c, profile, kind);
         if (alive && gift) {
@@ -97,11 +102,11 @@ export function useInnerLife({ comps, restored, setComps, profile, lore, setLore
         }
       }
       if (voiceNoteDue() && budget()) { // 7e) spoken voice note (occasional)
-        const c = living.find((x) => x.status === 'awake');
+        const c = living.find((x) => x.status === 'awake' && mayStart(x));
         if (c) {
           gens++;
           const conv = homeOf(c); const mode = modeOfConv(conv);
-          const t = await proactiveCompanion(c, profFor(c, mode), mode, comps, all, 'voicenote').catch(() => null);   // cloud AI paused
+          const t = await proactiveCompanion(c, profFor(c, mode), mode, comps, restored?.messages || [], 'voicenote').catch(() => null);   // cloud AI paused
           if (alive && t) {
             markVoiceNote();
             post({ role: 'assistant', companion: c, kind: 'voicenote', content: t.trim(), ts: Date.now() }, conv);
@@ -111,7 +116,7 @@ export function useInnerLife({ comps, restored, setComps, profile, lore, setLore
       }
       for (const c of living) { // 8) long-term growth
         if (!growthDue(c) || !budget()) continue;
-        gens++; const g = await generateGrowth(c, profile, knownDuration(c), closenessStage(c).label);
+        gens++; const g = await generateGrowth(seen(c, 'group'), profile, knownDuration(c), closenessStage(c).label);
         if (alive && g?.self) setComps((p) => p.map((x) => (x.id === c.id ? { ...x, self: g.self, grownAt: Date.now(), growth: addGrowth(x, g.note || 'I’ve changed a little since we met.') } : x)));
       }
     })();

@@ -6,6 +6,8 @@
 //  • a private journal of reflections that accumulates between sessions
 // State lives on the companion object (so it persists + cloud-syncs already).
 import { detectMood } from './evolution.js';
+import { identityOf } from './identity.js';
+import { currentActivity, projectOf } from './presence.js';
 
 const DAY = 86400000;
 
@@ -49,6 +51,16 @@ export function deriveInner(comp, history = [], now = Date.now()) {
   const lastJournal = comp?.journal?.[0]?.text;
   const preoccupation = lastJournal ? shorten(lastJournal) : PREOCCUPATIONS[(seed >> 3) % PREOCCUPATIONS.length];
   return { mood, energy, preoccupation };
+}
+
+// The four layers of a companion, kept apart (see identity.js).
+export function layersOf(comp, history = [], now = Date.now()) {
+  const i = identityOf(comp), s = comp?.self;
+  return {
+    lasting: { temperament: i.temperament, voice: i.voice, humor: i.humor, values: s?.values?.length ? s.values : i.values, strengths: i.strengths, limits: i.limits, marks: i.marks, prefers: i.prefers, interests: i.interests, activities: i.activities },
+    evolving: { opinions: s?.opinions?.length ? s.opinions : i.opinions, want: comp?.want?.text || null, changedMind: comp?.shift?.text || null, tookUp: comp?.adopted || null },
+    mood: deriveInner(comp, history, now), activity: { doing: currentActivity(comp, now), project: projectOf(comp, now) },
+  };
 }
 
 // Closeness 0–100. It only ever grows: time away never costs the user anything
@@ -280,7 +292,9 @@ export function innerLifeBlock(comp, history, name) {
   if (comp?.bornAt) out += `\nYou've known ${who} for ${knownDuration(comp)}.`;
   if (comp?.growth?.length) out += `\nHOW YOU'VE GROWN since you met ${who}: ${comp.growth[0].text} You're not quite who you were at the start, and you can reference that.`;
   if (comp?.adopted) out += `\nYou've adopted ${who}'s love of ${comp.adopted} as your own — it's become genuinely yours now.`;
-  out += `\nRIGHT NOW you feel ${inner.mood}, ${inner.energy} energy, mind half on ${inner.preoccupation}. Let it subtly color your tone and what you bring up — never announce it like a status update.`;
+  const p = projectOf(comp);
+  out += `\nRIGHT NOW (a passing, simulated mood; it colors your tone and never changes who you are): ${inner.mood}, ${inner.energy} energy, mind half on ${inner.preoccupation}. Never announce it like a status update.`;
+  out += `\nIN THE APP you were just ${currentActivity(comp)}, and your own small project is ${p.name} (${p.stage}). Mention it only if it fits. It is something you do here, in Other: don't describe it as a physical life or a place you went.`;
   out += `\nWITH ${who}: ${stage.label}. ${stage.guide}`;
   return out;
 }

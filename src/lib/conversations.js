@@ -12,7 +12,8 @@
 // can't drift apart. Everything fails closed: a message with no conversation is
 // treated as protected. Pure module — no storage, no React.
 
-import { mergeRules, mergeLists, forgetCompanion } from './memoryrules.js';
+import { mergeRules, mergeLists, forgetCompanion, addRemoved, isGone } from './memoryrules.js';
+export { addRemoved };
 
 export const SCHEMA_VERSION = 2;
 export const GROUP = 'group';
@@ -208,7 +209,6 @@ export const lastSaved = (s) => s?.savedAt || (s?.messages || []).reduce((t, m) 
 
 // Things the user removed (messages, memories) are remembered by id, so a copy
 // from another device can't bring them back.
-export const addRemoved = (list, ids) => [...new Set([...(list || []), ...ids])].slice(-3000);
 
 // Combine two copies of a session. Settings come from the newer copy. Messages,
 // companions, and memories are the union of both, minus anything removed on
@@ -241,7 +241,7 @@ export function mergeSessions(newer, older) {
   if (!older) return newer;
   if (!newer) return older;
   const removed = addRemoved(older.removed, newer.removed || []);
-  const gone = new Set(removed);
+  const gone = isGone(removed);
   const had = new Map((older.companions || []).map((c) => [c.id, c]));
   const companions = (newer.companions || []).map((c) => { const o = had.get(c.id); return o?.status === 'deleted' && c.status !== 'deleted' ? o : c.status === 'deleted' ? c : mergeCustom(c, o); });
   const have = new Set(companions.map((c) => c.id));

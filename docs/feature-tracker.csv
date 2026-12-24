@@ -266,3 +266,10 @@ Companion Dynamics,Persistent identity,"Saved traits, habits, humor, interests, 
 Chat System,Intelligent speaker selection,"Who answers in the group is chosen by name, subject, manner and turn-taking",Verified,P0,lib/turn.js
 Chat System,Turn planning and reply checks,"Reads the moment, frames the reply, budgets context and length, checks the result, all on the device",Verified,P0,lib/turn.js
 Quality,Companion evaluation suite,"43 rule tests; 18 live scenarios ready for the owner to run",Implemented,P0,"test/intelligence.mjs, server/evals/companion.mjs"
+Data/Privacy,Memory switch,Turns learning and using memories off everywhere without deleting anything,Verified,P0,NEW; learn['*'] in lib/memoryrules.js
+Data/Privacy,Forgetting covers every path,"Old messages, recall, journals, jokes, shared history and notifications obey what was forgotten; rules never expire",Verified,P0,NEW; test/forgetting.mjs
+Data/Privacy,Ask before keeping sensitive things,"Health, money, faith and similar wait on the device for a yes or no",Verified,P1,NEW; lib/subjects.js; on by default
+Companion Dynamics,Relationship kinds and limits,"The person chooses what a companion is to them and six limits, per companion",Verified,P1,NEW; lib/identity.js bounds
+Chat System,How much each companion speaks,"Less, as it comes, more, or only when named",Verified,P1,NEW; comp.talk
+Companion Dynamics,Routines and small projects,"Daily activity and a three-week project from each identity, on the device",Verified,P2,NEW; lib/presence.js
+Backend,Intelligence benchmark,Twelve areas offline in every pull request; 25 live scenarios prepared,Testing,P1,NEW; live half waits for the owner
