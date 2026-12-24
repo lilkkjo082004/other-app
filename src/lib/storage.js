@@ -123,13 +123,15 @@ function moveOriginal(raw) {
   })).catch((e) => console.error('could not move the pre-upgrade copy', e));
 }
 // The user deleted something for good, so old copies that still hold it go too.
-export async function dropOldCopies(isGone) {
-  for (const k of [OLD_KEY, BACKUP]) localStorage.removeItem(k);
+// `keepOriginal` leaves the pre-upgrade backup alone (deleting single messages
+// doesn't end the backup period; anything deleted stays deleted if restored).
+export async function dropOldCopies(isGone, { keepOriginal = false } = {}) {
+  for (const k of keepOriginal ? [BACKUP] : [OLD_KEY, BACKUP]) localStorage.removeItem(k);
   if (typeof indexedDB === 'undefined') return;
   const db = await openArchive();
   await new Promise((res, rej) => {
     const t = db.transaction([ASTORE, OLD_STORE], 'readwrite');
-    for (const name of [ASTORE, OLD_STORE]) { const c = t.objectStore(name).openCursor(); c.onsuccess = () => { const cur = c.result; if (!cur) return; if (cur.value.id === ORIGINAL || isGone(cur.value)) cur.delete(); cur.continue(); }; }
+    for (const name of [ASTORE, OLD_STORE]) { const c = t.objectStore(name).openCursor(); c.onsuccess = () => { const cur = c.result; if (!cur) return; if (cur.value.id === ORIGINAL ? !keepOriginal : isGone(cur.value)) cur.delete(); cur.continue(); }; }
     t.oncomplete = res; t.onerror = t.onabort = () => rej(t.error);
   }).finally(() => db.close());
 }

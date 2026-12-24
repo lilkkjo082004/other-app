@@ -5,7 +5,7 @@
 | Data | Where | Synced with an account | How to delete it |
 |---|---|---|---|
 | Profile, companions, chats, memories, journal, goals, check-ins | `localStorage: other_session_v2` | Yes, D1 `states_v2` | Reset, Delete account |
-| Copy from before the private-chat upgrade | `other_session_v1` | D1 `states`, frozen | Reset, Delete account, or deleting any companion |
+| Copy from before the private-chat upgrade | `other_session_v1` | D1 `state_backups`, encrypted (`BACKUP_INVENTORY.md`) | Reset, Erase the synced copy, Delete account, or deleting any companion |
 | Guest pass (random, no personal details) | `other_guest` | No | Reset |
 | Safety copy from the last sync merge | `other_session_backup_v1` | No | Reset |
 | Older messages (past 600) | IndexedDB `other-archive` | No | Reset |
@@ -21,7 +21,11 @@
 | Account, password hash | D1 `users` | n/a | Delete account |
 | Mood log | D1 `mood_events` | n/a | Delete account |
 | Push subscriptions, reminder log | D1 `push_subscriptions`, `reminder_sends` | n/a | Turn off push, Delete account |
-| Calendar feed token | D1 `cal_tokens` | n/a | Delete account |
+| Calendar feed token | D1 `cal_tokens` | n/a | Turn off or replace the link, Erase the synced copy, Delete account |
+| Sign-ins, one row per device | D1 `sign_ins` | n/a | Sign out, Sign out everywhere, Delete account |
+| The date the person turns 18 | D1 `ages` | n/a | Delete account. The owner can clear a mistyped one |
+| Reported messages, with reason and note | D1 `reports` | Only when the person sends one | Owner marks done, 180 days, Delete account |
+| Billing event ids | D1 `billing_events` | n/a | 400 days, Delete account |
 | AI cost records (no message content) | D1 `ai_usage` | n/a | Unlinked on Delete account; removed after 13 months |
 | Entitlement | D1 `entitlements` | n/a | Delete account |
 

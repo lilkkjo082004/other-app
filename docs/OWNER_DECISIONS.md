@@ -2,6 +2,23 @@
 
 Approved amendments to the development directive. These override anything older in this repository. Newest first.
 
+## 2026-12-24: Pre-upgrade backups
+
+- Kept for **60 days** from the successful production migration, **subject to legal review**.
+- Meanwhile: encrypted, access restricted, never used in ordinary processing, analytics or AI prompts, checked for integrity and recovery, and inventoried.
+- The owner is notified as the period runs out.
+- **Never deleted automatically.** Deleting needs the owner's explicit approval and no unresolved preservation requirement.
+
+*As built:* `BACKUP_INVENTORY.md`. The 60 days start when the owner presses the button on the owner page.
+
+## 2026-12-24: Haiku 4.5 and Haiku 5.5 comparison
+
+- Approved, with at most **$2.00** of extra testing, inside the $2.50 daily and $75 monthly limits.
+- Invented conversations only.
+- **The production model doesn't change without the owner's approval.** If Haiku 5.5 is as good or better and passes every required safety and privacy check, prepare a migration with a tested fallback.
+
+*Status:* the tool is built and tested. The comparison itself hasn't run yet: `MODEL_COMPARISON.md`.
+
 ## 2026-12-24: Guest AI access
 
 - People can use limited AI without an account.
@@ -64,5 +81,5 @@ How it works and how to set it up: `AI_BUDGET.md`.
 
 ## Still open
 
-- When to delete pre-upgrade backups. Recommended: 60 days after release (`ROLLBACK_PLAN.md`).
-- Whether to move free replies to a cheaper model (`MASTER_ROADMAP.md`).
+- Whether people erasing their own data should still remove their own backup during any legal hold (`BACKUP_INVENTORY.md`). For the lawyer.
+- Which model answers free replies, once the comparison has run.

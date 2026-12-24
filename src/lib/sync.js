@@ -31,7 +31,8 @@ export class Sync {
     return cloud;
   }
   fail(e, again) {
-    if (e?.code === 'client_outdated') { this.stop(); this.set('outdated'); return; }
+    const final = e?.code === 'client_outdated' ? 'outdated' : e?.code === 'under_age' ? 'refused' : e?.status === 401 ? 'signed_out' : null;
+    if (final) { this.stop(); this.set(final); return; }
     this.set(e?.code === 'sync_paused' ? 'paused' : 'error');
     this.retry(again);
   }
@@ -105,6 +106,6 @@ export class Sync {
         this.onIncoming(mergeSessions(cloud, this.getLocal()), {});
       }
       this.set('synced');
-    } catch (e) { if (e?.code === 'client_outdated') this.fail(e); } finally { this.busy = false; }
+    } catch (e) { if (e?.code === 'client_outdated' || e?.status === 401) this.fail(e); } finally { this.busy = false; }
   }
 }

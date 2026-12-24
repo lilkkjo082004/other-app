@@ -8,11 +8,11 @@ Baseline `6ee5216`. Updated 2026-12-24.
 |---|---|---|
 | Phase 0 | Verified | This documentation set |
 | 1.1 Conversation isolation | Verified | Unit and browser tests. Not deployed |
-| 1.2 Data management | In progress | Done: inventory, reset, export, migration, companion deletion. Remaining: delete one message or conversation; erase only the cloud copy |
+| 1.2 Data management | Verified | Inventory, reset, export, migration; delete a message, a chat, a companion, the synced copy or the account |
 | 1.3 Vault | Verified | |
 | 1.4 Sync | Verified | Version checks, conflicts, offline, outdated apps, rollback. Sends whole sessions, not changes |
-| 1.5 Backend security | In progress | Budget, guests, input limits, state protection done. See the M2 backlog |
-| 1.6 AI safety | In progress | Server safety rules, honesty, friendship-only default, no guilt or grief. Remaining: server age checks, wider crisis detection, reporting |
+| 1.5 Backend security | Verified | Audit items B1 to B10 fixed. Remaining: password change and reset |
+| 1.6 AI safety | Testing | Server rules, age record, crisis detection and reporting pass automated tests. Live model behavior is unchecked until the comparison runs |
 | 1.7 Cost controls | Verified | Limits, records, alerts, owner page. Tested on real SQL. Not deployed; owner setup needed. Smarter model routing not started |
 | 1.8 Refactoring | In progress | Conversation rules and prompt assembly extracted from `Chat.jsx` and `ai.js` |
 | 2.3 Relationship evolution | In progress | Decay and "rupture" removed |
@@ -29,6 +29,7 @@ Baseline `6ee5216`. Updated 2026-12-24.
 
 ## Technical debt
 
+- Messages older than the latest 600 live only in each device's archive. Deleting a whole chat clears the archive on that device, not on others.
 - `Chat.jsx` is still too large and has no component tests.
 - The main bundle is 6 MB because the on-device AI library loads up front.
 - Archived messages (past 600) don't appear in search or in Earlier chats, only in exports.

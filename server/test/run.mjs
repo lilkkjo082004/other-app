@@ -102,7 +102,7 @@ ok(r.status === 200 && r.data.ok, 'deletes the account');
 r = await call('POST', '/auth/login', { body: { email: 'del@other.app', password: 'deletemepw' } });
 ok(r.status === 401, 'deleted account can no longer log in');
 r = await call('GET', '/state', { token: delTok });
-ok(r.status === 200 && r.data.state === null, 'deleted account has no server state');
+ok(r.status === 401, 'a deleted account’s sign-in stops working at once');
 ok((await env.store.listPushSubs()).every((s) => s.endpoint !== 'https://push.example/del'), 'push subs purged on deletion');
 
 console.log('rate limiting');
@@ -143,9 +143,15 @@ console.log('subscriptions');
   const subTok = su.data.token;
   const subUser = await subEnv.store.getUserByEmail('sub@other.app');
 
-  let w = await subCall('POST', '/billing/webhook', { body: { event: { type: 'INITIAL_PURCHASE', app_user_id: subUser.id, expiration_at_ms: Date.now() + 86400000 } } });
+  let n = 0; const T = Date.now() - 1e6;
+  const event = (type, over = {}) => ({ id: 'e' + ++n, type, environment: 'PRODUCTION', app_user_id: subUser.id, event_timestamp_ms: T + n * 1000, expiration_at_ms: Date.now() + 86400000, ...over });
+  const hook = (ev, auth = 'Bearer whsec') => subCall('POST', '/billing/webhook', { headers: { authorization: auth }, body: { event: ev } });
+  const plus = async () => (await subCall('GET', '/entitlement', { token: subTok })).data.active;
+  let w = await hook(event('INITIAL_PURCHASE'), 'Bearer wrong');
   ok(w.status === 401, 'billing webhook rejects without the shared secret');
-  w = await subCall('POST', '/billing/webhook', { headers: { authorization: 'Bearer whsec' }, body: { event: { type: 'INITIAL_PURCHASE', app_user_id: subUser.id, expiration_at_ms: Date.now() + 86400000 } } });
+  for (const [ev, why] of [[event('TEST'), 'a test event'], [event('SOMETHING_NEW'), 'an unknown event'], [event('INITIAL_PURCHASE', { environment: 'SANDBOX' }), 'a sandbox purchase'], [event('INITIAL_PURCHASE', { expiration_at_ms: null }), 'a purchase with no end date'], [event('INITIAL_PURCHASE', { event_timestamp_ms: undefined }), 'an undated event'], [event('INITIAL_PURCHASE', { id: undefined }), 'an event without an id'], [event('INITIAL_PURCHASE', { app_user_id: 'u_nobody' }), 'an unknown account']]) { await hook(ev); ok(!(await plus()), `${why} grants nothing`); }
+  const first = event('INITIAL_PURCHASE');
+  w = await hook(first);
   ok(w.status === 200 && w.data.ok, 'billing webhook grants plus with the secret');
 
   let e = await subCall('GET', '/entitlement', { token: subTok });
@@ -184,9 +190,16 @@ console.log('subscriptions');
   ok(plusPhoto.status === 200 && reached, 'photo from a Plus user is allowed through to the vision model');
   globalThis.fetch = origFetch;
 
-  w = await subCall('POST', '/billing/webhook', { headers: { authorization: 'Bearer whsec' }, body: { event: { type: 'EXPIRATION', app_user_id: subUser.id } } });
+  await hook(event('CANCELLATION')); ok(await plus(), 'cancelling keeps access until the paid period ends');
+  await hook(event('BILLING_ISSUE')); ok(await plus(), 'so does a failed card');
+  const end = event('EXPIRATION', { expiration_at_ms: Date.now() - 1000 });
+  w = await hook(end);
   e = await subCall('GET', '/entitlement', { token: subTok });
   ok(e.data.tier === 'free' && !e.data.active, 'expiration webhook downgrades to free');
+  ok((await hook(first)).data.ignored && !(await plus()), 'replaying an old purchase does nothing');
+  await hook(event('RENEWAL', { event_timestamp_ms: T })); ok(!(await plus()), 'a late, older event can’t undo a newer one');
+  await hook(event('RENEWAL')); ok(await plus(), 'a real renewal restores access');
+  await hook(event('CANCELLATION', { expiration_at_ms: Date.now() - 5000 })); ok(!(await plus()), 'a refund ends access');
 }
 
 console.log('calendar feed');
@@ -220,6 +233,9 @@ console.log('calendar feed');
   ok(feed.includes('Anniversary with Coral'), 'feed contains the companion anniversary');
   const bad = await call2('GET', '/calendar.ics?t=wrongtoken', {});
   ok(bad.status === 404, 'wrong token is 404');
+  const fresh = await (await call2('POST', '/calendar/enable?new=1', { token: su.token })).json();
+  ok(fresh.token !== en.token && (await call2('GET', '/calendar.ics?t=' + en.token, {})).status === 404 && (await call2('GET', '/calendar.ics?t=' + fresh.token, {})).status === 200, 'a new link replaces the old one, which stops working');
+  ok((await call2('DELETE', '/calendar', { token: su.token })).status === 200 && (await call2('GET', '/calendar.ics?t=' + fresh.token, {})).status === 404, 'and the feed can be turned off');
   const noauth = await call2('POST', '/calendar/enable', {});
   ok(noauth.status === 401, 'enable requires auth');
 }

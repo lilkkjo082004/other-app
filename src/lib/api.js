@@ -45,7 +45,13 @@ export async function login(email, password) {
   setToken(d.token); setEmail(d.email || email);
   return d;
 }
-export function logout() { setToken(''); setEmail(''); }
+// Forget the account here, and tell the server to end this sign-in.
+export function logout() {
+  if (getToken()) call('/auth/logout', { method: 'POST' }).catch(() => { /* it expires by itself */ });
+  setToken(''); setEmail('');
+}
+// End every other sign-in. This device gets a fresh one.
+export async function logoutEverywhere() { setToken((await call('/auth/logout-all', { method: 'POST' })).token); }
 
 // Permanently delete the account and all server-side data (ToS §10.1).
 export async function deleteAccount() {
@@ -67,9 +73,10 @@ export async function moodSummary() {
 // Mint (or fetch the existing) tokenized calendar-subscription feed URL for
 // this account — Apple/Google Calendar can subscribe to it and see companion
 // events, birthdays, and anniversaries. Returns { token, url }.
-export async function enableCalendarFeed() {
-  return call('/calendar/enable', { method: 'POST' });
+export async function enableCalendarFeed({ fresh = false } = {}) {
+  return call(`/calendar/enable${fresh ? '?new=1' : ''}`, { method: 'POST' });
 }
+export const disableCalendarFeed = () => call('/calendar', { method: 'DELETE' });
 
 // Current subscription entitlement for the signed-in user. Free for everyone
 // when not signed in / no backend; never throws (best-effort).

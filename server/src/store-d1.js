@@ -17,6 +17,13 @@ const LATE_TABLES = [
   'CREATE TABLE IF NOT EXISTS app_config (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at INTEGER NOT NULL)',
   'CREATE TABLE IF NOT EXISTS app_config_log (id INTEGER PRIMARY KEY AUTOINCREMENT, key TEXT NOT NULL, value TEXT NOT NULL, ts INTEGER NOT NULL)',
   'CREATE TABLE IF NOT EXISTS states_v2 (user_id TEXT PRIMARY KEY, blob TEXT NOT NULL, rev INTEGER NOT NULL, schema INTEGER NOT NULL, updated_at INTEGER NOT NULL, upgraded_at INTEGER NOT NULL, legacy_sha TEXT)',
+  'CREATE TABLE IF NOT EXISTS state_backups (user_id TEXT PRIMARY KEY, data BLOB NOT NULL, sha TEXT NOT NULL, created_at INTEGER NOT NULL, checked_at INTEGER NOT NULL DEFAULT 0, ok INTEGER)',
+  'CREATE TABLE IF NOT EXISTS backup_inventory (id TEXT PRIMARY KEY, made_at INTEGER NOT NULL, sha TEXT NOT NULL, location TEXT NOT NULL, deleted_at INTEGER)',
+  'CREATE TABLE IF NOT EXISTS sign_ins (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS ages (user_id TEXT PRIMARY KEY, adult_on TEXT NOT NULL, updated_at INTEGER NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS billing_events (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, event_ts INTEGER NOT NULL, seen_at INTEGER NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS reports (id TEXT PRIMARY KEY, user_id TEXT, ts INTEGER NOT NULL, reason TEXT NOT NULL, content TEXT NOT NULL, note TEXT, model TEXT)',
+  'CREATE INDEX IF NOT EXISTS idx_sign_ins_user ON sign_ins (user_id)',
 ];
 
 export function d1Store(DB) {
@@ -42,6 +49,7 @@ export function d1Store(DB) {
       const r = await DB.prepare('SELECT token FROM cal_tokens WHERE user_id = ?').bind(uid).first();
       return r ? r.token : null;
     },
+    async dropCalToken(uid) { await DB.prepare('DELETE FROM cal_tokens WHERE user_id = ?').bind(uid).run(); },
     async getUserIdByCalToken(token) {
       const r = await DB.prepare('SELECT user_id FROM cal_tokens WHERE token = ?').bind(token).first();
       return r ? r.user_id : null;
@@ -62,15 +70,26 @@ export function d1Store(DB) {
       const r = await DB.prepare('SELECT blob, updated_at FROM states WHERE user_id = ?').bind(uid).first();
       return r ? { blob: r.blob, rev: 0, schema: 1, updated_at: r.updated_at } : null;
     },
-    // Each write is a single conditional statement, so a stale writer can't win a
-    // race. Returns the new revision, or null if the copy has moved on.
-    async writeState(uid, blob, { schema, rev, legacyAt, legacySha }) {
+    // Each write is conditional, so a stale writer can't win a race. Returns the
+    // new revision, or null if the copy has moved on. The first upgraded save
+    // also stores the encrypted original and removes the readable one, all or
+    // nothing.
+    async writeState(uid, blob, { schema, rev, legacyAt, backup }) {
       const now = Date.now();
-      const r = rev > 0
-        ? await DB.prepare('UPDATE states_v2 SET blob = ?, rev = rev + 1, schema = ?, updated_at = ? WHERE user_id = ? AND rev = ? AND schema <= ?').bind(blob, schema, now, uid, rev, schema).run()
-        : await DB.prepare('INSERT INTO states_v2 (user_id, blob, rev, schema, updated_at, upgraded_at, legacy_sha) SELECT ?, ?, 1, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM states_v2 WHERE user_id = ?) AND COALESCE((SELECT updated_at FROM states WHERE user_id = ?), 0) = ?')
-          .bind(uid, blob, schema, now, now, legacySha || null, uid, uid, legacyAt || 0).run();
-      return r.meta.changes === 1 ? rev + 1 : null;
+      if (rev > 0) {
+        const r = await DB.prepare('UPDATE states_v2 SET blob = ?, rev = rev + 1, schema = ?, updated_at = ? WHERE user_id = ? AND rev = ? AND schema <= ?').bind(blob, schema, now, uid, rev, schema).run();
+        return r.meta.changes === 1 ? rev + 1 : null;
+      }
+      const out = await DB.batch([
+        DB.prepare('INSERT INTO states_v2 (user_id, blob, rev, schema, updated_at, upgraded_at, legacy_sha) SELECT ?, ?, 1, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM states_v2 WHERE user_id = ?) AND COALESCE((SELECT updated_at FROM states WHERE user_id = ?), 0) = ?')
+          .bind(uid, blob, schema, now, now, backup?.sha || null, uid, uid, legacyAt || 0),
+        ...(backup ? [
+          DB.prepare('INSERT INTO state_backups (user_id, data, sha, created_at) SELECT ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM states_v2 WHERE user_id = ? AND rev = 1 AND legacy_sha = ?) AND EXISTS (SELECT 1 FROM states WHERE user_id = ? AND updated_at = ?) ON CONFLICT(user_id) DO NOTHING')
+            .bind(uid, backup.data, backup.sha, now, uid, backup.sha, uid, legacyAt),
+          DB.prepare('DELETE FROM states WHERE user_id = ? AND updated_at = ? AND EXISTS (SELECT 1 FROM state_backups WHERE user_id = ? AND sha = ?)').bind(uid, legacyAt, uid, backup.sha),
+        ] : []),
+      ]);
+      return out[0].meta.changes === 1 ? 1 : null;
     },
     // Outdated apps may keep saving only until the account is upgraded.
     async writeLegacyState(uid, blob) {
@@ -81,7 +100,10 @@ export function d1Store(DB) {
       return r.meta.changes === 1;
     },
     async dropLegacyState(uid) {
-      await DB.prepare('DELETE FROM states WHERE user_id = ? AND EXISTS (SELECT 1 FROM states_v2 WHERE user_id = ?)').bind(uid, uid).run();
+      await DB.batch([
+        DB.prepare('DELETE FROM states WHERE user_id = ? AND EXISTS (SELECT 1 FROM states_v2 WHERE user_id = ?)').bind(uid, uid),
+        DB.prepare('DELETE FROM state_backups WHERE user_id = ?').bind(uid),
+      ]);
     },
     // Erase the session but remember that the account is upgraded, so an
     // outdated device can't quietly put old data back.
@@ -89,7 +111,7 @@ export function d1Store(DB) {
       const now = Date.now();
       await DB.batch([
         DB.prepare("INSERT INTO states_v2 (user_id, blob, rev, schema, updated_at, upgraded_at) VALUES (?, 'null', 1, ?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET blob = 'null', rev = states_v2.rev + 1, updated_at = excluded.updated_at, legacy_sha = NULL").bind(uid, schema, now, now),
-        DB.prepare('DELETE FROM states WHERE user_id = ?').bind(uid),
+        ...['states', 'state_backups', 'mood_events', 'cal_tokens'].map((t) => DB.prepare(`DELETE FROM ${t} WHERE user_id = ?`).bind(uid)),
       ]);
     },
     async stateCounts() {
@@ -97,11 +119,49 @@ export function d1Store(DB) {
       return {
         upgraded: await one('SELECT COUNT(*) AS n FROM states_v2'),
         waiting: await one('SELECT COUNT(*) AS n FROM states WHERE user_id NOT IN (SELECT user_id FROM states_v2)'),
-        backups: await one('SELECT COUNT(*) AS n FROM states WHERE user_id IN (SELECT user_id FROM states_v2)'),
+        // Written by an older version of the server after an account upgraded.
+        stray: await one('SELECT COUNT(*) AS n FROM states WHERE user_id IN (SELECT user_id FROM states_v2)'),
       };
     },
-    async legacyBackups(after, limit) {
-      return (await DB.prepare('SELECT s.user_id, s.blob, v.legacy_sha FROM states s JOIN states_v2 v ON v.user_id = s.user_id WHERE s.user_id > ? ORDER BY s.user_id LIMIT ?').bind(after, limit).all()).results || [];
+    // ── Pre-upgrade backups (backups.js only) ──
+    async getBackup(uid) { return await DB.prepare('SELECT user_id, data, sha FROM state_backups WHERE user_id = ?').bind(uid).first(); },
+    async backupsToCheck(before, limit) { return (await DB.prepare('SELECT user_id, data, sha FROM state_backups WHERE checked_at < ? ORDER BY checked_at LIMIT ?').bind(before, limit).all()).results || []; },
+    async backupChecked(uid, good, ts) { await DB.prepare('UPDATE state_backups SET checked_at = ?, ok = ? WHERE user_id = ?').bind(ts, good ? 1 : 0, uid).run(); },
+    async backupCounts() { return await DB.prepare('SELECT COUNT(*) AS count, COALESCE(SUM(ok = 0), 0) AS damaged, COALESCE(SUM(checked_at = 0), 0) AS unchecked, MIN(checked_at) AS oldest_check FROM state_backups').first(); },
+    async inventory() { return (await DB.prepare('SELECT id, made_at, sha, location, deleted_at FROM backup_inventory ORDER BY made_at DESC LIMIT 50').all()).results || []; },
+    async inventoryAdd(r) { await DB.prepare('INSERT INTO backup_inventory (id, made_at, sha, location) VALUES (?, ?, ?, ?)').bind(r.id, r.made_at, r.sha, r.location).run(); },
+    async inventoryDeleted(id, ts) { await DB.prepare('UPDATE backup_inventory SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL').bind(ts, id).run(); },
+    // ── Sign-ins ──
+    async addSignIn(id, uid, expires) { await DB.prepare('INSERT INTO sign_ins (id, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)').bind(id, uid, Date.now(), expires).run(); },
+    // Sign-ins from before these rows existed have no id. They work until they
+    // expire or the person signs out everywhere.
+    async signInValid(uid, id) {
+      return !!(id
+        ? await DB.prepare('SELECT 1 AS x FROM sign_ins WHERE id = ? AND user_id = ? AND expires_at > ?').bind(id, uid, Date.now()).first()
+        : await DB.prepare("SELECT 1 AS x FROM users WHERE id = ? AND NOT EXISTS (SELECT 1 FROM sign_ins WHERE id = 'cut:' || ?)").bind(uid, uid).first());
+    },
+    async endSignIn(uid, id) { await DB.prepare('DELETE FROM sign_ins WHERE id = ? AND user_id = ?').bind(id, uid).run(); },
+    async endAllSignIns(uid) {
+      await DB.batch([
+        DB.prepare('DELETE FROM sign_ins WHERE user_id = ?').bind(uid),
+        DB.prepare("INSERT INTO sign_ins (id, user_id, created_at, expires_at) VALUES ('cut:' || ?, ?, ?, ?)").bind(uid, uid, Date.now(), Date.now() + 40 * 86400000),
+      ]);
+    },
+    async userExists(uid) { return !!(await DB.prepare('SELECT 1 AS x FROM users WHERE id = ?').bind(uid).first()); },
+    // ── Age ──
+    async getAdultOn(uid) { return (await DB.prepare('SELECT adult_on FROM ages WHERE user_id = ?').bind(uid).first())?.adult_on || null; },
+    async setAdultOn(uid, on) { await DB.prepare('INSERT INTO ages (user_id, adult_on, updated_at) VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET adult_on = excluded.adult_on, updated_at = excluded.updated_at').bind(uid, on, Date.now()).run(); },
+    async clearAge(uid) { await DB.prepare('DELETE FROM ages WHERE user_id = ?').bind(uid).run(); },
+    // ── Reports ──
+    async addReport(r) { await DB.prepare('INSERT INTO reports (id, user_id, ts, reason, content, note, model) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(r.id, r.user_id, r.ts, r.reason, r.content, r.note, r.model).run(); },
+    async listReports() { return (await DB.prepare('SELECT id, ts, reason, content, note, model FROM reports ORDER BY ts DESC LIMIT 50').all()).results || []; },
+    async deleteReport(id) { await DB.prepare('DELETE FROM reports WHERE id = ?').bind(id).run(); },
+    async pruneAccounts(now) {
+      await DB.batch([
+        DB.prepare('DELETE FROM sign_ins WHERE expires_at < ?').bind(now),
+        DB.prepare('DELETE FROM reports WHERE ts < ?').bind(now - 180 * 86400000),
+        DB.prepare('DELETE FROM billing_events WHERE seen_at < ?').bind(now - 400 * 86400000),
+      ]);
     },
     async addMood(uid, companionId, mood, score) {
       await DB.prepare('INSERT INTO mood_events (user_id, companion_id, mood, score, created_at) VALUES (?, ?, ?, ?, ?)')
@@ -148,7 +208,7 @@ export function d1Store(DB) {
         DB.prepare('DELETE FROM mood_events WHERE user_id = ?').bind(uid),
         DB.prepare('DELETE FROM states WHERE user_id = ?').bind(uid),
         DB.prepare('DELETE FROM states_v2 WHERE user_id = ?').bind(uid),
-        DB.prepare('DELETE FROM entitlements WHERE user_id = ?').bind(uid),
+        ...['entitlements', 'state_backups', 'sign_ins', 'ages', 'billing_events', 'reports'].map((t) => DB.prepare(`DELETE FROM ${t} WHERE user_id = ?`).bind(uid)),
         // Totals must stay right, so costs are kept but no longer tied to anyone.
         DB.prepare('UPDATE ai_usage SET user_id = NULL, companion_id = NULL WHERE user_id = ?').bind(uid),
         DB.prepare('DELETE FROM users WHERE id = ?').bind(uid),
@@ -207,7 +267,7 @@ export function d1Store(DB) {
       return r.meta.changes === 1;
     },
     async alertsPending() {
-      return (await DB.prepare('SELECT period, level, detail FROM ai_alerts WHERE delivered IS NULL AND ts > ? ORDER BY ts, level').bind(Date.now() - 2 * 86400000).all()).results || [];
+      return (await DB.prepare("SELECT period, level, detail FROM ai_alerts WHERE delivered IS NULL AND (ts > ? OR period LIKE 'b:%') ORDER BY ts, level").bind(Date.now() - 2 * 86400000).all()).results || [];
     },
     async alertDelivered(period, level, via) {
       await DB.prepare('UPDATE ai_alerts SET delivered = ? WHERE period = ? AND level = ?').bind(via, period, level).run();
@@ -230,11 +290,16 @@ export function d1Store(DB) {
     async getEntitlement(uid) {
       return await DB.prepare('SELECT user_id, tier, status, provider, expires_at FROM entitlements WHERE user_id = ?').bind(uid).first();
     },
-    async setEntitlement(uid, e) {
-      await DB.prepare(
-        'INSERT INTO entitlements (user_id, tier, status, provider, expires_at, updated_at) VALUES (?, ?, ?, ?, ?, ?) ' +
-        'ON CONFLICT(user_id) DO UPDATE SET tier = excluded.tier, status = excluded.status, provider = excluded.provider, expires_at = excluded.expires_at, updated_at = excluded.updated_at'
-      ).bind(uid, e.tier || 'free', e.status || null, e.provider || null, e.expires_at || 0, Date.now()).run();
+    // Claiming the event and changing access happen together. False if the event
+    // was already handled or a newer one was.
+    async applyEntitlement({ id, uid, ts, tier, status, expires_at }) {
+      const now = Date.now();
+      const out = await DB.batch([
+        DB.prepare('INSERT INTO billing_events (id, user_id, event_ts, seen_at) SELECT ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM billing_events WHERE id = ? OR (user_id = ? AND event_ts > ?))').bind(id, uid, ts, now, id, uid, ts),
+        DB.prepare("INSERT INTO entitlements (user_id, tier, status, provider, expires_at, updated_at) SELECT ?, ?, ?, 'revenuecat', ?, ? WHERE (SELECT COUNT(*) FROM billing_events WHERE id = ? AND seen_at = ?) = 1 " +
+          'ON CONFLICT(user_id) DO UPDATE SET tier = excluded.tier, status = excluded.status, provider = excluded.provider, expires_at = excluded.expires_at, updated_at = excluded.updated_at').bind(uid, tier, status, expires_at, now, id, now),
+      ]);
+      return out[0].meta.changes === 1;
     },
     // Atomic fixed-window counter (upsert resets the window when it has elapsed).
     async rateLimit(key, limit, windowMs) {

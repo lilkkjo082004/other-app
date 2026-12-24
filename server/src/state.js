@@ -4,15 +4,18 @@
 //     stored schema is neither given the data nor allowed to write (426).
 //  2. A write names the revision it was based on. If the stored copy has moved
 //     on, nothing is written (409); the client reads, combines, and tries again.
-//  3. Upgraded sessions live in their own table. The original row is frozen as a
-//     backup and older server versions never see the new one.
+//  3. Upgraded sessions live in their own table, which older server versions
+//     never see. The original is encrypted as a backup (backups.js) and its
+//     readable copy removed.
 //
 // Apps from before schemas existed send none, and count as schema 1.
+import { seal, backupsReady } from './backups.js';
+import { noteAge } from './age.js';
+
 export const SCHEMA = 2;
 export const MAX_STATE_BYTES = 1_900_000;      // D1 rows are limited to 2 MB
 
 const OUTDATED = { status: 426, body: { error: 'Other has been updated. Close and reopen the app to load the new version. Your data is safe.', code: 'client_outdated' } };
-const sha = async (s) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map((b) => b.toString(16).padStart(2, '0')).join('');
 const parse = (blob) => { try { return JSON.parse(blob); } catch (e) { return null; } };
 // A client may say whatever it likes about itself, so look at the data too:
 // every message in a schema 2 session has a conversation.
@@ -26,7 +29,8 @@ export async function readState(store, uid, schema, since) {
   return { status: 200, body: { state: r ? parse(r.blob) : null, rev: r?.rev || 0, legacy_at: r && r.rev === 0 ? r.updated_at : 0, schema: r?.schema || 0, updated_at: r?.updated_at || null } };
 }
 
-export async function saveState(store, uid, b) {
+export async function saveState(env, uid, b) {
+  const { store } = env;
   if (!b || typeof b.state === 'undefined') return { status: 400, body: { error: 'state required' } };
   if ((await store.getConfig()).sync_paused === '1') return { status: 503, body: { error: 'Sync is paused. Your data is safe on this device.', code: 'sync_paused' } };
   const blob = JSON.stringify(b.state);
@@ -38,10 +42,13 @@ export async function saveState(store, uid, b) {
   const cur = await store.getState(uid);
   if (cur && cur.schema > schema) return OUTDATED;
   const rev = Math.max(0, Math.floor(Number(b.base?.rev)) || 0);
-  // First save after the upgrade: fingerprint the original so the backup can be
-  // checked later. The write only succeeds if that original hasn't changed.
+  const age = await noteAge(store, uid, b.state?.profile?.dob);
+  if (age.tooYoung) return { status: 403, body: { error: 'Other is for people 13 and older.', code: 'under_age' } };
+  // First save after the upgrade: the original becomes an encrypted backup. With
+  // no key to encrypt it, wait rather than keep a readable copy.
   const legacy = rev === 0 ? await store.getLegacyState(uid) : null;
-  const next = await store.writeState(uid, blob, { schema, rev, legacyAt: Number(b.base?.legacy_at) || 0, legacySha: legacy ? await sha(legacy.blob) : null });
+  if (legacy && !backupsReady(env)) { console.error('BACKUP_KEY is not set: upgrades are waiting'); return { status: 503, body: { error: 'Sync is paused. Your data is safe on this device.', code: 'sync_paused' } }; }
+  const next = await store.writeState(uid, blob, { schema, rev, legacyAt: Number(b.base?.legacy_at) || 0, backup: legacy ? await seal(env, uid, legacy.blob) : null });
   if (next === null) return { status: 409, body: { error: 'A newer copy exists.', code: 'conflict', rev: cur?.rev || 0 } };
   if (b.drop_backup) await store.dropLegacyState(uid);
   return { status: 200, body: { ok: true, rev: next } };
@@ -53,14 +60,4 @@ export async function patchState(store, uid, change) {
   const s = r && parse(r.blob);
   if (!s || !change(s)) return false;
   return r.rev > 0 ? (await store.writeState(uid, JSON.stringify(s), { schema: r.schema, rev: r.rev })) !== null : store.writeLegacyState(uid, JSON.stringify(s));
-}
-
-// Are the pre-upgrade backups intact? Counts only, never content.
-export async function checkBackups(store) {
-  let after = '', checked = 0, bad = 0;
-  for (;;) {
-    const rows = await store.legacyBackups(after, 25);
-    if (!rows.length) return { checked, damaged: bad };
-    for (const r of rows) { checked++; if (!parse(r.blob) || (r.legacy_sha && r.legacy_sha !== await sha(r.blob))) bad++; after = r.user_id; }
-  }
 }

@@ -44,6 +44,9 @@ AI_BUDGET_TZ = "America/New_York"
 # Subscription model gating. Free tier => FREE_MODEL; Plus subscribers => PLUS_MODEL
 # up to PLUS_DAILY_PREMIUM calls/day, then they fall back to FREE_MODEL.
 FREE_MODEL = "claude-haiku-4-5-20251001"
+# Answers if FREE_MODEL is refused or unavailable. The owner page can change the
+# free model without a deploy. Don't change it without the owner's approval.
+FREE_MODEL_FALLBACK = "claude-haiku-4-5-20251001"
 PLUS_MODEL = "claude-sonnet-5"
 PLUS_DAILY_PREMIUM = "150"
 # Set BILLING_WEBHOOK_SECRET as a SECRET (not here): the shared secret your
@@ -60,6 +63,10 @@ PLUS_DAILY_PREMIUM = "150"
 #   ANTHROPIC_API_KEY  — sk-ant-… (enables POST /ai)
 #   VAPID_PRIVATE      — push check-ins
 #   ELEVENLABS_API_KEY — optional, POST /tts
+#   BACKUP_KEY         — encrypts pre-upgrade backups (32+ random characters).
+#                        Accounts can't upgrade without it. If it is lost, the
+#                        backups can't be opened, so keep a copy in a password
+#                        manager.
 #   ADMIN_TOKEN        — opens the owner page at /admin (24+ random characters)
 #   ALERT_WEBHOOK_URL  — optional, budget alerts to Slack/Discord/etc.
 

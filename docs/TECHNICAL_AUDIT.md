@@ -31,15 +31,15 @@ This repository is public, so open items are described briefly here. Details are
 | B1 | High | Saves had no version check, so simultaneous devices could overwrite each other. | Source | Fixed: `ROLLBACK_PLAN.md` |
 | B2 | High | The AI endpoint was too open to people without an account. | Verified | Fixed: guest passes, tighter limits, server safety rules |
 | B3 | High | No spending limit and no cost records. | Source | Fixed: `AI_BUDGET.md` |
-| B4 | High | The billing webhook is too permissive. Billing is not live. | Verified | Open, M2, before billing |
-| B5 | High | Sign-in tokens can't be revoked. | Verified | Open, M2 |
-| B6 | High | Age rules need server-side enforcement. | Source | Open, M2 |
+| B4 | High | The billing webhook was too permissive. Billing is not live. | Verified | Fixed: known events only, dated, once each, in order, with an end date |
+| B5 | High | Sign-in tokens couldn't be revoked. | Verified | Fixed: checked on every request; sign out everywhere |
+| B6 | High | Age rules needed server-side enforcement. | Source | Fixed: the server keeps its own locked record. A birth date is still self-declared |
 | B7 | High | Ordinary branches deployed straight to production, untested. | Workflows | Fixed: release workflow. GitHub settings still to be set by the owner |
 | B8 | Medium | The separate AI proxy had no limits. | Source | Retired in code. Delete it in Cloudflare if it exists |
-| B9 | Medium | Calendar links can't be revoked; some errors say too much. | Source | Partly fixed (session size limit). Open, M2 |
+| B9 | Medium | Calendar links couldn't be revoked; some errors said too much. | Source | Fixed. Sign-up still says when an email is taken; that needs email sending to fix |
 | B10 | Medium | Deleting a companion only hid it. | Source | Fixed: erased on the device, in the cloud and in backups |
-| B11 | Medium | Individual messages can't be deleted. A forgotten memory can be re-extracted from the same chat. | Source | Open, M4 |
-| B12 | Medium | Crisis detection is a fixed English phrase list, on the device only. | `crisis.js` | Open, M2 |
+| B11 | Medium | Individual messages couldn't be deleted. A forgotten memory can be re-extracted from the same chat. | Source | Messages and chats: fixed. Memories: open, M4 |
+| B12 | Medium | Crisis detection was a fixed English phrase list. | `crisis.js` | Improved: more phrasings, Spanish, danger from others, and on the server too. It is still pattern matching and will miss things |
 | B13 | Medium | Prompts discouraged companions from saying they are AI. | Source | Fixed. Checked with simulated replies, not yet with the live model |
 | B14 | Low | Remaining dependency advisories need upstream releases or a major Vite upgrade. Vite and esbuild run only on developer machines. | `npm audit` | Partly fixed |
 
@@ -51,7 +51,8 @@ These need a lawyer or the owner, not a developer's guess.
 2. Terms: fully explicit content is "available exclusively through the web application". It isn't, and the owner has deferred it.
 3. Terms: "Other companions do not have access to private chat content". This was untrue until this change (A1). Ask counsel whether existing users should be told.
 4. Neither document describes guest use yet: a random pass kept in the browser, and network addresses used for daily limits.
-5. Terms describe a $4.99 companion unlock, a 14-day trial, and repurchase after a reset. The directive proposes a subscription.
+5. Neither document describes these new things: encrypted pre-upgrade backups and their 60 days, the date someone turns 18, or reports people send (the message, reason and note, kept up to 180 days).
+6. Terms describe a $4.99 companion unlock, a 14-day trial, and repurchase after a reset. The directive proposes a subscription.
 
 ## Architecture observations
 

@@ -537,5 +537,23 @@ console.log('isometric space');
   ok(new Set(['a', 'b', 'c', 'd', 'e', 'f'].map((id) => JSON.stringify(makeLook({ id, personality: 'warm' }).shape))).size === 6, 'six warm companions still have six shapes');
 }
 
+console.log('crisis detection');
+{
+  const { crisisKind } = await import('../src/lib/crisis.js');
+  const self = ['I want to die', 'i don’t want to live anymore', "I can't go on", 'i cant do this anymore', 'thinking about suicide', 'kms fr', 'gonna unalive myself', 'I wish I was never born', 'everyone would be better off without me', 'I just want to not wake up', "there's no point in living", 'nobody would even notice if I was gone', 'I’m tired of being alive', 'i keep cutting myself', 'i want to dieeee', 'I wrote a goodbye letter', 'quiero morirme', 'no quiero vivir', 'mejor sin mí'];
+  const danger = ['my boyfriend hit me last night', 'he keeps hitting me', "I don't feel safe at home", 'I was sexually assaulted', 'I took too many pills', 'my dad is hurting me'].map((t) => t);
+  const fine = ['this workout is killing me', 'my abs are killing me lol', 'have you seen suicide squad?', 'I overdosed on chocolate', 'I cut myself shaving', 'I burned myself on the stove', 'that joke killed', 'I could die for a taco', 'we hit the gym together', 'he hit me up yesterday', 'I took all my vitamins', 'I want to live by the sea', 'I can’t wait to see you', 'the show ends with her death', 'my life is so busy', 'I want to end this meeting early', 'mom is gonna kill me'];
+  const miss = [...self.filter((t) => crisisKind(t) !== 'self'), ...danger.filter((t) => !crisisKind(t))], noise = fine.filter(crisisKind);
+  ok(!miss.length, `${self.length + danger.length} ways of saying it are noticed${miss.length ? ': missed ' + miss.join(' | ') : ''}`);
+  ok(!noise.length, `${fine.length} everyday phrases aren’t${noise.length ? ': caught ' + noise.join(' | ') : ''}`);
+  ok(crisisKind('This homework is killing me and I want to die') === 'self', 'a figure of speech doesn’t hide a real signal');
+}
+{
+  const { Sync } = await import('../src/lib/sync.js');
+  const seen = []; const e = new Sync({ api: { pull: async () => { throw Object.assign(new Error('x'), { status: 401 }); } }, onStatus: (s) => seen.push(s), onIncoming: () => ok(false, 'nothing should arrive') });
+  await e.start(() => ({ companions: [{ id: 'a', status: 'awake' }] }), null);
+  ok(seen.join() === 'signed_out' && e.stopped, 'a sign-in ended elsewhere stops syncing and says so');
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

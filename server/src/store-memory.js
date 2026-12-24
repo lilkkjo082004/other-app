@@ -10,6 +10,7 @@ export function memoryStore() {
   const calTokens = new Map(); // uid -> token
   const reminderSends = new Map(); // `${endpoint}\n${key}` -> sent_at
   const config = {}, configLog = [], budget = new Map(), usage = new Map(), alerts = new Map();
+  const backups = new Map(), exportsMade = [], signIns = new Map(), ages = new Map(), events = new Map(), reports = [];
   let seq = 1;
 
   return {
@@ -24,6 +25,7 @@ export function memoryStore() {
     async getCalToken(uid) {
       return calTokens.get(uid) || null;
     },
+    async dropCalToken(uid) { calTokens.delete(uid); },
     async getUserIdByCalToken(token) {
       for (const [uid, t] of calTokens) if (t === token) return uid;
       return null;
@@ -35,17 +37,37 @@ export function memoryStore() {
     },
     async getState(uid) { return v2.get(uid) || this.getLegacyState(uid); },
     async getLegacyState(uid) { const r = states.get(uid); return r ? { ...r, rev: 0, schema: 1 } : null; },
-    async writeState(uid, blob, { schema, rev, legacyAt, legacySha }) {
+    async writeState(uid, blob, { schema, rev, legacyAt, backup }) {
       const cur = v2.get(uid), now = Date.now();
       if (rev > 0) { if (!cur || cur.rev !== rev || cur.schema > schema) return null; v2.set(uid, { ...cur, blob, rev: rev + 1, schema, updated_at: now }); return rev + 1; }
       if (cur || (states.get(uid)?.updated_at || 0) !== (legacyAt || 0)) return null;
-      v2.set(uid, { blob, rev: 1, schema, updated_at: now, upgraded_at: now, legacy_sha: legacySha || null }); return 1;
+      v2.set(uid, { blob, rev: 1, schema, updated_at: now, upgraded_at: now, legacy_sha: backup?.sha || null });
+      if (backup) { backups.set(uid, { user_id: uid, data: backup.data, sha: backup.sha, checked_at: 0, ok: null }); states.delete(uid); }
+      return 1;
     },
     async writeLegacyState(uid, blob) { if (v2.has(uid)) return false; states.set(uid, { blob, updated_at: Math.max(Date.now(), (states.get(uid)?.updated_at || 0) + 1) }); return true; },
-    async dropLegacyState(uid) { if (v2.has(uid)) states.delete(uid); },
-    async clearState(uid, schema) { const c = v2.get(uid); v2.set(uid, { blob: 'null', rev: (c?.rev || 0) + 1, schema: c?.schema || schema, updated_at: Date.now(), upgraded_at: c?.upgraded_at || Date.now(), legacy_sha: null }); states.delete(uid); },
-    async stateCounts() { const old = [...states.keys()]; return { upgraded: v2.size, waiting: old.filter((u) => !v2.has(u)).length, backups: old.filter((u) => v2.has(u)).length }; },
-    async legacyBackups(after, limit) { return [...states].filter(([u]) => v2.has(u) && u > after).sort().slice(0, limit).map(([u, r]) => ({ user_id: u, blob: r.blob, legacy_sha: v2.get(u).legacy_sha })); },
+    async dropLegacyState(uid) { if (v2.has(uid)) states.delete(uid); backups.delete(uid); },
+    async clearState(uid, schema) { const c = v2.get(uid); v2.set(uid, { blob: 'null', rev: (c?.rev || 0) + 1, schema: c?.schema || schema, updated_at: Date.now(), upgraded_at: c?.upgraded_at || Date.now(), legacy_sha: null }); states.delete(uid); backups.delete(uid); calTokens.delete(uid); for (let i = moods.length - 1; i >= 0; i--) if (moods[i].user_id === uid) moods.splice(i, 1); },
+    async stateCounts() { const old = [...states.keys()]; return { upgraded: v2.size, waiting: old.filter((u) => !v2.has(u)).length, stray: old.filter((u) => v2.has(u)).length }; },
+    async getBackup(uid) { return backups.get(uid) || null; },
+    async backupsToCheck(before, limit) { return [...backups.values()].filter((b) => b.checked_at < before).sort((a, b) => a.checked_at - b.checked_at).slice(0, limit); },
+    async backupChecked(uid, good, ts) { Object.assign(backups.get(uid), { checked_at: ts, ok: good ? 1 : 0 }); },
+    async backupCounts() { const a = [...backups.values()]; return { count: a.length, damaged: a.filter((b) => b.ok === 0).length, unchecked: a.filter((b) => !b.checked_at).length, oldest_check: a.length ? Math.min(...a.map((b) => b.checked_at)) : null }; },
+    async inventory() { return exportsMade.map((x) => ({ ...x })); },
+    async inventoryAdd(r) { exportsMade.unshift({ ...r, deleted_at: null }); },
+    async inventoryDeleted(id, ts) { const r = exportsMade.find((x) => x.id === id && !x.deleted_at); if (r) r.deleted_at = ts; },
+    async addSignIn(id, uid, expires) { signIns.set(id, { user_id: uid, expires_at: expires }); },
+    async signInValid(uid, id) { return id ? signIns.get(id)?.user_id === uid && signIns.get(id).expires_at > Date.now() : await this.userExists(uid) && !signIns.has('cut:' + uid); },
+    async endSignIn(uid, id) { if (signIns.get(id)?.user_id === uid) signIns.delete(id); },
+    async endAllSignIns(uid) { for (const [k, v] of signIns) if (v.user_id === uid) signIns.delete(k); signIns.set('cut:' + uid, { user_id: uid, expires_at: Date.now() + 40 * 86400000 }); },
+    async userExists(uid) { return [...usersByEmail.values()].some((u) => u.id === uid); },
+    async getAdultOn(uid) { return ages.get(uid) || null; },
+    async setAdultOn(uid, on) { ages.set(uid, on); },
+    async clearAge(uid) { ages.delete(uid); },
+    async addReport(r) { reports.unshift(r); },
+    async listReports() { return reports.map(({ user_id, ...r }) => r); },
+    async deleteReport(id) { const i = reports.findIndex((r) => r.id === id); if (i >= 0) reports.splice(i, 1); },
+    async pruneAccounts() {},
     async addMood(uid, companionId, mood, score) {
       moods.push({ user_id: uid, companion_id: companionId || null, mood, score: score ?? null, created_at: Date.now() });
     },
@@ -82,7 +104,10 @@ export function memoryStore() {
     },
     async deleteAccount(uid) {
       for (const [email, u] of usersByEmail) if (u.id === uid) usersByEmail.delete(email);
-      states.delete(uid); v2.delete(uid);
+      states.delete(uid); v2.delete(uid); backups.delete(uid); ages.delete(uid);
+      for (const [k, v] of signIns) if (v.user_id === uid) signIns.delete(k);
+      for (const [k, v] of events) if (v.uid === uid) events.delete(k);
+      for (let i = reports.length - 1; i >= 0; i--) if (reports[i].user_id === uid) reports.splice(i, 1);
       for (let i = moods.length - 1; i >= 0; i--) if (moods[i].user_id === uid) moods.splice(i, 1);
       for (const [ep, s] of pushSubs) if (s.user_id === uid) { pushSubs.delete(ep); for (const k of reminderSends.keys()) if (k.startsWith(ep + '\n')) reminderSends.delete(k); }
       calTokens.delete(uid);
@@ -123,8 +148,11 @@ export function memoryStore() {
     async getEntitlement(uid) {
       return entitlements.get(uid) || null;
     },
-    async setEntitlement(uid, e) {
-      entitlements.set(uid, { user_id: uid, tier: e.tier || 'free', status: e.status || null, provider: e.provider || null, expires_at: e.expires_at || 0, updated_at: Date.now() });
+    async applyEntitlement({ id, uid, ts, tier, status, expires_at }) {
+      if (events.has(id) || [...events.values()].some((e) => e.uid === uid && e.ts > ts)) return false;
+      events.set(id, { uid, ts });
+      entitlements.set(uid, { user_id: uid, tier, status, provider: 'revenuecat', expires_at, updated_at: Date.now() });
+      return true;
     },
     // Fixed-window counter. Returns { allowed, remaining, retryAfter(seconds) }.
     async rateLimit(key, limit, windowMs) {

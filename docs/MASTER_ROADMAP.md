@@ -17,14 +17,11 @@ Milestones run in dependency order. No large features until M1 to M3 are verifie
 
 ## Backlog for M2, in order
 
-Done: spending limits, cost records and owner page (B3); guest passes and server safety rules (B2); protection from outdated apps and simultaneous saves (B1); real companion deletion (B10); honest answers about being AI (B13); old proxy retired (B8).
+Done: spending limits and owner page (B3); guests and server safety rules (B2); outdated-app protection (B1); companion deletion (B10); honest answers (B13); old proxy retired (B8); revocable sign-ins (B5); billing events (B4, still switched off); server age record (B6); calendar links and error messages (B9); crisis detection and reporting (B12); deleting one message, one chat, or only the synced copy; encrypted backups with a retention clock.
 
-1. Revocable sign-in tokens (B5)
-2. Stricter billing webhook (B4)
-3. Server-side age checks for accounts (B6)
-4. Revocable calendar links and generic error messages (B9)
-5. Wider crisis detection and "report this message" (B12)
-6. Remaining deletion controls: one message, one conversation, or only the cloud copy
+1. Run the model comparison, then decide (`MODEL_COMPARISON.md`)
+2. Change password, and reset a forgotten one. The reset needs an email service, which is an owner decision
+3. A person's own export of everything the server holds about them
 
 ## Visual work
 
@@ -36,9 +33,9 @@ One branch per milestone, merged to `main` by pull request. See `RELEASE_CHECKLI
 
 ## Release gate for private conversations
 
-Everything in `ROLLBACK_PLAN.md` is built. Still needed from the owner: a verified database backup on release day, the GitHub and budget setup, and legal advice on the past private-chat exposure.
+Everything in `ROLLBACK_PLAN.md` is built. Still needed from the owner: the GitHub, budget and `BACKUP_KEY` setup, a sealed database backup on release day, and legal advice on the past private-chat exposure, backup retention and policy text.
 
 ## Owner decisions still open
 
-1. **Pre-upgrade backups.** They hold old private chats. *Recommended: delete them 60 days after release.*
-2. **Cheaper default model.** Free replies use Claude Haiku 4.5. Haiku 5.5 lists at a tenth of the price. *Recommended: compare companion voice side by side, then switch.*
+1. **Free model.** *After the comparison has run.*
+2. **Password reset emails.** Without them, someone who forgets their password can't get back in. *Recommended: choose an email service before the closed beta.*

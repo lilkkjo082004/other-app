@@ -15,6 +15,8 @@
 // tokens is therefore also micro-dollars per token.
 import { periodsAt } from './tz.js';
 import { importVapid, sendPush } from './webpush.js';
+import { retention } from './backups.js';
+import { freeModel } from './models.js';
 
 export const MICRO = 1_000_000;
 export const LEVELS = [80, 95, 100];
@@ -168,6 +170,7 @@ async function noteLevels(env, now, blockedScope = null) {
 }
 
 export function alertText(a) {
+  if (a.period.startsWith('b:')) return `Other: ${a.detail}`;
   const [spent, limit] = String(a.detail || '0|0').split('|').map(Number);
   const span = a.period.startsWith('m:') ? 'monthly' : 'daily';
   const money = `$${spent.toFixed(2)} of $${limit.toFixed(2)}`;
@@ -217,6 +220,7 @@ export async function report(env, now = Date.now()) {
   return {
     guests: { used_usd: (used[`u:guests:${p.day}`] || 0) / MICRO, limit_usd: L.daily * L.guestShare, each_usd: L.guest },
     sync: { ...(await env.store.stateCounts()), paused: (await env.store.getConfig()).sync_paused === '1' },
+    backups: await retention(env, now), free_model: await freeModel(env), reports: await env.store.listReports(),
     timezone: timeZone(env),
     day: { key: p.day, used_usd: (used[`d:${p.day}`] || 0) / MICRO, limit_usd: L.daily, resets_at: p.dayEnds },
     month: { key: p.month, used_usd: (used[`m:${p.month}`] || 0) / MICRO, limit_usd: L.monthly, resets_at: p.monthEnds },
