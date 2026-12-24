@@ -1,0 +1,21 @@
+name: CI
+
+# Runs on every pull request, and again on main after a merge. The
+# "verify / tests" check is meant to be required on main.
+# This workflow never deploys and never uses production secrets.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    uses: ./.github/workflows/verify.yml
