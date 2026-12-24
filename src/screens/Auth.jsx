@@ -14,6 +14,7 @@ export default function Auth({ onAuthed, onBack, start = 'login' }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
 
+  const [waiting, setWaiting] = useState(false);   // signed up; the email has the next step
   const isSignup = mode === 'signup', isForgot = mode === 'forgot';
 
   async function submit() {
@@ -22,7 +23,7 @@ export default function Auth({ onAuthed, onBack, start = 'login' }) {
     setBusy(true);
     try {
       if (isForgot) { await api.forgotPassword(email.trim().toLowerCase()); setSent(true); setBusy(false); return; }
-      if (isSignup) await api.signup(email.trim().toLowerCase(), password);
+      if (isSignup) { const d = await api.signup(email.trim().toLowerCase(), password); if (d.pending) { setWaiting(true); setPassword(''); setBusy(false); return; } }
       else await api.login(email.trim().toLowerCase(), password);
       onAuthed(await api.pullState());
     } catch (e) {
@@ -32,6 +33,17 @@ export default function Auth({ onAuthed, onBack, start = 'login' }) {
   }
 
   const inputStyle = { width: '100%', background: C.surface, border: `1px solid ${C.border}`, borderRadius: 12, padding: '13px 16px', fontSize: 15, color: C.text, outline: 'none', marginBottom: 10 };
+
+  if (waiting) return (
+    <Shell>
+      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', padding: 32 }}>
+        <h2 style={{ fontFamily: "'Cormorant Garamond',serif", fontSize: 26, fontWeight: 700, marginBottom: 6 }}>Check your email</h2>
+        <p role="status" style={{ color: C.textSoft, fontSize: 14, lineHeight: 1.6, marginBottom: 20 }}>We’ve sent the next step to <strong style={{ color: C.text, overflowWrap: 'anywhere' }}>{email.trim().toLowerCase()}</strong>. Open it on any device within a day, and have your password ready. Check your spam folder too.</p>
+        <button className="bp" onClick={() => setWaiting(false)} style={{ width: '100%' }}>That’s the wrong address</button>
+        <button onClick={onBack} style={{ background: 'none', border: 'none', color: C.textSoft, fontSize: 14, cursor: 'pointer', marginTop: 12, padding: 8, fontFamily: "'DM Sans',sans-serif" }}>Keep going without an account</button>
+      </div>
+    </Shell>
+  );
 
   return (
     <Shell>

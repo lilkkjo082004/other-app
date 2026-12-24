@@ -164,6 +164,10 @@ CREATE INDEX IF NOT EXISTS idx_sign_ins_user ON sign_ins (user_id);
 -- Emailed links (src/account.js). Only a hash of each is kept.
 CREATE TABLE IF NOT EXISTS email_tokens (hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, kind TEXT NOT NULL, expires_at INTEGER NOT NULL);
 
+-- Unfinished sign-ups and address changes (src/address.js), for 1 to 3 days.
+CREATE TABLE IF NOT EXISTS email_requests (hash TEXT PRIMARY KEY, kind TEXT NOT NULL, user_id TEXT, email TEXT NOT NULL, pw_hash TEXT, pw_salt TEXT, expires_at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_email_requests_email ON email_requests (email);
+
 -- Accounts whose email address is confirmed.
 CREATE TABLE IF NOT EXISTS verified_emails (user_id TEXT PRIMARY KEY, at INTEGER NOT NULL);
 

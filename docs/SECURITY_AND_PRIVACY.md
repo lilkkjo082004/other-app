@@ -24,6 +24,8 @@
 | Calendar feed token | D1 `cal_tokens` | n/a | Turn off or replace the link, Erase the synced copy, Delete account |
 | Sign-ins, one row per device | D1 `sign_ins` | n/a | Sign out, Sign out everywhere, Delete account |
 | Emailed links, as hashes | D1 `email_tokens` | n/a | Used once, or 30 minutes (reset) and 24 hours (confirm) |
+| Unfinished sign-ups (address and password hash) | D1 `email_requests` | n/a | Used once, or 24 hours |
+| Address changes, and the old address for undoing one | D1 `email_requests` | n/a | Used once, 24 hours (change) or 3 days (undo), Delete account |
 | Whether the email is confirmed | D1 `verified_emails` | n/a | Delete account |
 | Count of emails sent, without addresses | D1 `email_log` | n/a | 30 days |
 | Random ids of erased accounts | D1 `erasures` | n/a | When no kept export needs them, 90 days at least |
@@ -66,6 +68,22 @@ Rules are in `ARCHITECTURE.md`. Limits to be honest about:
 ## Backend review
 
 Open items are in `TECHNICAL_AUDIT.md`. In place today: PBKDF2 password hashing (100,000 iterations), signed tokens, per-IP rate limits, server-side model choice, and refusal to run without its secrets.
+
+## Sign-up and changing an account's email
+
+`server/src/address.js`. With account email **on**:
+
+- Sign-up gives the same answer, as fast, for a new and a taken address. The email that follows says which. No account exists until its link is opened **and** the password entered, so nobody can plant an account under someone else's address.
+- Changing an address takes a sign-in, the password, and a link sent to the new address that asks for the password again. A misaddressed link is useless to a stranger.
+- The current address is warned when a change is asked for, and gets a 3-day undo link when it happens. Undoing signs everyone out and sends a password reset. Nobody else can claim the old address during those 3 days.
+- An address that was never confirmed may belong to a stranger, so it is sent nothing.
+
+With account email **off**, as now:
+
+- A never-confirmed address can be corrected at once, with the password. A confirmed one can't be changed.
+- A refused sign-up still reveals that an address is taken. Turning email on closes this.
+
+Accepted risk: someone who controls the old mailbox can undo a change for 3 days, even if the person left that mailbox on purpose.
 
 ## Needs professional legal review
 

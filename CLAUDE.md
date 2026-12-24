@@ -16,7 +16,7 @@ owner decisions in `docs/MASTER_ROADMAP.md`.
 | Approved decisions | `docs/OWNER_DECISIONS.md` |
 | What only the owner can do | `docs/OWNER_CHECKLIST.md` |
 | AI spending limits | `docs/AI_BUDGET.md` |
-| Account emails | `docs/EMAIL_SETUP.md` |
+| Account emails, sign-up, changing an address | `docs/EMAIL_SETUP.md`, `docs/SECURITY_AND_PRIVACY.md` |
 | Choosing a model | `docs/MODEL_COMPARISON.md` |
 | Data, vault, privacy | `docs/SECURITY_AND_PRIVACY.md` |
 | Companion behavior rules | `docs/COMPANION_SIMULATION.md` |
@@ -30,6 +30,7 @@ owner decisions in `docs/MASTER_ROADMAP.md`.
 - **Never write to `states` or `other_session_v1`**, and never release a version from before `docs/BACKUP_INVENTORY.md`. Sync goes through `lib/sync.js` and `server/src/state.js`.
 - **Pre-upgrade backups are for recovery only.** Read them only in `server/src/backups.js`. Never add anything that deletes them in bulk or by time (`docs/BACKUP_INVENTORY.md`).
 - **Account emails** go through `server/src/email.js` only, and never mention passwords, names, companions or chats. No paid email plan or domain purchase without the owner's approval.
+- **`docs/release-blockers.json` stops every release** while anything on it is open. `other-app.com` counts as unverified: don't add it anywhere new.
 - **Legal holds stay off** (`docs/LEGAL_HOLDS.md`).
 - **The Celestial Retreat is the approved visual master.** Never redesign, simplify or replace it.
 - **A new table that holds a `user_id`** must be erased in `deleteAccount` (both stores).

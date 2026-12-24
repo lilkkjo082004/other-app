@@ -11,6 +11,7 @@ export function memoryStore() {
   const reminderSends = new Map(); // `${endpoint}\n${key}` -> sent_at
   const config = {}, configLog = [], budget = new Map(), usage = new Map(), alerts = new Map();
   const backups = new Map(), exportsMade = [], signIns = new Map(), ages = new Map(), events = new Map(), reports = [];
+  const requests = new Map(), dropWhere = (fn) => { for (const [k, r] of requests) if (fn(r)) requests.delete(k); };
   const tokens = new Map(), verified = new Set(), mailLog = [], erased = new Map(), holds = new Map(), held = [];
   const erase = (uid, what) => erased.set(`${uid}|${what}`, { user_id: uid, what, at: Date.now() });
   let seq = 1;
@@ -22,9 +23,22 @@ export function memoryStore() {
       return usersByEmail.get(email) || null;
     },
     async getUserById(uid) { return [...usersByEmail.values()].find((u) => u.id === uid) || null; },
-    async setPassword(uid, hash, salt) { const u = await this.getUserById(uid); if (u) Object.assign(u, { pw_hash: hash, pw_salt: salt }); for (const [k, v] of tokens) if (v.uid === uid) tokens.delete(k); await this.endAllSignIns(uid); },
+    async setPassword(uid, hash, salt) { const u = await this.getUserById(uid); if (u) Object.assign(u, { pw_hash: hash, pw_salt: salt }); for (const [k, v] of tokens) if (v.uid === uid) tokens.delete(k); dropWhere((r) => r.user_id === uid && r.kind === 'move'); await this.endAllSignIns(uid); },
     async addEmailToken(hash, uid, kind, expires) { tokens.set(hash, { uid, kind, expires }); },
     async useEmailToken(hash, kind, now) { const t = tokens.get(hash); if (!t || t.kind !== kind || t.expires <= now) return null; tokens.delete(hash); return t.uid; },
+    async addRequest(r) { requests.set(r.hash, { ...r }); },
+    async getRequest(hash, kind, now) { const r = requests.get(hash); return r && r.kind === kind && r.expires_at > now ? r : null; },
+    async takeRequest(hash, kind, now) { const r = requests.get(hash); if (!r || r.kind !== kind || r.expires_at <= now) return null; requests.delete(hash); return r; },
+    async dropSignups(email) { dropWhere((r) => r.email === email && r.kind === 'finish'); },
+    async dropMoves(uid) { dropWhere((r) => r.user_id === uid && r.kind === 'move'); },
+    async dropUndos(uid, from) { dropWhere((r) => r.user_id === uid && r.kind === 'undo' && r.expires_at >= from); },
+    async emailFree(email, uid = '') { return !usersByEmail.has(email) && ![...requests.values()].some((r) => r.email === email && r.kind === 'undo' && r.expires_at > Date.now() && r.user_id !== uid); },
+    async moveEmail(uid, email) {
+      const u = await this.getUserById(uid); if (!u || usersByEmail.has(email)) return false;
+      usersByEmail.delete(u.email); u.email = email; usersByEmail.set(email, u); verified.delete(uid);
+      for (const [k, v] of tokens) if (v.uid === uid) tokens.delete(k);
+      await this.dropMoves(uid); await this.endAllSignIns(uid); return true;
+    },
     async setVerified(uid) { verified.add(uid); },
     async isVerified(uid) { return verified.has(uid); },
     async logEmail(id, kind, result) { mailLog.push({ ts: Date.now(), kind, result: String(result) }); },
@@ -36,7 +50,7 @@ export function memoryStore() {
     async dropHold(uid) { holds.delete(uid); for (let i = held.length - 1; i >= 0; i--) if (held[i].user_id === uid) held.splice(i, 1); },
     async listHolds() { return [...holds.values()].map((h) => ({ ...h, copies: held.filter((r) => r.user_id === h.user_id).length })); },
     async personalData(uid) {
-      return { moods: moods.filter((m) => m.user_id === uid).map(({ user_id, ...m }) => m), push_devices: [...pushSubs.values()].filter((x) => x.user_id === uid).map((x) => ({ endpoint: x.endpoint, last_notified: x.last_notified })), sign_ins: [...signIns].filter(([k, v]) => v.user_id === uid && !k.startsWith('cut:')).map(([, v]) => ({ expires_at: v.expires_at })), subscription: entitlements.get(uid) || null, reports: reports.filter((r) => r.user_id === uid).map(({ user_id, ...r }) => r), ai_use: [...usage.values()].filter((u) => u.user_id === uid).map(({ user_id, ...u }) => u) };
+      return { moods: moods.filter((m) => m.user_id === uid).map(({ user_id, ...m }) => m), push_devices: [...pushSubs.values()].filter((x) => x.user_id === uid).map((x) => ({ endpoint: x.endpoint, last_notified: x.last_notified })), sign_ins: [...signIns].filter(([k, v]) => v.user_id === uid && !k.startsWith('cut:')).map(([, v]) => ({ expires_at: v.expires_at })), subscription: entitlements.get(uid) || null, reports: reports.filter((r) => r.user_id === uid).map(({ user_id, ...r }) => r), email_changes: [...requests.values()].filter((r) => r.user_id === uid).map(({ kind, email, expires_at }) => ({ kind, email, expires_at })), ai_use: [...usage.values()].filter((u) => u.user_id === uid).map(({ user_id, ...u }) => u) };
     },
     async setCalToken(uid, token) {
       calTokens.set(uid, token);
@@ -126,6 +140,7 @@ export function memoryStore() {
       for (const [email, u] of usersByEmail) if (u.id === uid) usersByEmail.delete(email);
       states.delete(uid); v2.delete(uid); backups.delete(uid); ages.delete(uid); verified.delete(uid); erase(uid, 'account');
       for (const [k, v] of tokens) if (v.uid === uid) tokens.delete(k);
+      dropWhere((r) => r.user_id === uid);
       for (const [k, v] of signIns) if (v.user_id === uid) signIns.delete(k);
       for (const [k, v] of events) if (v.uid === uid) events.delete(k);
       for (let i = reports.length - 1; i >= 0; i--) if (reports[i].user_id === uid) reports.splice(i, 1);

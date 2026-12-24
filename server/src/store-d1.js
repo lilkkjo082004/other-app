@@ -25,6 +25,8 @@ const LATE_TABLES = [
   'CREATE TABLE IF NOT EXISTS reports (id TEXT PRIMARY KEY, user_id TEXT, ts INTEGER NOT NULL, reason TEXT NOT NULL, content TEXT NOT NULL, note TEXT, model TEXT)',
   'CREATE INDEX IF NOT EXISTS idx_sign_ins_user ON sign_ins (user_id)',
   'CREATE TABLE IF NOT EXISTS email_tokens (hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, kind TEXT NOT NULL, expires_at INTEGER NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS email_requests (hash TEXT PRIMARY KEY, kind TEXT NOT NULL, user_id TEXT, email TEXT NOT NULL, pw_hash TEXT, pw_salt TEXT, expires_at INTEGER NOT NULL)',
+  'CREATE INDEX IF NOT EXISTS idx_email_requests_email ON email_requests (email)',
   'CREATE TABLE IF NOT EXISTS verified_emails (user_id TEXT PRIMARY KEY, at INTEGER NOT NULL)',
   'CREATE TABLE IF NOT EXISTS email_log (id TEXT PRIMARY KEY, ts INTEGER NOT NULL, kind TEXT NOT NULL, result TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS erasures (user_id TEXT NOT NULL, what TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (user_id, what))',
@@ -52,6 +54,7 @@ export function d1Store(DB) {
       await DB.batch([
         DB.prepare('UPDATE users SET pw_hash = ?, pw_salt = ? WHERE id = ?').bind(hash, salt, uid),
         DB.prepare('DELETE FROM email_tokens WHERE user_id = ?').bind(uid),
+        DB.prepare("DELETE FROM email_requests WHERE user_id = ? AND kind = 'move'").bind(uid),   // an undo link must survive this
         DB.prepare('DELETE FROM sign_ins WHERE user_id = ?').bind(uid),
         DB.prepare("INSERT INTO sign_ins (id, user_id, created_at, expires_at) VALUES ('cut:' || ?, ?, ?, ?)").bind(uid, uid, now, now + 40 * 86400000),
       ]);
@@ -59,6 +62,28 @@ export function d1Store(DB) {
     async addEmailToken(hash, uid, kind, expires) { await DB.prepare('INSERT INTO email_tokens (hash, user_id, kind, expires_at) VALUES (?, ?, ?, ?)').bind(hash, uid, kind, expires).run(); },
     // Reads and removes in one statement: a link works once.
     async useEmailToken(hash, kind, now) { return (await DB.prepare('DELETE FROM email_tokens WHERE hash = ? AND kind = ? AND expires_at > ? RETURNING user_id').bind(hash, kind, now).first())?.user_id || null; },
+    // ── Unfinished sign-ups and address changes (address.js) ──
+    async addRequest(r) { await DB.prepare('INSERT INTO email_requests (hash, kind, user_id, email, pw_hash, pw_salt, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(r.hash, r.kind, r.user_id, r.email, r.pw_hash, r.pw_salt, r.expires_at).run(); },
+    async getRequest(hash, kind, now) { return await DB.prepare('SELECT * FROM email_requests WHERE hash = ? AND kind = ? AND expires_at > ?').bind(hash, kind, now).first(); },
+    async takeRequest(hash, kind, now) { return await DB.prepare('DELETE FROM email_requests WHERE hash = ? AND kind = ? AND expires_at > ? RETURNING *').bind(hash, kind, now).first(); },
+    async dropSignups(email) { await DB.prepare("DELETE FROM email_requests WHERE email = ? AND kind = 'finish'").bind(email).run(); },
+    async dropMoves(uid) { await DB.prepare("DELETE FROM email_requests WHERE user_id = ? AND kind = 'move'").bind(uid).run(); },
+    async dropUndos(uid, from) { await DB.prepare("DELETE FROM email_requests WHERE user_id = ? AND kind = 'undo' AND expires_at >= ?").bind(uid, from).run(); },
+    // An address someone may still take back isn't free for anyone else.
+    async emailFree(email, uid = '') {
+      return !(await DB.prepare("SELECT 1 AS x FROM users WHERE email = ?1 UNION SELECT 1 FROM email_requests WHERE email = ?1 AND kind = 'undo' AND expires_at > ?2 AND user_id <> ?3").bind(email, Date.now(), uid).first());
+    },
+    // A new address ends every sign-in and every link sent to the old one.
+    async moveEmail(uid, email) {
+      const now = Date.now(), moved = '(SELECT email FROM users WHERE id = ?) = ?';
+      const out = await DB.batch([
+        DB.prepare('UPDATE OR IGNORE users SET email = ? WHERE id = ?').bind(email, uid),
+        ...['email_tokens', 'sign_ins', 'verified_emails'].map((t) => DB.prepare(`DELETE FROM ${t} WHERE user_id = ? AND ${moved}`).bind(uid, uid, email)),
+        DB.prepare(`DELETE FROM email_requests WHERE user_id = ? AND kind = 'move' AND ${moved}`).bind(uid, uid, email),
+        DB.prepare(`INSERT INTO sign_ins (id, user_id, created_at, expires_at) SELECT 'cut:' || ?, ?, ?, ? WHERE ${moved}`).bind(uid, uid, now, now + 40 * 86400000, uid, email),
+      ]);
+      return out[0].meta.changes === 1;
+    },
     async setVerified(uid) { await DB.prepare('INSERT OR IGNORE INTO verified_emails (user_id, at) VALUES (?, ?)').bind(uid, Date.now()).run(); },
     async isVerified(uid) { return !!(await DB.prepare('SELECT 1 AS x FROM verified_emails WHERE user_id = ?').bind(uid).first()); },
     async logEmail(id, kind, result) { await DB.prepare('INSERT INTO email_log (id, ts, kind, result) VALUES (?, ?, ?, ?)').bind(id, Date.now(), kind, String(result).slice(0, 80)).run(); },
@@ -79,6 +104,7 @@ export function d1Store(DB) {
         sign_ins: await all("SELECT created_at, expires_at FROM sign_ins WHERE user_id = ? AND id NOT LIKE 'cut:%'"),
         subscription: (await all('SELECT tier, status, provider, expires_at, updated_at FROM entitlements WHERE user_id = ?'))[0] || null,
         reports: await all('SELECT ts, reason, content, note FROM reports WHERE user_id = ?'),
+        email_changes: await all('SELECT kind, email, expires_at FROM email_requests WHERE user_id = ?'),
         ai_use: await all('SELECT ts, model, feature, cost, input_tokens, cached_tokens, output_tokens FROM ai_usage WHERE user_id = ? ORDER BY ts'),
       };
     },
@@ -206,6 +232,7 @@ export function d1Store(DB) {
       await DB.batch([
         DB.prepare('DELETE FROM sign_ins WHERE expires_at < ?').bind(now),
         DB.prepare('DELETE FROM email_tokens WHERE expires_at < ?').bind(now),
+        DB.prepare('DELETE FROM email_requests WHERE expires_at < ?').bind(now),
         DB.prepare('DELETE FROM email_log WHERE ts < ?').bind(now - 30 * 86400000),
         DB.prepare('DELETE FROM rate_limits WHERE window_start < ?').bind(now - 3 * 86400000),
         // An erasure is remembered while any export made before it still exists,
@@ -260,7 +287,7 @@ export function d1Store(DB) {
         DB.prepare('DELETE FROM mood_events WHERE user_id = ?').bind(uid),
         DB.prepare('DELETE FROM states WHERE user_id = ?').bind(uid),
         DB.prepare('DELETE FROM states_v2 WHERE user_id = ?').bind(uid),
-        ...['entitlements', 'state_backups', 'sign_ins', 'ages', 'billing_events', 'reports', 'email_tokens', 'verified_emails'].map((t) => DB.prepare(`DELETE FROM ${t} WHERE user_id = ?`).bind(uid)),
+        ...['entitlements', 'state_backups', 'sign_ins', 'ages', 'billing_events', 'reports', 'email_tokens', 'email_requests', 'verified_emails'].map((t) => DB.prepare(`DELETE FROM ${t} WHERE user_id = ?`).bind(uid)),
         // Totals must stay right, so costs are kept but no longer tied to anyone.
         DB.prepare('UPDATE ai_usage SET user_id = NULL, companion_id = NULL WHERE user_id = ?').bind(uid),
         DB.prepare('DELETE FROM users WHERE id = ?').bind(uid),

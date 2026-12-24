@@ -206,6 +206,7 @@ export default function App() {
     cloud: cloudEnabled(),
     authed,
     email,
+    onEmail: () => setEmailState(api.getEmail()),
     sync,
     onSyncAgain: () => engine.current?.resume(),
     onEraseCopies: () => { if (engine.current) engine.current.dropBackup = true; },
@@ -216,7 +217,9 @@ export default function App() {
 
   if (link) {
     const toAuth = (start) => { if (!api.isAuthed() && authed) { engine.current?.stop(); engine.current = null; setAuthed(false); setEmailState(''); setSync('off'); } setLink(null); setAuthStart(start); setScreen('auth'); };
-    return <Recover key={link.token} link={link} onSignIn={() => toAuth('login')} onForgot={() => toAuth('forgot')} onContinue={() => setLink(null)} />;
+    // A link can end this device's sign-in; notice that on the way out.
+    const leave = () => { if (!api.isAuthed() && authed) signOut(); setLink(null); };
+    return <Recover key={link.token} link={link} onSignIn={() => toAuth('login')} onForgot={() => toAuth('forgot')} onAuthed={(st) => { setLink(null); onAuthed(st); }} onContinue={leave} />;
   }
   if (screen === 'auth') return <Auth start={authStart} onAuthed={onAuthed} onBack={() => setScreen(profile ? 'chat' : 'welcome')} />;
   if (screen === 'chat') return <Chat key={epoch} companions={selC} profile={profile} trialStart={trialStart} restored={restored} onPersist={persist} onReset={reset} onUpdateProfile={updateProfile} storageWarn={storageWarn} onDismissStorageWarn={() => setStorageWarn(null)} {...accountProps} />;

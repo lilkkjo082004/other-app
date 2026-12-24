@@ -50,7 +50,9 @@ Use a domain you already own. **Don't buy one for this without deciding to.**
 With two addresses at different providers, such as Gmail and Outlook or iCloud:
 
 - [ ] Owner page test email arrives, in the inbox and not spam
-- [ ] New account: the confirmation arrives and its button works
+- [ ] New account: the email arrives, and its link plus the password creates the account
+- [ ] Signing up again with that address looks the same on screen, and the email says there's already an account
+- [ ] Changing the address: the link works, the old address is told, and Undo brings it back
 - [ ] Forgot password: arrives within a minute, and the link opens the reset screen
 - [ ] The new password works and the old one doesn't
 - [ ] A second device is signed out
@@ -63,7 +65,12 @@ With two addresses at different providers, such as Gmail and Outlook or iCloud:
 
 | Email | When |
 |---|---|
-| Confirm your email | Sign-up, or when asked for in Settings |
+| Finish creating your account | Sign-up with a new address |
+| You already have an account | Sign-up, or a change, to an address that is taken |
+| Confirm your email | When asked for in Settings, on accounts made before email was on |
+| Confirm your new email | Changing the address. Goes to the new one |
+| Someone asked to change your email | The same moment. Goes to the current one, if confirmed |
+| Your email was changed, with an undo link | After the change. Goes to the old one, if confirmed |
 | Reset your password | Forgot password, at most 3 an hour per account |
 | Password changed | After a reset or a change |
 | Other devices signed out | After signing out everywhere |
