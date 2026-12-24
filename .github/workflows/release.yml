@@ -26,7 +26,7 @@ on:
         options: [web and backend, web only, backend only]
         default: web and backend
       backup:
-        description: I exported the live database today and verify-backup.mjs said OK
+        description: I sealed a backup of the live database today and backup.mjs said OK
         type: boolean
         default: false
       confirm:
@@ -66,9 +66,10 @@ jobs:
         run: |
           sha=$(git rev-parse --verify --end-of-options "${WANT:-$GITHUB_SHA}^{commit}")
           git merge-base --is-ancestor "$sha" origin/main || { echo "::error::$sha is not on main."; exit 1; }
-          # Rollback floor: older versions mix private chats into the group, so
-          # they can never be released again (docs/ROLLBACK_PLAN.md).
-          git cat-file -e "$sha:docs/ROLLBACK_PLAN.md" 2>/dev/null || { echo "::error::$sha is from before private conversations were protected. See docs/ROLLBACK_PLAN.md."; exit 1; }
+          # Rollback floor: older versions mix private chats into the group, or
+          # keep readable backups, so they can never be released
+          # (docs/ROLLBACK_PLAN.md).
+          git cat-file -e "$sha:docs/BACKUP_INVENTORY.md" 2>/dev/null || { echo "::error::$sha is from before private conversations were protected. See docs/ROLLBACK_PLAN.md."; exit 1; }
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
           echo "Releasing $(git log -1 --format='%h' "$sha")" >> "$GITHUB_STEP_SUMMARY"
 

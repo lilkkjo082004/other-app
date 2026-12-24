@@ -18,16 +18,16 @@ The browser tests run the actual previous version against upgraded data to prove
 
 ## Backups
 
-1. **Whole database, before release.** Export it, then prove the file restores:
+1. **Whole database, before release.** Export it, then prove the file restores and encrypt it:
 
    ```bash
    cd server
-   npx wrangler d1 export other --remote --output=../../other-backup.sql
-   node scripts/verify-backup.mjs ../../other-backup.sql
+   npx wrangler d1 export other --remote --output=../../other-export.sql
+   node scripts/backup.mjs seal ../../other-export.sql ../../other-backup.enc
    ```
 
-   It must end with "OK: this backup restores." Store the file somewhere private and encrypted. **Never put it in this repository, which is public.** Delete it once the release has settled.
-2. **Each account.** Its original session stays in `states`, unchanged, with a fingerprint. On the owner page, **Check pre-upgrade backups** re-verifies all of them.
+   It must end with "OK: this backup restores." It removes the readable export and prints a fingerprint: add that to the inventory on the owner page. **Never put either file in this repository, which is public.**
+2. **Each account.** On its first upgraded save, the original is encrypted into `state_backups` and the readable copy removed, in one step. This needs the `BACKUP_KEY` secret; without it, accounts wait and nothing upgrades.
 3. **Each device.** The original stays under the old key, or in the browser's larger store if space is short.
 4. **Cloudflare Time Travel** can also return the whole database to an earlier minute, within the window of your Cloudflare plan. It rewinds everyone, so it is a last resort.
 
@@ -44,16 +44,17 @@ The upgrade itself is checked before it is trusted: every message, companion and
 
 **Never** redeploy a version from before this one by other means, such as the Cloudflare or GitHub dashboards. Stored private data would stay hidden from it, but any *new* chat held in it would mix private and group again.
 
-**Restoring one account:** its original is in `states`. Have a developer do it with the person's agreement, because it discards what they did after upgrading.
+**Restoring one account:** with the person's agreement, enter their email under **Help one person** on the owner page. It adds back anything the upgrade lost, keeps everything newer, and leaves deleted things deleted.
 
 ## Release order
 
 1. Merge the pull requests in order.
-2. Verify a database backup, the same day.
+2. Set the `BACKUP_KEY` secret, and seal a database backup the same day.
 3. Run the release with **web and backend**. The backend goes first.
 4. With your own account, on two devices: send one private and one group message, and check that both arrive and Settings shows Synced.
-5. On the owner page, press **Check pre-upgrade backups**, and watch the upgraded count rise.
+5. On the owner page, press **Check backups**, and watch the upgraded count rise.
+6. When you're satisfied it worked, press **Upgrade succeeded: start the 60 days**.
 
-## Still to decide
+## Afterwards
 
-Pre-upgrade originals contain old private chats, so they shouldn't be kept forever. **Recommended: delete them 60 days after release.** Nothing deletes them automatically until the owner approves. Deleting a companion, resetting, or deleting an account removes the person's own originals right away.
+Retention, checks and the inventory: `BACKUP_INVENTORY.md`.

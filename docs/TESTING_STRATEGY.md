@@ -23,11 +23,11 @@ The browser suite needs Playwright, installed globally or locally, and Chrome (`
 | Migration, full reset, vault encryption and locking | Covered |
 | Sync conflicts, outdated apps, rollback | Covered, including the real previous version (`OLD_DIST`) |
 | No penalty for inactivity | Covered |
-| Authentication, API authorization | Partly |
-| Account and companion deletion | Covered. Token reuse after account deletion is a known failure (B5) |
-| Backup and restore | Partly: migration covered, the file round trip is not |
+| Authentication, API authorization | Covered |
+| Account and companion deletion | Covered, including tokens after deletion |
+| Backup and restore | Encryption, damage, wrong key, recovery and the 60-day notices covered. The app's own export and import file is not |
 | AI spending limits | Covered, on real SQL, including 200 simultaneous requests |
-| Webhooks, entitlements | Partly |
+| Webhooks, entitlements | Covered with made-up events. Not tried with a real provider |
 | Age restrictions, crisis safeguards, honesty | Rules covered. Live model behavior is not |
 | Accessibility, mobile navigation, personality consistency, notification preferences | Not covered |
 

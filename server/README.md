@@ -21,7 +21,10 @@ AI-only `../worker/` when you want a full backend.
 | POST   | `/ai`           | —    | `{system,messages}` → `{text}`. Model is chosen **server-side by tier** (the client's `model` is ignored): free → `FREE_MODEL`, plus → `PLUS_MODEL` up to `PLUS_DAILY_PREMIUM`/day then `FREE_MODEL`. |
 | POST   | `/tts`          | —    | `{text,voiceIdx}` → `audio/mpeg` (ElevenLabs) |
 | GET    | `/entitlement`  | ✓    | `{tier:'free'\|'plus', active}`              |
-| POST   | `/billing/webhook` | — | RevenueCat/Stripe event → upserts the user's entitlement. Verifies `Authorization` against `BILLING_WEBHOOK_SECRET`; body `{event:{type,app_user_id,expiration_at_ms}}` (or a flat shape). |
+| POST   | `/billing/webhook` | — | RevenueCat events (`src/billing.js`). Off until `BILLING_WEBHOOK_SECRET` is set |
+| POST   | `/auth/logout`, `/auth/logout-all` | ✓ | End this sign-in, or every other one |
+| POST   | `/calendar/enable?new=1`, DELETE `/calendar` | ✓ | Replace or remove the calendar link |
+| POST   | `/report` | guest or ✓ | One message the person chose to report |
 
 Auth is a Bearer token (`Authorization: Bearer <token>`) — a stateless
 HMAC-signed `uid.exp.sig`. Passwords are hashed with PBKDF2-SHA256.
