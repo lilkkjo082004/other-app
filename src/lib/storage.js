@@ -1,3 +1,4 @@
+import { isGone } from './memoryrules.js';
 import { migrateSession, stampLegacy, verifyMigration } from './conversations.js';
 
 // Local-first persistence. The whole session is one JSON blob in localStorage,
@@ -71,7 +72,9 @@ export async function loadArchivedMessages() {
 export async function loadFullSession() {
   const s = loadSession() || {};
   const have = new Set((s.messages || []).map((m) => m.id));
-  return { ...s, messages: [...(await loadArchivedMessages()).filter((m) => !have.has(m.id)), ...(s.messages || [])] };
+  const gone = isGone(s.removed), erased = new Set((s.companions || []).filter((c) => c.status === 'deleted').map((c) => c.id));      // deleted, perhaps on another device
+  const keep = (m) => !have.has(m.id) && !gone.has(m.id) && !erased.has(m.companionId || m.companion?.id) && !(String(m.conversationId).startsWith('dm:') && erased.has(m.conversationId.slice(3)));
+  return { ...s, messages: [...(await loadArchivedMessages()).filter(keep), ...(s.messages || [])] };
 }
 
 // Returns { ok, bytes }. ok:false means the write failed (quota / private mode),

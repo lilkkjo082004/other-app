@@ -1,6 +1,7 @@
 import { useRef, useEffect } from 'react';
 import { scanLocation, shouldNudgePlace, markPlaceNudged } from '../lib/location.js';
 import { dmId, modeOfConv, dmCompanion, LEGACY, isDm } from '../lib/conversations.js';
+import { offLimits } from '../lib/memoryrules.js';
 import { knowsAll } from '../lib/work.js';
 import { proactiveCompanion } from '../lib/ai.js';
 import { mayStart } from '../lib/identity.js';
@@ -11,7 +12,7 @@ import { pickReminder, loadReminded, markReminded, whenPhrase } from '../lib/rem
 import { habitToRemind, loadHabits, markHabitReminded, remindKey, formatDuration } from '../lib/habits.js';
 
 // Reminders a companion raises: a saved place nearby, the calendar, and habits.
-export function useNudges({ loadingRef, focusRef, comps, profile, post, setTyping, setLoading, homeOf, profFor, msgsRef, autoSpeak, upcoming, chatMode, work, may = () => true }) {
+export function useNudges({ loadingRef, focusRef, comps, profile, post, setTyping, setLoading, homeOf, profFor, msgsRef, autoSpeak, upcoming, chatMode, work, may = () => true, rulesNow = () => undefined }) {
   // On-device location nudge: when the user is near a saved favorite spot, a
   // companion points it out and suggests something. Proximity is computed
   // locally (lib/location.js) — precise coordinates never leave the device.
@@ -100,7 +101,9 @@ export function useNudges({ loadingRef, focusRef, comps, profile, post, setTypin
       const owner = due.event.conv && isDm(due.event.conv) ? awake.find((x) => x.id === dmCompanion(due.event.conv)) : null;
       const c = owner || awake[Math.floor(Math.random() * awake.length)];
       const conv = owner ? due.event.conv : homeOf(c);
-      const focus = `${due.event.title} — ${whenPhrase(due.event, now)}`;
+      // A title is old words too: one on a subject that is off limits isn't sent.
+      const title = offLimits(rulesNow(), due.event.title, { id: null, mode: 'group' }) ? 'something on your list' : due.event.title;
+      const focus = `${title} — ${whenPhrase(due.event, now)}`;
       setTyping(c); setLoading(true);
       try {
         const mode = modeOfConv(conv);

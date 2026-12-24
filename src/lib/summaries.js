@@ -1,7 +1,9 @@
 // Notes of the older parts of a chat, so a long conversation doesn't start from
 // nothing. A companion is sent the last 30 messages; before that, these notes.
 //
-//   segment { id, conv, ids, from, to, points: [text], ts }
+//   segment { id, conv, ids, used, from, to, points: [text], ts }
+//   `ids` is the whole stretch; `used` is what the notes were really made from.
+//   One that had to be emptied stays, empty, so the stretch isn't sent again.
 //
 // They follow the same rules as everything else that is made from messages:
 //  - Written only from what may be learned (memoryrules.js): not with memory off,
@@ -14,7 +16,7 @@
 import { learnable, visibleText, forgottenText, isWithheld, isGone, memoryOn, learningOn, reviewOn, words } from './memoryrules.js';
 import { crisisKind } from './crisis.js';
 import { sensitive, neverKeep } from './subjects.js';
-import { GROUP, dmId, messagesIn } from './conversations.js';
+import { GROUP, dmId, messagesIn, inConversation } from './conversations.js';
 
 export const RECENT = 30, BATCH = 40, MOST = 12;
 // The next stretch worth noting, or null. Never the part still being sent whole.
@@ -27,16 +29,17 @@ export function nextStretch(msgs, conv, segments = [], rules) {
 }
 export function makeSegment(st, points, rules, now = Date.now()) {
   const who = { id: null, mode: 'group' }, keep = (points || []).map((p) => String(p || '').replace(/\s+/g, ' ').trim().slice(0, 180)).filter((p) => p && !neverKeep(p) && !crisisKind(p) && !(reviewOn(rules) && sensitive(p)) && (st.conv === GROUP ? visibleText(rules, p, who) : !forgottenText(rules, p))).slice(0, 6);
-  return { id: `sum_${st.ids[0]}`, conv: st.conv, ids: st.ids, from: st.from, to: st.to, points: keep, ts: now };   // an empty one still marks the stretch as read
+  return { id: `sum_${st.ids[0]}`, conv: st.conv, ids: st.ids, used: (st.use || []).map((m) => m.id), from: st.from, to: st.to, points: keep, ts: now };   // an empty one still marks the stretch as read
 }
 // Drop every segment that touched something since deleted or forgotten.
 export function cleanSegments(segments, { removed, rules, msgs = [] }) {
-  const gone = isGone(removed), withheld = new Set(msgs.filter((m) => m.noMemory || isWithheld(rules, m)).map((m) => m.id));
-  const next = (segments || []).filter((s) => !gone.has(s.id) && !s.ids.some((id) => gone.has(id) || withheld.has(id)) && !s.points.some((p) => forgottenText(rules, p)));
-  return next.length === (segments || []).length ? segments : next;
+  const gone = isGone(removed), withheld = new Set(msgs.filter((m) => m.noMemory || isWithheld(rules, m)).map((m) => m.id)), byId = new Map(msgs.map((m) => [m.id, m]));
+  let touched = false; const left = (segments || []).filter((s) => !gone.has(s.id)); if (left.length !== (segments || []).length) touched = true;
+  const next = left.map((s) => { const from = s.used || s.ids, moved = (id) => byId.has(id) && !inConversation(byId.get(id), s.conv); if (!s.points.length || !(from.some((id) => gone.has(id) || withheld.has(id) || moved(id)) || s.points.some((p) => forgottenText(rules, p)))) return s; touched = true; return { ...s, points: [], used: [], emptied: true }; });
+  return touched ? next : segments;
 }
 export function mergeSegments(a, b, gone) {
-  const out = []; for (const s of [...(a || []), ...(b || [])].sort((x, y) => y.ids.length - x.ids.length || y.ts - x.ts)) if (!gone.has(s.id) && !s.ids.some((i) => gone.has(i)) && !out.some((o) => o.conv === s.conv && o.from <= s.to && s.from <= o.to)) out.push(s);
+  const out = []; for (const s of [...(a || []), ...(b || [])].sort((x, y) => (y.emptied ? 1 : 0) - (x.emptied ? 1 : 0) || y.ids.length - x.ids.length || y.ts - x.ts || (x.id < y.id ? -1 : 1)).map((s) => ((s.used || s.ids).some((i) => gone.has(i)) ? { ...s, points: [], used: [], emptied: true } : s))) if (!gone.has(s.id) && !out.some((o) => o.conv === s.conv && o.from <= s.to && s.from <= o.to)) out.push(s);
   return out.sort((x, y) => x.from - y.from);
 }
 // What one companion may use in one chat, as [{ text, to }], oldest first.

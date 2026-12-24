@@ -6,6 +6,7 @@ import { nextStretch, makeSegment } from '../lib/summaries.js';
 import { addRemoved } from '../lib/memoryrules.js';
 import { summarize } from '../lib/ai.js';
 
+const PLAN = new Set(['task', 'reminder', 'done', 'note']);
 // The person's plan, what companions may do, and notes of long chats.
 export function useWork({ restored, setMsgs, setRemoved, comps, rulesNow, msgsRef, profile }) {
   const [work, setWork] = useState(() => (restored?.work ? workOf(restored.work) : undefined));
@@ -20,12 +21,19 @@ export function useWork({ restored, setMsgs, setRemoved, comps, rulesNow, msgsRe
   // Do what a companion's reply asks for. The card on the message shows what
   // really happened; if nothing did, there is no card.
   function act(action, comp, conv, msgId) {
-    if (!['task', 'reminder', 'done', 'note'].includes(action?.type)) return null;
-    const r = carryOut(ref.current, action, { comp, conv, msgId, mode: isDm(conv) ? 'private' : 'group', living: comps.filter((c) => c.status !== 'deleted').map((c) => c.id) });
+    if (!PLAN.has(action?.type)) return null;
+    const r = carryOut(ref.current, action, { comp, conv, msgId, rules: rulesNow(), mode: isDm(conv) ? 'private' : 'group', living: comps.filter((c) => c.status !== 'deleted').map((c) => c.id) });
     if (!r) return null;
     ref.current = r.work; setWork(r.work); return r.did;
   }
-  function undo(m) { const r = takeBack(ref.current, m.did); ref.current = r.work; setWork(r.work); if (r.gone.length) remove(r.gone); setMsgs((p) => p.map((x) => (x.id === m.id ? { ...x, did: { ...x.did, undone: true } } : x))); }
+  // Everything one reply asked for. `short` is true if any of it didn't happen.
+  function actAll({ actions, failed }, comp, conv, msgId) { const plan = actions.filter((a) => PLAN.has(a.type)), did = plan.map((a) => act(a, comp, conv, msgId)).filter(Boolean); return { did, short: failed > 0 || did.length < plan.length }; }
+  function undo(m, k = null) {
+    const list = [].concat(m.did || []), which = list.map((_, i) => i).filter((i) => (k === null || i === k) && !list[i].undone); let gone = [];
+    for (const i of which) { const r = takeBack(ref.current, list[i]); ref.current = r.work; gone = [...gone, ...r.gone]; }
+    setWork(ref.current); if (gone.length) remove(gone);
+    setMsgs((p) => p.map((x) => (x.id === m.id ? { ...x, did: list.map((d, i) => (which.includes(i) ? { ...d, undone: true } : d)) } : x)));
+  }
   const tickTask = (id) => change((w) => ({ ...w, tasks: put(w.tasks, tick(w.tasks.find((t) => t.id === id))) }));
 
   // Note an older stretch of this chat, at most one per turn, after a reply.
@@ -41,5 +49,5 @@ export function useWork({ restored, setMsgs, setRemoved, comps, rulesNow, msgsRe
     } catch (e) { /* tried again after a later message */ }
     busy.current = false;
   }
-  return { work, workRef: ref, setWork, change, act, undo, tickTask, remove, summaries, setSummaries, noteOlder, focusProject, setFocusProject, setAbility: (k, on) => change((w) => setCan(w, k, on)) };
+  return { work, workRef: ref, setWork, change, actAll, undo, tickTask, remove, summaries, setSummaries, noteOlder, focusProject, setFocusProject, setAbility: (k, on) => change((w) => setCan(w, k, on)) };
 }

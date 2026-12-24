@@ -31,10 +31,11 @@ export function profileFor(comp, profile, mode, { msgs = [], memories = [], lore
   return {
     ...profile, ...rest, memoryRules: rules, abilities: { can: work?.can || {} }, focusProject,
     ...(can(work, 'local') ? {} : { weather: undefined }), ...(can(work, 'calendar') ? {} : { upcoming: undefined }),
-    plan: work || goals?.length ? visibleWork(work, goals, { compId: comp.id, mode, living, rules }) : null,
+    plan: work || goals?.length ? visibleWork(work, goals, { compId: comp.id, mode, living, rules, joinedAt: comp.joinedAt }) : null,
     chatNotes: can(work, 'summaries') ? notesFor(summaries, comp, mode, rules) : [],
-    memories: memoryOn(rules) ? memoriesFor(memories, mode).filter((m) => allowed(rules, m, comp.id)).map((m) => (m.history ? { ...m, history: m.history.filter((h) => h.why === 'changed' && mayMentionPast(rules, h.text, who)) } : m)) : [],
-    unsettled: memoryOn(rules) ? rulesOf(rules).pending.filter((p) => p.vs && p.for.includes(comp.id) && (mode !== 'group' || p.scope === 'group') && memories.some((m) => p.vs.ids.includes(m.id) && (mode !== 'group' || m.scope === 'group')) && !sensitive(p.text) && !sensitive(p.vs.text)).map((p) => ({ old: p.vs.text, next: p.text })) : [],
+    memories: memoryOn(rules) ? memoriesFor(memories, mode).filter((m) => allowed(rules, m, comp.id)).map((m) => (m.history ? { ...m, history: m.history.filter((h) => h.why === 'changed' && (mode !== 'group' || h.scope === 'group') && mayMentionPast(rules, h.text, who)) } : m)).map((m) => (m.done && mode === 'group' && m.doneScope && m.doneScope !== 'group' ? { ...m, done: undefined } : m)) : [],
+    // Each companion is asked about the version they themselves were told.
+    unsettled: memoryOn(rules) ? rulesOf(rules).pending.filter((p) => { const mine = p.vs?.by?.[comp.id]; return mine && p.for.includes(comp.id) && (mode !== 'group' || (p.scope === 'group' && mine.scope === 'group')) && !sensitive(p.text) && !sensitive(mine.text) && allowed(rules, p, comp.id); }).map((p) => ({ old: p.vs.by[comp.id].text, next: p.text })) : [],
     lore: loreFor(lore, comp, mode).filter(ok),
     jokes: loreFor(jokes, comp, mode).filter(ok),
     relCount: sharedCount(comp, msgs),

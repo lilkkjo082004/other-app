@@ -8,7 +8,7 @@ import { loadValues } from './values.js';
 import { GROUP, dmCompanion, isDm } from './conversations.js';
 import { listMemories } from './memorycenter.js';
 import { memoryKindLabel } from './memory.js';
-import { rulesOf } from './memoryrules.js';
+import { rulesOf, forgottenText } from './memoryrules.js';
 
 const fmtDate = (ts) => { try { return new Date(ts).toLocaleString(); } catch (e) { return ''; } };
 const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
@@ -120,9 +120,9 @@ export function memoryExport({ memories = {}, memoryRules, companions = [], mess
     text: g.text, kind: memoryKindLabel(g.kind), known_by: g.holders.map(name).filter(Boolean), may_come_up_in_group: g.scope === 'group', confirmed_by_you: g.verified, a_guess: !g.verified && g.confidence === 'guess',
     learned: day(g.createdAt), changed: day(g.editedAt), date: day(g.at), done: day(g.done), ...(g.count > 1 ? { times: g.count } : {}),
     came_from: g.from ? { said_on: day(g.from.ts), message: messages.find((m) => m.id === g.from.id)?.content || null } : null,
-    earlier_versions: g.history.map((h) => ({ text: h.text, until: day(h.until), because: h.why === 'changed' ? 'it changed' : 'it was wrong' })),
+    earlier_versions: g.history.filter((h) => !forgottenText(memoryRules, h.text)).map((h) => ({ text: h.text, until: day(h.until), because: h.why === 'changed' ? 'it changed' : 'it was wrong' })),
   }));
-  return { exported: new Date(now).toISOString(), memories: list, waiting_for_your_answer: r.pending.map((p) => ({ text: p.text, ...(p.vs ? { instead_of: p.vs.text } : {}) })), never_remember: r.topics.map((t) => t.text), forgotten: `${r.blocks.filter((b) => !b.fix && !(b.allow || []).length).length} things are kept from coming back. Their wording isn't stored, so it can't be listed.` };
+  return { exported: new Date(now).toISOString(), memories: list, waiting_for_your_answer: r.pending.filter((p) => !forgottenText(memoryRules, p.text) && !(p.vs && forgottenText(memoryRules, p.vs.text))).map((p) => ({ text: p.text, ...(p.vs ? { instead_of: p.vs.text } : {}) })), never_remember: r.topics.map((t) => t.text), forgotten: `${r.blocks.filter((b) => !b.fix && !(b.allow || []).length).length} things are kept from coming back. Their wording isn't stored, so it can't be listed.` };
 }
 export function memoryExportText(session, now) {
   const x = memoryExport(session, now), L = ['# What my companions remember', '', `Exported ${x.exported.slice(0, 10)}. ${x.memories.length} memories.`, ''];

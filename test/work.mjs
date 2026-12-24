@@ -60,10 +60,10 @@ console.log('notes of long chats');
   ok(nextStretch(msgs, GROUP, [], setLearning({}, GROUP, false)) === null, 'nor from a chat companions were told not to learn from');
   const long = [...msgs], sent = ask(ava, 'group', { summaries: [seg] }, long); ok(/sail in May/.test(sent), 'a long chat goes on from its notes');
   const dm = { ...seg, id: 'sum_dm', conv: dmId('a'), points: ['Sam is thinking of quitting'] }; ok(!/quitting/.test(ask(ava, 'group', { summaries: [dm] }, long)) && !/quitting/.test(ask(ben, 'private', { summaries: [dm] }, many(80, dmId('b')))) && /quitting/.test(ask(ava, 'private', { summaries: [dm] }, many(80, dmId('a')))), 'notes of a private chat are used only there');
-  ok(cleanSegments([seg], { removed: addRemoved([], [st.ids[3]]), msgs }).length === 0, 'deleting a message removes the notes made from it');
-  ok(cleanSegments([seg], { removed: [], msgs: msgs.map((m, i) => (i === 2 ? { ...m, noMemory: true } : m)) }).length === 0, 'so does “don’t remember this”');
+  ok(cleanSegments([seg], { removed: addRemoved([], [st.ids[3]]), msgs })[0].points.length === 0, 'deleting a message empties the notes made from it');
+  ok(cleanSegments([seg], { removed: [], msgs: msgs.map((m, i) => (i === 2 ? { ...m, noMemory: true } : m)) })[0].points.length === 0, 'so does “don’t remember this”');
   ok(cleanSegments([seg], { removed: [], msgs })[0] === seg, 'and otherwise they stay as they are');
-  const s0 = { memories: { a: [{ id: '1', text: 'Wants to sail in May', kind: 'fact', ts: T, createdAt: T, scope: 'group', conversationId: GROUP, confidence: 'said' }] }, removed: [] }, gone = forgetMemory(s0, listMemories(s0.memories, comps)[0], {}); const r = gone.memoryRules || gone.state?.memoryRules; ok(cleanSegments([seg], { removed: [], rules: r, msgs }).length === 0, 'forgetting something removes the notes that hold it', JSON.stringify(gone).slice(0, 300));
+  const s0 = { memories: { a: [{ id: '1', text: 'Wants to sail in May', kind: 'fact', ts: T, createdAt: T, scope: 'group', conversationId: GROUP, confidence: 'said' }] }, removed: [] }, gone = forgetMemory(s0, listMemories(s0.memories, comps)[0], {}); const r = gone.memoryRules || gone.state?.memoryRules; ok(cleanSegments([seg], { removed: [], rules: r, msgs })[0].points.length === 0, 'forgetting something removes the notes that hold it', JSON.stringify(gone).slice(0, 300));
   ok(!/sail/.test(JSON.stringify(notesFor([seg], ava, 'group', addTopic({}, 'sail')))), 'a subject that is off limits is left out of the notes');
   ok(!/quitting/.test(JSON.stringify(eraseCompanion({ companions: comps, messages: [], memories: {}, summaries: [seg, dm] }, 'a').summaries)), 'deleting a companion removes the notes of their private chat');
 }
@@ -74,6 +74,17 @@ console.log('two devices');
   ok(mergeSessions({ ...A, removed: addRemoved([], [t1.id]) }, B).work.tasks.every((x) => x.id !== t1.id), 'a deleted task doesn’t come back');
   const off = setCan(workOf(), 'tasks', false, 5000), on = setCan(workOf(), 'tasks', true, 4000); ok(!can(mergeWork(on, off, isGone([])), 'tasks') && !can(mergeWork(off, on, isGone([])), 'tasks'), 'the later choice about what companions may do wins');
   const w = workWithout({ ...workOf(), projects: [{ ...newProject('X', { with: ['a', 'b'] }), notes: [newNote('n', 'a')] }], tasks: [newTask('t', { with: ['a'], from: { by: 'a' } })] }, 'a'); ok(w.projects[0].with.join() === 'b' && !w.projects[0].notes[0].by && w.tasks[0].with.length === 0 && !w.tasks[0].from, 'deleting a companion takes them off what was shared, and keeps the work');
+}
+console.log('many devices, any order');
+{ // Random edits to every part of the plan on three devices, joined in every order.
+  let seed = 7; const rnd = (n) => (seed = (seed * 1103515245 + 12345) % 2147483648) % n, perms = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]]; let bad = 0, lost = 0;
+  for (let run = 0; run < 400; run++) {
+    const T0 = 1e6, p0 = { ...newProject('Novel', {}, T0), id: 'p', steps: [{ ...newStep('one', null, T0), id: 's1' }, { ...newStep('two', null, T0), id: 's2' }], notes: [{ ...newNote('n', null, T0), id: 'n1' }] }, base = { companions: comps, messages: [], memories: {}, removed: [], journal: [], work: { tasks: [{ ...newTask('t', {}, T0), id: 't' }], projects: [p0], can: {} } }, added = [];
+    const dev = [0, 1, 2].map((d) => { let s = structuredClone(base); for (let k = 0; k < 4; k++) { const now = T0 + 1 + rnd(6), p = s.work.projects[0], id = `${d}${k}`; const next = [() => ({ ...p, steps: p.steps.map((x) => (x.id === 's1' ? tick(x, now) : x)) }), () => { added.push(id); return { ...p, notes: [{ ...newNote(id, null, now), id }, ...p.notes] }; }, () => ({ ...p, with: [['a'], ['b'], 'all'][rnd(3)] }), () => ({ ...p, notes: p.notes.filter((x) => x.id !== 'n1') }), () => ({ ...p, name: `N${rnd(3)}` })][rnd(5)](); s.work = { ...s.work, projects: put(s.work.projects, next, now), tasks: put(s.work.tasks, { ...s.work.tasks[0], text: `t${rnd(3)}` }, now) }; } s.journal = [{ id: `j${d}`, text: 'x', ts: d }]; return s; });
+    const out = perms.map(([a, b, c]) => mergeSessions(mergeSessions(dev[a], dev[b]), dev[c])), key = (s) => JSON.stringify([s.work.projects, s.work.tasks, s.journal].map((l) => l.map((x) => Object.fromEntries(Object.entries(x).sort())))); if (new Set(out.map(key)).size > 1 || key(mergeSessions(out[0], out[3])) !== key(out[0])) bad++;
+    if (!added.every((id) => out[0].work.projects[0].notes.some((n) => n.id === id)) || out[0].journal.length !== 3) lost++;
+  }
+  ok(bad === 0, '400 random sets of changes on three devices settle the same way in every order', bad); ok(lost === 0, 'and no note or journal entry is lost', lost);
 }
 console.log('the person decides');
 ok(STARTS.every(([k, , , why]) => mayBring(undefined, k) && !mayBring(setCan(workOf(), `start:${k}`, false), k) && whyText(k) === why && why), 'each thing companions may bring up can be turned off, and says why it is there');

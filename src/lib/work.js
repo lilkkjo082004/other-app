@@ -8,7 +8,8 @@
 // `with` says which companions know: 'all', or a list of ids, which may be empty.
 // Something shared with only some companions comes up in private with them, and in
 // the group only if everyone there knows it. Same rule as private memories.
-import { words, offLimits, forgottenText } from './memoryrules.js';
+import { words, offLimits, forgottenText, memoryOn, reviewOn } from './memoryrules.js';
+import { sensitive, neverKeep } from './subjects.js';
 import { can } from './abilities.js';
 
 const rid = (p) => `${p}_${globalThis.crypto?.randomUUID?.().replace(/-/g, '').slice(0, 12) || Math.random().toString(36).slice(2, 14)}`;
@@ -24,7 +25,21 @@ export const newTask = (text, o = {}, now = Date.now()) => ({ id: rid('t'), text
 export const newProject = (name, o = {}, now = Date.now()) => ({ id: rid('p'), name: clip(name, 80), about: clip(o.about, 400), with: o.with || 'all', status: 'active', steps: [], notes: [], ts: now, updatedAt: now });
 export const newStep = (text, due = null, now = Date.now()) => ({ id: rid('s'), text: clip(text, 160), due: goodDay(due), done: false, doneAt: 0, ts: now });
 export const newNote = (text, by = null, now = Date.now(), who = 'all') => ({ id: rid('n'), text: clip(text, 400), by, with: who, ts: now });
-export const put = (list, item, now = Date.now()) => { const next = { ...item, updatedAt: Math.max(now, (item.updatedAt || 0) + 1) }; return (list || []).some((x) => x.id === item.id) ? list.map((x) => (x.id === item.id ? next : x)) : [next, ...(list || [])]; };
+// Every change remembers which fields it touched and when (`edits`), so two
+// devices changing different things about one item both keep their change.
+// Milestones and notes carry their own times, and removed ones are listed in `cut`.
+const SKIP = new Set(['id', 'ts', 'updatedAt', 'edits', 'cut', 'nudgedAt', 'steps', 'notes']), js = (x) => JSON.stringify(x ?? null);
+export function changed(old, next, now = Date.now()) {
+  if (!old) return { ...next, updatedAt: Math.max(now, next.updatedAt || 0) };
+  const at = Math.max(now, (old.updatedAt || 0) + 1), edits = { ...(old.edits || {}) }, out = { ...next, updatedAt: at }; let cut = old.cut || [];
+  for (const k of new Set([...Object.keys(old), ...Object.keys(next)])) if (!SKIP.has(k) && js(old[k]) !== js(next[k])) edits[k] = at;
+  for (const k of ['steps', 'notes']) if (old[k] || next[k]) {
+    const had = new Map((old[k] || []).map((x) => [x.id, x])), has = new Set((next[k] || []).map((x) => x.id));
+    out[k] = (next[k] || []).map((x) => (had.has(x.id) && js(had.get(x.id)) !== js(x) ? { ...x, updatedAt: at } : x)); cut = [...cut, ...[...had.keys()].filter((id) => !has.has(id))];
+  }
+  return { ...out, edits, ...(cut.length ? { cut: [...new Set(cut)] } : {}) };
+}
+export const put = (list, item, now = Date.now()) => ((list || []).some((x) => x.id === item.id) ? list.map((x) => (x.id === item.id ? changed(x, item, now) : x)) : [{ ...item, updatedAt: Math.max(now, item.updatedAt || 0) }, ...(list || [])]);
 export const tick = (item, now = Date.now()) => ({ ...item, done: !item.done, doneAt: item.done ? 0 : now });
 export const progress = (p, tasks = []) => { const all = [...(p.steps || []), ...tasks.filter((t) => t.projectId === p.id)]; return { done: all.filter((x) => x.done).length, of: all.length }; };
 
@@ -62,13 +77,17 @@ export function whereWeAre(p, tasks = []) {
 }
 
 // ── Who knows ──
-export const knows = (item, compId, mode, living) => { const w = item?.with ?? 'all'; return w === 'all' || (mode === 'group' ? (living || []).length > 0 && living.every((id) => w.includes(id)) : w.includes(compId)); };
+// 'all' means everyone who was here when that was decided, not whoever joins later.
+const since = (item) => item?.edits?.with || item?.ts || 0;
+export const knows = (item, compId, mode, living, joinedAt = 0) => { const w = item?.with ?? 'all'; return (w === 'all' && !(joinedAt && since(item) < joinedAt)) || w !== 'all' && (mode === 'group' ? (living || []).length > 0 && living.every((id) => w.includes(id)) : w.includes(compId)); };
+// When someone new joins, what 'everyone' knew stays with those who were here.
+export function beforeJoining(work, ids, now = Date.now()) { if (!work) return work; const w = workOf(work), fix = (l) => l.map((x) => (x.with === 'all' ? changed(x, { ...x, with: ids }, now) : x)); return { ...w, tasks: fix(w.tasks), projects: fix(w.projects.map((p) => ({ ...p, notes: (p.notes || []).map((n) => ((n.with ?? 'all') === 'all' ? { ...n, with: ids } : n)) }))) }; }
 // A task or note inside a project needs both: the project shared, and itself shared.
-export const knowsAll = (work, item, compId, mode, living) => { const p = item.projectId && workOf(work).projects.find((x) => x.id === item.projectId); return knows(item, compId, mode, living) && (!p || knows(p, compId, mode, living)); };
-export function visibleWork(work, goals, { compId, mode, living, rules }) {
+export const knowsAll = (work, item, compId, mode, living) => { const p = item.projectId && workOf(work).projects.find((x) => x.id === item.projectId); return knows(item, compId, mode, living) && (!item.projectId || (!!p && knows(p, compId, mode, living))); };       // its project is gone: nobody's
+export function visibleWork(work, goals, { compId, mode, living, rules, joinedAt = 0 }) {
   const w = workOf(work), who = { id: compId, mode }, ok = (t, made) => !offLimits(rules, t, who) && !(made && forgottenText(rules, t));      // made: a companion wrote it down from a chat
-  const projects = can(w, 'projects') ? w.projects.filter((p) => p.status !== 'done' && knows(p, compId, mode, living) && ok(p.name)).map((p) => ({ ...p, about: ok(p.about) ? p.about : '', steps: (p.steps || []).filter((s) => ok(s.text)), notes: (p.notes || []).filter((n) => ok(n.text, n.by) && knows(n, compId, mode, living)) })) : [], ids = new Set(projects.map((p) => p.id));
-  const tasks = can(w, 'tasks') ? w.tasks.filter((t) => ok(t.text, t.from) && knows(t, compId, mode, living) && (!t.projectId || ids.has(t.projectId) || !w.projects.some((p) => p.id === t.projectId))) : [];
+  const projects = can(w, 'projects') ? w.projects.filter((p) => p.status !== 'done' && knows(p, compId, mode, living, joinedAt) && ok(p.name)).map((p) => ({ ...p, about: ok(p.about) ? p.about : '', steps: (p.steps || []).filter((s) => ok(s.text)), notes: (p.notes || []).filter((n) => ok(n.text, n.by) && (!n.by || memoryOn(rules)) && knows(n, compId, mode, living, joinedAt)) })) : [], ids = new Set(projects.map((p) => p.id));
+  const tasks = can(w, 'tasks') ? w.tasks.filter((t) => ok(t.text, t.from) && knows(t, compId, mode, living, joinedAt) && (!t.projectId || ids.has(t.projectId))) : [];
   return { projects, tasks, goals: can(w, 'tasks') ? (goals || []).filter((g) => ok(g.text)).map((g) => ({ ...g, steps: (g.steps || []).filter((s) => ok(s.text)) })) : [] };
 }
 
@@ -95,33 +114,41 @@ export function workBlock(v, { name = 'them', about = '', focusId = null, now = 
 // Carries out one instruction from a companion's reply. Returns null when it
 // can't be done, so the screen never claims something that didn't happen.
 const same = (a, b) => { const p = words(a), q = words(b), n = p.filter((x) => q.includes(x)).length; return n ? n / Math.max(1, Math.min(p.length, q.length)) + n / Math.max(p.length, q.length) / 10 : 0; };
-const best = (list, text, key) => { const r = list.map((x) => [same(key(x), text), x]).filter(([s]) => s >= 0.6).sort((a, b) => b[0] - a[0]); return r.length && (r.length === 1 || r[0][0] > r[1][0]) ? r[0][1] : null; };   // only when it is clear which one
-export function carryOut(work, a, { comp, mode, living = [], msgId, conv, now = Date.now() }) {
-  const w = workOf(work), sees = visibleWork(w, [], { compId: comp.id, mode, living }), who = mode === 'group' ? 'all' : [comp.id], from = { conv, id: msgId, by: comp.id };
+const fitting = (a, b) => { const p = words(a), q = words(b), n = p.filter((x) => q.includes(x)).length; return n > 0 && n === Math.min(p.length, q.length); };   // one says nothing the other doesn't: "chapter three" is not "chapter one"
+const best = (list, text, key) => { const r = list.filter((x) => fitting(key(x), text)).map((x) => [same(key(x), text), x]).sort((a, b) => b[0] - a[0]); return r.length && (r.length === 1 || r[0][0] > r[1][0]) ? r[0][1] : null; };   // only when it is clear which one
+export function carryOut(work, a, { comp, mode, living = [], msgId, conv, rules, now = Date.now() }) {
+  const w = workOf(work), sees = visibleWork(w, [], { compId: comp.id, mode, living }), said = a.text || a.title, who = reviewOn(rules) && sensitive(said) ? [] : mode === 'group' ? 'all' : [comp.id], from = { conv, id: msgId, by: comp.id };
   const project = a.project ? best(sees.projects, a.project, (p) => p.name) : null;
+  if (a.type !== 'done' && neverKeep(said)) return null;                       // card numbers, passwords
+  const only = !who.length && who !== 'all';                                    // sensitive: only the person sees it until they share it
   if ((a.type === 'task' || a.type === 'reminder') && can(w, 'tasks')) {
     const at = Date.parse(a.at || '') || null, text = clip(a.text || a.title, 200); if (!text || (a.type === 'reminder' && (!at || at < now - 6e4))) return null;
-    const t = newTask(text, { at, due: goodDay(String(a.due || '').slice(0, 10)), projectId: project?.id, with: who, from }, now); return { work: { ...w, tasks: [t, ...w.tasks] }, did: { kind: 'added', task: t.id, text: t.text, project: project?.name } };
+    const twin = w.tasks.find((t) => !t.done && t.text.toLowerCase() === text.toLowerCase() && (t.projectId || null) === (project?.id || null) && now - t.ts < 6e5); if (twin) return { work: w, did: { kind: 'already', task: twin.id, text: twin.text } };
+    const t = newTask(text, { at, due: goodDay(String(a.due || '').slice(0, 10)), projectId: project?.id, with: who, from }, now); return { work: { ...w, tasks: [t, ...w.tasks] }, did: { kind: 'added', task: t.id, text: t.text, project: project?.name, ...(only ? { only } : {}) } };
   }
   if (a.type === 'done' && can(w, 'tasks')) {
     const t = best(sees.tasks.filter((x) => !x.done), a.text, (x) => x.text); if (t) return { work: { ...w, tasks: put(w.tasks, tick(w.tasks.find((x) => x.id === t.id), now), now) }, did: { kind: 'done', task: t.id, text: t.text } };
     for (const p of sees.projects) { const s = best((p.steps || []).filter((x) => !x.done), a.text, (x) => x.text); if (s) { const real = w.projects.find((x) => x.id === p.id); return { work: { ...w, projects: put(w.projects, { ...real, steps: real.steps.map((x) => (x.id === s.id ? tick(x, now) : x)) }, now) }, did: { kind: 'done', project: p.name, projectId: p.id, step: s.id, text: s.text } }; } }
     return null;
   }
-  if (a.type === 'note' && can(w, 'projects') && project && clip(a.text, 400)) { const real = w.projects.find((x) => x.id === project.id), n = newNote(a.text, comp.id, now, who); return { work: { ...w, projects: put(w.projects, { ...real, notes: [n, ...(real.notes || [])] }, now) }, did: { kind: 'note', projectId: project.id, project: project.name, note: n.id, text: n.text } }; }
+  if (a.type === 'note' && can(w, 'projects') && project && clip(a.text, 400)) { const real = w.projects.find((x) => x.id === project.id), n = newNote(a.text, comp.id, now, who); return { work: { ...w, projects: put(w.projects, { ...real, notes: [n, ...(real.notes || [])] }, now) }, did: { kind: 'note', projectId: project.id, project: project.name, note: n.id, text: n.text, ...(only ? { only } : {}) } }; }
   return null;
 }
 // Does a reply say it changed the plan? Used to tell the person when nothing did.
-const CLAIM = /\b(?:i(?:['’]ve| have)?|i(?:['’]ll| will)|just|all) (?:just |now |gone ahead and )*(?:added|add|set|saved|save|put|noted|ticked|checked|marked)\b[^.!?\n]{0,60}\b(?:list|reminder|project|plan|to-?dos?|tasks?|done|complete)\b|\breminder(?:['’]s| is) set\b|\bi(?:['’]ll| will) remind you (?:at|on|to|in|tomorrow|tonight)\b/i;
-export const claimsDone = (t) => (String(t || '').match(/[^.!?\n]+[.!?]*/g) || []).some((x) => !x.includes('?') && CLAIM.test(x));
+const CLAIM = [
+  /\b(?:i(?:['’]ve| have)?|i(?:['’]ll| will)|just|all|okay|ok|done|yep|sure)?[,!. ]*(?:just |now |gone ahead and )*\b(?:added|add|set|saved|save|put|noted|ticked|crossed|checked|marked|jotted|popped|stuck|logged)\b[^.!?\n]{0,70}\b(?:list|reminder|project|plan|to-?dos?|tasks?|calendar|off for you|as done|as complete)\b/i,
+  /\breminder(?:['’]s| is)? ?(?:all |now )?(?:set|saved|on)\b/i, /\b(?:it|that|they|this|\w+)(?:['’]s|['’]re| is| are)? (?:now |already )?(?:on|in) (?:your|the) (?:list|plan|calendar|project|to-?do)s?(?: now)?\b/i, /\bi(?:['’]ll| will) remind you (?:at|on|to|in|tomorrow|tonight|when)\b/i, /\b(?:ticked|crossed|checked|marked) (?:that|it|this|them|\w+ \w+)?(?: \w+)? ?(?:off|done|complete)\b/i, /\b(?:timer|focus session)(?:['’]s| is)? (?:started|running|on|set)\b/i,
+];
+const NOTDONE = /^\W*(?:you|want|should|shall|do you|did you|could|if|when|once|have you|can)\b|\b(?:you(?:['’]ve| have)? (?:just )?(?:added|set|saved|put|ticked)|can['’]t|cannot|couldn['’]t|didn['’]t|not on|isn['’]t|wasn['’]t|in my head)\b/i;
+export const claimsDone = (t) => (String(t || '').match(/[^.!?\n]+[.!?]*/g) || []).some((x) => !x.includes('?') && !NOTDONE.test(x) && CLAIM.some((c) => c.test(x)));
 // "Undo" on the card. Returns the work and any id that must stay gone.
 export function takeBack(work, did, now = Date.now()) {
-  const w = workOf(work);
+  const w = workOf(work); if (did.kind === 'already') return { work: w, gone: [] };
   if (did.kind === 'added') return { work: { ...w, tasks: w.tasks.filter((t) => t.id !== did.task) }, gone: [did.task] };
   if (did.kind === 'done' && did.task) { const t = w.tasks.find((x) => x.id === did.task); return { work: t?.done ? { ...w, tasks: put(w.tasks, tick(t, now), now) } : w, gone: [] }; }
   const p = w.projects.find((x) => x.id === did.projectId); if (!p) return { work: w, gone: [] };
   if (did.kind === 'done') return { work: { ...w, projects: put(w.projects, { ...p, steps: p.steps.map((s) => (s.id === did.step && s.done ? tick(s, now) : s)) }, now) }, gone: [] };
-  return { work: { ...w, projects: put(w.projects, { ...p, notes: p.notes.filter((n) => n.id !== did.note) }, now) }, gone: [] };
+  return { work: { ...w, projects: put(w.projects, { ...p, notes: p.notes.filter((n) => n.id !== did.note) }, now) }, gone: [did.note] };
 }
 
 // Reminders due within the window. The same rule in the app and on the server.
@@ -129,10 +156,28 @@ export const dueTasks = (work, now, ahead) => workOf(work).tasks.filter((t) => !
 
 // ── Two devices, and deleting a companion ──
 const age = (x) => x.updatedAt || x.doneAt || x.ts || 0;
-export const mergeItems = (a, b, gone) => { const m = new Map(); for (const x of [...(b || []), ...(a || [])]) { const had = m.get(x.id); if (!gone.has(x.id) && (!had || age(x) >= age(had))) m.set(x.id, x); } return [...m.values()].sort((x, y) => (y.ts || 0) - (x.ts || 0)); };
+const when = (x, k) => x.edits?.[k] ?? (x.edits ? x.ts || 0 : age(x));
+const touch = (x) => x.updatedAt || x.doneAt || 0;            // never changed since it was made: 0
+const width = (w) => (w === 'all' ? Infinity : (w || []).length);
+// One item from two devices: each field from whoever changed it last. If that
+// was the same moment, fewer people knowing wins, and otherwise a fixed choice,
+// so every device settles on the same one.
+export function mergeItem(a, b) {
+  if (js(a) === js(b)) return a;
+  const out = {}, edits = { ...(b.edits || {}) }; for (const [k, v] of Object.entries(a.edits || {})) edits[k] = Math.max(v, edits[k] || 0);
+  for (const k of new Set([...Object.keys(a), ...Object.keys(b)].sort())) {
+    if (['steps', 'notes', 'cut', 'edits'].includes(k)) continue;
+    const x = when(a, k), y = when(b, k), tie = k === 'with' && width(a[k]) !== width(b[k]) ? width(a[k]) < width(b[k]) : js(a[k]) >= js(b[k]);
+    const v = k === 'ts' ? Math.min(a.ts || Infinity, b.ts || Infinity) : k === 'updatedAt' || k === 'nudgedAt' ? Math.max(a[k] || 0, b[k] || 0) : (x === y ? tie : x > y) ? a[k] : b[k]; if (v !== undefined) out[k] = v;
+  }
+  const cut = [...new Set([...(a.cut || []), ...(b.cut || [])])].sort(), gone = new Set(cut);
+  for (const k of ['steps', 'notes']) if (a[k] || b[k]) { const m = new Map(); for (const x of [...(a[k] || []), ...(b[k] || [])]) { const had = m.get(x.id); if (!gone.has(x.id)) m.set(x.id, !had ? x : touch(x) !== touch(had) ? (touch(x) > touch(had) ? x : had) : js(x) > js(had) ? x : had); } out[k] = [...m.values()].sort((x, y) => (k === 'steps' ? (x.ts || 0) - (y.ts || 0) : (y.ts || 0) - (x.ts || 0)) || (x.id < y.id ? -1 : 1)); }
+  return { ...out, ...(a.edits || b.edits ? { edits: Object.fromEntries(Object.entries(edits).sort(([p], [q]) => (p < q ? -1 : 1))) } : {}), ...(cut.length ? { cut } : {}) };
+}
+export const mergeItems = (a, b, gone) => { const m = new Map(); for (const x of [...(b || []), ...(a || [])]) if (!gone.has(x.id)) m.set(x.id, m.has(x.id) ? mergeItem(x, m.get(x.id)) : x); return [...m.values()].map((x) => (x.notes?.some((n) => gone.has(n.id)) || x.steps?.some((n) => gone.has(n.id)) ? { ...x, notes: (x.notes || []).filter((n) => !gone.has(n.id)), steps: (x.steps || []).filter((n) => !gone.has(n.id)) } : x)).sort((x, y) => (y.ts || 0) - (x.ts || 0) || (x.id < y.id ? -1 : 1)); };
 export function mergeWork(a, b, gone) {
   if (!a && !b) return undefined; const x = workOf(a), y = workOf(b), cans = { ...y.can };
-  for (const [k, v] of Object.entries(x.can)) if (!cans[k] || (v.at || 0) >= (cans[k].at || 0)) cans[k] = v;
+  for (const [k, v] of Object.entries(x.can)) if (!cans[k] || (v.at || 0) > (cans[k].at || 0) || ((v.at || 0) === (cans[k].at || 0) && v.on === false)) cans[k] = v;   // same moment: off wins
   return { tasks: mergeItems(x.tasks, y.tasks, gone), projects: mergeItems(x.projects, y.projects, gone), can: cans };
 }
 export function workWithout(work, compId) {

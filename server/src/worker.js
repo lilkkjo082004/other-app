@@ -5,6 +5,7 @@ import { wallToInstant } from './tz.js';
 import { patchState } from './state.js';
 import { deliverAlerts, pruneBudget } from './budget.js';
 import { backupUpkeep } from './backups.js';
+import { sensitive } from '../../src/lib/subjects.js';
 import { lately } from '../../src/lib/crisis.js';
 import { dueTasks, knowsAll } from '../../src/lib/work.js';
 import { mayBring } from '../../src/lib/abilities.js';
@@ -128,7 +129,7 @@ export function dueEventReminders(blob, now) {
   const all = (blob.companions || []).filter((c) => c.status !== 'deleted').map((c) => c.id);
   for (const t of dueTasks(blob.work, now, REMIND_LEAD_MS)) {
     if (t.at <= now) continue; const mins = Math.max(1, Math.round((t.at - now) / 60000)), who = knowsAll(blob.work, t, null, 'group', all) ? (blob.companions || []).find((c) => c.status === 'awake')?.name : null;
-    out.push({ key: `ev-${Math.round(t.at / 60000)}-${rslug(t.text)}`, line: `${who || 'Your companion'}: don't forget, ${t.text} (${mins < 60 ? `in ${mins} min` : 'coming up'})`, start: t.at });
+    out.push({ key: `ev-${Math.round(t.at / 60000)}-${rslug(t.text)}`, line: `${who ? `${who}: don't forget,` : 'Reminder:'} ${t.text} (${mins < 60 ? `in ${mins} min` : 'coming up'})`, start: t.at });
   }
   for (const m of blob.messages || []) {
     const a = m && m.action;
@@ -217,7 +218,7 @@ export const CHECKINS = [
 // Never put something said in a private chat on a lock screen. Anything without
 // an explicit 'group' scope (older data included) is treated as private.
 export function checkinLine(kind, name, item) {
-  if (item?.scope !== 'group') return `${name} has a follow-up from one of your chats.`;
+  if (item?.scope !== 'group' || sensitive(item.text) || /\b(?:chemo\w*|clinic|hospital|surgery|doctor|therap\w*|biops\w*|scan|test results|court|custody|funeral|appointment|rehab|dialysis|ivf)\b/i.test(item.text)) return `${name} has a follow-up from one of your chats.`;
   return kind === 'followup' ? followupLine(name, item.text) : innerLine(name, item.text);
 }
 

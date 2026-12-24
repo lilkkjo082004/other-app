@@ -47,7 +47,7 @@ export function filterMemories(groups, { who = 'all', what = 'all', query = '' }
 
 const editCopies = (s, g, fn) => {
   const memories = { ...s.memories };
-  for (const { comp, id } of g.copies) memories[comp] = (memories[comp] || []).map((m) => (m.id === id ? fn(m) : m));
+  for (const { comp, id } of g.copies) memories[comp] = (memories[comp] || []).map((m) => { if (m.id !== id) return m; const x = fn(m); return { ...x, mineAt: x.editedAt || Date.now(), auto: undefined }; });      // the person did this
   return { ...s, memories };
 };
 const without = (s, copies) => {
@@ -75,6 +75,10 @@ export function forgetMemory(s, g, { topic = '' } = {}, now = Date.now()) {
   const twins = Object.entries(s.memories || {}).flatMap(([comp, l]) => (l || []).filter((m) => m && sameThing(m.text, g.text)).map((m) => ({ comp, id: m.id })));
   let out = without(s, [...g.copies, ...twins]);
   for (const t of [g.text, ...(g.history || []).map((h) => h.text)]) out = { ...out, memoryRules: addBlock(out.memoryRules, t, [], now) };   // earlier versions too
+  // Nor as an earlier version elsewhere, or inside an open question.
+  const old = (t) => sameThing(t, g.text) || (g.history || []).some((h) => sameThing(t, h.text));
+  out = { ...out, memories: Object.fromEntries(Object.entries(out.memories).map(([c, l]) => [c, (l || []).map((m) => (m.history?.some((h) => old(h.text)) ? { ...m, history: m.history.filter((h) => !old(h.text)) } : m))])) };
+  const asked = rulesOf(out.memoryRules).pending.filter((p) => old(p.text) || (p.vs && old(p.vs.text))).map((p) => p.id); if (asked.length) out = { ...out, removed: forgetIds(out.removed, asked), memoryRules: { ...out.memoryRules, pending: out.memoryRules.pending.filter((p) => !asked.includes(p.id)) } };
   return topic.trim() ? { ...out, memoryRules: addTopic(out.memoryRules, topic, now) } : out;
 }
 
@@ -86,8 +90,8 @@ export function setAudience(s, g, who, living, now = Date.now()) {
   const scope = who === 'everyone' ? 'group' : 'private';
   const src = (s.memories[g.copies[0].comp] || []).find((m) => m.id === g.copies[0].id);
   out = without(out, g.copies.filter((c) => !ids.includes(c.comp)));
-  out = editCopies(out, { copies: g.copies.filter((c) => ids.includes(c.comp)) }, (m) => ({ ...m, scope, editedAt: now + 1 }));
-  for (const id of ids) if (!g.holders.includes(id)) out.memories = { ...out.memories, [id]: [{ ...src, id: makeMemory({ text: 'x' }).id, scope, source: undefined, from: undefined, editedAt: now + 1 }, ...(out.memories[id] || [])] };
+  out = editCopies(out, { copies: g.copies.filter((c) => ids.includes(c.comp)) }, (m) => ({ ...m, scope, ...(m.done && scope === 'group' ? { doneScope: 'group' } : {}), editedAt: now + 1 }));
+  for (const id of ids) if (!g.holders.includes(id)) out.memories = { ...out.memories, [id]: [{ ...src, id: makeMemory({ text: 'x' }).id, scope, source: undefined, from: undefined, history: undefined, doneScope: undefined, editedAt: now + 1, mineAt: now + 1, auto: undefined }, ...(out.memories[id] || [])] };
   return who === 'everyone' ? out : { ...out, memoryRules: addBlock(out.memoryRules, g.text, ids, now) };
 }
 
@@ -104,14 +108,14 @@ export function addMemory(s, { text, kind = 'fact', at = null }, who, living, no
 export const matchingTopic = (groups, topic) => groups.filter((g) => [g.text, ...(g.history || []).map((h) => h.text)].some((t) => aboutTopic(topic, t)));
 export function blockTopic(s, topic, also = [], now = Date.now()) {
   const out = also.length ? without(s, also.flatMap((g) => g.copies)) : s;
-  return { ...out, memoryRules: { ...addTopic(out.memoryRules, topic, now), since: Math.max(rulesOf(out.memoryRules).since, now) } };
+  return { ...out, memoryRules: { ...addTopic(out.memoryRules, topic, now), pending: rulesOf(out.memoryRules).pending.filter((p) => !aboutTopic(topic, p.text)), since: Math.max(rulesOf(out.memoryRules).since, now) } };
 }
 export const unblockTopic = (s, id) => ({ ...s, memoryRules: { ...rulesOf(s.memoryRules), topics: rulesOf(s.memoryRules).topics.filter((t) => t.id !== id) }, removed: forgetIds(s.removed, [id]) });
 
 // "Don't remember this" on one message: nothing is learned from it, and what
 // was already learned from it is found and forgotten.
 export function learnedFrom(memories, comps, msg, now = Date.now()) {
-  return listMemories(memories, comps).filter((g) => !g.verified && (g.sources.length ? g.sources.includes(msg.conversationId) : true) && g.ts >= (msg.ts || now) && said(msg.content, g.text));
+  return listMemories(memories, comps).filter((g) => !g.verified && (g.from?.id === msg.id || ( (g.sources.length ? g.sources.includes(msg.conversationId) : true) && g.ts >= (msg.ts || now) && said(msg.content, g.text))));
 }
 const said = (message, memory) => { const have = new Set(words(message)), want = words(memory); return want.length > 0 && want.filter((w) => have.has(w)).length / want.length >= 0.6; };
 
@@ -140,14 +144,14 @@ export function answerConflict(s, id, choice, now = Date.now()) {
   const r = rulesOf(s.memoryRules), p = r.pending.find((x) => x.id === id && x.vs); if (!p) return s;
   let out = { ...s, removed: forgetIds(s.removed, [id]), memoryRules: { ...r, pending: r.pending.filter((x) => x.id !== id) } };
   const mine = (m) => p.vs.ids.includes(m.id), each = (fn) => ({ ...out, memories: Object.fromEntries(Object.entries(out.memories).map(([c, l]) => [c, (l || []).map((m) => (mine(m) ? fn(m) : m))])) });
-  if (choice === 'old') { out = each((m) => ({ ...m, verified: true, confidence: 'said', editedAt: now + 1 })); return { ...out, memoryRules: addBlock(out.memoryRules, p.text, [], now, true, p.vs.text) }; }
+  if (choice === 'old') { out = each((m) => ({ ...m, verified: true, confidence: 'said', editedAt: now + 1, mineAt: now + 1 })); return { ...out, memoryRules: addBlock(out.memoryRules, p.text, [], now, true, p.vs.text) }; }
   if (choice === 'both') {
-    out = each((m) => ({ ...m, verified: true, confidence: 'said', editedAt: now + 1 }));
+    out = each((m) => ({ ...m, verified: true, confidence: 'said', editedAt: now + 1, mineAt: now + 1 }));
     const { vs, for: ids, about, askedAt, id: _, change, ...m } = p, memories = { ...out.memories };
     for (const c of ids) memories[c] = [{ ...makeMemory({ ...m, ts: now }), verified: true, confidence: 'said', editedAt: now + 1 }, ...(memories[c] || [])];
     return { ...out, memories };
   }
-  out = each((m) => ({ ...revise(m, { text: p.text, kind: p.kind || m.kind, at: p.at ?? m.at, sourceId: p.sourceId, sourceTs: p.sourceTs, scope: p.scope || m.scope }, choice === 'wrong' ? 'corrected' : 'changed', now), verified: true, confidence: 'said' }));
+  out = each((m) => ({ ...revise(m, { text: p.text, kind: p.kind || m.kind, at: p.at ?? m.at, sourceId: p.sourceId, sourceTs: p.sourceTs, scope: p.scope || m.scope }, choice === 'wrong' ? 'corrected' : 'changed', now), verified: true, confidence: 'said', mineAt: now + 1, auto: undefined }));
   const memories = { ...out.memories };                                    // whoever else heard it learns it too
   for (const c of p.for) if (!(memories[c] || []).some((m) => m.text === p.text)) memories[c] = [{ ...makeMemory({ ...p, ts: now }), verified: true, confidence: 'said', editedAt: now + 1 }, ...(memories[c] || [])];
   return { ...out, memories, memoryRules: addBlock(out.memoryRules, p.vs.text, [], now, true, p.text) };

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { C } from '../theme.js';
 import { Shell } from '../components/ui.jsx';
 import TabBar from '../components/TabBar.jsx';
-import { workOf, agenda, newTask, newProject, newStep, newNote, put, tick, readWhen, progress, whereWeAre, dayOf } from '../lib/work.js';
+import { workOf, agenda, newTask, newProject, newStep, newNote, put, changed, tick, readWhen, progress, whereWeAre, dayOf } from '../lib/work.js';
 import { newGoal, addGoal } from '../lib/goals.js';
 
 // Tasks, projects and goals in one place. Everything here works without AI;
@@ -35,7 +35,7 @@ function Who({ comps, value, onChange, label = 'Who knows about this' }) {
 }
 
 function Task({ t, w, comps, open, onOpen, change, remove, onProject }) {
-  const p = t.projectId && w.projects.find((x) => x.id === t.projectId), save = (o) => change((x) => ({ ...x, tasks: put(x.tasks, { ...x.tasks.find((y) => y.id === t.id), ...o }) })), late = !t.done && t.due && t.due < dayOf();
+  const p = t.projectId ? w.projects.find((x) => x.id === t.projectId) : null, save = (o) => change((x) => ({ ...x, tasks: put(x.tasks, { ...x.tasks.find((y) => y.id === t.id), ...o }) })), late = !t.done && t.due && t.due < dayOf();
   const [text, setText] = useState(t.text);
   return (
     <li style={{ ...box, listStyle: 'none', borderColor: open ? C.borderLit : C.border }}>
@@ -53,7 +53,7 @@ function Task({ t, w, comps, open, onOpen, change, remove, onProject }) {
           <label style={{ flex: '1 1 190px', fontSize: 12.5, color: C.textSoft }}>Remind me<input type="datetime-local" value={localIso(t.at)} onChange={(e) => { const at = e.target.value ? new Date(e.target.value).getTime() : null; save({ at, ...(at ? { due: dayOf(at) } : {}) }); }} style={{ ...input, marginTop: 4, colorScheme: 'dark' }} /></label>
         </div>
         {w.projects.length > 0 && <label style={{ display: 'block', fontSize: 12.5, color: C.textSoft, marginTop: 10 }}>Project<select value={t.projectId || ''} onChange={(e) => save({ projectId: e.target.value || null })} style={{ ...input, marginTop: 4 }}><option value="">None</option>{w.projects.filter((x) => x.status !== 'done' || x.id === t.projectId).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>}
-        {(!p || t.with !== 'all') && <Who comps={comps} value={t.with} onChange={(v) => save({ with: v })} />}
+        {(!p || t.with !== 'all') && <Who comps={comps} value={t.projectId && !p ? [] : t.with} onChange={(v) => save({ with: v, ...(t.projectId && !p ? { projectId: null } : {}) })} />}
         <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>{p && onProject && <button onClick={() => onProject(p.id)} style={btn()}>Open project</button>}<button onClick={() => { change((x) => ({ ...x, tasks: x.tasks.filter((y) => y.id !== t.id) })); remove([t.id]); }} style={btn(C.danger)}>Delete</button></div>
       </div>}
     </li>
@@ -94,7 +94,7 @@ function Project({ p, w, comps, change, remove, onBack, onTalk }) {
           <ul style={{ margin: 0, padding: 0 }}>{[...mine].sort((a, b) => a.done - b.done).map((t) => <Task key={t.id} t={t} w={w} comps={comps} open={open === t.id} onOpen={() => setOpen(open === t.id ? null : t.id)} change={change} remove={remove} />)}</ul></section>
         <section aria-label="Notes and decisions"><h2 style={h2}>Notes and decisions</h2>
           <form onSubmit={(e) => { e.preventDefault(); if (!note.trim()) return; save({ notes: [newNote(note), ...(p.notes || [])] }); setNote(''); }} style={{ display: 'flex', gap: 8, marginBottom: 9 }}><input aria-label="New note" value={note} maxLength={400} onChange={(e) => setNote(e.target.value)} placeholder="We decided to…" style={input} /><button disabled={!note.trim()} style={btn(C.glow1, true)}>Save</button></form>
-          {(p.notes || []).map((n) => <div key={n.id} style={{ ...box, display: 'flex', gap: 6 }}><span style={{ flex: 1, minWidth: 0, fontSize: 14.5, lineHeight: 1.5, overflowWrap: 'anywhere' }}>{n.text}<span style={{ display: 'block', fontSize: 12.5, color: C.textSoft }}>{day(dayOf(n.ts))}{by(n.by) ? `, saved by ${by(n.by)}` : ''}{n.with && n.with !== 'all' ? ' · 🔒 from your private chat' : ''}</span>{n.with && n.with !== 'all' && <button onClick={() => save({ notes: p.notes.map((x) => (x.id === n.id ? { ...x, with: 'all' } : x)) })} style={{ ...btn(), marginTop: 7 }}>Share with the project</button>}</span><button aria-label={`Remove note: ${n.text.slice(0, 40)}`} onClick={() => save({ notes: p.notes.filter((x) => x.id !== n.id) })} style={{ width: 40, height: 40, background: 'none', border: 'none', color: C.textSoft, fontSize: 17, cursor: 'pointer' }}>×</button></div>)}</section>
+          {(p.notes || []).map((n) => <div key={n.id} style={{ ...box, display: 'flex', gap: 6 }}><span style={{ flex: 1, minWidth: 0, fontSize: 14.5, lineHeight: 1.5, overflowWrap: 'anywhere' }}>{n.text}<span style={{ display: 'block', fontSize: 12.5, color: C.textSoft }}>{day(dayOf(n.ts))}{by(n.by) ? `, saved by ${by(n.by)}` : ''}{n.with && n.with !== 'all' ? (n.with.length ? ` · 🔒 only ${names(comps.filter((c) => n.with.includes(c.id)).map((c) => c.name)) || 'you'}` : ' · 🔒 only you') : ''}</span>{n.with && n.with !== 'all' && <button onClick={() => save({ notes: p.notes.map((x) => (x.id === n.id ? { ...x, with: 'all' } : x)) })} style={{ ...btn(), marginTop: 7 }}>Share with the project</button>}</span><button aria-label={`Remove note: ${n.text.slice(0, 40)}`} onClick={() => save({ notes: p.notes.filter((x) => x.id !== n.id) })} style={{ width: 40, height: 40, background: 'none', border: 'none', color: C.textSoft, fontSize: 17, cursor: 'pointer' }}>×</button></div>)}</section>
         <section aria-label="About this project"><h2 style={h2}>About this project</h2><div style={box}>
           <input aria-label="Project name" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} onBlur={() => name.trim() && name.trim() !== p.name && save({ name: name.trim() })} style={input} />
           <textarea aria-label="What it is about" rows={3} value={about} maxLength={400} onChange={(e) => setAbout(e.target.value)} onBlur={() => about.trim() !== p.about && save({ about: about.trim() })} placeholder="What it is, and what done looks like" style={{ ...input, marginTop: 8, resize: 'vertical' }} />
@@ -113,11 +113,11 @@ function Goal({ g, onChange, onRemove }) {
 
 export default function Plan({ work, goals = [], comps: all, events = [], habits = [], onHabit, change, setGoals, remove, start, onTab, onTalk }) {
   const w = workOf(work), comps = all.filter((c) => c.status !== 'deleted'), [view, setView] = useState(start?.view || 'today'), [project, setProject] = useState(start?.project || null), [open, setOpen] = useState(null), [name, setName] = useState(''), [who, setWho] = useState('all'), [goal, setGoal] = useState(''), [showDone, setShowDone] = useState(false);
-  const p = w.projects.find((x) => x.id === project), a = agenda(w, goals), tick2 = (t) => (t.kind === 'project' ? change((x) => { const q = x.projects.find((y) => y.id === t.parent); return { ...x, projects: put(x.projects, { ...q, steps: q.steps.map((s) => (s.id === t.id ? tick(s) : s)) }) }; }) : setGoals(goals.map((q) => (q.id === t.parent ? { ...q, updatedAt: Date.now(), steps: q.steps.map((s) => (s.id === t.id ? tick(s) : s)) } : q))));
+  const p = w.projects.find((x) => x.id === project), a = agenda(w, goals), tick2 = (t) => (t.kind === 'project' ? change((x) => { const q = x.projects.find((y) => y.id === t.parent); return { ...x, projects: put(x.projects, { ...q, steps: q.steps.map((s) => (s.id === t.id ? tick(s) : s)) }) }; }) : setGoals(goals.map((q) => (q.id === t.parent ? changed(q, { ...q, steps: q.steps.map((s) => (s.id === t.id ? tick(s) : s)) }) : q))));
   if (p) return <Project key={p.id} p={p} w={w} comps={comps} change={change} remove={remove} onBack={() => setProject(null)} onTalk={onTalk} />;
   const row = (t) => (t.step ? <li key={t.id} style={{ ...box, listStyle: 'none', display: 'flex', alignItems: 'center', gap: 6 }}><Check on={false} label={`Reached: ${t.text}`} onClick={() => tick2(t)} /><span style={{ flex: 1, fontSize: 15, lineHeight: 1.4 }}>{t.text}<span style={{ display: 'block', fontSize: 12.5, color: C.textSoft }}>Milestone of {t.of} · {day(t.due)}</span></span></li> : <Task key={t.id} t={t} w={w} comps={comps} open={open === t.id} onOpen={() => setOpen(open === t.id ? null : t.id)} change={change} remove={remove} onProject={setProject} />);
   const list = (title, l) => l.length > 0 && <section aria-label={title}><h2 style={h2}>{title}</h2><ul style={{ margin: 0, padding: 0 }}>{l.map(row)}</ul></section>;
-  const saveGoal = (g) => setGoals(goals.map((x) => (x.id === g.id ? { ...g, updatedAt: Date.now() } : x)));
+  const saveGoal = (g) => setGoals(goals.map((x) => (x.id === g.id ? changed(x, g) : x)));
   return (
     <Shell fill>
       <div style={{ padding: '16px 16px 0' }}><h1 style={{ fontFamily: "'Cormorant Garamond',serif", fontSize: 30, fontWeight: 700, margin: '0 0 10px' }}>Plan</h1>

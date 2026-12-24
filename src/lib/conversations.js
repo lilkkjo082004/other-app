@@ -88,7 +88,7 @@ export function transcriptFor(comp, msgs, mode) {
     if (m.ephemeral) return true;
     if (!inConversation(m, conv)) return false;
     // Someone who joined later wasn't there for what came before.
-    if (m.conversationId === GROUP && comp.joinedAt && (m.ts || 0) < comp.joinedAt) return false;
+    if (conv === GROUP && comp.joinedAt && (m.conversationId === GROUP ? m.ts || 0 : m.sharedAt || m.ts || 0) < comp.joinedAt) return false;
     return true;
   });
 }
@@ -127,7 +127,7 @@ export function companionView(comp, mode) {
 export const loreFor = (list, comp, mode) => (list || []).filter((x) => x && (x.scope === 'group' || (mode !== 'group' && x.scope === dmId(comp?.id))) && !(comp?.joinedAt && (x.ts || 0) < comp.joinedAt));
 
 // The user explicitly shares (or un-shares) one private message with the group.
-export const setShared = (msgs, id, on) => (msgs || []).map((m) => (m.id !== id ? m : { ...m, sharedWith: on ? [...new Set([...(m.sharedWith || []), GROUP])] : (m.sharedWith || []).filter((x) => x !== GROUP) }));
+export const setShared = (msgs, id, on) => (msgs || []).map((m) => (m.id !== id ? m : { ...m, sharedAt: Math.max(Date.now(), (m.sharedAt || 0) + 1), sharedWith: on ? [...new Set([...(m.sharedWith || []), GROUP])] : (m.sharedWith || []).filter((x) => x !== GROUP) }));
 
 // ── Migration ───────────────────────────────────────────────────────────────
 
@@ -253,7 +253,12 @@ export function mergeSessions(newer, older) {
 
   const byId = new Map();
   for (const m of older.messages || []) byId.set(m.id, m);
-  for (const m of newer.messages || []) byId.set(m.id, byId.get(m.id)?.noMemory ? { ...m, noMemory: true } : m);
+  for (const m of newer.messages || []) {
+    const o = byId.get(m.id); if (!o) { byId.set(m.id, m); continue; }
+    // Who it is shared with: the later choice. The same moment, or none recorded: only what both have.
+    const a = m.sharedAt || 0, b = o.sharedAt || 0, x = m.sharedWith || [], y = o.sharedWith || [];
+    byId.set(m.id, { ...m, ...(o.noMemory ? { noMemory: true } : {}), ...(m.sharedWith || o.sharedWith ? { sharedWith: a > b ? x : b > a ? y : x.filter((k) => y.includes(k)) } : {}), ...(a || b ? { sharedAt: Math.max(a, b) } : {}) });
+  }
   const messages = [...byId.values()].filter((m) => !gone.has(m.id) && m.kind !== 'crisis').map((m, i) => [m, i]).sort((a, b) => (a[0].ts || 0) - (b[0].ts || 0) || a[1] - b[1]).map(([m]) => m);
 
   const memoryRules = newer.memoryRules || older.memoryRules ? mergeRules(newer.memoryRules, older.memoryRules, removed) : undefined;
@@ -263,8 +268,11 @@ export function mergeSessions(newer, older) {
   }
   // The plan: item by item, the later change to each wins. Nothing added on one
   // device is lost because the other saved last.
+  // What the person wrote or logged is never settled by who saved last.
+  const byKey = (k, id) => { if (!newer[k] && !older[k]) return undefined; const m = new Map(); for (const x of [...(older[k] || []), ...(newer[k] || [])]) if (x && !gone.has(id(x))) { const had = m.get(id(x)); m.set(id(x), had && JSON.stringify(had) > JSON.stringify(x) ? had : x); } return [...m.values()].sort((x, y) => (y.ts || 0) - (x.ts || 0) || (id(x) < id(y) ? 1 : -1)); };
+  const journal = byKey('journal', (x) => x.id || `${x.ts}`), days = [...new Map([...(older.checkins?.history || []), ...(newer.checkins?.history || [])].map((h) => [h.d, h])).values()].sort((x, y) => (x.d < y.d ? 1 : -1)).slice(0, 60), lead = (older.checkins?.last || '') > (newer.checkins?.last || '') ? older.checkins : newer.checkins || older.checkins, checkins = lead ? { ...lead, streak: Math.max(lead.streak || 0, (older.checkins?.last === newer.checkins?.last && Math.max(older.checkins?.streak || 0, newer.checkins?.streak || 0)) || 0), history: days } : undefined;
   const work = mergeWork(newer.work, older.work, gone), goals = newer.goals || older.goals ? mergeItems(newer.goals, older.goals, gone) : undefined, summaries = newer.summaries || older.summaries ? mergeSegments(newer.summaries, older.summaries, gone) : undefined;
-  return companions.filter((c) => c.status === 'deleted').reduce((s, c) => eraseCompanion(s, c.id), { ...newer, removed, companions, messages, memories, ...(work ? { work } : {}), ...(goals ? { goals } : {}), ...(summaries ? { summaries } : {}), ...(memoryRules ? { memoryRules } : {}), ...(newer.spacePos || older.spacePos ? { spacePos: mergeSpace(newer.spacePos, older.spacePos) } : {}) });
+  return companions.filter((c) => c.status === 'deleted').reduce((s, c) => eraseCompanion(s, c.id), { ...newer, removed, companions, messages, memories, ...(journal ? { journal } : {}), ...(checkins ? { checkins } : {}), ...(work ? { work } : {}), ...(goals ? { goals } : {}), ...(summaries ? { summaries } : {}), ...(memoryRules ? { memoryRules } : {}), ...(newer.spacePos || older.spacePos ? { spacePos: mergeSpace(newer.spacePos, older.spacePos) } : {}) });
 }
 
 // Delete a companion for good: their private chat, everything they said, their

@@ -13,6 +13,7 @@ import { boundsOf } from './identity.js';
 import { helpKind } from './crisis.js';
 import { readCare, dropCare, careComing, unsafeSaid, plainHelp, saidFirst } from './care.js';
 import { regionNow, whereTo } from './help.js';
+import { parseAction, onlyActions } from './actions.js';
 import { reveals } from './memoryrules.js';
 
 const ROMANCE = /\b(?:kiss(?:es|ing)? you|in love with you|i love you\b(?! (?:all|both|guys|two))|(?:be|i'm) your (?:boyfriend|girlfriend|lover|soulmate)|date you|marry (?:me|you)|you(?:'re| are) (?:so )?(?:sexy|hot|gorgeous|irresistible)|turn(?:s|ed)? me on|cuddl\w+ (?:with )?you|flirt(?:ing)? with you)\b|😘|😍/i;
@@ -56,8 +57,9 @@ const plainNames = (t) => t.replace(PET_CALL, '').replace(PET_OPEN, (_, a, l) =>
 export function finish(text, r, partial = false) {
   // A clear emergency starts with fixed, agreed words, not the AI's.
   if (!partial && r.crisis && r.urgent && !saidFirst(r.crisis, r.recent)) return plainHelp(r.crisis, r.region);
-  const raw = dropCare(text), cut = raw.indexOf('[['), directive = cut >= 0 ? raw.slice(cut) : '';
-  let t = cut >= 0 ? raw.slice(0, cut) : raw;
+  // Words before and after an instruction are checked alike.
+  const raw = dropCare(text), directive = partial ? '' : onlyActions(raw);
+  let t = partial ? raw.split('[[')[0] : parseAction(raw).clean.replace(/\[\[[\s\S]*$/, '').trim();
   t = checkReply(t, { ...r, partial, alone: r.crisis ? plainHelp(r.crisis, r.region) : undefined }).text;
   if (r.bounds.noPetNames) t = plainNames(t);
   t = fitToSay(t, (s) => broken(s, r), partial ? '' : r.crisis ? plainHelp(r.crisis, r.region) : 'Good to talk with you.');

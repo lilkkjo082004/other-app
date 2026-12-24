@@ -1,6 +1,7 @@
 // Gentle goals: the user sets things they're working toward; a companion checks
 // in kindly and celebrates progress. Goals live in the session (local + synced).
 // Encouraging, never nagging.
+import { changed } from './work.js';
 const DAY = 86400000;
 
 export function newGoal(text, ts = Date.now()) {
@@ -9,10 +10,11 @@ export function newGoal(text, ts = Date.now()) {
 export function addGoal(list = [], goal) { return [goal, ...(list || [])].slice(0, 100); }
 export function removeGoal(list = [], id) { return (list || []).filter((g) => g.id !== id); }
 export function toggleGoal(list = [], id, now = Date.now()) {
-  return (list || []).map((g) => (g.id === id ? { ...g, done: !g.done, doneAt: !g.done ? now : 0, updatedAt: now } : g));
+  return (list || []).map((g) => (g.id === id ? changed(g, { ...g, done: !g.done, doneAt: !g.done ? now : 0 }, now) : g));
 }
+// Asking about a goal isn't a change to it, so it never outranks one.
 export function markNudged(list = [], id, now = Date.now()) {
-  return (list || []).map((g) => (g.id === id ? { ...g, nudgedAt: now, updatedAt: now } : g));
+  return (list || []).map((g) => (g.id === id ? { ...g, nudgedAt: now } : g));
 }
 export const activeGoals = (list = []) => (list || []).filter((g) => !g.done);
 

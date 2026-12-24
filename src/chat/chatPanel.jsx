@@ -41,7 +41,7 @@ export function chatPanel({ panel, msgs, comps, profile, checkins, setPanel, ope
   if (panel === 'places') return <PlacesNearby onBack={goBack} />;
   if (panel === 'story') return <StorySoFar lore={lore} jokes={jokes} comps={comps} onBack={goBack} />;
   if (panel === 'recap') return <Recap comps={comps} lore={lore} jokes={jokes} profile={profile} onBack={goBack} />;
-  if (panel === 'journal') return <Journal entries={journal} onChange={setJournal} onBack={goBack} />;
+  if (panel === 'journal') return <Journal entries={journal} onChange={setJournal} onRemove={(id) => forgetIdsOf([id])} onBack={goBack} />;
   if (panel === 'help') return <HelpNow onBack={goBack} />;
   if (panel === 'plan' || panel === 'goals' || panel?.project) {
     const today = dayOf(), now = Date.now();

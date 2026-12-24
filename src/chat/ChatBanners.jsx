@@ -4,7 +4,7 @@ import { pauseText } from '../lib/aistatus.js';
 import { onDeviceSupported, onDeviceActive } from '../lib/ondevice.js';
 
 // Things worth knowing right now: focus, offline, AI paused, sync, storage.
-export default function ChatBanners({ focusUntil, focusBuddy, endFocus, online, cloudPause, pauseSeen, cloud, authed, onSignIn, setPauseSeen, sync, onSyncAgain, storageWarn, openPanel, onDismissStorageWarn, listening }) {
+export default function ChatBanners({ focusUntil, focusBuddy, endFocus, online, cloudPause, pauseSeen, cloud, authed, onSignIn, setPauseSeen, sync, onSyncAgain, storageWarn, openPanel, onDismissStorageWarn, listening, blind }) {
   return (
     <>
       {focusUntil && Date.now() < focusUntil && (() => {
@@ -18,7 +18,14 @@ export default function ChatBanners({ focusUntil, focusBuddy, endFocus, online, 
         );
       })()}
 
-      {!online && <div style={{ background: `${C.danger}15`, borderBottom: `1px solid ${C.danger}33`, padding: '6px 14px', textAlign: 'center', fontSize: 11, color: C.danger }}>You're offline — messages will send once you're back online.</div>}
+      {!online && <div style={{ background: `${C.danger}15`, borderBottom: `1px solid ${C.danger}33`, padding: '6px 14px', textAlign: 'center', fontSize: 11, color: C.danger }}>You’re offline. What you write is saved on this device.</div>}
+
+      {/* Without the AI only the word check is left, and it misses most emergencies
+          (docs/SAFETY.md). Say so, and keep help in reach. Can't be dismissed. */}
+      {blind && <div role="status" style={{ borderBottom: `1px solid ${C.border}`, padding: '6px 14px', display: 'flex', gap: 10, alignItems: 'center', fontSize: 13, lineHeight: 1.45, color: C.textSoft }}>
+        <span style={{ flex: 1 }}>Built-in replies only right now. They’ll probably miss it if something is wrong.</span>
+        <button onClick={() => openPanel('help')} style={{ flexShrink: 0, minHeight: 40, background: 'none', border: 'none', color: C.text, fontSize: 13, textDecoration: 'underline', cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>Get help now</button>
+      </div>}
 
       {cloudPause && pauseSeen !== cloudPause.until && (
         <div role="status" style={{ background: `${C.glow1}14`, borderBottom: `1px solid ${C.border}`, padding: '9px 14px', display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'flex-start', fontSize: 12, lineHeight: 1.5, color: C.textSoft }}>

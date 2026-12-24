@@ -6,7 +6,7 @@ import { cloudEnabled } from './config.js';
 import { withAgeVerification } from './lib/age.js';
 import { habitPushSpec } from './lib/habits.js';
 import { Sync } from './lib/sync.js';
-import { migrateSession, verifyMigration } from './lib/conversations.js';
+import { migrateSession, verifyMigration, mergeSessions, lastSaved } from './lib/conversations.js';
 import { wipeDevice } from './lib/reset.js';
 import { disablePush } from './lib/push.js';
 import * as api from './lib/api.js';
@@ -164,17 +164,20 @@ export default function App() {
   function onAuthed(pulled) {
     const cloud = pulled?.state && hasLiving(pulled.state) ? pulled.state : null;
     const local = loadSession();
+    // The same companions on both: two copies of one life, so they are combined.
+    const same = (a, b) => { const ids = new Set(a.companions.map((c) => c.id)); return b.companions.some((c) => ids.has(c.id)); };
     if (cloud && hasLiving(local)) {
       const names = (x) => x.companions.filter((c) => c.status !== 'deleted').map((c) => c.name).join(', ');
-      if (names(cloud) !== names(local) && !window.confirm(`This account already has companions: ${names(cloud)}.\n\nOpen them here? They’ll replace the ones on this device (${names(local)}). To keep those, choose Cancel, then export a backup in Settings first.`)) {
+      if (!same(cloud, local) && !window.confirm(`This account already has companions: ${names(cloud)}.\n\nOpen them here? They’ll replace the ones on this device (${names(local)}). To keep those, choose Cancel, then export a backup in Settings first.`)) {
         api.logout(); setScreen('chat'); return;
       }
     }
     setAuthed(true);
     setEmailState(api.getEmail());
     if (cloud) {
-      const next = migrateSession(cloud);
-      if (!verifyMigration(cloud, next)) { setSync('error'); setScreen(hasLiving(local) ? 'chat' : 'welcome'); return; }
+      const up = migrateSession(cloud);
+      if (!verifyMigration(cloud, up)) { setSync('error'); setScreen(hasLiving(local) ? 'chat' : 'welcome'); return; }
+      const join = hasLiving(local) && same(up, local), next = !join ? up : lastSaved(local) >= lastSaved(up) ? mergeSessions(local, up) : mergeSessions(up, local);
       if (hasLiving(local)) backupSession(local);
       saveSession(next);
       applyState(next);

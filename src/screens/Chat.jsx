@@ -7,7 +7,7 @@ import { genAmbient, bumpBond } from '../lib/relationships.js';
 import { askCompanion, greetCompanion, proactiveCompanion, ambientThreadAI, extractMemories } from '../lib/ai.js';
 import Paywall from '../components/Paywall.jsx';
 import { useWork } from '../chat/useWork.js';
-import { claimsDone } from '../lib/work.js';
+import { claimsDone, beforeJoining } from '../lib/work.js';
 import { can, mayBring } from '../lib/abilities.js';
 import { cleanSegments } from '../lib/summaries.js';
 import { settle, sourceOf } from '../lib/memorychange.js';
@@ -16,7 +16,7 @@ import { SERIOUS, lately } from '../lib/crisis.js';
 import { profileFor } from '../lib/context.js';
 import { subscribe as onAiStatus, aiPause, isLocalText } from '../lib/aistatus.js';
 import { withInteraction } from '../lib/innerlife.js';
-import { admit, allowed, learningOn, readable, rulesOf, memoryOn, holdSensitive, forgottenText, isWithheld } from '../lib/memoryrules.js';
+import { admit, allowed, learningOn, readable, rulesOf, memoryOn, holdSensitive, forgottenText, isWithheld, isGone } from '../lib/memoryrules.js';
 import { forgetMemory, learnedFrom } from '../lib/memorycenter.js';
 import { mergeMemories, pendingFollowups, markFollowed, gossipPick, absorbOverheard, rememberDoing } from '../lib/memory.js';
 import { isLimited } from '../lib/entitlements.js';
@@ -107,7 +107,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
     return r;
   });
   const memNow = useRef(null);
-  const { work, workRef, change: changeWork, act, undo: undoAct, tickTask, remove: forgetIdsOf, summaries, setSummaries, noteOlder, focusProject, setFocusProject, setAbility, setWork } = useWork({ restored, setMsgs, setRemoved, comps, rulesNow: () => memNow.current.memoryRules, msgsRef: liveMsgs, profile });
+  const { work, workRef, change: changeWork, actAll, undo: undoAct, tickTask, remove: forgetIdsOf, summaries, setSummaries, noteOlder, focusProject, setFocusProject, setAbility, setWork } = useWork({ restored, setMsgs, setRemoved, comps, rulesNow: () => memNow.current.memoryRules, msgsRef: liveMsgs, profile });
   memNow.current = { memories: memStore, memoryRules: memRules, removed };
   const memOf = (id) => (memoryOn(memRules) ? memStore[id] || [] : []);   // nothing is used while memory is off
   const starters = useMemo(() => comps.filter(mayStart), [comps]);     // who may speak up on their own
@@ -215,13 +215,14 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
     };
     let raw;
     try { raw = await askCompanion(c, profFor(c, mode), history, comps, mode, signal, onText, (care) => showHelp(care, conv)); }
-    catch (e) { setTyping(null); throw e; }            // stopped: what was already shown stays
-    const { clean, action } = parseAction(raw);
-    const finalText = clean || raw;
+    catch (e) { setTyping(null); if (sid) setMsgs((p) => p.map((m) => (m.id === sid && claimsDone(m.content) ? { ...m, nothing: true } : m))); throw e; }            // stopped: what was already shown stays, but nothing was done
+    const asked = parseAction(raw), finalText = asked.clean || raw, w = workRef.current;
     if (sid === null) sid = newId();
-    if (action?.type === 'focus' && can(workRef.current, 'focus')) startFocus(action.minutes, c);
-    const did = act(action, c, conv, sid);                                     // null unless something really changed
-    const extra = { ...(did ? { did } : !action && claimsDone(finalText) || (action && ['task', 'reminder', 'done', 'note'].includes(action.type)) ? { nothing: true } : {}), ...(action?.type === 'calendar' && can(workRef.current, 'calendar') ? { action } : {}) };
+    const focus = asked.actions.find((a) => a.type === 'focus'), cal = asked.actions.find((a) => a.type === 'calendar'), mayFocus = focus && can(w, 'focus'), mayCal = cal && can(w, 'calendar');
+    if (mayFocus) startFocus(focus.minutes, c);
+    const { did, short } = actAll(asked, c, conv, sid);                        // only what really changed
+    const nothing = short || (focus && !mayFocus) || (cal && !mayCal) || (!asked.actions.length && claimsDone(finalText));
+    const extra = { ...(did.length ? { did } : {}), ...(nothing ? { nothing: did.length ? 'some' : true } : {}), ...(mayCal ? { action: cal } : {}) };
     if (!liveMsgs.current.some((m) => m.id === sid) && !begun) {
       setTyping(null);
       post({ id: sid, role: 'assistant', companion: c, content: finalText, ts: Date.now(), ...extra }, conv);
@@ -379,7 +380,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
   useEffect(() => { loadingRef.current = loading; }, [loading]);
   useEffect(() => () => clearTimeout(idleRef.current), []);
 
-  useNudges({ loadingRef, focusRef, comps, profile, post, setTyping, setLoading, homeOf, profFor, msgsRef, autoSpeak, upcoming, chatMode, work, may: bring });
+  useNudges({ loadingRef, focusRef, comps, profile, post, setTyping, setLoading, homeOf, profFor, msgsRef, autoSpeak, upcoming, chatMode, work, may: bring, rulesNow: () => memNow.current.memoryRules });
 
   // Best-effort local weather (on-device coords -> Open-Meteo) for grounding.
   useEffect(() => {
@@ -491,7 +492,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
     const m = mergeSessions({ ...buildPersistState(), messages: withoutCards(msgsRef.current) }, incoming);
     const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     const known = new Set(msgsRef.current.map((x) => x.id)), keep = new Set(m.messages.map((x) => x.id));
-    if (m.messages.some((x) => !known.has(x.id)) || withoutCards(msgsRef.current).some((x) => !keep.has(x.id)) || m.messages.some((x) => x.noMemory && msgsRef.current.some((y) => y.id === x.id && !y.noMemory))) {
+    if (m.messages.some((x) => !known.has(x.id)) || withoutCards(msgsRef.current).some((x) => !keep.has(x.id)) || m.messages.some((x) => { const y = msgsRef.current.find((k) => k.id === x.id); return y && (x.sharedAt || 0) !== (y.sharedAt || 0); }) || m.messages.some((x) => x.noMemory && msgsRef.current.some((y) => y.id === x.id && !y.noMemory))) {
       setMsgs((p) => [...mergeSessions({ messages: p, removed: m.removed, companions: m.companions }, { messages: m.messages }).messages, ...p.filter((x) => x.kind === 'crisis')].sort((a, b) => (a.ts || 0) - (b.ts || 0)));   // cards stay on this screen
     }
     if (!same(m.companions.map((c) => [c.id, c.status === 'deleted']), comps.map((c) => [c.id, c.status === 'deleted']))) {
@@ -504,6 +505,10 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
     if (!same(m.memories, memStore)) setMemStore(m.memories);
     if (!same(m.memoryRules, memRules)) setMemRules(m.memoryRules);
     if (!same(m.removed, removed)) setRemoved(m.removed);
+    if (m.journal && !same(m.journal, journal)) setJournal(m.journal);
+    if (m.checkins && !same(m.checkins, checkins)) setCheckins(m.checkins);
+    // Deleted on another device: gone from this one's older store as well.
+    const fresh = m.removed.filter((x) => !removed.includes(x)); if (fresh.length) { const g = isGone(fresh); dropOldCopies((x) => g.has(x.id), { keepOriginal: true }).catch(() => {}); }
     if (m.work && !same(m.work, work)) setWork(m.work);
     if (m.goals && !same(m.goals, goals)) setGoals(m.goals);
     if (m.summaries && !same(m.summaries, summaries)) setSummaries(m.summaries);
@@ -558,6 +563,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
     catch (e) { setDelErr('Some stored messages couldn’t be erased, so nothing was deleted. Close other tabs with Other open and try again.'); return; }
     onEraseCopies?.();
     const next = eraseCompanion({ ...buildPersistState(), messages: msgsRef.current }, dl.id);
+    if (next.memoryRules) setMemRules(next.memoryRules);
     if (next.work) setWork(next.work);
     if (next.summaries) setSummaries(next.summaries);
     setComps(next.companions); setMemStore(next.memories); setBonds(next.bonds);
@@ -599,6 +605,8 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
   async function addCompanion(fresh) {
     // They only know the group from here on — not what was said before them.
     const c = { ...fresh, joinedAt: Date.now() };
+    // What "everyone" knew stays with the ones who were here (lib/work.js).
+    if (workRef.current) setWork(beforeJoining(workRef.current, living.map((x) => x.id)));
     setComps((p) => [...p, c]);
     const t = await greetCompanion(c, profFor(c, 'group'), 'group', [...comps, c]);
     post({ role: 'assistant', companion: c, content: t }, GROUP);
@@ -667,7 +675,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
       {needsAck && <DisclosureGate onAck={ackDisclosure} />}
       <ChatHeader {...{ chatMode, active, trialStart, priv, msgs, cloudPause, autoSpeak, setAutoSpeak, voiceCall, listening, startListening, startCall, setPanel, setSearch, search, showMenu, setShowMenu, living, unread }} />
 
-      <ChatBanners {...{ focusUntil, focusBuddy, endFocus, online, cloudPause, pauseSeen, cloud, authed, onSignIn, setPauseSeen, sync, onSyncAgain, storageWarn, openPanel, onDismissStorageWarn, listening }} />
+      <ChatBanners {...{ focusUntil, focusBuddy, endFocus, online, cloudPause, pauseSeen, cloud, authed, onSignIn, setPauseSeen, sync, onSyncAgain, storageWarn, openPanel, onDismissStorageWarn, listening, blind: !online || !!cloudPause || !!messagesIn(msgs, convOfMode(chatMode)).filter((m) => m.role === 'assistant').at(-1)?.local }} />
 
       {focusProject && work?.projects.some((p) => p.id === focusProject) && <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 14px', fontSize: 13, background: `${C.glow1}18`, borderBottom: `1px solid ${C.glow1}44` }}><span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Working on: {work.projects.find((p) => p.id === focusProject).name}</span><button onClick={() => openPanel({ project: focusProject })} style={{ background: 'none', border: 'none', color: C.text, fontSize: 13, textDecoration: 'underline', cursor: 'pointer', minHeight: 32 }}>Open</button><button aria-label="Stop working on this" onClick={() => setFocusProject(null)} style={{ background: 'none', border: 'none', color: C.textSoft, fontSize: 17, cursor: 'pointer', minWidth: 32, minHeight: 32 }}>×</button></div>}
 

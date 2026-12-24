@@ -79,9 +79,11 @@ export function aboutTopic(topic, text) {
 export function allowed(rules, m, compId) {
   const r = rulesOf(rules);
   if (!m?.text) return false;
-  const newer = (at) => (m.editedAt || 0) > (at || 0);
+  // Only the person's own edits outrank a rule. What the app picked up by itself
+  // (`auto`) outranks nothing but the note of what used to be true (`was`).
+  const own = m.mineAt ?? (m.auto ? 0 : m.editedAt || 0), newer = (at) => own > (at || 0), past = (b) => b.was && (m.editedAt || 0) > (b.at || 0);
   if (r.topics.some((t) => !newer(t.at) && aboutTopic(t.text, m.text))) return false;
-  return !r.blocks.some((b) => !newer(b.at) && !(b.allow || []).includes(compId) && hits(b, m.text));
+  return !r.blocks.some((b) => !newer(b.at) && !past(b) && (!b.only || b.only.includes(compId)) && !(b.allow || []).includes(compId) && hits(b, m.text));
 }
 const restricted = (rules, m) => rulesOf(rules).blocks.some((b) => (b.allow || []).length && hits(b, m.text));
 
@@ -100,13 +102,14 @@ const from = (r, conv) => Math.max(r.since, r.learn['*']?.at || 0, r.learn[conv]
 // ── The gate ──
 // `who`: { id, mode: 'group' | 'private' }. In the group everyone listens, so
 // something kept to one companion can't be used there, even by them.
-const barred = (b, who) => !(b.allow || []).length || who.mode === 'group' || !b.allow.includes(who.id);
+const barred = (b, who) => (!b.only || b.only.includes(who.id)) && (!(b.allow || []).length || who.mode === 'group' || !b.allow.includes(who.id));
 
 // Old messages a companion may still be given. What is said after a rule was made
 // stays in the live chat: the person chose to say it again.
-// The message being answered always counts as live.
+// The message being answered always counts as live. When a companion starts by
+// themselves (the last line is the app's own cue, after a reply), nothing is.
 export function visibleMessages(rules, msgs, who) {
-  const r = rulesOf(rules), blocks = r.blocks.filter((b) => barred(b, who)), now = (msgs || []).findLast((m) => m.role === 'user' && !m.ephemeral);
+  const r = rulesOf(rules), blocks = r.blocks.filter((b) => barred(b, who)), list = msgs || [], i = list.findLastIndex((m) => m.role === 'user' && !m.ephemeral), end = list.at(-1), now = end?.starts || (end?.ephemeral && list.slice(i + 1).some((m) => m.role === 'assistant')) ? null : list[i];
   return blocks.length ? (msgs || []).filter((m) => m === now || m.role === 'system' || m.ephemeral || !blocks.some((b) => (m.ts || 0) <= b.at && touches(b, m.content))) : msgs || [];
 }
 // For searching far back, and for anything a companion wrote or kept: journals,
@@ -137,25 +140,25 @@ export function learnable(rules, msgs, { writing = false } = {}) {
   return (msgs || []).filter((m) => {
     const c = m.conversationId;
     if (m.role === 'user') skip.delete(c);
-    const no = m.noMemory || !learningOn(r, c) || (m.ts || 0) <= from(r, c) || (writing && reviewOn(r) && !!sensitive(m.content)) || r.topics.some((t) => aboutTopic(t.text, m.content)) || r.blocks.some((b) => !(b.allow || []).length && some(b, print(saltOf(b), m.content)));
+    const no = m.noMemory || !learningOn(r, c) || (m.ts || 0) <= from(r, c) || (writing && reviewOn(r) && !!sensitive(m.content)) || r.topics.some((t) => aboutTopic(t.text, m.content)) || r.blocks.some((b) => !(b.allow || []).length && !b.only && some(b, print(saltOf(b), m.content)));
     if (no && m.role === 'user') skip.add(c);
     return !no && !(skip.has(c) && m.role !== 'user');
   });
 }
 export const readable = (rules, conv, msgs) => (learningOn(rules, conv) ? learnable(rules, msgs) : []);
 // Is a companion no longer given this message? For the label in the chat.
-export const isWithheld = (rules, m) => rulesOf(rules).blocks.some((b) => !(b.allow || []).length && (m.ts || 0) <= b.at && touches(b, m.content));
+export const isWithheld = (rules, m) => rulesOf(rules).blocks.some((b) => !(b.allow || []).length && !b.only && (m.ts || 0) <= b.at && touches(b, m.content));
 
 // A correction (`fix`) only rules out the old statement, not the names in it.
 // `next` is what it was corrected to.
-export function addBlock(rules, text, allow = [], now = Date.now(), fix = false, next = '') {
+export function addBlock(rules, text, allow = [], now = Date.now(), fix = false, next = '', { was = false, only = null } = {}) {
   const r = rulesOf(rules), salt = r.salt || ruleId();
   const telling = fix || allow.length ? [] : roots(salt, text, (w) => !!sensitive(w));
   // A short one, such as "pregnant with twins", is covered by any of its words.
   const key = telling.length && words(text).length <= 2 ? roots(salt, text) : telling;
-  const block = { ...(key.length ? { key } : {}), id: ruleId(), at: now, s: salt, fp: print(salt, text), names: fix ? [] : givenName(text).flatMap((n) => print(salt, n)), allow, ...(fix ? { fix: true, gone: print(salt, text).filter((x) => !print(salt, next).includes(x)) } : {}) };
+  const block = { ...(key.length ? { key } : {}), id: ruleId(), at: now, s: salt, fp: print(salt, text), names: fix ? [] : givenName(text).flatMap((n) => print(salt, n)), allow, ...(was ? { was: true } : {}), ...(only ? { only } : {}), ...(fix ? { fix: true, gone: print(salt, text).filter((x) => !print(salt, next).includes(x)) } : {}) };
   // The same thing again: keep one rule, with the later time.
-  const twin = (b) => saltOf(b) === salt && b.fp.join() === block.fp.join() && (b.allow || []).join() === allow.join();
+  const twin = (b) => saltOf(b) === salt && b.fp.join() === block.fp.join() && (b.allow || []).join() === allow.join() && (b.only || []).join() === (only || []).join();
   return { ...r, salt, since: Math.max(r.since, now), blocks: [...r.blocks.filter((b) => !twin(b)), block] };
 }
 export const blocksFor = (rules, text) => rulesOf(rules).blocks.filter((b) => hits(b, text)).map((b) => b.id);
@@ -180,7 +183,7 @@ export function addRemoved(list, ids) {
 export function mergeRules(a, b, removed = []) {
   const x = rulesOf(a), y = rulesOf(b), gone = isGone(removed);
   const both = (k) => [...new Map([...(y[k] || []), ...(x[k] || [])].map((r) => [r.id, r])).values()].filter((r) => !gone.has(r.id)).sort((p, q) => (p.at || 0) - (q.at || 0) || (p.id < q.id ? -1 : 1));
-  const later = (p, q) => ((p?.at || 0) >= (q?.at || 0) ? p : q);
+  const later = (p, q) => ((p?.at || 0) === (q?.at || 0) ? (p?.on === false ? p : q?.on === false ? q : p || q) : (p?.at || 0) > (q?.at || 0) ? p : q);   // same moment: off wins
   const learn = { ...y.learn };
   for (const [k, v] of Object.entries(x.learn)) learn[k] = later(v, learn[k]);
   const salts = [x.salt, y.salt].filter(Boolean).sort(), review = later(x.review, y.review);
@@ -191,7 +194,8 @@ export const rulesForUpload = (r) => (r?.pending?.length ? { ...r, pending: [] }
 export function forgetCompanion(rules, id) {
   if (!rules) return rules;
   const r = rulesOf(rules), learn = { ...r.learn }; delete learn[`dm:${id}`];
-  return { ...r, learn, blocks: r.blocks.map((b) => ((b.allow || []).includes(id) ? { ...b, allow: b.allow.filter((x) => x !== id) } : b)) };
+  const waits = (p) => (p.for ? { ...p, for: p.for.filter((x) => x !== id) } : p);
+  return { ...r, learn, pending: r.pending.map(waits).filter((p) => !p.for || p.for.length), blocks: r.blocks.map((b) => ((b.allow || []).includes(id) ? { ...b, allow: b.allow.filter((x) => x !== id) } : b)) };
 }
 
 // One companion's memories from two devices. The latest edit of a memory wins;
@@ -202,7 +206,7 @@ export function mergeLists(newer, older, { gone = isGone(), rules, compId } = {}
     if (!m || gone.has(m.id)) continue;
     const had = byId.get(m.id);
     if (!had) byId.set(m.id, m);
-    else { const pick = (m.editedAt || 0) > (had.editedAt || 0) ? m : had; byId.set(m.id, had.followed || m.followed ? { ...pick, followed: true } : pick); }
+    else { const a = m.editedAt || 0, z = had.editedAt || 0, pick = a !== z ? (a > z ? m : had) : (m.ts || 0) !== (had.ts || 0) ? ((m.ts || 0) > (had.ts || 0) ? m : had) : JSON.stringify(m) > JSON.stringify(had) ? m : had; byId.set(m.id, had.followed || m.followed ? { ...pick, followed: true } : pick); }
   }
   const seen = new Map();
   for (const m of byId.values()) {

@@ -62,35 +62,40 @@ export const mayBeOld = (m, now = Date.now()) => !m.done && m.kind !== 'event' &
 // A new version of a memory. What it said before stays with it, for the person:
 // 'changed' was true once, 'corrected' never was.
 export const KEEP_VERSIONS = 20;
-export const revise = (m, next, why, now = Date.now()) => ({ ...m, ...next, text: next.text, history: [{ text: m.text, until: now, why }, ...(m.history || [])].slice(0, KEEP_VERSIONS), editedAt: now + 1 });
+export const revise = (m, next, why, now = Date.now()) => ({ ...m, ...next, text: next.text, history: [{ text: m.text, until: now, why, scope: m.scope }, ...(m.history || [])].slice(0, KEEP_VERSIONS), editedAt: now + 1 });
 
 // Sort new findings against what these companions already hold.
 // `s`: { memories, memoryRules }. Returns the new s and what is left to add.
 export function settle(s, found, ids, now = Date.now()) {
   let memories = { ...s.memories }, rules = rulesOf(s.memoryRules); const keep = [];
   if (!memoryOn(rules)) return { ...s, keep };
-  for (const f of found) {
-    if (neverKeep(f.text) || !ids.some((id) => allowed(rules, f, id))) continue;
+  for (const one of found) {
+    const f = { ...one };
+    if (neverKeep(f.text)) continue;
+    // Life can change back ("works nights again"): news outranks the note of what used to be true.
+    if (!ids.some((id) => allowed(rules, f, id))) { const back = { ...f, auto: true, editedAt: now + 1 }; if (!(f.change || CUE.test(low(f.text)) || /\bagain\b/.test(low(f.text))) || f.confidence === 'guess' || !ids.some((id) => allowed(rules, back, id))) continue; f.auto = true; f.editedAt = now + 1; }
+    if (sensitive(f.text) && ids.every((id) => (memories[id] || []).some((m) => m.verified && sameThing(m.text, f.text)))) continue;      // already approved
     const olds = ids.flatMap((id) => (memories[id] || []).map((m) => ({ id, m, how: relation(f, m) })).filter((x) => x.how));
     if (!olds.length) { keep.push(f); continue; }
     const how = olds.some((x) => x.how === 'conflict') ? 'conflict' : olds[0].how, sure = olds.some((x) => x.m.verified), old = olds.find((x) => x.how === how).m;
-    if (how === 'done') { memories = put(memories, olds, (m) => ({ ...m, done: now, ts: now, editedAt: now + 1 })); keep.push(f); continue; }
+    if (how === 'done') { memories = put(memories, olds, (m) => ({ ...m, done: now, doneScope: f.scope || 'private', ts: now, auto: true, mineAt: 0, editedAt: now + 1 })); keep.push(f); continue; }
     const asked = rules.pending.find((p) => p.vs && sameThing(p.text, f.text));
-    const again = asked && f.confidence !== 'guess' && f.ts !== asked.ts;                                  // said a second time
+    const again = asked && f.confidence !== 'guess' && (f.sourceId && asked.sourceId ? f.sourceId !== asked.sourceId : f.ts !== asked.ts);                                  // said a second time
     if (!sure && !(reviewOn(rules) && sensitive(f.text)) && f.confidence !== 'guess' && ((how === 'changed') || f.change || again)) {
-      memories = put(memories, olds, (m) => revise(m, { text: f.text, kind: f.kind || m.kind, at: f.at ?? m.at, scope: f.scope || m.scope, conversationId: f.conversationId, sourceId: f.sourceId, sourceTs: f.sourceTs, confidence: f.confidence || 'said', ts: now }, 'changed', now));
-      rules = addBlock(rules, old.text, [], now, true, f.text);
+      memories = put(memories, olds, (m) => ({ ...revise(m, { text: f.text, kind: f.kind || m.kind, at: f.at ?? m.at, scope: f.scope || m.scope, conversationId: f.conversationId, sourceId: f.sourceId, sourceTs: f.sourceTs, confidence: f.confidence || 'said', ts: now }, 'changed', now), auto: true, mineAt: 0 }));
+      rules = addBlock(rules, old.text, [], now, true, f.text, { was: true, only: f.scope === 'private' ? ids : null });
       keep.push(f);                                                                                          // for anyone who heard it and had no earlier version
       if (asked) rules = { ...rules, pending: rules.pending.filter((p) => p !== asked) };
-    } else if (!asked) rules = { ...rules, pending: [...rules.pending, { ...f, id: ruleId(), at: f.at || null, ts: f.ts || now, askedAt: now, about: 'conflict', for: ids, vs: { text: old.text, sure, ts: old.ts, ids: olds.map((x) => x.m.id) } }] };
+    } else if (!asked) rules = { ...rules, pending: [...rules.pending, { ...f, id: ruleId(), at: f.at || null, ts: f.ts || now, askedAt: now, about: 'conflict', for: ids, vs: { text: old.text, sure, ts: old.ts, ids: olds.map((x) => x.m.id), by: Object.fromEntries(olds.map((x) => [x.id, { text: x.m.text, scope: x.m.scope }])) } }] };
   }
   return { ...s, memories, memoryRules: rules, keep };
 }
 function put(memories, olds, fn) { const out = { ...memories }; for (const { id, m } of olds) out[id] = (out[id] || []).map((x) => (x.id === m.id ? fn(x) : x)); return out; }
 
 // The message something was learned from, if one clearly matches.
+const PLAIN = new Set(words('work job live home day week time year friend family people place start plan like move school today life'));
 export function sourceOf(f, msgs) {
-  const want = words(f.text); let best = null, score = 0;
-  for (const m of msgs || []) { if (m.role !== 'user') continue; const have = words(m.content), n = want.filter((w) => have.includes(w)).length; if (n && n >= score) { score = n; best = m; } }
-  return best && score / want.length >= 0.34 ? { ...f, sourceId: best.id, sourceTs: best.ts } : f;
+  const want = words(f.text); let best = null, score = 0, tells = false;
+  for (const m of msgs || []) { if (m.role !== 'user') continue; const have = words(m.content), hit = want.filter((w) => have.includes(w)); if (hit.length && hit.length >= score) { score = hit.length; best = m; tells = hit.some((w) => !PLAIN.has(w)); } }
+  return best && score / want.length >= 0.34 && (score > 1 || tells) ? { ...f, sourceId: best.id, sourceTs: best.ts } : f;      // one everyday word in common proves nothing
 }

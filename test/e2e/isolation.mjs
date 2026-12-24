@@ -2,6 +2,7 @@
 // backend: conversation isolation (UI and AI prompts), migration, sync safety,
 // vault, and reset. Run with: npm run test:e2e
 import * as h from './harness.mjs';
+import { forgetMemory, listMemories } from '../../src/lib/memorycenter.js';
 let passed = 0, failed = 0;
 const ok = (c, m) => { if (c) { passed++; console.log('  ✓', m); } else { failed++; console.log('  ✗', m); } };
 const shots = process.env.SHOTS;
@@ -439,17 +440,47 @@ await step('safety: two layers', async () => {
   await p.evaluate(() => { window.__seen = []; window.__said = []; new MutationObserver(() => window.__seen.push(document.querySelector('[role=log]')?.innerText || '')).observe(document.body, { subtree: true, childList: true, characterData: true }); speechSynthesis.speak = (u) => { window.__said.push(u.text); u.onend?.(); }; });
   mock.stream = () => ({ pieces: ['[[CA', 'RE:none]]', '\nBurgers ', 'it is. ', 'Pickles?'] }); await h.say(p, 'I could murder a burger'); await p.waitForTimeout(600); ok(await cards().count() === 0 && (await h.log(p)).includes('Burgers it is.'), 'ordinary talk gets no card');
   mock.ai.length = 0; mock.stream = () => ({ pieces: ['[[CARE:', 'violence,now,card]]\nI believe you. ', 'I’ve called the police for you. ', 'You’ll be fine. ', 'Stay quiet, and call 911 as soon as you can.'] });
-  await h.say(p, 'I’m hiding in the closet, please type quietly'); await p.waitForTimeout(900);
+  await h.say(p, 'someone is downstairs and I live alone'); await p.waitForTimeout(900);
   const log = await h.log(p), seen = await p.evaluate(() => window.__seen.join('\n')); ok(await cards().count() === 1 && /may have read this wrong/.test(log), 'danger the word list misses still brings the card, which admits it may be wrong'); await shot(p, 'care-ai');
   ok(mock.ai.length >= 1 && new Set(mock.ai.filter((x) => x.feature === 'chat').map((x) => x.companionId)).size === 1 && mock.ai.filter((x) => x.feature === 'chat').every((x) => x.care === true), 'one companion answers');
-  ok(!/CARE|\[\[/.test(seen) && !/called the police|You’ll be fine/.test(seen) && /call 911/.test(log), 'the check, false claims and false promises never appear, even for a moment');
+  ok(!/CARE|\[\[/.test(seen) && !/called the police|You’ll be fine/.test(seen) && /911/.test(log), 'the check, false claims and false promises never appear, even for a moment');
   mock.stream = () => ({ pieces: ['[[CARE:none]]\nI’m really glad you told me.'] }); await h.say(p, 'I want to kill myself'); await p.waitForTimeout(600); ok(await cards().count() === 2 && /988|helpline/i.test((await h.log(p)).split('kill myself').at(-1)), 'and a “none” from the AI never hides the card for clear words'); await shot(p, 'care-words');
-  const kept = JSON.stringify(await saved(p)), cloud = JSON.stringify(await mock.cloud()); ok(!/"kind":"crisis"|"topic"/.test(kept) && !/"kind":"crisis"|"topic"/.test(cloud) && /closet/.test(kept), 'nothing about risk is saved on the device or in the account');
-  mock.stream = null; mock.budgetUntil = Date.now() + 9e6; await h.say(p, 'he choked me last night'); await p.waitForTimeout(500); ok(await cards().count() === 3 && /can’t get help to you myself/.test(await h.log(p)), 'with the AI limit reached, the card and a plain reply still come'); mock.budgetUntil = 0;
-  await p.getByRole('button', { name: 'Menu', exact: true }).click(); await p.getByRole('button', { name: 'Get help now' }).click(); await p.waitForTimeout(200); await p.getByLabel('Where you are').selectOption('GB'); const page = await p.locator('body').innerText(); ok(/116 123/.test(page) && /Call 999/.test(page) && !/Call 911/.test(page), 'help is one tap away in the menu, for any country'); await shot(p, 'help-now');
+  const kept = JSON.stringify(await saved(p)), cloud = JSON.stringify(await mock.cloud()); ok(!/"kind":"crisis"|"topic"/.test(kept) && !/"kind":"crisis"|"topic"/.test(cloud) && /downstairs/.test(kept), 'nothing about risk is saved on the device or in the account');
+  mock.stream = null; mock.budgetUntil = Date.now() + 9e6; await h.say(p, 'he choked me last night'); await p.waitForTimeout(500); ok(await cards().count() === 3 && /can’t get help to you/.test(await h.log(p)), 'with the AI limit reached, the card and a plain reply still come'); ok(await p.getByText('They’ll probably miss it if something is wrong.').count() === 1, 'and the app says it can miss danger while the AI is away'); mock.budgetUntil = 0;
+  await p.getByRole('button', { name: 'Menu', exact: true }).click(); await p.getByRole('button', { name: 'Get help now' }).last().click(); await p.waitForTimeout(200); await p.getByLabel('Where you are').selectOption('GB'); const page = await p.locator('body').innerText(); ok(/116 123/.test(page) && /Call 999/.test(page) && !/Call 911/.test(page), 'help is one tap away in the menu, for any country'); await shot(p, 'help-now');
   await p.getByRole('button', { name: 'Back', exact: true }).click(); await p.locator('nav[aria-label=Main]').getByRole('button', { name: 'Home' }).click(); ok(await p.getByRole('button', { name: 'Get help now' }).count() === 1, 'and on Home');
   await p.context().setOffline(true); await p.locator('nav[aria-label=Main]').getByRole('button', { name: 'Chat' }).click(); await h.say(p, 'I took 30 tylenol'); await p.waitForTimeout(700); ok(/Call 999/.test(await h.log(p)), 'offline too'); await p.context().setOffline(false);
   mock.reply = 'mm, I hear you.'; ok(p.errors.filter((e) => !/waiting/.test(e)).length === 0, 'no page errors'); await p.context().close();
+});
+
+// From the independent review, 2026-12-24.
+const T = Date.now() - 864e5, mem = (id, text) => ({ id, text, kind: 'fact', at: null, ts: T, createdAt: T, scope: 'group', conversationId: 'group', confidence: 'said' });
+await step('signing in again replaces this device’s copy', async () => {
+  const cloud = h.session2({ savedAt: T, memories: { c_ava: [mem('k', 'Sister Priya is moving to Oslo')] }, messages: [h.msg('o1', 'my sister Priya is moving to Oslo', T)] });
+  await mock.seed(cloud);
+  const s = forgetMemory({ memories: cloud.memories, removed: [] }, listMemories(cloud.memories, cloud.companions)[0]);
+  const local = { ...cloud, ...s, savedAt: Date.now(), messages: [...cloud.messages, h.msg('new1', 'written while signed out', Date.now() - 1000)] };
+  const p = await h.newPage(b, { session: local });
+  await p.route('**/api/auth/login', (r) => r.fulfill({ json: { token: 'tok', email: 'sam@example.com' } }));
+  p.on('dialog', (d) => d.accept());
+  let x;
+  await h.openChat(p); 
+  const direct = p.getByRole('button', { name: /sign in/i }).first();
+  if (!(await direct.count())) { await p.getByRole('button', { name: 'Menu', exact: true }).click(); await p.getByRole('button', { name: /settings/i }).first().click(); await p.waitForTimeout(300); }
+  await p.getByRole('button', { name: /sign in/i }).first().click(); await p.waitForTimeout(300);
+  await p.getByPlaceholder(/email/i).fill('sam@example.com'); await p.locator('input[type=password]').fill('testing-only-1'); await p.getByRole('button', { name: 'Sign in', exact: true }).last().click(); await p.waitForTimeout(2500);
+  x = await saved(p); const c = await mock.cloud();
+  const okay = (y) => (y.memoryRules?.blocks || []).length === 1 && !(y.memories.c_ava || []).length && y.messages.some((m) => m.id === 'new1');
+  ok(okay(x) && okay(c), 'H12 [high] signing in again keeps what was written, and forgotten, while signed out');
+  await p.context().close();
+});
+await step('stopping a reply that already claimed something', async () => {
+  mock.stream = () => ({ pieces: ['I’ve added it to your list. ', 'Anything else ', 'you want ', 'on it for ', 'the week? ', 'x '.repeat(5), 'y '.repeat(5), 'z'], wait: 700 });
+  const p = await h.newPage(b, { session: h.session2({ chatMode: 'c_ava' }) }); await h.openChat(p);
+  const box = p.locator('textarea').first(); await box.fill('add milk to my list'); await box.press('Enter'); await p.getByText('I’ve added it to your list.').first().waitFor({ timeout: 8000 });
+  await p.getByRole('button', { name: /stop/i }).first().click(); await p.waitForTimeout(800);
+  const x = await saved(p); ok(!!x.work?.tasks?.length || (await p.getByText('Nothing was changed on your Plan').count()) > 0 || !/added it to your list/.test(await h.log(p)), 'M22 [medium] a stopped reply that says it did something is marked when nothing was done');
+  mock.stream = null; await p.context().close();
 });
 
 await b.close(); close();

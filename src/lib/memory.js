@@ -128,7 +128,7 @@ export const DID = { focus: 'Did focus sessions together', call: 'Talked on voic
 export function rememberDoing(list = [], what, now = nowMs()) {
   const text = DID[what]; if (!text) return list;
   const had = (list || []).find((m) => m.kind === 'activity' && m.text === text);
-  if (had) return list.map((m) => (m === had ? { ...m, count: (m.count || 1) + 1, ts: now, editedAt: now } : m));
+  if (had) return list.map((m) => (m === had ? { ...m, count: (m.count || 1) + 1, ts: now, auto: true, editedAt: now } : m));
   return [{ ...makeMemory({ text, kind: 'activity', ts: now, source: 'app', scope: 'private' }), count: 1 }, ...(list || [])];
 }
 
