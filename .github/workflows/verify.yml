@@ -1,0 +1,43 @@
+name: Verify
+
+# The one definition of "tested": used by CI and again by every release.
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: Commit to verify (defaults to the triggering commit)
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Client tests
+        run: npm test
+      - name: Backend tests
+        run: npm test
+        working-directory: server
+      - name: Production build
+        run: npm run build
+      - name: Browser integration tests
+        # Uses the Chrome already on the runner and a mock backend: no keys, no
+        # accounts, no spending.
+        run: |
+          npm install --global --no-fund --no-audit playwright@1.63.0
+          npm run test:e2e --if-present
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
