@@ -22,7 +22,7 @@
    "orientation": "front",
    "theme": "celestial-retreat",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Starlight armchair",
    "category": "seating",
    "footprint": [
@@ -61,6 +61,7 @@
      97,
      155
     ],
+    "status": "approved",
     "dir": "celestial-retreat-extras"
    }
   },
@@ -80,7 +81,7 @@
    "orientation": "front",
    "theme": "celestial-retreat",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Starlight desk",
    "category": "tables",
    "footprint": [
@@ -124,6 +125,7 @@
      100,
      124
     ],
+    "status": "approved",
     "dir": "celestial-retreat-extras"
    }
   },
@@ -142,7 +144,7 @@
    "orientation": "front",
    "theme": "celestial-retreat",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Starlight easel",
    "category": "hobby",
    "footprint": [
@@ -176,6 +178,7 @@
      33,
      154
     ],
+    "status": "approved",
     "dir": "celestial-retreat-extras"
    }
   },
@@ -195,7 +198,7 @@
    "orientation": "front",
    "theme": "celestial-retreat",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Floor",
    "category": "surfaces",
    "dir": "celestial-retreat-extras"
@@ -215,7 +218,7 @@
    "orientation": "front",
    "theme": "celestial-retreat",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Paintbrush",
    "category": "props",
    "dir": "celestial-retreat-extras"
@@ -235,7 +238,7 @@
    "orientation": "front",
    "theme": "celestial-retreat",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Mug",
    "category": "props",
    "dir": "celestial-retreat-extras"
@@ -373,7 +376,7 @@
      182
     ],
     "dir": "celestial-retreat-extras",
-    "status": "in-review"
+    "status": "approved"
    }
   },
   {
@@ -448,7 +451,7 @@
      267
     ],
     "dir": "celestial-retreat-extras",
-    "status": "in-review"
+    "status": "approved"
    }
   },
   {
@@ -512,7 +515,7 @@
      130
     ],
     "dir": "celestial-retreat-extras",
-    "status": "in-review"
+    "status": "approved"
    }
   },
   {
@@ -546,7 +549,7 @@
      179
     ],
     "dir": "celestial-retreat-extras",
-    "status": "in-review"
+    "status": "approved"
    }
   },
   {
@@ -707,7 +710,7 @@
      124
     ],
     "dir": "celestial-retreat-extras",
-    "status": "in-review"
+    "status": "approved"
    }
   },
   {

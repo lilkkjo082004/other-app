@@ -2,10 +2,10 @@
 // companion renderer, so what is approved here is what ships.
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { CSS, C } from '../src/theme.js';
+import { CSS, C, COMP_COLORS as COLORS } from '../src/theme.js';
 import CompanionSpace from '../src/screens/CompanionSpace.jsx';
 import SquishyBlob from '../src/components/SquishyBlob.jsx';
-import { FORMS, MATERIALS, APPROVED, STRONGER, appearanceOf, makeLook, switchLook } from '../src/lib/space/look.js';
+import { FORMS, MATERIALS, appearanceOf, makeLook, switchLook } from '../src/lib/space/look.js';
 import { MASTER, makeRoom, solidsOf, starterLayout } from '../src/lib/space/room.js';
 import { loadCatalog, loadPiece, loadShell, loadThemes, urlOf, viewOf } from '../src/components/space/assets.js';
 import { depthOrder, toScreen } from '../src/lib/space/iso.js';
@@ -22,6 +22,7 @@ const SHOW = ['neutral', 'content', 'happy', 'excited', 'curious', 'amused', 'th
 const HUES = ['#f8b08c', '#6fc7dc', '#94b896', '#f09db4', '#7a6fd0', '#ddd6ec'];
 const FOR = { bun: 'Warm', curl: 'Playful', pebble: 'Quiet', crest: 'Bold', wisp: 'Introspective', cloud: 'Dreamy' };
 
+const FINISH = { jelly: 'Clear, with bubbles deep inside', opal: 'Milky, with drifting pastel color', frosted: 'Matte, with fine frost and a sugared edge', iris: 'Pearly, with a soap-film sheen', starlit: 'Deep, with a nebula and star dust', gradient: 'Two colors settling in layers' };
 function Live({ light, comps, names = 'always' }) {
   const [bonds, setBonds] = useState({});
   return <CompanionSpace comps={comps} bonds={bonds} positions={{ _room: { light, names } }} onPositions={() => {}} onBonds={setBonds} />;
@@ -71,19 +72,20 @@ function App() {
 .bn h3{font-size:18px;color:#f2b14c;margin:26px 0 0;font-weight:600}.bn b{display:block;color:#f4eefc;font-size:16px}.bn small{display:block;color:#b7acd0;font-size:14px;line-height:1.4}
 .mood{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}.mood button[aria-pressed=true]{background:#f2b14c;color:#241503;border-color:#f2b14c}
 .row{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin-top:18px;text-align:center}.row{overflow:hidden}.row svg{width:150%;height:auto;margin:-22% -25% -16%}.row.seven{grid-template-columns:repeat(7,minmax(0,1fr))}
+.grid{display:grid;grid-template-columns:96px repeat(6,minmax(0,1fr));gap:4px;align-items:center;margin-top:18px}.grid .cell{overflow:hidden;height:104px;display:grid;place-items:center}@media(max-width:820px){.grid{grid-template-columns:62px repeat(6,minmax(0,1fr))}.grid .cell{height:56px}.grid svg{width:92px;height:92px}}
 .rooms{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:26px 18px;margin-top:20px;text-align:center}.rooms canvas{margin-bottom:8px}
 .fur{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-top:22px}.fur div{background:#d9cfe6;border-radius:22px;padding:12px 12px 16px;text-align:center}.fur img{display:block;margin:0 auto;width:auto;max-width:100%;height:150px;object-fit:scale-down}.bn .fur b{color:#2a2045}.bn .fur small{color:#55476f}
 @media(max-width:820px){.duo{grid-template-columns:minmax(0,1fr)}.row,.row.seven{grid-template-columns:repeat(3,minmax(0,1fr))}.trio{gap:8px}.trio>div{padding:4px 4px 14px;border-radius:20px}.wide{border-radius:18px;min-height:560px}.cmpc{grid-template-columns:1fr 1fr}.cmpc input{grid-column:1/-1;order:3}}`}</style>
       <main className="bn">
-        <header style={{ padding: '20px 0 14px' }}><h1>The Space, for your review</h1><p style={{ marginTop: 4 }}>Live from the app’s own code. Pet or drag a companion, pinch or scroll to zoom, drag the room to look around, and open Decorate to move furniture or change the whole room. Celestial Retreat is approved. Anything marked in review is waiting for you.</p></header>
+        <header style={{ padding: '20px 0 14px' }}><h1>The Space, for your review</h1><p style={{ marginTop: 4 }}>Live from the app’s own code. Pet or drag a companion, pinch or scroll to zoom, drag the room to look around, and open Decorate to move furniture or change the whole room. Celestial Retreat is approved.</p></header>
         <div className="frame wide"><Live light="evening" comps={TRIO} /></div>
 
         <section className="duo"><div className="frame phone"><Live light="night" names="selected" comps={TRIO.map((c) => ({ ...c }))} /></div>
           <div><h2>One set of furniture, four times of day</h2><p style={{ margin: '10px 0 18px' }}>Each piece is rendered once in neutral light. The app then relights it: lamps warm what is near them, and the window lays sun or moonlight on the floor.</p><Compare kit={kit} /></div></section>
 
-        <section id="themes"><h2>Six room themes</h2><p style={{ marginTop: 10 }}>Celestial Retreat is the approved master. The others use the same models, scale, camera and light, and are in review.</p>
+        <section id="themes"><h2>Six room themes</h2><p style={{ marginTop: 10 }}>Celestial Retreat is the approved master. The others use the same models, scale, camera and light, and are approved.</p>
           <div className="mood" role="group" aria-label="Time of day">{PHASES.map((k) => <button key={k} id={`h-${k}`} aria-pressed={hour === k} onClick={() => setHour(k)}>{LIGHT[k].label}</button>)}</div>
-          <div className="rooms">{themes.map((t) => <div key={t.id} id={`room-${t.id}`}><Still kit={kits?.[t.id]} phase={hour} name={`${t.name} room`} /><b>{t.name}</b><small>{t.mood}. {t.id === MASTER ? 'Approved' : 'In review'}</small></div>)}</div></section>
+          <div className="rooms">{themes.map((t) => <div key={t.id} id={`room-${t.id}`}><Still kit={kits?.[t.id]} phase={hour} name={`${t.name} room`} /><b>{t.name}</b><small>{t.mood}. {t.id === MASTER ? 'Approved master' : 'Approved'}</small></div>)}</div></section>
 
         <section id="alike"><h2>Same shape, different individuals</h2><p style={{ marginTop: 10 }}>Six warm companions in one color. The approved silhouette stays; proportions, eyes, mouth, cheeks, finish, sparkle and movement vary.</p>
           <div className="row">{['Wren', 'Oona', 'Tamsin', 'Pip', 'Sorrel', 'Juno'].map((n, i) => <div key={n}><SquishyBlob awake comp={comp(`alike${i * 7}`, n, 'warm', '#f09db4')} size={190} glow={false} mood={{ expression: 'content' }} /><b>{n}</b></div>)}</div></section>
@@ -98,15 +100,18 @@ function App() {
         <section id="shapes"><h2>Six body shapes</h2><p style={{ marginTop: 10 }}>All in the same material, so only the shape differs. Small differences in width, height and lean are added per companion.</p>
           <div className="row">{Object.entries(FORMS).map(([k, f], i) => <div key={k}><SquishyBlob awake comp={comp(`s${i}`, k, '', HUES[i], { form: k, material: 'jelly' })} size={190} glow={false} mood={{ expression: 'content' }} /><b>{f.name}</b><small>{FOR[k]}</small></div>)}</div></section>
 
-        <section id="materials"><h2>Six materials, compared</h2><p style={{ marginTop: 10 }}>Same body, same color, same light, same expression.</p>
-          {[['Approved set', APPROVED], ['Stronger set, a proposal', STRONGER]].map(([t, set]) => <div key={t}><h3>{t}</h3><div className="row">{Object.entries(set).map(([k, m]) => <div key={k}><SquishyBlob awake set={set} comp={comp('mat', k, '', '#8e74dc', { form: 'bun', material: k })} size={190} glow={false} mood={{ expression: 'content' }} /><b>{m.name}</b></div>)}</div></div>)}</section>
+        <section id="materials"><h2>Six materials</h2><p style={{ marginTop: 10 }}>Same body, color, expression and light. Approved 24 December 2026.</p>
+          <div className="row">{Object.entries(MATERIALS).map(([k, m]) => <div key={k}><SquishyBlob awake comp={comp('mat', k, '', '#8e74dc', { form: 'bun', material: k })} size={190} glow={false} mood={{ expression: 'content' }} /><b>{m.name}</b><small>{FINISH[k]}</small></div>)}</div></section>
+
+        <section id="colors"><h2>Every material in every color</h2><p style={{ marginTop: 10 }}>All 16 colors in the picker, then the hardest custom colors: black, white, pure yellow and dark red.</p>
+          <div className="grid">{[...COLORS.map((c) => [c.primary, c.name]), ['#000000', 'Custom black'], ['#ffffff', 'Custom white'], ['#ffff00', 'Custom yellow'], ['#4a0008', 'Custom dark red']].map(([c, n]) => <React.Fragment key={n}><small>{n}</small>{Object.keys(MATERIALS).map((k) => <div key={k} className="cell" data-c={c} data-m={k}><SquishyBlob awake comp={comp('mat', k, '', c, { form: 'bun', material: k })} size={118} glow={false} mood={{ expression: 'content' }} /></div>)}</React.Fragment>)}</div></section>
 
         <section id="faces"><h2>Fourteen expressions</h2>
           <div className="row seven">{SHOW.map((k) => <div key={k}><SquishyBlob awake comp={comp('face', 'Kindle', '', '#f2b14c', { form: 'curl', material: 'jelly' })} size={170} glow={false} mood={{ expression: k }} /><b>{k[0].toUpperCase() + k.slice(1)}</b></div>)}</div></section>
 
         <section id="furniture" style={{ paddingBottom: 72 }}><h2>The furniture collections</h2><p style={{ marginTop: 10 }}>Original models, each a separate object with its own footprint, anchor and activities.</p>
           <div className="mood" role="group" aria-label="Collection">{themes.map((t) => <button key={t.id} id={`f-${t.id}`} aria-pressed={set === t.id} onClick={() => setSet(t.id)}>{t.name}</button>)}</div>
-          <div className="fur">{cat && Object.values(cat).filter((a) => a.theme === set && a.category !== 'surfaces').map((a) => <div key={a.key}><img src={urlOf(a, a.files.base)} alt={a.name} /><b>{a.name}</b><small>{a.status === 'approved' ? 'Approved' : 'In review'}{a.turned ? ', turns to face either wall' : ''}</small></div>)}</div></section>
+          <div className="fur">{cat && Object.values(cat).filter((a) => a.theme === set && a.category !== 'surfaces').map((a) => <div key={a.key}><img src={urlOf(a, a.files.base)} alt={a.name} /><b>{a.name}</b><small>{a.turned ? 'Turns to face either wall' : ''}</small></div>)}</div></section>
       </main>
     </div>
   );

@@ -14,6 +14,7 @@ owner decisions in `docs/MASTER_ROADMAP.md`.
 | How it fits together | `docs/ARCHITECTURE.md` |
 | Known defects | `docs/TECHNICAL_AUDIT.md` |
 | Approved decisions | `docs/OWNER_DECISIONS.md` |
+| What only the owner can do | `docs/OWNER_CHECKLIST.md` |
 | AI spending limits | `docs/AI_BUDGET.md` |
 | Account emails, sign-up, changing an address | `docs/EMAIL_SETUP.md`, `docs/SECURITY_AND_PRIVACY.md` |
 | Choosing a model | `docs/MODEL_COMPARISON.md` |

@@ -9,6 +9,7 @@ import { loadCatalog, loadPiece, loadShell, urlOf, viewOf } from '../components/
 import { appearanceOf, wearsNew, temperOf, FORMS } from '../lib/space/look.js';
 import { companionMood } from '../lib/mood.js';
 import { genAmbient, bumpBond } from '../lib/relationships.js';
+import { ROOM_CHOICES, later } from '../lib/conversations.js';
 import { currentActivity } from '../lib/presence.js';
 import { vitality } from '../lib/innerlife.js';
 import { seasonalTheme, seasonalParticles } from '../lib/seasonal.js';
@@ -71,7 +72,20 @@ export default function RoomSpace({ comps, bonds, positions, onPositions, onBond
   const pointers = useRef(new Map()), touches = useRef(new Map()), centre = useRef({ x: 0, y: 130 }), camRef = useRef({}), timers = useRef([]), dragItem = useRef(null);
   const bondsRef = useRef(bonds); bondsRef.current = bonds;
   const prefs = useRef({}); prefs.current = { light: lightPref, names, motion: motionPref, layout: decorating ? decor.before : layout };
-  const saved = useRef(positions);
+  const saved = useRef(positions), at = useRef({ ...kept.at });
+  // Another device changed the room or the view while this one was open: take the
+  // later choice, so saving here can't put the old one back.
+  useEffect(() => {
+    const p = positions?._room, fresh = ROOM_CHOICES.filter((k) => (p?.at?.[k] || 0) > (at.current[k] || 0)); if (!fresh.length) return;
+    for (const k of fresh) {
+      at.current = { ...at.current, [k]: p.at[k] };
+      if (k === 'layout') { const l = readLayout(p.layout); prefs.current = { ...prefs.current, layout: l }; if (decorating) setDecor((d) => ({ ...d, before: l, message: 'This room was just changed on another device. Saving here will replace that version.' })); else setLayout(l); }
+      if (k === 'light') { const v = PHASES.includes(p.light) ? p.light : 'auto'; prefs.current = { ...prefs.current, light: v }; setLightPref(v); }
+      if (k === 'names') { const v = ['always', 'selected', 'hidden'].includes(p.names) ? p.names : names; prefs.current = { ...prefs.current, names: v }; setNames(v); }
+      if (k === 'motion') { const v = p.motion !== false; prefs.current = { ...prefs.current, motion: v }; setMotionPref(v); }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [JSON.stringify(positions?._room?.at)]);
   const part = (id, k) => (el) => { (els.current[id] || (els.current[id] = {}))[k] = el; };
   const later = (fn, ms) => { const t = setTimeout(fn, ms); timers.current.push(t); return t; };
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
@@ -100,8 +114,9 @@ export default function RoomSpace({ comps, bonds, positions, onPositions, onBond
 
   const shell = room && cat[`${room.walls}:shell`], ready = !!(room && art && shell);
   const fit = shell && box.w ? Math.min((box.w - 12) / shell.width, (box.h - 12) / shell.height, 1) : 0;
-  // Tall screens open closer in, so the room fills more of the phone.
-  const framed = fit ? clamp((box.h * .72) / (shell.height * fit), 1, immersive ? 1.75 : 1.45) : 1, factor = zoomBy ?? (decorating ? 1 : framed), zoom = fit * factor;
+  // The whole room shows first, on every screen (owner decision). The immersive
+  // view and zoom come closer.
+  const framed = fit ? immersive ? clamp((box.h * .72) / (shell.height * fit), 1, 1.75) : 1 : 1, factor = zoomBy ?? (decorating ? 1 : framed), zoom = fit * factor;
   const energyOf = useCallback((c) => (c.status === 'awake' ? companionMood(c, []).energy : 0.1), []);
   const zoomRef = useRef(1); zoomRef.current = factor;
   const zoomTo = (v) => setZoomBy(clamp(v, 1, MAX_ZOOM));
@@ -110,8 +125,8 @@ export default function RoomSpace({ comps, bonds, positions, onPositions, onBond
     // Room state lives beside the classic screen positions, never over them, so
     // turning the new room off again loses nothing. Deleted companions are dropped.
     const pos = w.positions(), old = Object.fromEntries(Object.entries(saved.current || {}).filter(([id, p]) => pos[id] && Number.isFinite(p?.x)));
-    onPositions?.(saved.current = { ...old, _room: { v: 2, ...prefs.current, pos } }); }, [onPositions]);
-  const keep = (patch) => { prefs.current = { ...prefs.current, ...patch }; save(); };
+    onPositions?.(saved.current = { ...old, _room: { v: 2, ...prefs.current, at: at.current, pos } }); }, [onPositions]);
+  const keep = (patch) => { for (const k of Object.keys(patch)) at.current = { ...at.current, [k]: later(at.current[k]) }; prefs.current = { ...prefs.current, ...patch }; save(); };
 
   // The simulation outlives re-renders. A new layout starts a fresh one, with
   // everyone where they stood; while decorating, companions wait.
@@ -307,10 +322,10 @@ export default function RoomSpace({ comps, bonds, positions, onPositions, onBond
 .sp-roster{display:flex;gap:8px;overflow-x:auto;padding:10px 12px 12px;scrollbar-width:none}.sp-card{flex:1 0 148px;min-width:0;display:flex;align-items:center;gap:9px;background:${C.card};border:1px solid ${C.border};border-radius:16px;padding:9px 10px;text-align:left;color:${C.text};font-family:'DM Sans',sans-serif}
 .sp-card button{background:none;border:0;color:inherit;font:inherit;cursor:pointer;text-align:left}
 .sp-chip{background:${C.surface};border:1px solid ${C.border};color:${C.text};border-radius:50px;font:500 13px 'DM Sans',sans-serif;cursor:pointer;min-height:40px;padding:0 14px;flex:none;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap}.sp-chip[data-on]{background:#efe6ff;border-color:#efe6ff;color:#21183d;font-weight:600}.sp-chip[data-main]{background:${C.glow1};border-color:${C.glow1};color:#fff;font-weight:600}.sp-chip:disabled{opacity:.4;cursor:default}
-.sp-tools{position:absolute;right:10px;bottom:10px;z-index:6;display:flex;flex-direction:column;gap:8px}.sp-tools button{width:44px;height:44px;border-radius:50%;border:1px solid ${C.borderLit};background:rgba(17,12,34,.78);color:#fff;font:500 21px/1 'DM Sans',sans-serif;cursor:pointer}.sp-tools button:disabled{opacity:.38}
+.sp-tools{position:absolute;right:10px;bottom:10px;z-index:6;display:flex;flex-direction:column;gap:8px}.sp-tools button{width:44px;height:44px;border-radius:50%;border:1px solid ${C.borderLit};background:rgba(17,12,34,.78);color:#fff;font:500 21px/1 'DM Sans',sans-serif;cursor:pointer}.sp-tools button:disabled{opacity:.38}.sp-tools{align-items:flex-end;pointer-events:none}.sp-tools button{pointer-events:auto}.sp-tools .sp-fit:disabled{opacity:0;pointer-events:none}.sp-tools .sp-fit{width:auto;padding:0 14px;border-radius:50px;font-size:13px;display:inline-flex;align-items:center;gap:7px}.sp-acts{display:grid;grid-template-columns:repeat(auto-fit,minmax(74px,1fr));gap:6px;padding:8px 10px 0;max-width:720px;width:100%;margin:0 auto}.sp-acts button{min-height:52px;border-radius:14px;border:1px solid ${C.border};background:${C.surface};color:${C.text};font:500 12px/1.15 'DM Sans',sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer;padding:4px}.sp-acts button[data-on]{background:#efe6ff;border-color:#efe6ff;color:#21183d;font-weight:600}.sp-acts svg{width:18px;height:18px}@media(max-width:560px){.sp-acts{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .sp-row{display:flex;flex-wrap:wrap;gap:7px}.sp-scroll{display:flex;gap:7px;overflow-x:auto;scrollbar-width:none;margin:0 -14px;padding:0 14px}
 .sp-veil{position:fixed;inset:0;z-index:40;background:rgba(6,4,16,.55);display:flex;align-items:flex-end;justify-content:center}.sp-sheet{width:min(460px,100%);background:${C.card};border:1px solid ${C.border};border-radius:24px 24px 0 0;padding:20px 18px calc(18px + env(safe-area-inset-bottom));outline:none;animation:fadeUp .25s both}@media(min-width:700px){.sp-veil{align-items:center}.sp-sheet{border-radius:24px}}
-.sp-decor{background:${C.card};border-top:1px solid ${C.border};padding:12px 14px calc(12px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:9px;max-height:52%;overflow-y:auto}.sp-note{background:#3a2a16;color:#ffe2b0;border-radius:12px;padding:9px 12px;font-size:13px;line-height:1.4}
+.sp-decor{background:${C.card};border-top:1px solid ${C.border};padding:12px 14px calc(12px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:9px;max-height:52%;min-height:0}.sp-tray{display:flex;flex-direction:column;gap:9px;overflow-y:auto;min-height:0;margin:0 -14px;padding:0 14px}.sp-bar{display:flex;flex-direction:column;gap:9px;flex:none}.sp-note{background:#3a2a16;color:#ffe2b0;border-radius:12px;padding:9px 12px;font-size:13px;line-height:1.4}
 .sp-piece,.sp-room{flex:none;background:#d9cfe6;color:#2a2045;border:0;border-radius:16px;padding:8px;cursor:pointer;font:600 12px/1.25 'DM Sans',sans-serif;text-align:center}.sp-piece{width:104px}.sp-piece img{width:88px;height:66px;object-fit:contain;display:block;margin:0 auto 5px}.sp-piece:disabled{opacity:.45}.sp-room{width:168px;background:#1b1531;color:#f4eefc}.sp-room img{width:100%;display:block;margin-bottom:6px}.sp-room span{display:block;font-weight:400;color:${C.textSoft};font-size:11.5px;margin-top:2px}.sp-room b{font-size:13px}
 .sp-pick{position:absolute;background:none;border:0;padding:0;pointer-events:none}.sp-pick:focus-visible{outline:3px solid #fff;outline-offset:2px;border-radius:12px}
 @keyframes sptwinkle{0%,100%{opacity:.15;transform:scale(.7)}50%{opacity:1;transform:scale(1)}}@keyframes spsway{0%,100%{transform:skewX(-.55deg)}50%{transform:skewX(.75deg)}}@keyframes spdrape{0%,100%{transform:skewX(0)}50%{transform:skewX(.8deg)}}@keyframes spflame{0%,100%{opacity:.55;transform:scale(1)}23%{opacity:.85;transform:scale(1.07)}41%{opacity:.6;transform:scale(.96)}67%{opacity:.95;transform:scale(1.05)}84%{opacity:.68}}@keyframes spbrush{0%,100%{rotate:-6deg;translate:0 0}50%{rotate:8deg;translate:4px -8px}}
@@ -385,6 +400,7 @@ export default function RoomSpace({ comps, bonds, positions, onPositions, onBond
         {living.length === 0 && ready && !decorating && <div style={{ position: 'absolute', left: 0, right: 0, bottom: 20, textAlign: 'center', color: C.textSoft, fontSize: 13, pointerEvents: 'none' }}>No companions live here yet.</div>}
         {ready && (
           <div className="sp-tools" onPointerDown={(e) => e.stopPropagation()}>
+            <button className="sp-fit" aria-label="Fit room" aria-pressed={factor <= 1.01} disabled={factor <= 1.01} onClick={() => { setFocus(null); zoomTo(1); }}><svg width="17" height="17" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M2 6.5V2h4.5M11.500 2H16v4.500M16 11.500V16h-4.500M6.500 16H2v-4.500" /></svg>Fit room</button>
             <button aria-label="Zoom in" disabled={factor >= MAX_ZOOM - .01} onClick={() => zoomTo(factor * 1.3)}>+</button>
             <button aria-label="Zoom out" disabled={factor <= 1.01} onClick={() => zoomTo(factor / 1.3)}>−</button>
             {immersive && <button aria-label="Leave the immersive view" onClick={() => setImmersive(false)}>✕</button>}
@@ -395,11 +411,11 @@ export default function RoomSpace({ comps, bonds, positions, onPositions, onBond
       {decorating && <DecorPanel layout={layout} count={layout.items.length} selected={selAsset} canUndo={decor.past.length > 0} canRedo={decor.future.length > 0} notes={notes} message={decor.message} onCatalog={(c) => setCat((o) => ({ ...o, ...c }))}
         onAdd={addPiece} onTurn={turnPiece} onRemove={removePiece} onUndo={() => step(true)} onRedo={() => step(false)} onWalls={(t) => change((l) => ({ ...l, walls: t }))} onFloor={(t) => change((l) => ({ ...l, floor: t }))} onRoom={(t) => change(() => starterLayout(t), null, null)} onSave={() => closeDecor(true)} onCancel={() => closeDecor(false)} />}
       {/* Invitations: a gentle suggestion for whoever is selected. */}
-      {!immersive && !decorating && picked && w && (
-        <div className="sp-scroll" style={{ margin: 0, padding: '8px 12px 0', justifyContent: 'safe center' }}>
-          {onOpenProfile && <button className="sp-chip sp-only-phone" aria-label={`Open ${picked.name}'s profile`} onClick={() => { save(); onOpenProfile(picked.id); }}>Profile</button>}
-          {picked.status !== 'awake' ? <span style={{ fontSize: 13, color: C.textSoft, padding: '8px 0' }}>{picked.name} is asleep. You can wake them from the chat menu.</span>
-            : [['read', 'Read'], ['garden', 'Garden'], ['watch', 'Watch the sky'], ['relax', 'Get cozy'], ['work', 'Work'], ['create', 'Paint'], ['sleep', 'Nap']].filter(([k]) => w.points.some((p) => p.activity === k)).map(([k, t]) => <button key={k} className="sp-chip" onClick={() => w.ask(picked.id, k)} aria-label={`Invite ${picked.name}: ${t}`}>{t}</button>)}
+      {!immersive && !decorating && picked && w && (picked.status !== 'awake'
+        ? <div style={{ padding: '8px 14px 0', textAlign: 'center', fontSize: 13, color: C.textSoft }}>{picked.name} is asleep. You can wake them from the chat menu.</div>
+        : <div className="sp-acts" role="group" aria-label={`Things ${picked.name} can do`}>
+          {INVITES.filter(([k]) => w.points.some((p) => p.activity === k)).map(([k, t, d]) => { const who = w.agents.get(picked.id), now = who?.activity === k || (who?.mode === 'walk' && who.next === k); return <button key={k} data-on={now || undefined} aria-pressed={now} onClick={() => w.ask(picked.id, k)} aria-label={`Invite ${picked.name}: ${t}`}><Icon d={d} />{t}</button>; })}
+          {onOpenProfile && <button className="sp-only-phone" aria-label={`Open ${picked.name}'s profile`} onClick={() => { save(); onOpenProfile(picked.id); }}><Icon d="M9 9.200a3.200 3.200 0 1 0 0-6.400 3.200 3.200 0 0 0 0 6.400M2.800 15.800c.8-2.700 3.200-4.200 6.200-4.200s5.400 1.500 6.200 4.200" />Profile</button>}
         </div>)}
       {!immersive && !decorating && living.length > 0 && (
         <div className="sp-roster" aria-label="Who is here">
@@ -421,6 +437,15 @@ export default function RoomSpace({ comps, bonds, positions, onPositions, onBond
 
 // The sky the diorama floats in: quiet, dark enough for the interface, and
 // coloured by the time of day.
+const Icon = ({ d }) => <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.600" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={d} /></svg>;
+const INVITES = [
+  ['read', 'Read', 'M9 4.500C7.500 3.300 5 3 2.500 3.300v10.400c2.500-.3 5 0 6.500 1.200 1.500-1.200 4-1.500 6.500-1.200V3.300C13 3 10.500 3.300 9 4.500zM9 4.500v10.400'],
+  ['garden', 'Garden', 'M9 16V8.500M9 10C9 6.500 6.500 4.500 2.800 4.500 2.800 8 5.300 10 9 10zM9 8.500c0-3.200 2.300-5.500 6.200-5.500 0 3.700-2.500 5.500-6.200 5.500'],
+  ['watch', 'Sky', 'M14.800 10.800A6.300 6.300 0 1 1 7.200 3.200a5 5 0 0 0 7.600 7.600zM13 2.500v3M11.500 4h3'],
+  ['relax', 'Get cozy', 'M3.500 8V5.800C3.500 4.300 4.500 3.500 6 3.500h6c1.500 0 2.500.8 2.500 2.300V8M2 9.500a1.500 1.500 0 0 1 3 0V11h8V9.500a1.500 1.500 0 0 1 3 0v4H2zM4 13.500v1.500M14 13.500v1.500'],
+  ['work', 'Work', 'M3.500 4h11v7.500h-11zM1.800 14.500h14.400'], ['create', 'Paint', 'M15 3 8 10M6.500 9.500c-2 0-2.700 1.500-2.700 3 0 1-.8 1.700-1.600 2 2.800 1 6.300.2 6.300-3 0-1-.9-2-2-2'],
+  ['sleep', 'Nap', 'M3 5h5l-5 6h5M10.500 9H15l-4.500 5.500H15'],
+];
 const BACKDROP = {
   morning: 'linear-gradient(180deg, #2b2450 0%, #5a4676 46%, #7d5a7c 72%, #3a2a50 100%)', afternoon: 'linear-gradient(180deg, #262650 0%, #454a86 48%, #5d5a96 74%, #2c2a55 100%)',
   evening: 'linear-gradient(180deg, #15102f 0%, #3b2558 46%, #5d3560 72%, #201539 100%)', night: 'linear-gradient(180deg, #080718 0%, #17133a 46%, #2a1f55 74%, #0f0c24 100%)',

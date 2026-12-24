@@ -1,5 +1,5 @@
 import React from 'react';
-import { LEGACY, isDm, dmCompanion, classifyLegacy, GROUP, witnessedBy, addRemoved } from '../lib/conversations.js';
+import { LEGACY, isDm, dmCompanion, classifyLegacy, GROUP, witnessedBy, addRemoved, customize } from '../lib/conversations.js';
 import Home from '../screens/Home.jsx';
 import PlacesNearby from '../screens/PlacesNearby.jsx';
 import StorySoFar from '../screens/StorySoFar.jsx';
@@ -66,7 +66,7 @@ export function chatPanel({ panel, msgs, comps, profile, checkins, setPanel, ope
     return (
       <CompanionSpace
         comps={comps} bonds={bonds} positions={spacePos}
-        onPositions={(next) => setSpacePos({ ...next })}
+        onPositions={(next) => setSpacePos((p) => ({ ...(p._room ? { _room: p._room } : {}), ...next }))   /* a build without rooms never drops one */}
         onBonds={setBonds}
         onInteract={(id, kind) => bumpCloseness([id], kind)}
         lore={lore}
@@ -101,7 +101,7 @@ export function chatPanel({ panel, msgs, comps, profile, checkins, setPanel, ope
           companion={pc} trialStart={trialStart} history={msgs.filter((m) => witnessed.has(m) || m.conversationId === LEGACY)} comps={comps} bonds={bonds}
           memories={memOf(pc.id)} onShareMemory={living.length > 1 ? (id) => setMemStore((s) => shareMemory(s, pc.id, id, living.map((c) => c.id))) : undefined}
           onForgetMemory={(id) => { setRemoved((r) => addRemoved(r, [id])); setMemStore((s) => ({ ...s, [pc.id]: removeMemory(s[pc.id] || [], id) })); }}
-          onCustomize={(updates) => setComps((p) => p.map((c) => (c.id === pc.id ? { ...c, ...updates } : c)))}
+          onCustomize={(updates) => setComps((p) => p.map((c) => (c.id === pc.id ? customize(c, updates) : c)))}
           onBack={goBack}
           onPrivate={() => { setChatMode(pc.id); setPanel(null); }}
           onSleepToggle={() => { togSleep(pc.id); setPanel(null); }}

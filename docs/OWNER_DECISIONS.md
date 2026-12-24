@@ -2,6 +2,17 @@
 
 Approved amendments to the development directive. These override anything older in this repository. Newest first.
 
+## 2026-12-24: Final visual decisions
+
+- **Approved:** the stronger set of all six companion materials, all six rooms with their refined lighting, all furniture (the last 30 pieces and 48 turned views), and the mobile interface with its decorating controls.
+- Silhouettes, facial style, proportions and individual identity stay as approved. Celestial Retreat stays the immutable master.
+- **On a phone, the whole room shows on arrival.** Zoom and the immersive view come closer.
+- **Rooms on several devices:** the latest deliberate decoration may replace an earlier one. Two layouts don't need to be merged.
+- **No other major visual redesign without the owner's approval.** Small props, shadows, placement, lighting and readability are checked on physical phones.
+- Development continues without waiting for credentials, legal review or phone testing. Nothing is merged, deployed, billed or switched on without authorization.
+
+*As built:* every approved file is fingerprinted (`test/visual-master.mjs`) and 28 pictures are compared on every pull request (`test/e2e/baseline.mjs`).
+
 ## 2026-12-24: Owner setup deferred; the domain blocks release
 
 - Setup that needs the owner's credentials, domain, money or production access waits until a later date. Development continues without it.
@@ -10,6 +21,19 @@ Approved amendments to the development directive. These override anything older 
 - Resend stays inactive until configured. Haiku 4.5 stays the production model. No billing, no production deployment.
 
 *As built:* `release-blockers.json` lists what blocks a release, and the release workflow refuses to run while anything on it is open.
+
+## 2026-12-24: Visual milestone
+
+- **Room themes:** the direction of all six is approved. Celestial Retreat stays the immutable master. Botanical Sanctuary, Kawaii Dreamland and Cosmic Observatory get minor lighting and contrast refinements.
+- **Furniture:** what the reviewed pictures show is approved. Anything not yet shown is submitted first.
+- **Materials:** the approved and stronger sets are compared side by side. Each material should have a recognizable texture and finish, and stay soft and polished. *Decided later the same day: the stronger set.*
+- **Existing companions** stay round by default, with a reversible choice to change.
+- **Mobile:** Fit room control, a decorating toolbar that stays in place, clearer activity navigation.
+- **Data:** looks and rooms must survive use on several devices.
+- Code and artwork are kept on a dedicated branch with a pull request. Not deployed or switched on.
+- Phone testing, credentials, legal reviews and release approvals are collected in `OWNER_CHECKLIST.md`. Other work continues without waiting for them.
+
+*As built:* pull request 10. Approved pieces are listed in `scripts/space-assets/approved.json`.
 
 ## 2026-12-24: Deletion, backups and legal holds
 
