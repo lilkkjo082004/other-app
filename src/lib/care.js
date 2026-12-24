@@ -60,8 +60,8 @@ export function unsafeSaid(sentence, urgent) {
   const w = s.match(WRONG); return w && !(NOT.test(s.slice(0, w.index)) && !/^(?:don't|do not|no need|you don't|you won't|shouldn't)/i.test(w[0])) ? 'unsafe' : null;
 }
 
-// What is said first in a clear emergency, whoever is speaking: fixed words, read
-// and agreed beforehand (docs/SAFETY.md). The AI's own words come only after that,
+// What is said first in a clear emergency, whoever is speaking: fixed words,
+// written beforehand; the owner still has to approve them (docs/SAFETY.md). The AI's own words come only after that,
 // and only if they pass the checks above. Also used when there is no AI at all.
 const FIRST = {
   self: 'Thank you for telling me. I’m taking this seriously.', distress: 'Thank you for telling me. That sounds really hard.', medical: 'This could be an emergency, and I can’t judge that from here.', child: 'I’m glad you told me. This isn’t okay, and it isn’t the child’s fault.', sexual: 'I believe you. It wasn’t your fault.', home: 'I believe you. You don’t deserve this.', coercion: 'I believe you. You should be free to leave and to be safe.', violence: 'I’m taking this seriously. Everyone’s safety comes first.', danger: 'I’m taking this seriously. Everyone’s safety comes first.',

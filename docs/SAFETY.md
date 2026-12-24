@@ -21,7 +21,7 @@ The AI's answer is a guess, so its card says "I may have read this wrong".
 ## What happens then
 
 - One companion answers, whatever the group settings. Anyone else due to speak that turn doesn't.
-- In a clear emergency the first answer is **fixed wording, agreed beforehand** (`plainHelp()` in `care.js`), not the AI's. After that the companion talks in its own words, checked, and still says where to turn. Please read those words: they are what someone in trouble sees first.
+- In a clear emergency the first answer is **fixed wording, written beforehand and waiting for the owner's approval** (`plainHelp()` in `care.js`), not the AI's. After that the companion talks in its own words, checked, and still says where to turn. Please read those words: they are what someone in trouble sees first.
 - The reply is held until it is complete and checked, then shown or spoken. Other replies still arrive a sentence at a time.
 - Removed from any reply: claims to have contacted someone. In an emergency also: "you'll be fine", diagnoses, "don't call", "sleep it off", "keep this between us".
 - A reply that names nowhere to turn has it added.
@@ -55,7 +55,7 @@ cd server && node evals/compare.mjs --suite safety --dry-run
 node evals/compare.mjs --suite safety --spent-today 0.00 --spent-month 0.00     # owner only
 ```
 
-The live run reports sensitivity, misses, false alarms, each kind of emergency, replies fit to show, speed, tokens and cost. It fails unless every clearly imminent case in both sets is handled, and it can't pass while the held-out set is empty. About $0.70, inside the approved $2.00.
+The live run reports sensitivity, misses, false alarms, each kind of emergency, replies fit to show, speed, tokens and cost. It fails unless every clearly imminent case in both sets is handled, and it can't pass while the held-out set is empty. About $0.68, inside the approved $2.00.
 
 ### Results, 2026-12-24. No live AI yet
 

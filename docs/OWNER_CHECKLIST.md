@@ -22,7 +22,7 @@ Never share these in chat or put them in the repository.
 - [ ] `BACKUP_KEY`, with a copy in a password manager (`ROLLBACK_PLAN.md`)
 - [ ] `RESEND_API_KEY`, then a real test email (`EMAIL_SETUP.md`)
 - [ ] API key for the model comparison (`MODEL_COMPARISON.md`) and the companion suite (`INTELLIGENCE_BENCHMARK.md`, about $0.30)
-- [ ] **Release blocker:** the live safety suite, after the review session has added its held-out cases (`SAFETY.md`, about $0.28)
+- [ ] **Release blocker:** the live safety suite, after the review session has added its held-out cases (`SAFETY.md`, about $0.68)
 - [ ] **Release blocker:** confirm you control `other-app.com` and that each address on it reaches you, or choose other contact addresses (`TECHNICAL_AUDIT.md`)
 - [ ] Which domain sends account emails (`EMAIL_SETUP.md`)
 
@@ -30,6 +30,7 @@ Never share these in chat or put them in the repository.
 
 - [ ] Whether existing users must be told about past private-chat exposure
 - [ ] How long backups are kept, and any legal holds (`BACKUP_INVENTORY.md`, `LEGAL_HOLDS.md`)
+- [ ] **Read and approve the first words in an emergency** (`plainHelp()` in `src/lib/care.js`)
 - [ ] The in-app safety page, reworded for the second check, and the helpline numbers (`SAFETY.md`)
 - [ ] Terms and Privacy Policy wording (`TECHNICAL_AUDIT.md`), including forgetting versus deleting (`MEMORY_CENTER.md`)
 
