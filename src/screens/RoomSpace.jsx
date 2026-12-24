@@ -414,7 +414,7 @@ export default function RoomSpace({ comps, bonds, positions, onPositions, onBond
       {!immersive && !decorating && picked && w && (picked.status !== 'awake'
         ? <div style={{ padding: '8px 14px 0', textAlign: 'center', fontSize: 13, color: C.textSoft }}>{picked.name} is asleep. You can wake them from the chat menu.</div>
         : <div className="sp-acts" role="group" aria-label={`Things ${picked.name} can do`}>
-          {INVITES.filter(([k]) => w.points.some((p) => p.activity === k)).map(([k, t, d]) => { const who = w.agents.get(picked.id), now = who?.activity === k || (who?.mode === 'walk' && who.next === k); return <button key={k} data-on={now || undefined} aria-pressed={now} onClick={() => w.ask(picked.id, k)} aria-label={`Invite ${picked.name}: ${t}`}><Icon d={d} />{t}</button>; })}
+          {INVITES.filter(([k]) => w.points.some((p) => p.activity === k)).map(([k, t, d]) => { const who = w.agents.get(picked.id), now = who?.activity === k || (!!who && who.mode !== 'perform' && who.next === k); return <button key={k} data-on={now || undefined} aria-pressed={now} onClick={() => w.ask(picked.id, k)} aria-label={`Invite ${picked.name}: ${t}`}><Icon d={d} />{t}</button>; })}
           {onOpenProfile && <button className="sp-only-phone" aria-label={`Open ${picked.name}'s profile`} onClick={() => { save(); onOpenProfile(picked.id); }}><Icon d="M9 9.200a3.200 3.200 0 1 0 0-6.400 3.200 3.200 0 0 0 0 6.400M2.800 15.800c.8-2.700 3.200-4.200 6.200-4.200s5.400 1.500 6.200 4.200" />Profile</button>}
         </div>)}
       {!immersive && !decorating && living.length > 0 && (

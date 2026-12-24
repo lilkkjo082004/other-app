@@ -2,6 +2,11 @@
 
 **One integration branch: `integration/companion-intelligence`.** All companion, memory, chat and sync work starts from it and comes back to it by pull request. It joins pull requests 14 (Memory Center), 15 (visual approvals and sync) and 16 (companion foundations).
 
+## Two sessions (owner, 2026-12-24)
+
+- **Building session:** companion intelligence, memory, chat and sync. The only one that changes the core files below.
+- **Review session:** reviews code, tests, and refines visuals. It reports problems in core files as checks in `test/review.mjs` and doesn't edit those files. It may change artwork, `RoomSpace.jsx`, `lib/space/`, `components/space/` and tests.
+
 ## Before starting any session
 
 1. `git fetch`, then branch from `origin/integration/companion-intelligence`.
