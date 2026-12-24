@@ -8,7 +8,7 @@ import { askCompanion, greetCompanion, proactiveCompanion, ambientThreadAI, extr
 import { readPhoto, thumbnail } from '../lib/photo.js';
 import Paywall from '../components/Paywall.jsx';
 import { fetchEntitlement } from '../lib/api.js';
-import { SCHEMA_VERSION, GROUP, LEGACY, dmId, isDm, dmCompanion, convOfMode, modeOfConv, stamp, messagesIn, visibleInView, witnessedBy, scopeOf, setShared, legacyCount, classifyLegacy, newId, addRemoved, eraseCompanion, mergeSessions } from '../lib/conversations.js';
+import { SCHEMA_VERSION, GROUP, LEGACY, dmId, isDm, dmCompanion, convOfMode, modeOfConv, stamp, messagesIn, visibleInView, witnessedBy, scopeOf, setShared, legacyCount, classifyLegacy, newId, addRemoved, customize, eraseCompanion, mergeCustom, mergeSessions, mergeSpace } from '../lib/conversations.js';
 import { profileFor } from '../lib/context.js';
 import { subscribe as onAiStatus, aiPause, pauseText, isLocalText } from '../lib/aistatus.js';
 import { withInteraction, journalDue, addJournal, dreamDue, makeDream, closenessStage, stageRank, milestoneLine, wantDue, shiftDue, shouldOpenUp, makeStamped, peerViewsDue, loreDue, addLore, growthDue, addGrowth, knownDuration, jokesDue, addJoke, identityQuestion, letterDue, addLetter, giftDue, giftKindFor, addGift } from '../lib/innerlife.js';
@@ -1156,6 +1156,9 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
       setComps((p) => m.companions.map((c) => (c.status !== 'deleted' && p.find((x) => x.id === c.id)) || c));
       if (chatMode !== 'group' && !m.companions.some((c) => c.id === chatMode && c.status !== 'deleted')) setChatMode('group');
     }
+    // Looks, colors and the room, when the other device's choice is the later one.
+    if (m.companions.some((c) => c.status !== 'deleted' && !same(c.customized, comps.find((x) => x.id === c.id)?.customized))) setComps((p) => p.map((c) => { const o = m.companions.find((x) => x.id === c.id); return c.status === 'deleted' || !o || o.status === 'deleted' ? c : mergeCustom(c, o); }));
+    if (m.spacePos && !same(m.spacePos, spacePos)) setSpacePos((p) => mergeSpace(p, m.spacePos));
     if (!same(m.memories, memStore)) setMemStore(m.memories);
     if (!same(m.removed, removed)) setRemoved(m.removed);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1473,7 +1476,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
           companion={pc} trialStart={trialStart} history={msgs.filter((m) => witnessed.has(m) || m.conversationId === LEGACY)} comps={comps} bonds={bonds}
           memories={memOf(pc.id)} onShareMemory={living.length > 1 ? (id) => setMemStore((s) => shareMemory(s, pc.id, id, living.map((c) => c.id))) : undefined}
           onForgetMemory={(id) => { setRemoved((r) => addRemoved(r, [id])); setMemStore((s) => ({ ...s, [pc.id]: removeMemory(s[pc.id] || [], id) })); }}
-          onCustomize={(updates) => setComps((p) => p.map((c) => (c.id === pc.id ? { ...c, ...updates } : c)))}
+          onCustomize={(updates) => setComps((p) => p.map((c) => (c.id === pc.id ? customize(c, updates) : c)))}
           onBack={goBack}
           onPrivate={() => { setChatMode(pc.id); setPanel(null); }}
           onSleepToggle={() => { togSleep(pc.id); setPanel(null); }}

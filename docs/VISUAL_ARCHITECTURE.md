@@ -9,7 +9,7 @@ Everything here is behind `VITE_NEW_VISUALS`, off by default. Releasing it is co
 **Pre-rendered furniture, live SVG companions, plain React.** No game engine, no WebGL, no new app dependency.
 
 - **One camera.** Blender scripts in `scripts/space-assets/` render every object with the same 2:1 camera, scale and neutral light, so consistency is built in.
-- **Light.** `src/lib/space/light.js` relights those images for morning, afternoon, evening and night. It runs when light or a piece changes, never every frame. Lamps have one extra glow image. Other collections may lean the light slightly; the master never does.
+- **Light.** `src/lib/space/light.js` relights those images for morning, afternoon, evening and night. It runs when light or a piece changes, never every frame. Lamps have one extra glow image. Other collections may adjust light and contrast (`tone`, `grade` in `scripts/space-assets/themes.json`); the master never does.
 - **Window.** The sky is painted behind a transparent pane.
 - **Companions** stay SVG, so stretching works.
 - **Budgets.** A furnished room stays under 400 KB, checked by a test. Art loads only when The Space opens, and only what the room uses. No AI calls for movement or activities.
@@ -29,7 +29,7 @@ A room is data (`lib/space/room.js`): whose walls, whose floor, and up to 26 pie
 
 - `readLayout()` checks a saved room field by field. Unknown or damaged pieces are left out.
 - `blocked()` and `checkLayout()` explain problems in plain words. Bad spots are refused; warnings about reach are shown but don't stop anyone.
-- Saved under `spacePos._room`: `{ v, light, names, motion, layout, pos }`. The old screen positions beside it are never changed, so turning the visuals off loses nothing.
+- Saved under `spacePos._room`: `{ v, light, names, motion, viewAt, layout, layoutAt, pos }`. The old screen positions beside it are never changed, so turning the visuals off loses nothing.
 
 ## 4. Behaviour
 
@@ -50,7 +50,7 @@ A room is data (`lib/space/room.js`): whose walls, whose floor, and up to 26 pie
 1. Model it in `scripts/space-assets/` with the shared kit.
 2. `python3 render.py /tmp/out THEME [piece]`, then `python3 pack.py /tmp/out public/space`.
 3. Compare it beside the master: perspective, scale, light direction, materials, clean edges, anchor, depth, readability on a phone.
-4. It stays `in-review` in its manifest until the owner has seen and approved it. Never mark it approved yourself.
+4. It stays `in-review` in its manifest until the owner has seen and approved it. Approvals are recorded in `scripts/space-assets/approved.json`. Never mark it approved yourself.
 
 The approved files in `public/space/celestial-retreat/` are locked by fingerprint (`test/visual-master.mjs`). Never edit, re-export or recompress them. Additions go to `celestial-retreat-extras/`, and the app merges them.
 
