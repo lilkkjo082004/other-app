@@ -80,7 +80,7 @@ Emotional Intel,Mood detection,Detect stress/excitement in messages,Built,P0,Key
 Emotional Intel,Tone adjustment,Companions shift tone based on mood,Built,P0,
 Emotional Intel,Invisible tracking,User never sees mood data,Built,P0,
 Emotional Intel,Long-term pattern analysis,Track mood across sessions,Built,P1,UPDATED Future->Built; /mood backend + summary
-Emotional Intel,Support escalation,Crisis detection + resources (988),Testing,P0,"Wider detection, Spanish, danger from others, also on the server; lib/crisis.js. Needs a check with the live model"
+Emotional Intel,Support escalation,Two safety checks: words on the device plus the companion AI in the same call; help by country,Testing,P0,"RELEASE BLOCKER; docs/SAFETY.md. Live model untested"
 Compliance,SB 243 companion-chatbot safeguards,"California SB 243 gaps closed: published Crisis Resources & Safety page (crisis-prevention protocol + 988/741741) linked from Settings + crisis card, and a minor-only 'take a break' reminder every 3 hours of continuous use (with AI-not-human reminder)",Built,P0,"NEW; data/legal.js safety doc, disclosure.breakReminderDue, Chat minor effect"
 Emotional Intel,Therapist suggestions,Local mental health providers,Built,P1,UPDATED; Find nearby maps handoff + location prompt
 Emotional Intel,Support network referral,Suggest talking to friends/family,Built,P1,UPDATED Future->Built; lib/people.js support-network prompt block
@@ -279,3 +279,10 @@ Companion Dynamics,Things done together,"Focus sessions, calls, cowork and gifts
 Chat System,Checked before it is shown,Replies appear and are spoken only after each sentence is checked,Verified,P0,NEW; lib/replygate.js; live timing untested
 Chat System,Mixed and unclear messages,"Two requests at once, sarcasm, vague asks and other languages get their own handling",Testing,P1,NEW; lib/turn.js; live replies unproven
 Companion Dynamics,Adjust a companion,"Talking style, humor, length, directness, interests, activities; fully undoable",Verified,P1,NEW; lib/identity.js tune
+Safety,Get help now,"Helplines by country, always one tap away, works offline",Verified,P0,NEW; lib/help.js
+Daily life,Tasks and reminders,"One list with days, times and reminders; companions add and tick off when asked, with Undo",Verified,P1,NEW; lib/work.js
+Daily life,Projects,"Milestones, tasks and decisions, shared with chosen companions",Verified,P1,NEW; lib/work.js
+Daily life,Goal milestones,Steps and days for each goal,Verified,P1,NEW
+Chat System,Notes of long chats,"Older parts noted under the same forgetting rules; readable and removable",Testing,P1,NEW; lib/summaries.js; quality needs the live model
+Navigation,Four tabs,"Home, Chat, Plan, You",Verified,P1,NEW; components/TabBar.jsx
+Settings,What companions may do,"A switch for each kind of help and each kind of message they start; Why this? on each",Verified,P1,NEW; lib/abilities.js

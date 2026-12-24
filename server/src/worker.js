@@ -5,6 +5,7 @@ import { wallToInstant } from './tz.js';
 import { patchState } from './state.js';
 import { deliverAlerts, pruneBudget } from './budget.js';
 import { backupUpkeep } from './backups.js';
+import { lately } from '../../src/lib/crisis.js';
 import { dueTasks, knowsAll } from '../../src/lib/work.js';
 import { mayBring } from '../../src/lib/abilities.js';
 import { allowed, memoryOn, visibleText } from '../../src/lib/memoryrules.js';
@@ -358,7 +359,7 @@ export default {
       }
 
       // 2) Companion check-ins ("thinking about you", follow-ups, ambient).
-      if (!wantCheckins) continue;
+      if (!wantCheckins || lately(blob.messages, now)) continue;        // no cheerful check-in after something serious
       // Preferred path: explicit check-in times in the user's timezone. A
       // check-in is due when a scheduled time has passed that we haven't
       // notified for yet — this naturally supports several times per day.

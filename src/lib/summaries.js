@@ -12,6 +12,7 @@
 //  - Every point is checked again each time it is used.
 //  - Deleting a message, or forgetting what was in it, removes the whole segment.
 import { learnable, visibleText, forgottenText, isWithheld, isGone, memoryOn, learningOn, reviewOn, words } from './memoryrules.js';
+import { crisisKind } from './crisis.js';
 import { sensitive, neverKeep } from './subjects.js';
 import { GROUP, dmId, messagesIn } from './conversations.js';
 
@@ -21,11 +22,11 @@ export function nextStretch(msgs, conv, segments = [], rules) {
   if (!learningOn(rules, conv)) return null;
   const all = messagesIn(msgs, conv).filter((m) => (m.role === 'user' || m.role === 'assistant') && !m.kind && m.content), old = all.slice(0, Math.max(0, all.length - RECENT)), covered = new Set(segments.filter((s) => s.conv === conv).flatMap((s) => s.ids));
   const last = Math.max(0, ...segments.filter((s) => s.conv === conv).map((s) => s.to)), fresh = old.filter((m) => !covered.has(m.id) && (m.ts || 0) > last); if (fresh.length < BATCH) return null;
-  const part = fresh.slice(0, BATCH), use = learnable(rules, part, { writing: true });
+  const part = fresh.slice(0, BATCH), use = learnable(rules, part, { writing: true }).filter((m) => !crisisKind(m.content));
   return { conv, ids: part.map((m) => m.id), from: part[0].ts, to: part.at(-1).ts, use };
 }
 export function makeSegment(st, points, rules, now = Date.now()) {
-  const who = { id: null, mode: 'group' }, keep = (points || []).map((p) => String(p || '').replace(/\s+/g, ' ').trim().slice(0, 180)).filter((p) => p && !neverKeep(p) && !(reviewOn(rules) && sensitive(p)) && (st.conv === GROUP ? visibleText(rules, p, who) : !forgottenText(rules, p))).slice(0, 6);
+  const who = { id: null, mode: 'group' }, keep = (points || []).map((p) => String(p || '').replace(/\s+/g, ' ').trim().slice(0, 180)).filter((p) => p && !neverKeep(p) && !crisisKind(p) && !(reviewOn(rules) && sensitive(p)) && (st.conv === GROUP ? visibleText(rules, p, who) : !forgottenText(rules, p))).slice(0, 6);
   return { id: `sum_${st.ids[0]}`, conv: st.conv, ids: st.ids, from: st.from, to: st.to, points: keep, ts: now };   // an empty one still marks the stretch as read
 }
 // Drop every segment that touched something since deleted or forgotten.

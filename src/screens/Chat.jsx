@@ -11,7 +11,8 @@ import { claimsDone } from '../lib/work.js';
 import { can, mayBring } from '../lib/abilities.js';
 import { cleanSegments } from '../lib/summaries.js';
 import { settle, sourceOf } from '../lib/memorychange.js';
-import { SCHEMA_VERSION, GROUP, LEGACY, dmId, isDm, dmCompanion, convOfMode, modeOfConv, stamp, messagesIn, scopeOf, newId, addRemoved, eraseCompanion, mergeCustom, mergeSessions, mergeSpace } from '../lib/conversations.js';
+import { SCHEMA_VERSION, GROUP, LEGACY, dmId, isDm, dmCompanion, convOfMode, modeOfConv, stamp, messagesIn, scopeOf, newId, addRemoved, eraseCompanion, mergeCustom, mergeSessions, mergeSpace, withoutCards } from '../lib/conversations.js';
+import { SERIOUS, lately } from '../lib/crisis.js';
 import { profileFor } from '../lib/context.js';
 import { subscribe as onAiStatus, aiPause, isLocalText } from '../lib/aistatus.js';
 import { withInteraction } from '../lib/innerlife.js';
@@ -185,6 +186,17 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
   const bumpCloseness = (ids, kind) =>
     setComps((p) => p.map((c) => (ids.includes(c.id) ? { ...c, ...withInteraction(c, kind) } : c)));
 
+  // The companion's AI saw possible danger (lib/care.js). Show where to get help,
+  // once for this moment, and let only one companion answer it. Nothing is saved.
+  const careRef = useRef({ now: false, at: 0 });
+  function showHelp(care, conv) {
+    careRef.current = { now: true, at: Date.now() };
+    setMsgs((p) => { const near = messagesIn(p, conv), last = near.map((m) => m.role).lastIndexOf('user'); return near.slice(Math.max(0, Math.min(last, near.length - 8))).some((m) => m.kind === 'crisis') ? p : [...p, stamp({ role: 'system', kind: 'crisis', topic: care.kind, sure: false, ts: Date.now() }, conv)]; });
+  }
+  // After something serious, nobody opens with small talk for six hours.
+  const heavy = () => Date.now() - careRef.current.at < SERIOUS || lately(msgsRef.current);
+  const bring = (k) => mayBring(workRef.current, k) && (k === 'reminders' || !heavy());
+
   // Stream one companion's reply into the transcript: shows the typing indicator
   // until the first token, then grows the message live. Returns the final text.
   async function streamReply(c, history, conv, signal) {
@@ -202,7 +214,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
       }
     };
     let raw;
-    try { raw = await askCompanion(c, profFor(c, mode), history, comps, mode, signal, onText); }
+    try { raw = await askCompanion(c, profFor(c, mode), history, comps, mode, signal, onText, (care) => showHelp(care, conv)); }
     catch (e) { setTyping(null); throw e; }            // stopped: what was already shown stays
     const { clean, action } = parseAction(raw);
     const finalText = clean || raw;
@@ -218,7 +230,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
     }
     return finalText;
   }
-  const { startCall, startGroupCall, callParty, callState, callTranscript, callMuted, callSpeakingId, toggleCallMute, endCall } = useCall({ onDone: (id) => didRef.current?.(id, 'call'), active, post, bumpCloseness, streamReply, msgsRef });
+  const { startCall, startGroupCall, callParty, callState, callTranscript, callMuted, callSpeakingId, toggleCallMute, endCall } = useCall({ onDone: (id) => didRef.current?.(id, 'call'), active, post, bumpCloseness, streamReply, msgsRef, careRef });
 
   // After enough new turns, extract long-term memories from recent history and
   // file them under the companion(s) who were present: the one companion in a
@@ -328,7 +340,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
         // Returning after a while? A companion welcomes you back, unprompted.
         const lastTs = Math.max(0, ...((restored.messages || []).map((m) => m.ts || 0)));
         const awayMs = lastTs ? Date.now() - lastTs : 0;
-        const awake = comps.filter((c) => c.status === 'awake' && mayStart(c) && mayBring(workRef.current, 'welcome'));
+        const awake = comps.filter((c) => c.status === 'awake' && mayStart(c) && bring('welcome'));
         if (awake.length && awayMs > 2 * 60 * 60 * 1000) {
           // Prefer a companion who has something to follow up on (a past event).
           const fu = nextFollowup(awake);
@@ -367,7 +379,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
   useEffect(() => { loadingRef.current = loading; }, [loading]);
   useEffect(() => () => clearTimeout(idleRef.current), []);
 
-  useNudges({ loadingRef, focusRef, comps, profile, post, setTyping, setLoading, homeOf, profFor, msgsRef, autoSpeak, upcoming, chatMode, work, may: (k) => mayBring(workRef.current, k) });
+  useNudges({ loadingRef, focusRef, comps, profile, post, setTyping, setLoading, homeOf, profFor, msgsRef, autoSpeak, upcoming, chatMode, work, may: bring });
 
   // Best-effort local weather (on-device coords -> Open-Meteo) for grounding.
   useEffect(() => {
@@ -384,11 +396,11 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
     return () => { alive = false; };
   }, []);
 
-  useInnerLife({ may: (k) => mayBring(workRef.current, k), comps, restored, setComps, profile, lore, setLore, jokes, setJokes, post, homeOf, profFor, autoSpeak, didTogether: (id, what) => didRef.current?.(id, what), rulesNow: () => memNow.current.memoryRules });
+  useInnerLife({ may: bring, comps, restored, setComps, profile, lore, setLore, jokes, setJokes, post, homeOf, profFor, autoSpeak, didTogether: (id, what) => didRef.current?.(id, what), rulesNow: () => memNow.current.memoryRules });
 
-  const { logCheckin, answerCheckin, acceptRename, declineRename } = useMoments({ may: (k) => mayBring(workRef.current, k), loadingRef, comps: starters, allComps: comps, claimBeat, profile, setComps, post, msgsRef, msgs, setMsgs, focusRef, memOf, restored, goals, checkins, setCheckins, setGoals });
+  const { logCheckin, answerCheckin, acceptRename, declineRename } = useMoments({ may: bring, loadingRef, comps: starters, allComps: comps, claimBeat, profile, setComps, post, msgsRef, msgs, setMsgs, focusRef, memOf, restored, goals, checkins, setCheckins, setGoals });
 
-  const { onPhotoChosen, pickPhoto, loadEnt } = usePhotos({ setEnt, ent, loading, cloud, authed, onSignIn, setShowPaywall, photoInputRef, setAtBottom, chatMode, msgs, setMsgs, setLoading, priv, directTo, active, bumpCloseness, setTyping, abortRef, profFor, comps, post, autoSpeak, armIdle });
+  const { onPhotoChosen, pickPhoto, loadEnt } = usePhotos({ setEnt, ent, loading, cloud, authed, onSignIn, setShowPaywall, photoInputRef, setAtBottom, chatMode, msgs, setMsgs, setLoading, priv, directTo, active, bumpCloseness, setTyping, abortRef, profFor, comps, post, autoSpeak, armIdle, showHelp });
 
   // Play (or stop) a companion voice note aloud. Only one plays at a time.
   async function playVoiceNote(m) {
@@ -407,7 +419,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
       if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
       if (loadingRef.current) return;
       if (focusRef.current && Date.now() < focusRef.current) return; // quiet during focus
-      const awake = comps.filter((c) => c.status === 'awake' && mayStart(c) && mayBring(workRef.current, 'thoughts'));
+      const awake = comps.filter((c) => c.status === 'awake' && mayStart(c) && bring('thoughts'));
       if (!awake.length) return;
       const fu = nextFollowup(awake);
       const c = fu ? fu.comp : awake[Math.floor(Math.random() * awake.length)];
@@ -450,7 +462,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
   // Photos: keep only the tiny thumbnail in the saved session (the full-res
   // data URL would blow the localStorage budget after a few shares).
   const buildPersistState = () => ({
-    companions: comps, messages: msgs.map((m) => (m.kind === 'photo' ? { ...m, img: m.thumb || undefined } : m)),
+    companions: comps, messages: withoutCards(msgs).map((m) => (m.kind === 'photo' ? { ...m, img: m.thumb || undefined } : m)),
     chatMode, autoSpeak, trialStart, bonds, voiceCall, pushFrequency: pushFreq, pushSchedule: pushSched,
     memories: memStore, spacePos, ambientAlerts, lore, jokes, journal, goals, checkins, reads, removed, memoryRules: memRules, ...(work ? { work } : {}), ...(summaries?.length ? { summaries } : {}), schema: SCHEMA_VERSION,
   });
@@ -476,11 +488,11 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
   // screen lacks is added, so nothing being typed or streamed is disturbed.
   useEffect(() => {
     if (!incoming) return;
-    const m = mergeSessions({ ...buildPersistState(), messages: msgsRef.current }, incoming);
+    const m = mergeSessions({ ...buildPersistState(), messages: withoutCards(msgsRef.current) }, incoming);
     const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     const known = new Set(msgsRef.current.map((x) => x.id)), keep = new Set(m.messages.map((x) => x.id));
-    if (m.messages.some((x) => !known.has(x.id)) || msgsRef.current.some((x) => !keep.has(x.id)) || m.messages.some((x) => x.noMemory && msgsRef.current.some((y) => y.id === x.id && !y.noMemory))) {
-      setMsgs((p) => mergeSessions({ messages: p, removed: m.removed, companions: m.companions }, { messages: m.messages }).messages);
+    if (m.messages.some((x) => !known.has(x.id)) || withoutCards(msgsRef.current).some((x) => !keep.has(x.id)) || m.messages.some((x) => x.noMemory && msgsRef.current.some((y) => y.id === x.id && !y.noMemory))) {
+      setMsgs((p) => [...mergeSessions({ messages: p, removed: m.removed, companions: m.companions }, { messages: m.messages }).messages, ...p.filter((x) => x.kind === 'crisis')].sort((a, b) => (a.ts || 0) - (b.ts || 0)));   // cards stay on this screen
     }
     if (!same(m.companions.map((c) => [c.id, c.status === 'deleted']), comps.map((c) => [c.id, c.status === 'deleted']))) {
       setComps((p) => m.companions.map((c) => (c.status !== 'deleted' && p.find((x) => x.id === c.id)) || c));
@@ -509,7 +521,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
     setLoading(false);
   }
 
-  const { regenerateLast, send, askRoom, stopGenerating } = useReplies({ loading, active, setAtBottom, msgs, setMsgs, setLoading, post, bumpCloseness, stopRef, streamingRef, profile, abortRef, streamReply, autoSpeak, setTyping, inputRef, armIdle, maybeExtractMemories: (all, conv) => { maybeExtractMemories(all, conv).finally(() => noteOlder(conv)); }, chatMode, priv, directTo, comps, setRemoved, undoAct });
+  const { regenerateLast, send, askRoom, stopGenerating } = useReplies({ loading, active, setAtBottom, msgs, setMsgs, setLoading, post, bumpCloseness, stopRef, streamingRef, profile, abortRef, streamReply, autoSpeak, setTyping, inputRef, armIdle, maybeExtractMemories: (all, conv) => { maybeExtractMemories(all, conv).finally(() => noteOlder(conv)); }, chatMode, priv, directTo, comps, setRemoved, undoAct, careRef });
 
   // "Talk about it", from a project: to everyone if they all know it, otherwise in
   // private with someone who does.
@@ -672,7 +684,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
         <HistoryHits {...{ searching, histHits, q, decorated }} />
         {decorated.map(({ m, idx, dayLabel, ambientHead }, i) => (
           <React.Fragment key={i}>
-            <MessageRow {...{ ambientHead, ambientArriving, dayLabel, m, playingVN, playVoiceNote, setMsgs, checkins, profile, answerCheckin, idx, acceptRename, declineRename, msgRefs, flashIdx, chatMode, searching, jumpTo, searchAll, openConv, comps, q, living, copyMsg, i, copiedIdx, cloud, setReporting, removeOne, gcalAdded, setGcalAdded, lastAssistant, loading, regenerateLast, skipMemory, undoAct, openPlan: () => openPanel('plan'), turnOff: (k) => setAbility(`start:${k}`, false), withheld: isWithheld(memRules, m) }} />
+            <MessageRow {...{ ambientHead, ambientArriving, dayLabel, m, playingVN, playVoiceNote, setMsgs, checkins, profile, answerCheckin, idx, acceptRename, declineRename, msgRefs, flashIdx, chatMode, searching, jumpTo, searchAll, openConv, comps, q, living, copyMsg, i, copiedIdx, cloud, setReporting, removeOne, gcalAdded, setGcalAdded, lastAssistant, loading, regenerateLast, skipMemory, undoAct, openPlan: () => openPanel('plan'), openHelp: () => openPanel('help'), turnOff: (k) => setAbility(`start:${k}`, false), withheld: isWithheld(memRules, m) }} />
           </React.Fragment>
         ))}
         {searching && totalResults === 0 && (
@@ -705,7 +717,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
       <DeleteDialog {...{ confirmDel, setConfirmDel, delErr, doDelete }} />
       {summonCandidate && <div style={{ position: 'fixed', inset: 0, zIndex: 40 }}><WakingUp comp={summonCandidate} onDone={onSummonDone} /></div>}
       {unlock && <UnlockSheet companion={unlock.companion} onClose={(ok) => { const f = unlock.onResult; setUnlock(null); f?.(ok); }} />}
-      {callParty && <CallScreen comps={callParty.comps} group={callParty.group} state={callState} transcript={callTranscript} muted={callMuted} speakingId={callSpeakingId} onToggleMute={toggleCallMute} onEnd={endCall} />}
+      {callParty && <CallScreen comps={callParty.comps} group={callParty.group} state={callState} transcript={callTranscript} muted={callMuted} speakingId={callSpeakingId} onToggleMute={toggleCallMute} onEnd={endCall} care={[...msgs].reverse().find((m) => m.kind === 'crisis' && m.ts >= callParty.since)} />}
     </Shell>
   );
 }

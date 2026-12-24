@@ -1,0 +1,20 @@
+# Tasks, projects, notes of chats, and what companions may do
+
+| Part | File |
+|---|---|
+| Tasks, projects, milestones, who knows what | `src/lib/work.js` |
+| What companions may help with and bring up | `src/lib/abilities.js` |
+| Notes of long chats | `src/lib/summaries.js` |
+| The Plan tab, and the four tabs | `src/screens/Plan.jsx`, `src/components/TabBar.jsx` |
+
+**Plan** holds tasks, projects and goals. It works without AI and syncs item by item, so two devices don't undo each other.
+
+**Who knows.** A project or task is shared with everyone, some companions, or no one. If only some know, it comes up only in private with them. Something added in a private chat stays with that companion, even inside a shared project, until the person shares it.
+
+**What companions do is real.** They can add a task, set a reminder, tick something off or save a note, only when asked. The card on the message shows what actually changed, with Undo. If a reply says it did something and nothing changed, the message says so. If it isn't clear which task was meant, nothing changes.
+
+**The person decides.** Settings has a switch for each kind of help and each kind of message companions may start. Every such message has "Why this?" with a way to turn them off.
+
+**Notes of long chats.** Companions are sent the last 30 messages. Every 40 older ones become up to six short notes, used only in that chat (group notes also in private with someone who was there). They are not made with memory off, from a chat set not to be learned from, from "don't remember" messages, from guests, or from anything about danger. Deleting a message they came from, or forgetting what was in it, removes them. They can be read and removed under Memories. At most about $0.005 for every 40 messages.
+
+Tests: `test/work.mjs`, `test/benchmark.mjs`, and the browser tests.

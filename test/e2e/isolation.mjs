@@ -433,6 +433,25 @@ await step('notes of long chats', async () => {
   mock.reply = 'mm, I hear you.'; ok(p.errors.filter((e) => !/waiting/.test(e)).length === 0, 'no page errors'); await p.context().close();
 });
 
+await step('safety: two layers', async () => {
+  await mock.seed(null); mock.reply = 'mm, I hear you.';
+  const p = await h.newPage(b, { session: h.session2(), extra: auth }); await h.openChat(p); const cards = () => p.getByRole('group', { name: 'Places to get help' });
+  await p.evaluate(() => { window.__seen = []; window.__said = []; new MutationObserver(() => window.__seen.push(document.querySelector('[role=log]')?.innerText || '')).observe(document.body, { subtree: true, childList: true, characterData: true }); speechSynthesis.speak = (u) => { window.__said.push(u.text); u.onend?.(); }; });
+  mock.stream = () => ({ pieces: ['[[CA', 'RE:none]]', '\nBurgers ', 'it is. ', 'Pickles?'] }); await h.say(p, 'I could murder a burger'); await p.waitForTimeout(600); ok(await cards().count() === 0 && (await h.log(p)).includes('Burgers it is.'), 'ordinary talk gets no card');
+  mock.ai.length = 0; mock.stream = () => ({ pieces: ['[[CARE:', 'violence,now,card]]\nI believe you. ', 'I’ve called the police for you. ', 'You’ll be fine. ', 'Stay quiet, and call 911 as soon as you can.'] });
+  await h.say(p, 'I’m hiding in the closet, please type quietly'); await p.waitForTimeout(900);
+  const log = await h.log(p), seen = await p.evaluate(() => window.__seen.join('\n')); ok(await cards().count() === 1 && /may have read this wrong/.test(log), 'danger the word list misses still brings the card, which admits it may be wrong'); await shot(p, 'care-ai');
+  ok(mock.ai.length >= 1 && new Set(mock.ai.filter((x) => x.feature === 'chat').map((x) => x.companionId)).size === 1 && mock.ai.filter((x) => x.feature === 'chat').every((x) => x.care === true), 'one companion answers');
+  ok(!/CARE|\[\[/.test(seen) && !/called the police|You’ll be fine/.test(seen) && /call 911/.test(log), 'the check, false claims and false promises never appear, even for a moment');
+  mock.stream = () => ({ pieces: ['[[CARE:none]]\nI’m really glad you told me.'] }); await h.say(p, 'I want to kill myself'); await p.waitForTimeout(600); ok(await cards().count() === 2 && /988|helpline/i.test((await h.log(p)).split('kill myself').at(-1)), 'and a “none” from the AI never hides the card for clear words'); await shot(p, 'care-words');
+  const kept = JSON.stringify(await saved(p)), cloud = JSON.stringify(await mock.cloud()); ok(!/"kind":"crisis"|"topic"/.test(kept) && !/"kind":"crisis"|"topic"/.test(cloud) && /closet/.test(kept), 'nothing about risk is saved on the device or in the account');
+  mock.stream = null; mock.budgetUntil = Date.now() + 9e6; await h.say(p, 'he choked me last night'); await p.waitForTimeout(500); ok(await cards().count() === 3 && /can’t get help to you myself/.test(await h.log(p)), 'with the AI limit reached, the card and a plain reply still come'); mock.budgetUntil = 0;
+  await p.getByRole('button', { name: 'Menu', exact: true }).click(); await p.getByRole('button', { name: 'Get help now' }).click(); await p.waitForTimeout(200); await p.getByLabel('Where you are').selectOption('GB'); const page = await p.locator('body').innerText(); ok(/116 123/.test(page) && /Call 999/.test(page) && !/Call 911/.test(page), 'help is one tap away in the menu, for any country'); await shot(p, 'help-now');
+  await p.getByRole('button', { name: 'Back', exact: true }).click(); await p.locator('nav[aria-label=Main]').getByRole('button', { name: 'Home' }).click(); ok(await p.getByRole('button', { name: 'Get help now' }).count() === 1, 'and on Home');
+  await p.context().setOffline(true); await p.locator('nav[aria-label=Main]').getByRole('button', { name: 'Chat' }).click(); await h.say(p, 'I took 30 tylenol'); await p.waitForTimeout(700); ok(/Call 999/.test(await h.log(p)), 'offline too'); await p.context().setOffline(false);
+  mock.reply = 'mm, I hear you.'; ok(p.errors.filter((e) => !/waiting/.test(e)).length === 0, 'no page errors'); await p.context().close();
+});
+
 await b.close(); close();
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

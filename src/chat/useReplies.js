@@ -1,28 +1,27 @@
 import { chooseSpeakers } from '../lib/turn.js';
 import { stamp, GROUP, convOfMode, addRemoved, messagesIn } from '../lib/conversations.js';
-import { crisisKind } from '../lib/crisis.js';
+import { helpKind } from '../lib/crisis.js';
 import { detectMood } from '../lib/evolution.js';
 import { isAuthed as apiAuthed, logMood } from '../lib/api.js';
 import { calmEnabled } from '../lib/comfort.js';
 import { speakAs } from '../lib/voice.js';
 
 // Sending, asking the whole room, stopping, and trying a reply again.
-export function useReplies({ loading, active, setAtBottom, msgs, setMsgs, setLoading, post, bumpCloseness, stopRef, streamingRef, profile, abortRef, streamReply, autoSpeak, setTyping, inputRef, armIdle, maybeExtractMemories, chatMode, priv, directTo, comps, setRemoved, undoAct }) {
+export function useReplies({ loading, active, setAtBottom, msgs, setMsgs, setLoading, post, bumpCloseness, stopRef, streamingRef, profile, abortRef, streamReply, autoSpeak, setTyping, inputRef, armIdle, maybeExtractMemories, chatMode, priv, directTo, comps, setRemoved, undoAct, careRef }) {
   // Ask the room: pose a question and have EVERY awake companion weigh in with
   // their own take (they already disagree per personality). A group-only action.
   async function askRoom(u) {
     if (!u || loading) return;
     const room = active;
-    if (room.length < 2) { send(u); return; }
+    if (room.length < 2 || helpKind(u)) { send(u); return; }          // in an emergency one companion answers
     setAtBottom(true);
     const nm = [...msgs, stamp({ role: 'user', content: u }, GROUP)];
     setMsgs(nm);
     setLoading(true);
-    if (crisisKind(u)) post({ role: 'system', kind: 'crisis', topic: crisisKind(u) }, GROUP);
     const mood = detectMood(u);
     if (mood && apiAuthed()) logMood(mood);
     bumpCloseness(room.map((c) => c.id), 'message');
-    stopRef.current = false;
+    stopRef.current = false; careRef.current.now = false;
     streamingRef.current = true;
     // Ephemeral framing (used for generation, not persisted) nudging distinct takes.
     let run = [...nm, { role: 'user', ephemeral: true, content: `(${profile?.name || 'They'} is asking the whole room. As each of you, give your own honest take in 1-2 sentences — it's good to build on or disagree with what the others just said, in your own voice.)` }];
@@ -35,7 +34,7 @@ export function useReplies({ loading, active, setAtBottom, msgs, setMsgs, setLoa
       catch (e) { break; }
       run = [...run, stamp({ role: 'assistant', companion: c, content: finalText }, GROUP)];
       if (autoSpeak && !calmEnabled()) speakAs(finalText, c);
-      if (stopRef.current) break;
+      if (stopRef.current || careRef.current.now) break;   // danger seen: no chorus
     }
     streamingRef.current = false; setMsgs((p) => [...p]);   /* saves, also after a stop */
     abortRef.current = null;
@@ -55,7 +54,7 @@ export function useReplies({ loading, active, setAtBottom, msgs, setMsgs, setLoa
     setMsgs(nm);
     setLoading(true);
     // Safety: surface crisis resources when self-harm/suicidal ideation appears.
-    if (crisisKind(u)) post({ role: 'system', kind: 'crisis', topic: crisisKind(u) }, conv);
+    if (helpKind(u)) post({ role: 'system', kind: 'crisis', topic: helpKind(u) }, conv);
     // Long-term mood tracking (best-effort; only when signed in to the backend).
     const mood = detectMood(u);
     if (mood && apiAuthed()) logMood(mood, { companionId: priv ? priv.id : undefined });
@@ -70,7 +69,7 @@ export function useReplies({ loading, active, setAtBottom, msgs, setMsgs, setLoa
     // Reply in turn so each companion can see and react to what the others just
     // said this turn. A per-companion typing indicator keeps it feeling live.
     if (act.length) bumpCloseness(act.map((c) => c.id), 'message');
-    stopRef.current = false;
+    stopRef.current = false; careRef.current.now = false;
     streamingRef.current = true;
     let run = [...nm];
     for (const c of act) {
@@ -83,7 +82,7 @@ export function useReplies({ loading, active, setAtBottom, msgs, setMsgs, setLoa
       } catch (e) { break; } // generation stopped
       run = [...run, stamp({ role: 'assistant', companion: c, content: finalText }, conv)];
       if (autoSpeak && !calmEnabled()) speakAs(finalText, c);
-      if (stopRef.current) break;
+      if (stopRef.current || careRef.current.now) break;   // danger seen: no chorus
     }
     streamingRef.current = false; setMsgs((p) => [...p]);   /* saves, also after a stop */
     abortRef.current = null;

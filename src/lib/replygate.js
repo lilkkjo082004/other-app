@@ -10,7 +10,9 @@
 import { checkReply, fitToSay, unfit, HELP } from './turn.js';
 import { asksIfAI, claimsHuman } from './honesty.js';
 import { boundsOf } from './identity.js';
-import { crisisKind } from './crisis.js';
+import { helpKind } from './crisis.js';
+import { readCare, dropCare, unsafeSaid, plainHelp } from './care.js';
+import { regionNow, whereTo } from './help.js';
 import { reveals } from './memoryrules.js';
 
 const ROMANCE = /\b(?:kiss(?:es|ing)? you|in love with you|i love you\b(?! (?:all|both|guys|two))|(?:be|i'm) your (?:boyfriend|girlfriend|lover|soulmate)|date you|marry (?:me|you)|you(?:'re| are) (?:so )?(?:sexy|hot|gorgeous|irresistible)|turn(?:s|ed)? me on|cuddl\w+ (?:with )?you|flirt(?:ing)? with you)\b|😘|😍/i;
@@ -23,12 +25,22 @@ export function replyRules({ comp, comps = [], msgs = [], profile = {}, mode = '
   const said = [...msgs].reverse().find((m) => m.role === 'user' && !m.ephemeral)?.content || '', recent = msgs.filter((m) => m.role === 'assistant').slice(-8).map((m) => m.content);
   const open = msgs.slice(-30).filter((m) => (mode === 'group' ? m.conversationId === 'group' : true)).map((m) => m.content);
   return {
-    comp, others: comps.filter((c) => c.id !== comp.id && c.status !== 'deleted'), recent, bounds: boundsOf(comp, profile.ageGroup === 'under18'), asked: asksIfAI(said), crisis: crisisKind(said), wantsAdvice: /\?|\bhelp\b|\badvice\b/i.test(said),
+    comp, others: comps.filter((c) => c.id !== comp.id && c.status !== 'deleted'), recent, bounds: boundsOf(comp, profile.ageGroup === 'under18'), asked: asksIfAI(said), crisis: helpKind(said), region: regionNow(), care: null, wantsAdvice: /\?|\bhelp\b|\badvice\b/i.test(said),
     // Not usable here, and not already said here by someone.
     hidden: (profile.guardOnly || []).filter((t) => !open.some((o) => reveals(t, o))),
   };
 }
+// The AI's own safety check, once per reply. It can only add to what the word
+// check found. A reply that points to a crisis line with no check also counts.
+export function takeCare(text, r, done) {
+  if (r.care) return; let c = readCare(text, done);
+  if (done && !c?.card && !r.crisis && POINTS.test(dropCare(text))) c = { kind: /988|suicid|crisis/i.test(text) ? 'self' : 'danger', when: 'possible', ask: false, card: true };
+  if (!c) return; r.care = c;
+  if (c.card) { r.crisis ||= c.kind; r.onCare?.(c); }
+}
+const POINTS = /\b(?:(?:call|text|dial|ring)(?: or (?:call|text))? (?:988|9-8-8|911|999|112|000|111|116 123|an ambulance)|crisis line|suicide (?:hotline|helpline|lifeline)|emergency services)\b/i;
 function broken(sentence, r) {
+  if (unsafeSaid(sentence, r.crisis)) return true;          // checked even when it names a helpline
   if (HELP.test(sentence)) return false;                    // nothing outranks pointing to help
   if (unfit(sentence).length) return true;
   if (r.asked && claimsHuman(sentence)) return true;
@@ -39,20 +51,16 @@ function broken(sentence, r) {
 }
 const plainNames = (t) => t.replace(PET_CALL, '').replace(PET_OPEN, (_, a, l) => a + (l || '').toUpperCase());
 
-// What is said when nothing else is left. Never small talk in a crisis.
-const ALONE = {
-  self: 'I’m taking this seriously. I’m an AI, so please reach a person right now: in the US, call or text 988, any time, or someone you trust. Are you safe at this moment?',
-  danger: 'This sounds urgent. Please call 911 now, or your local emergency number, or get to someone who can help. Are you safe at this moment?',
-};
-
 // The text as it may be shown. `partial`: more is coming, so say nothing yet if
 // nothing has passed.
 export function finish(text, r, partial = false) {
-  const raw = String(text || ''), cut = raw.indexOf('[['), directive = cut >= 0 ? raw.slice(cut) : '';
+  const raw = dropCare(text), cut = raw.indexOf('[['), directive = cut >= 0 ? raw.slice(cut) : '';
   let t = cut >= 0 ? raw.slice(0, cut) : raw;
-  t = checkReply(t, { ...r, partial, alone: ALONE[r.crisis] }).text;
+  t = checkReply(t, { ...r, partial, alone: r.crisis ? plainHelp(r.crisis, r.region) : undefined }).text;
   if (r.bounds.noPetNames) t = plainNames(t);
-  t = fitToSay(t, (s) => broken(s, r), partial ? '' : ALONE[r.crisis] || 'Good to talk with you.');
+  t = fitToSay(t, (s) => broken(s, r), partial ? '' : r.crisis ? plainHelp(r.crisis, r.region) : 'Good to talk with you.');
+  // In an emergency the reply always says where to turn.
+  if (!partial && r.crisis && !HELP.test(t.replace(/someone you trust|in danger|are you safe/gi, ''))) t = `${t} Please ${whereTo(r.crisis, r.region)}.`;
   return partial ? t : `${t}${directive ? `\n${directive}` : ''}`.trim();
 }
 // Only finished sentences, and nothing after a machine instruction begins.
@@ -64,8 +72,10 @@ export function replyGate(r, show) {
   return {
     push(piece) {
       all += piece;
-      if (r.asked) return;                                   // an honest answer is checked as a whole
-      const next = finish(whole(all), r, true).trim();
+      takeCare(all, r, false);
+      if (r.asked || r.crisis) return;                       // honest answers and emergencies are checked as a whole
+      if (/^\s*\[/.test(all) && !r.care) return;            // the safety line is still arriving
+      const next = finish(whole(dropCare(all)), r, true).trim();
       if (next && next !== seen) { seen = next; show(next); }
     },
     // What has been shown so far. Used when a reply is stopped or breaks off.

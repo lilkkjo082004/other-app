@@ -641,23 +641,24 @@ const SAFETY_MD = `Your safety matters to us. This page describes how Other resp
 - **Call or text 988** — Suicide & Crisis Lifeline.
 - **Text HOME to 741741** — Crisis Text Line.
 - **findahelpline.com** — international directory of helplines.
+- **Get help now**, in the chat menu and on the Home and You tabs, lists places for your country at any time.
 
 These services are free, confidential, and available around the clock. You do not have to be suicidal to reach out — they help with any kind of emotional distress.
 
 ## Our crisis prevention protocol
 
 ### Detection
-Every message you send is checked on your device against a deliberately broad set of signals for suicidal ideation and self-harm. We err on the side of caution — we would rather show supportive resources one extra time than miss a moment when someone needs help.
+There are two checks. First, every message you send is checked on your device, right away, for words that may point to suicide, self-harm, violence, abuse or a medical emergency. This works without internet or AI. Second, when a companion replies, the same AI request also judges whether what you said may mean danger, in case the words alone don’t show it. That judgment is a guess. It is used once, to decide whether to show help, and is not saved. We would rather show help one extra time than miss a moment when someone needs it.
 
 ### Response
 When such a signal is detected:
 
-- The app immediately surfaces a **crisis resource card** with the helplines above, shown gently and without alarm.
+- The app immediately surfaces a **crisis resource card** with helplines for where you seem to be, shown gently and without alarm.
 - The companions are instructed — in their core system prompt — to take it seriously and with warmth, never to dismiss or minimize it, to stay with you, and to encourage you to reach out to a crisis line (988) or someone you trust. They are instructed never to give instructions that could cause harm.
-- This guidance applies even when the app is offline: the built-in fallback responses also direct you to 988.
+- This guidance applies even when the app is offline: the built-in replies also point you to help.
 
 ### Limitations
-This is automated keyword-based detection, not a clinical assessment. **It will not catch every situation and is not a substitute for professional care or emergency services.** Please do not rely on it as a safety mechanism. Companions are AI, not licensed counselors, and cannot provide crisis intervention. Always contact a qualified professional or emergency services when you or someone else may be at risk.
+This is automated detection, not a clinical assessment. **It will not catch every situation and is not a substitute for professional care or emergency services.** Please do not rely on it as a safety mechanism. Companions are AI, not licensed counselors, and cannot provide crisis intervention. Always contact a qualified professional or emergency services when you or someone else may be at risk.
 
 ## Protections for younger users
 - Users under 13 are not permitted to use the app.

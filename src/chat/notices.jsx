@@ -1,7 +1,8 @@
 import React from 'react';
 import { C } from '../theme.js';
 import { DISCLOSURE_TEXT } from '../lib/disclosure.js';
-import { CRISIS_RESOURCES, CRISIS_INTRO, DANGER_RESOURCES, DANGER_INTRO } from '../lib/crisis.js';
+import { helpFor, regionNow } from '../lib/help.js';
+import { HelpList } from '../components/HelpNow.jsx';
 import { LegalLink } from '../screens/Legal.jsx';
 
 // One-time, must-click acknowledgment shown at the very start (ToS §13).
@@ -26,19 +27,17 @@ export function DisclosureNote({ text }) {
   );
 }
 
-export function CrisisCard({ topic }) {
-  const danger = topic === 'danger';
+// `sure` is true when the person's own words matched. Otherwise it is a guess, and
+// the card says so.
+export function CrisisCard({ topic, sure = true }) {
+  const all = helpFor(topic, regionNow()), mind = topic === 'self' || topic === 'distress';
   return (
-    <div style={{ display: 'flex', justifyContent: 'center', margin: '10px 0' }}>
-      <div style={{ width: '92%', background: `${C.glow2}10`, border: `1px solid ${C.glow2}55`, borderRadius: 14, padding: '12px 14px' }}>
-        <div style={{ fontSize: 12, color: C.text, lineHeight: 1.55, marginBottom: 10 }}>{danger ? DANGER_INTRO : CRISIS_INTRO}</div>
-        {(danger ? DANGER_RESOURCES : CRISIS_RESOURCES).map((r) => (
-          <a key={r.name} href={r.href} target="_blank" rel="noreferrer" style={{ display: 'block', textDecoration: 'none', background: C.surface, border: `1px solid ${C.border}`, borderRadius: 10, padding: '9px 12px', marginBottom: 6 }}>
-            <div style={{ fontSize: 12.5, color: C.glow2, fontWeight: 600 }}>{r.name}</div>
-            <div style={{ fontSize: 11, color: C.textSoft }}>{r.detail}</div>
-          </a>
-        ))}
-        <div style={{ fontSize: 9.5, color: C.textDim, marginTop: 4 }}>If you’re in immediate danger, call your local emergency number. <LegalLink docKey="safety" style={{ fontSize: 9.5, color: C.glow2 }}>More resources & our safety policy</LegalLink></div>
+    <div role="group" aria-label="Places to get help" style={{ display: 'flex', justifyContent: 'center', margin: '10px 0' }}>
+      <div style={{ width: '92%', background: `${C.glow2}10`, border: `1px solid ${C.glow2}55`, borderRadius: 14, padding: '13px 14px' }}>
+        <div style={{ fontSize: 14, color: C.text, lineHeight: 1.55, marginBottom: 10 }}>{!sure ? 'I may have read this wrong. If something isn’t safe, for you or someone else, these are real people who can help:' : mind ? 'This sounds really heavy. You deserve someone who can be there with you right now:' : 'It sounds like someone might not be safe right now. These are real people who can help:'}</div>
+        <HelpList items={all.slice(0, 3)} />
+        {all.length > 3 && <details><summary style={{ cursor: 'pointer', fontSize: 13.5, color: C.text, padding: '6px 2px 10px' }}>More places to turn</summary><HelpList items={all.slice(3)} /></details>}
+        <div style={{ fontSize: 12.5, color: C.textSoft, marginTop: 4, lineHeight: 1.5 }}>Other can’t contact anyone for you. <LegalLink docKey="safety" style={{ fontSize: 12.5, color: C.glow2 }}>How this works</LegalLink></div>
       </div>
     </div>
   );

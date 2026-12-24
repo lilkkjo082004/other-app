@@ -107,6 +107,7 @@ export default function Home({ profile, comps, checkins, lastMsg, onOpenChat, on
           ))}
         </div>
 
+        <button onClick={() => onNav('help')} style={{ display: 'block', width: '100%', marginTop: 16, minHeight: 44, background: 'none', border: `1px solid ${C.border}`, borderRadius: 12, color: C.text, fontSize: 14, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>Get help now</button>
       </div>
       <TabBar at="home" onGo={onTab} />
     </Shell>

@@ -12,7 +12,7 @@ import { makeCardBlob, shareOrDownloadCard } from '../lib/card.js';
 import { actionTitle, formatWhen, downloadICS, googleCalUrl } from '../lib/actions.js';
 import { googleConnected, insertEvent } from '../lib/gcal.js';
 
-export default function MessageRow({ ambientHead, ambientArriving, dayLabel, m, playingVN, playVoiceNote, setMsgs, checkins, profile, answerCheckin, idx, acceptRename, declineRename, msgRefs, flashIdx, chatMode, searching, jumpTo, searchAll, openConv, comps, q, living, copyMsg, i, copiedIdx, cloud, setReporting, removeOne, gcalAdded, setGcalAdded, lastAssistant, loading, regenerateLast, skipMemory, withheld, undoAct, openPlan, turnOff }) {
+export default function MessageRow({ ambientHead, ambientArriving, dayLabel, m, playingVN, playVoiceNote, setMsgs, checkins, profile, answerCheckin, idx, acceptRename, declineRename, msgRefs, flashIdx, chatMode, searching, jumpTo, searchAll, openConv, comps, q, living, copyMsg, i, copiedIdx, cloud, setReporting, removeOne, gcalAdded, setGcalAdded, lastAssistant, loading, regenerateLast, skipMemory, withheld, undoAct, openPlan, openHelp, turnOff }) {
   return (
     <>
       {ambientHead && (
@@ -99,7 +99,7 @@ export default function MessageRow({ ambientHead, ambientArriving, dayLabel, m, 
           </div>
         </div>
       ) : m.role === 'system' ? (
-        m.kind === 'crisis' ? <CrisisCard topic={m.topic} /> : <DisclosureNote text={m.content} />
+        m.kind === 'crisis' ? <CrisisCard topic={m.topic} sure={m.sure !== false} /> : <DisclosureNote text={m.content} />
       ) : (
       <div ref={(el) => { if (idx != null && idx >= 0) { if (el) msgRefs.current.set(idx, el); else msgRefs.current.delete(idx); } }} style={{ display: 'flex', justifyContent: m.role === 'user' ? 'flex-end' : 'flex-start', marginBottom: 7, animation: 'fadeUp 0.3s both', borderRadius: 14, boxShadow: flashIdx === idx ? `0 0 0 2px ${C.glow1}aa` : 'none', transition: 'box-shadow 0.6s ease' }}>
         {m.role === 'assistant' && <div style={{ marginRight: 7, flexShrink: 0, marginTop: chatMode === 'group' ? 14 : 0, lineHeight: 0 }}><Avatar comp={m.companion} size={24} glow={false} /></div>}
@@ -129,6 +129,7 @@ export default function MessageRow({ ambientHead, ambientArriving, dayLabel, m, 
               <div style={{ fontSize: 14, fontWeight: 600, color: d.undone ? C.textSoft : C.text, overflowWrap: 'anywhere', textDecoration: d.undone ? 'line-through' : 'none' }}>{d.text}</div>
               {!d.undone && <div style={{ display: 'flex', gap: 16, marginTop: 6 }}><button onClick={openPlan} style={{ background: 'none', border: 'none', padding: 0, minHeight: 32, color: C.text, fontSize: 13, textDecoration: 'underline', cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>Open plan</button><button onClick={() => undoAct(m)} style={{ background: 'none', border: 'none', padding: 0, minHeight: 32, color: C.textSoft, fontSize: 13, textDecoration: 'underline', cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>Undo</button></div>}
             </div>); })()}
+          {m.local && m.role === 'assistant' && <button onClick={openHelp} style={{ alignSelf: 'flex-start', background: 'none', border: 'none', padding: 0, minHeight: 30, color: C.textSoft, fontSize: 12.5, textDecoration: 'underline', cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>Need help now?</button>}
           {m.nothing && <div style={{ fontSize: 12.5, color: C.textSoft, marginTop: 4 }}>Nothing was changed on your Plan.</div>}
           {m.why && !searching && <details style={{ fontSize: 12.5, color: C.textSoft, marginTop: 3, maxWidth: 300 }}><summary style={{ cursor: 'pointer', padding: '4px 0' }}>Why this?</summary><div style={{ lineHeight: 1.5, padding: '2px 0 6px' }}>{whyText(m.why)} <button onClick={(e) => { turnOff(m.why); e.currentTarget.textContent = 'Turned off'; }} style={{ background: 'none', border: 'none', padding: 0, minHeight: 30, color: C.text, fontSize: 12.5, textDecoration: 'underline', cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>Turn these off</button></div></details>}
           {m.action && (

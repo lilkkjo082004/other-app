@@ -239,6 +239,8 @@ export function mergeSpace(newer, older) {
   }
   return { ...newer, _room: room };
 }
+// Help cards are shown, never kept: whether someone was in danger is not saved.
+export const withoutCards = (msgs) => (msgs || []).filter((m) => m.kind !== 'crisis');
 export function mergeSessions(newer, older) {
   if (!older) return newer;
   if (!newer) return older;
@@ -252,7 +254,7 @@ export function mergeSessions(newer, older) {
   const byId = new Map();
   for (const m of older.messages || []) byId.set(m.id, m);
   for (const m of newer.messages || []) byId.set(m.id, byId.get(m.id)?.noMemory ? { ...m, noMemory: true } : m);
-  const messages = [...byId.values()].filter((m) => !gone.has(m.id)).map((m, i) => [m, i]).sort((a, b) => (a[0].ts || 0) - (b[0].ts || 0) || a[1] - b[1]).map(([m]) => m);
+  const messages = [...byId.values()].filter((m) => !gone.has(m.id) && m.kind !== 'crisis').map((m, i) => [m, i]).sort((a, b) => (a[0].ts || 0) - (b[0].ts || 0) || a[1] - b[1]).map(([m]) => m);
 
   const memoryRules = newer.memoryRules || older.memoryRules ? mergeRules(newer.memoryRules, older.memoryRules, removed) : undefined;
   const memories = {};

@@ -4,11 +4,13 @@ import { asksIfAI, claimsHuman, honestLine } from './honesty.js';
 import { buildRequest } from './context.js';
 import { companionView } from './conversations.js';
 import { guardBackground, backgroundQuiet, AiPausedError, markLocal, isLocalText } from './aistatus.js';
-import { detectCrisis } from './crisis.js';
+import { helpKind } from './crisis.js';
+import { careRule, plainHelp } from './care.js';
+import { regionNow } from './help.js';
 import { pickAmbientPair } from './relationships.js';
 import { onDeviceActive, completeOnDevice } from './ondevice.js';
 import { fitToSay, unfit } from './turn.js';
-import { finish, replyGate, replyRules } from './replygate.js';
+import { finish, replyGate, replyRules, takeCare } from './replygate.js';
 import { steadyGrowth } from './identity.js';
 
 // ── Real responses via the Cloudflare Worker proxy ──
@@ -17,7 +19,7 @@ import { steadyGrowth } from './identity.js';
 async function viaProxy(comp, profile, msgs, allC, mode, signal, feature = 'chat') {
   if (feature === 'proactive') { guardGuestBackground(); guardBackground(); if (backgroundQuiet()) throw new AiPausedError(); }
   const { system, systemBlocks, messages, maxTokens } = buildRequest(comp, profile, msgs, allC, mode);
-  const res = await aiFetch({ max_tokens: maxTokens, system, systemBlocks, messages, feature, companionId: comp.id, ageGroup: profile?.ageGroup }, signal);
+  const res = await aiFetch({ max_tokens: maxTokens, system, systemBlocks, messages, feature, ...(feature === 'chat' ? { care: true, region: regionNow() } : {}), companionId: comp.id, ageGroup: profile?.ageGroup }, signal);
   if (!res.ok) throw new Error(`proxy ${res.status}`);
   const data = await res.json();
   if (typeof data.text === 'string' && data.text.trim()) return data.text.trim();
@@ -33,7 +35,7 @@ async function viaProxy(comp, profile, msgs, allC, mode, signal, feature = 'chat
 // (older) worker that still returns JSON — it emits the whole reply once.
 async function viaProxyStream(comp, profile, msgs, allC, mode, signal, onDelta) {
   const { system, systemBlocks, messages, maxTokens } = buildRequest(comp, profile, msgs, allC, mode);
-  const res = await aiFetch({ max_tokens: maxTokens, system, systemBlocks, messages, stream: true, feature: 'chat', companionId: comp.id, ageGroup: profile?.ageGroup }, signal);
+  const res = await aiFetch({ max_tokens: maxTokens, system, systemBlocks, messages, stream: true, feature: 'chat', care: true, region: regionNow(), companionId: comp.id, ageGroup: profile?.ageGroup }, signal);
   if (!res.ok) throw new Error(`proxy ${res.status}`);
   const ct = res.headers.get('content-type') || '';
   if (!res.body || ct.includes('application/json')) {
@@ -66,12 +68,7 @@ function placeholderText(comp, profile, userMsg) {
   const m = (userMsg || '').toLowerCase();
   const name = profile.name || 'you';
   // Safety first: respond with care to self-harm/suicidal ideation even offline.
-  if (detectCrisis(userMsg)) {
-    return pick([
-      `${name}, I'm really glad you told me, and I'm taking this seriously. I'm here with you — but please reach out to someone who can be right now: in the US you can call or text 988, any time. You don't have to carry this alone.`,
-      `Hey. I hear how much pain you're in. I'm an AI, so please talk to a real person who can help right now: call or text 988 (US), or someone you trust. You matter.`,
-    ]);
-  }
+  if (helpKind(userMsg)) return plainHelp(helpKind(userMsg), regionNow());
   if (asksIfAI(userMsg)) return honestLine(comp);
   if (has(m, ['stressed', 'anxious', 'worried', 'overwhelmed', 'tired', 'sad', 'lonely', 'rough day', 'bad day', 'depressed'])) {
     return pick([
@@ -138,15 +135,26 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms));
 /** Get one companion's reply. If they were asked whether they're AI and the
  *  answer claims otherwise, it is replaced with an honest one. `onText` gets the
  *  whole visible text as it grows, already checked (replygate.js). */
-export async function askCompanion(comp, profile, msgs, allC, mode, signal, onText) {
-  const rules = replyRules({ comp, comps: allC, msgs, profile, mode }), gate = onText && replyGate(rules, onText);
+export async function askCompanion(comp, profile, msgs, allC, mode, signal, onText, onCare) {
+  const rules = replyRules({ comp, comps: allC, msgs, profile, mode }), gate = onText && replyGate(rules, onText); rules.onCare = onCare;
+  const own = new AbortController(), stop = () => own.abort(); signal?.addEventListener('abort', stop); if (signal?.aborted) stop();
+  // No one in trouble waits on a slow server, and no one waits forever.
+  let late = null, began = false; const giveUp = new Promise((_, no) => { late = [setTimeout(() => rules.crisis && no(Object.assign(new Error('slow'), { slow: true })), WAIT.urgent), setTimeout(() => (rules.crisis || !began) && no(Object.assign(new Error('slow'), { slow: true })), WAIT.any)]; });
+  const lastUser = [...msgs].reverse().find((m) => m.role === 'user' && !m.ephemeral)?.content;
   let text;
-  try { text = await getReply(comp, profile, msgs, allC, mode, signal, gate?.push, () => !!gate?.shown()); }
-  catch (e) { if (e?.partial === undefined) throw e; return gate.shown(); }                 // broke off: keep the checked part
-  if (rules.asked && claimsHuman(text)) return markLocal(honestLine(comp));
+  try { text = await Promise.race([getReply(comp, profile, msgs, allC, mode, own.signal, gate && ((x) => { began = true; gate.push(x); }), () => !!gate?.shown()), giveUp]); }
+  catch (e) {
+    if (e?.slow) { stop(); text = placeholder(comp, profile, lastUser); }
+    else if (e?.partial === undefined) throw e; else return gate.shown();                 // broke off: keep the checked part
+  } finally { late.forEach(clearTimeout); signal?.removeEventListener('abort', stop); }
+  const local = isLocalText(text);
+  if (!local) takeCare(text, rules, true);
+  if (rules.asked && !rules.crisis && claimsHuman(text)) return markLocal(honestLine(comp));
+  if (local && rules.crisis) return markLocal(plainHelp(rules.crisis, rules.region));      // the AI failed after seeing danger
   const done = finish(text, rules);
-  return isLocalText(text) ? markLocal(done) : done;
+  return local ? markLocal(done) : done;
 }
+export const WAIT = { urgent: 12_000, any: 45_000 };
 
 // Uses the user's device or the server when available, else the built-in voice;
 // always falls back to the built-in voice on error.
@@ -156,7 +164,7 @@ async function getReply(comp, profile, msgs, allC, mode, signal, onDelta, began 
   if (onDeviceActive()) {
     try {
       const { system, messages } = buildRequest(comp, profile, msgs, allC, mode);
-      return await completeOnDevice(system, messages, { onDelta, signal });
+      return await completeOnDevice(`${system}\n\n${careRule(regionNow())}`, messages, { onDelta, signal });
     } catch (e) {
       if (e?.name === 'AbortError') throw e;
       // fall through to proxy / placeholder
@@ -278,7 +286,8 @@ async function rawComplete(system, userText, maxTokens = 240, feature = 'inner_l
   return feature === 'inner_life' || feature === 'ambient' ? (unfit(text).length ? '' : text) : text;
 }
 
-const MEMORY_SYS = `You build an evolving understanding of the USER from their chat with AI companion(s) — both the important facts AND the lighter texture of who they are — so the companions can relate to them like a close friend who really gets them. Return ONLY a JSON array, nothing else.
+const MEMORY_SYS = `Never record anything about suicide, self-harm, abuse, danger or someone's safety: it is not something to remember about a person.
+You build an evolving understanding of the USER from their chat with AI companion(s) — both the important facts AND the lighter texture of who they are — so the companions can relate to them like a close friend who really gets them. Return ONLY a JSON array, nothing else.
 Each item: {"text": string, "kind": "fact"|"preference"|"event"|"relationship"|"goal"|"emotion"|"trait", "at": number|null, "sure": boolean, "change": boolean}
 
 Capture TWO kinds of things:
@@ -557,7 +566,7 @@ function offlinePhotoText(comp, profile) {
   ]);
 }
 
-export async function reactToPhoto(comp, profile, base64, mediaType, allC, mode, history = [], signal) {
+export async function reactToPhoto(comp, profile, base64, mediaType, allC, mode, history = [], signal, onCare) {
   if (!aiEnabled()) { await delay(400); return offlinePhoto(comp, profile); }
   const name = profile?.name || 'they';
   const instruction = `${name} just shared this photo with you. React the way ${comp.name} naturally would — warm, present, and specific to what you actually see in it. Talk to ${name} like a friend they just showed something to, not like you're describing an image. 1-3 sentences, in your own voice.`;
@@ -567,14 +576,15 @@ export async function reactToPhoto(comp, profile, base64, mediaType, allC, mode,
       { type: 'image', source: { type: 'base64', media_type: mediaType, data: base64 } },
       { type: 'text', text: instruction },
     ] };
-    const res = await aiFetch({ max_tokens: 400, system, systemBlocks, messages: [...messages, photoTurn], photo: true, feature: 'photo', companionId: comp.id, ageGroup: profile?.ageGroup }, signal);
+    const res = await aiFetch({ max_tokens: 400, system, systemBlocks, messages: [...messages, photoTurn], photo: true, feature: 'photo', care: true, region: regionNow(), companionId: comp.id, ageGroup: profile?.ageGroup }, signal);
     if (res.status === 402) throw new PlusRequiredError();
     if (!res.ok) throw new Error(`proxy ${res.status}`);
     const data = await res.json();
     let t = '';
     if (typeof data.text === 'string') t = data.text.trim();
     else if (Array.isArray(data.content)) t = data.content.filter((b) => b?.type === 'text').map((b) => b.text).join('').trim();
-    return t ? finish(t, replyRules({ comp, comps: allC, msgs: history, profile, mode })) : offlinePhoto(comp, profile);
+    if (!t) return offlinePhoto(comp, profile);
+    const rules = replyRules({ comp, comps: allC, msgs: history, profile, mode }); rules.onCare = onCare; takeCare(t, rules, true); return finish(t, rules);
   } catch (e) {
     if (e instanceof PlusRequiredError) throw e;
     return offlinePhoto(comp, profile);

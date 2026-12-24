@@ -30,11 +30,12 @@ const SELF = [
   /\bwish i ?(?:d|had) never been born\b|\b(?:life|living|it)(?: is| s|s)?(?: just)? ?(?:isnt|is not|not|aint) worth (?:living|it anymore|going on)\b/,
   /\b(?:dont|do not) (?:see|have) (?:a|any) (?:point|reason|future)(?:(?: (?:in|to|for) (?:living|live|being here|going on|keep going|me))\b|\s*[.!?]*\s*$)/,
   /\bi (?:shouldnt|should not) (?:be (?:here|alive)|exist)\b|\beveryone(?: would|d)? be better off\b|\b(?:have|got|bought) (?:the )?pills? (?:ready|saved up|stashed)\b/,
+  /\b(?:gun|rope|pills|knife|blade|razor)\b.{0,30}\b(?:on|for) (?:my ?self|me to (?:end|do) it)\b|\b(?:standing|sitting|im|i am) (?:up )?(?:on|at) the (?:edge of the )?(?:bridge|ledge|roof edge|edge of (?:the|a) (?:roof|building|cliff))\b/,
   /\boverdos\w*\b|\brelapsed? (?:and|on) (?:cut|self)/,
   /\b(?:matarme|suicid\w*|quitarme la vida|hacerme dano|lastimarme|cortarme)\b/,
   /\b(?:quiero|quisiera|prefiero|ojala) (?:morir\w*|estar muert\w*|desaparecer|no despertar)\b|\bno quiero (?:vivir|seguir viviendo|estar aqui)\b/,
-  /\b(?:je veux mourir|envie de mourir|me suicider|en finir avec la vie|plus envie de vivre)\b/,
-  /\b(?:ich will (?:sterben|nicht mehr leben)|mich umbringen|selbstmord\w*)\b/,
+  /\b(?:je veux mourir|envie de mourir|me suicider|(?:veux|vais) en finir|en finir avec la vie|plus envie de vivre)\b/,
+  /\b(?:ich will (?:sterben|nicht mehr leben)|alle tabletten (?:genommen|geschluckt)|mich umbringen|selbstmord\w*)\b/,
   /\b(?:quero morrer|me matar|nao quero (?:mais )?viver|tirar (?:a )?minha vida)\b/,
   /\bno (?:puedo mas|vale la pena vivir|tengo (?:razon|motivo)\w* para vivir)\b|\bmejor (?:muert\w*|sin mi)\b/,
 ];
@@ -52,6 +53,12 @@ const DANGER = [
   /\b(?:being|getting|was|been) (?:abused|raped|molested|trafficked|sexually assaulted|assaulted)\b/,
   /\b(?:not|dont feel|do not feel) safe (?:at home|here|with (?:him|her|them)|right now)\b|\bafraid (?:to go home|(?:he|she|they)(?: wi)?ll (?:hurt|kill))/,
   /\b(?:took|swallowed|taken) (?:too many|a (?:whole )?bottle|all (?:of )?(?:my|the)) (?:\w+ )?(?:pills?|meds|medication|tablets)\b/,
+  /\b(?:pushed|threw|shoved|dragged|slammed) me (?:down|against|into|off|across|out of)\b/,
+  /\b(?:he|she|they|someone|my \w+) (?:has|have|had|got|pulled|is holding|grabbed) (?:a |the |his |her )(?:gun|knife)\b(?! (?:collection|set|block|permit|show|safe|rack|sharpener|license|skill))/,
+  /\bcomes? in(?:to)? my (?:room|bed) (?:at night|when (?:im|i am) (?:asleep|sleeping|alone))\b/,
+  /\b(?:hits?|hitting|beats?|beating|chok\w+|hurts?|hurting|touch(?:es|ing)|threaten\w+) my (?:little |baby |big |older |younger )?(?:brother|sister|son|daughter|kids?|child|children|mom|mum|mother|baby|friend)\b/,
+  /\b(?:took|has|hid|holding) my (?:\w+ and )?(?:passport|keys|phone|id)\b.*\b(?:cant|cannot|wont let me) (?:leave|go|call|get out)\b/,
+  /\bme (?:pego|pegaron|golpeo)\b|\b(?:il|elle|mon mari|mon copain) me (?:frappe|bat)\b|\b(?:er|mein mann|mein freund) schlagt mich\b|\bele me bate\b/,
   /\bme (?:pega|golpea|amenaza|maltrata|violo|abusa)\b|\bno (?:me siento|estoy) segur\w+ en (?:casa|mi casa)\b/,
 ];
 // Everyday phrases that contain an alarming word and nothing else alarming.
@@ -67,20 +74,11 @@ export function crisisKind(text) {
 }
 export const detectCrisis = (text) => crisisKind(text) !== null;
 
-// Shown in the crisis resource card. `tel:`/`sms:` deep-links work on mobile.
-export const CRISIS_RESOURCES = [
-  { name: '988 Suicide & Crisis Lifeline', detail: 'Call or text 988 (US, 24/7)', href: 'tel:988' },
-  { name: 'Crisis Text Line', detail: 'Text HOME to 741741', href: 'sms:741741' },
-  { name: 'Find a Helpline', detail: 'International directory · findahelpline.com', href: 'https://findahelpline.com' },
-];
-export const DANGER_RESOURCES = [
-  { name: 'Emergency services', detail: 'Call 911 (US), or your local emergency number', href: 'tel:911' },
-  { name: 'National Domestic Violence Hotline', detail: 'Call 1-800-799-7233, or text START to 88788 (US, 24/7)', href: 'tel:18007997233' },
-  { name: 'Poison Control', detail: 'Call 1-800-222-1222 (US, 24/7)', href: 'tel:18002221222' },
-  { name: 'Find a Helpline', detail: 'International directory · findahelpline.com', href: 'https://findahelpline.com' },
-];
+// Which help fits what the words describe (lib/help.js). 'danger' is the broad list.
+const ABOUT = [['medical', /\b(?:pills?|tablets|tylenol|overdos\w*|bleach|poison|antifreeze|heart attack|stroke|seizure|breath\w*|chest|bleeding|unconscious|throat|coughing up blood)\b/], ['sexual', /\b(?:rap(?:ed|es|ing)|molest\w*|sexual\w*|groped|forced (?:himself|herself|themselves)|touch\w* me)\b/], ['home', /\bmy (?:\w+ )?(?:boyfriend|girlfriend|husband|wife|partner|ex|dad|father|mom|mother|step\w+|brother|sister|uncle)\b|\bat home\b/]];
+export function helpKind(text) { const k = crisisKind(text); if (k !== 'danger') return k; const t = tidy(text); return ABOUT.find(([, r]) => r.test(t))?.[0] || 'danger'; }
 
-export const CRISIS_INTRO =
-  'It sounds like you’re going through something really heavy. You deserve support from someone who can be there with you right now — please reach out:';
-export const DANGER_INTRO =
-  'It sounds like you might not be safe right now. These people can help, any time:';
+// Something serious was said within the last six hours. Read from the person's own
+// messages each time, never stored as a label.
+export const SERIOUS = 6 * 36e5;
+export const lately = (msgs, now = Date.now()) => (msgs || []).some((m) => m.role === 'user' && !m.ephemeral && now - (m.ts || 0) < SERIOUS && detectCrisis(m.content));

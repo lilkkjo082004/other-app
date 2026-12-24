@@ -11,7 +11,7 @@
 import { PRICES } from '../server/src/budget.js';
 import { withSafety } from '../server/src/safety.js';
 export const MODEL = 'claude-haiku-4-5', PER_TOKEN = 4, OUT = 70;
-const RULES = withSafety({ messages: [] }, { adult: true }).system.reduce((n, b) => n + b.text.length, 0);
+const RULES = withSafety({ messages: [] }, { adult: true, care: true, region: 'US' }).system.reduce((n, b) => n + b.text.length, 0);
 export function estimate(req, out = OUT, model = MODEL) {
   const p = PRICES[model], tokens = Math.round((req.system.length + RULES + req.messages.reduce((n, m) => n + (typeof m.content === 'string' ? m.content.length : 0), 0)) / PER_TOKEN);
   return { tokens, usd: (tokens * p.in + out * p.out) / 1e6 };

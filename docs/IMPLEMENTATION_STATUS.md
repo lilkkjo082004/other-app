@@ -12,12 +12,13 @@ Baseline `6ee5216`. Updated 2026-12-24.
 | 1.3 Vault | Verified | |
 | 1.4 Sync | Verified | Version checks, conflicts, offline, outdated apps, rollback. Sends whole sessions, not changes |
 | 1.5 Backend security | Testing | Audit items B1 to B10 fixed; account email changes and private sign-up built; password recovery and account emails pass automated tests. Waiting for a real delivery test |
-| 1.6 AI safety | Testing | Server rules, age record, crisis detection and reporting pass automated tests. Live model behavior is unchecked until the comparison runs |
+| 1.6 AI safety | **Blocked for release** | Word check, plus the companion's AI judging danger in the same call (`SAFETY.md`). Wiring and failures pass automated tests; the real model is untested. Release blocker `crisis_detection` |
 | 1.7 Cost controls | Verified | Limits, records, alerts, owner page. Tested on real SQL. Not deployed; owner setup needed. Model comparison built, waiting for the owner to run it |
 | 1.8 Refactoring | Verified | `Chat.jsx` went from 2,028 lines to about 640, `Settings.jsx` from 767 to about 90. The pieces are in `src/chat/` and `src/settings/` |
 | 2.3 Relationship evolution | Verified | No decay. Relationship kinds and limits set by the person |
 | 2.5 Memory Center | Verified | `MEMORY_CENTER.md`. Forgetting covers every path to the AI, nothing expires. Automated tests only |
 | Companion intelligence, stages A and B | Testing | `COMPANION_INTELLIGENCE.md`, `INTELLIGENCE_BENCHMARK.md`. Live replies not judged yet |
+| Practical usefulness (stage D) | Testing | Tasks, projects, milestones, notes of long chats, four tabs, chosen abilities, explained check-ins: `PLAN_AND_ABILITIES.md`. Automated and browser tests; no live AI, no phones |
 | 3 to 9 | Not started | Partial earlier versions exist: The Space, Cowork, Habits, paywall |
 
 ## Visual Design Bible

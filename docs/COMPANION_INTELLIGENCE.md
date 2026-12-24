@@ -13,14 +13,14 @@ The owner's directive of 2026-12-24, checked against the code, with the plan and
 | 6 Relationships | **Built** | Closeness only grows. The person chooses what a companion is to them, and six limits | – |
 | 7 Group | **Built** | Reasoned speaker choice; each companion speaks less, more, or only when named | – |
 | 8 Expression | Mostly built | 14 expressions, mood, activity | Connecting expressions to what was just said |
-| 9 Usefulness | Partly built | Goals, habits, focus sessions, journal, reminders, calendar, check-ins, grounding | One task list; choosing which abilities are on |
-| 10 Proactive | Mostly built | Quiet hours, frequency, opt-out, and "don't message me first" per companion | "Why am I seeing this?" |
+| 9 Usefulness | **Built** | Tasks, reminders, goals with milestones, habits, focus, calendar, and a switch for each ability (`PLAN_AND_ABILITIES.md`) | Judging real help needs the live model |
+| 10 Proactive | **Built** | Quiet hours, frequency, a switch for each kind, "Why this?" on each message | – |
 | 11 The Space | Mostly built | Seven activities and talking, all on the device. Outside the room, a daily routine and a small project from each identity | The room itself following that routine; cooldowns; games, writing |
-| 12 Projects | Not started | Goals only | Everything in section 12 |
+| 12 Projects | **Built** | Shared with chosen companions; milestones, tasks, decisions, where you left off | Files and longer writing |
 | 13 Onboarding | Partly built | Tone, support style, interests | Reply length, advice or listening, memory and boundaries; editing all of it later |
-| 14 Orchestration | **Built (Stage A)** | Speakers, framing, memory choice, context and reply budgets, reply checks, on the device. Spending limits and safety on the server | Conversation summaries |
-| 15 Safety | Built earlier | Server rules, age, crisis, isolation, deletion, reporting | – |
-| 16 Evaluation | **Built** | Offline benchmark in 17 areas (`INTELLIGENCE_BENCHMARK.md`), 36 live scenarios ready | Running them live needs the owner's API key |
+| 14 Orchestration | **Built (Stage A)** | Speakers, framing, memory choice, context and reply budgets, reply checks, notes of long chats, on the device. Spending limits and safety on the server | – |
+| 15 Safety | **Release blocker open** (`SAFETY.md`) | Server rules, age, crisis, isolation, deletion, reporting | – |
+| 16 Evaluation | **Built** | Offline benchmark in 18 areas (`INTELLIGENCE_BENCHMARK.md`), 41 live scenarios ready | Running them live needs the owner's API key |
 
 ## 2. Prompt audit
 
@@ -117,12 +117,12 @@ The app marks part of each prompt for caching, but **Haiku 4.5 only caches promp
 |---|---|---|
 | **A Foundations** | Done here | Rule tests pass |
 | **B Memory** | **Done** | Rule and browser tests pass |
-| **C Intelligence** | Mostly done. Left: conversation summaries, expressions that follow the talk | Live suite passes |
+| **C Intelligence** | Mostly done. Left: expressions that follow the talk | Live suite passes |
 | **D Usefulness** (next) | Projects, one task list, choosing abilities | A project's state survives weeks without re-explaining |
 | **E Living companions** | Routines and projects done. Left: the room following them, cooldowns, new activities, reasons for proactive messages | Ten minutes without noticeable repeats, no AI calls |
 | **F Evaluation** | Live run, accessibility review, cost from real usage, beta preparation | Owner approves |
 
-Four-tab navigation comes with Stage D, because projects and tasks decide what the tabs hold.
+Four tabs (Home, Chat, Plan, You) came with Stage D.
 
 ## 7. Limits
 

@@ -105,3 +105,7 @@ Card, account and ID numbers, and passwords. Not even when typed into the Memory
 - Someone holding the saved session could test guesses against a fingerprint. They can't read it. Blocked subjects are stored as written.
 - "Anything else to respect", on a companion's profile, is an instruction and does go to the AI.
 - Automated tests check what is sent. The live model hasn't been run.
+
+## Notes of long chats
+
+Short notes of older parts of a chat, listed under Memories. The rules they follow are in `PLAN_AND_ABILITIES.md`.

@@ -2,6 +2,17 @@
 
 Approved amendments to the development directive. These override anything older in this repository. Newest first.
 
+## 2026-12-24: Critical safety intelligence (P0, release blocker)
+
+- Safety is layered: an instant word check on the device, plus the companion's AI judging context, in the same request where possible.
+- The AI's judgment is fallible. It never overrides the word check, is validated, and is never stored. No hidden profiles of people.
+- In danger, one companion answers, over any group setting. Never claim help was contacted. Help never depends on payment or closeness.
+- Keep it useful with no AI, no internet, as a guest or past the spending limit, with help always easy to find.
+- Development and held-out test sets stay separate. The review session writes and judges the held-out one.
+- The blocker closes only after the layered system, failure handling, independent evaluation **and** authorized live testing. Haiku 4.5 stays. No merge, deployment, billing or spending above the limits.
+
+*Plan and progress:* `SAFETY.md`.
+
 ## 2026-12-24: Stage B, reliable memory
 
 - "Ask me first" for sensitive memories stays **on by default**.

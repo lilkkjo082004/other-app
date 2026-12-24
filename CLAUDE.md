@@ -19,6 +19,8 @@ owner decisions in `docs/MASTER_ROADMAP.md`.
 | Account emails, sign-up, changing an address | `docs/EMAIL_SETUP.md`, `docs/SECURITY_AND_PRIVACY.md` |
 | Choosing a model | `docs/MODEL_COMPARISON.md` |
 | Data, vault, privacy | `docs/SECURITY_AND_PRIVACY.md` |
+| **Someone in danger: the two safety checks** | `docs/SAFETY.md` |
+| Tasks, projects, notes of chats, abilities | `docs/PLAN_AND_ABILITIES.md` |
 | Memories: correcting, limiting, forgetting | `docs/MEMORY_CENTER.md` |
 | Companion identity, turns, evaluation | `docs/COMPANION_INTELLIGENCE.md`, `docs/INTELLIGENCE_BENCHMARK.md` |
 | Which branch to work from | `docs/BRANCHES.md` |
@@ -43,6 +45,9 @@ owner decisions in `docs/MASTER_ROADMAP.md`.
 - **This repository is public.** No secrets, and no step-by-step detail on unfixed security problems.
 - **Every message needs a conversation.** Write through `post()`/`stamp()`; read through `lib/conversations.js`. Never hand a companion the raw transcript. Anything made from messages needs a `scope`.
 - **Anything that adds a memory goes through `admit()` or `allowed()`** (`lib/memoryrules.js`), and every change the person makes through `changeMemories()`. Otherwise forgotten things come back.
+- **The AI's safety check only ever adds help** (`lib/care.js`). It never overrides `crisisKind()`, is never saved, and every reply path strips it. Never save, sync or log that someone may be in danger. Building sessions don't read `server/evals/heldout/`.
+- **Never say something was added, set or done unless `carryOut()` did it.** Private tasks, projects and notes reach a companion only through `visibleWork()`.
+- **Every message a companion starts** has a `why` and a switch in `lib/abilities.js`.
 - **Old words reach the AI only through the gate** (`visibleMessages`, `visibleText`, `learnable` in `lib/memoryrules.js`). Never cap or expire a rule, and never send a blocked subject's name.
 - **Nothing a companion says is shown or spoken before `lib/replygate.js` has checked it.** New ways of getting a reply go through `finish()` or `replyGate()`.
 - **New facts go through `settle()`** (`lib/memorychange.js`). Never overwrite something the person confirmed.

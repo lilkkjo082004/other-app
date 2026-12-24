@@ -52,6 +52,7 @@ export default function ForYou({ profile, comps = [], onNav, onTab, toCheck = 0,
             </button>
           ))}
         </div>
+        <button onClick={() => onNav('help')} style={{ display: 'block', width: '100%', marginTop: 16, minHeight: 44, background: 'none', border: `1px solid ${C.border}`, borderRadius: 12, color: C.text, fontSize: 14, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>Get help now</button>
       </div>
       <TabBar at="you" onGo={onTab} />
     </Shell>

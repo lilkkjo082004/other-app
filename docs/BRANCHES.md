@@ -1,6 +1,6 @@
 # Branches and who works where
 
-**One integration branch: `integration/companion-intelligence`.** All companion, memory, chat and sync work starts from it and comes back to it by pull request. It joins pull requests 14, 15, 16 and 18.
+**One integration branch: `integration/companion-intelligence`.** All companion, memory, chat and sync work starts from it and comes back to it by pull request. It joins pull requests 14, 15, 16, 18 and 19.
 
 ## Two sessions (owner, 2026-12-24)
 
@@ -20,7 +20,8 @@ Only one open pull request at a time may change these. Say so in its description
 | Area | Files |
 |---|---|
 | What companions are told | `src/lib/context.js`, `prompt.js`, `turn.js`, `identity.js`, `innerlife.js`, `ai.js` |
-| Memory and privacy | `src/lib/memoryrules.js`, `memorycenter.js`, `memory.js`, `memorychange.js`, `replygate.js`, `recall.js`, `conversations.js` |
+| Memory and privacy | `src/lib/memoryrules.js`, `memorycenter.js`, `memory.js`, `memorychange.js`, `replygate.js`, `recall.js`, `conversations.js`, `summaries.js`, `work.js` |
+| Safety | `src/lib/crisis.js`, `care.js`, `help.js`, `server/src/safety.js`. Held-out cases in `server/evals/heldout/` belong to the review session |
 | Saving and syncing | `src/lib/sync.js`, `storage.js`, `server/src/state.js` |
 | The chat screen | `src/screens/Chat.jsx`, `src/chat/` |
 
@@ -32,6 +33,7 @@ Artwork, room scripts and `docs/visual/` can be worked on separately.
 |---|---|
 | **17** integration | **The authoritative one.** Contains everything below |
 | 14 Memory Center, 15 visual approvals and sync, 16 companion foundations, 18 steady picture test | **Superseded.** Fully contained in 17. Can be closed; nothing is lost |
+| 19 review round 2 | Merged into 17 |
 | 1 to 10, 12, 13 | Contained in 17 too. Still useful for reviewing one step at a time |
 | 11 | Closed duplicate of 10 |
 

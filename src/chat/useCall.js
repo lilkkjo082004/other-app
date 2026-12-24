@@ -2,9 +2,9 @@ import { useState, useRef } from 'react';
 import { stopSpeaking, speakAsAsync } from '../lib/voice.js';
 import { chooseSpeakers } from '../lib/turn.js';
 import { GROUP, dmId, stamp, messagesIn } from '../lib/conversations.js';
-import { crisisKind } from '../lib/crisis.js';
+import { helpKind } from '../lib/crisis.js';
 
-export function useCall({ onDone, active, post, bumpCloseness, streamReply, msgsRef }) {
+export function useCall({ onDone, active, post, bumpCloseness, streamReply, msgsRef, careRef }) {
 
   // ── Voice call mode: a hands-free, continuous conversation with one
   // companion OR all of them (group call). The loop is listen → reply(ies)
@@ -22,7 +22,7 @@ export function useCall({ onDone, active, post, bumpCloseness, streamReply, msgs
     const party = (comps || []).filter((c) => c && c.status === 'awake');
     if (!party.length) return;
     callRef.current = { active: true, muted: false, group, comps: party, rec: null, abort: null };
-    setCallParty({ group, comps: party }); setCallMuted(false); setCallTranscript(''); setCallSpeakingId(null);
+    setCallParty({ group, comps: party, since: Date.now() }); setCallMuted(false); setCallTranscript(''); setCallSpeakingId(null);
     const SR = typeof window !== 'undefined' && (window.SpeechRecognition || window.webkitSpeechRecognition);
     if (!SR) { setCallState('error'); return; }
     setCallState('listening');
@@ -68,7 +68,8 @@ export function useCall({ onDone, active, post, bumpCloseness, streamReply, msgs
     const conv = group ? GROUP : dmId(comps[0].id);
     const um = stamp({ role: 'user', content: text }, conv);
     post(um);
-    if (crisisKind(text)) post({ role: 'system', kind: 'crisis', topic: crisisKind(text) }, conv);
+    if (helpKind(text)) post({ role: 'system', kind: 'crisis', topic: helpKind(text) }, conv);
+    careRef.current.now = false;
     // Who answers a group call is decided like any other group message (lib/turn.js).
     const responders = group && comps.length > 1 ? chooseSpeakers({ text, awake: comps, history: messagesIn(msgsRef.current, GROUP).filter((m) => m.id !== um.id) }).map((x) => comps.find((c) => c.id === x.id)) : comps;
     bumpCloseness(responders.map((c) => c.id), 'message');
@@ -88,6 +89,7 @@ export function useCall({ onDone, active, post, bumpCloseness, streamReply, msgs
       (callRef.current.spoke ||= new Set()).add(c.id);
       setCallState('speaking');
       try { await speakAsAsync(reply, c); } catch (e) { /* ignore */ }
+      if (careRef.current.now) break;
     }
     if (callRef.current.active) listenTurn();
   }

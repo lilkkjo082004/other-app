@@ -5,6 +5,7 @@ import PlacesNearby from '../screens/PlacesNearby.jsx';
 import StorySoFar from '../screens/StorySoFar.jsx';
 import Recap from '../screens/Recap.jsx';
 import Journal from '../screens/Journal.jsx';
+import HelpNow from '../components/HelpNow.jsx';
 import Plan from '../screens/Plan.jsx';
 import { loadHabits, saveHabits, toggleToday, dueToday, doneToday } from '../lib/habits.js';
 import { agenda, dayOf } from '../lib/work.js';
@@ -41,6 +42,7 @@ export function chatPanel({ panel, msgs, comps, profile, checkins, setPanel, ope
   if (panel === 'story') return <StorySoFar lore={lore} jokes={jokes} comps={comps} onBack={goBack} />;
   if (panel === 'recap') return <Recap comps={comps} lore={lore} jokes={jokes} profile={profile} onBack={goBack} />;
   if (panel === 'journal') return <Journal entries={journal} onChange={setJournal} onBack={goBack} />;
+  if (panel === 'help') return <HelpNow onBack={goBack} />;
   if (panel === 'plan' || panel === 'goals' || panel?.project) {
     const today = dayOf(), now = Date.now();
     const events = [...upcoming.map((e) => ({ title: e.title, when: Date.parse(e.when), allDay: e.allDay })), ...msgs.filter((m) => m.action?.type === 'calendar').map((m) => ({ title: m.action.title, when: Date.parse(m.action.start) }))].filter((e) => e.when && dayOf(e.when) === today).sort((a, b) => a.when - b.when);

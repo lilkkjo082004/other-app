@@ -1,5 +1,6 @@
 import React from 'react';
 import { C } from '../theme.js';
+import { CrisisCard } from '../chat/notices.jsx';
 import SquishyBlob from './SquishyBlob.jsx';
 
 // Full-screen "phone call" UI for a hands-free voice conversation with one
@@ -13,12 +14,12 @@ const STATE_LABEL = {
   error: 'Voice isn’t available on this browser',
 };
 
-export default function CallScreen({ comps = [], group = false, state = 'listening', transcript = '', muted = false, speakingId = null, onToggleMute, onEnd }) {
+export default function CallScreen({ comps = [], group = false, state = 'listening', transcript = '', muted = false, speakingId = null, onToggleMute, onEnd, care }) {
   const lead = comps[0] || {};
   const col = lead?.color?.primary || C.glow1;
   const names = comps.map((c) => c.name).join(', ');
   const multi = comps.length > 1;
-  const size = multi ? 110 : 180;
+  const [help, setHelp] = React.useState(false), size = multi || care || help ? 90 : 180;
 
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 80, background: C.void, backgroundImage: `radial-gradient(circle at 50% 35%, ${col}22, transparent 70%)`, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'space-between', padding: '48px 24px 40px', animation: 'fadeIn 0.25s' }}>
@@ -50,6 +51,8 @@ export default function CallScreen({ comps = [], group = false, state = 'listeni
         )}
       </div>
 
+      {care || help ? <div style={{ width: '100%', maxWidth: 420, maxHeight: '46vh', overflowY: 'auto', flexShrink: 1 }}><CrisisCard topic={care?.topic || 'danger'} sure={care ? care.sure !== false : false} /></div>
+        : <button onClick={() => setHelp(true)} style={{ background: 'none', border: 'none', minHeight: 40, color: C.textSoft, fontSize: 13, textDecoration: 'underline', cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>Need help now?</button>}
       <div style={{ display: 'flex', alignItems: 'center', gap: 28 }}>
         <button aria-label={muted ? 'Unmute' : 'Mute'} onClick={onToggleMute} style={{ width: 60, height: 60, borderRadius: '50%', border: `1px solid ${C.border}`, background: muted ? `${C.glow2}22` : C.surfaceUp, color: muted ? C.glow2 : C.textSoft, fontSize: 22, cursor: 'pointer' }}>{muted ? '🔇' : '🎤'}</button>
         <button aria-label="End call" onClick={onEnd} style={{ width: 68, height: 68, borderRadius: '50%', border: 'none', background: C.danger, color: '#fff', fontSize: 26, cursor: 'pointer', boxShadow: `0 8px 28px ${C.danger}66` }}>✕</button>
