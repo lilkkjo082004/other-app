@@ -30,3 +30,10 @@ export async function aiFetch(body, signal) {
   await checkResponse(res);
   return res;
 }
+
+// Send one message the person chose to report.
+export async function reportMessage(report) {
+  const headers = isGuest() ? { authorization: 'Bearer ' + await pass() } : authHeader();
+  const res = await fetch(API_BASE + '/report', { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(report) });
+  if (!res.ok) throw new Error(`report ${res.status}`);
+}

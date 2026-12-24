@@ -111,7 +111,7 @@ await step('upgrade and outdated versions', async () => {
   const keys = await p.evaluate(() => [localStorage.getItem('other_session_v1'), localStorage.getItem('other_session_v2')]);
   ok(keys[0] === JSON.stringify(old), 'the original on this device is untouched after upgrading');
   ok(keys[1].includes('marigold') && !keys[0].includes('marigold'), 'so an older app version there never sees new private messages');
-  ok((await mock.store.getLegacyState('u')).blob === JSON.stringify(old) && JSON.stringify(await mock.cloud()).includes('marigold'), 'the server keeps the original too');
+  ok((await mock.store.getBackup('u')) && !(await mock.store.getLegacyState('u')) && JSON.stringify(await mock.cloud()).includes('marigold'), 'the server keeps the original too, encrypted');
   // What the previous app version does
   const asOld = await p.evaluate(async () => { const g = await fetch('/api/state'); const u = await fetch('/api/state', { method: 'PUT', body: JSON.stringify({ state: { companions: [], messages: [] } }) }); return [g.status, await g.text(), u.status]; });
   ok(asOld[0] === 426 && !asOld[1].includes('marigold') && asOld[2] === 426 && JSON.stringify(await mock.cloud()).includes('marigold'), 'an outdated app is refused, and told to update');
@@ -206,6 +206,36 @@ await step('honest about being AI', async () => {
   mock.reply = 'lol no, I’m a real person'; await h.say(p, '@Ben are you a real person?'); await p.waitForTimeout(300);
   const t = await h.log(p); ok(!t.includes('I’m a real person') && /I'm an AI/.test(t), 'a false claim to be human never stays on screen');
   mock.reply = 'mm, I hear you.'; await p.context().close();
+});
+
+await step('deleting, reporting, signing out', async () => {
+  const t = Date.now(), said = { ...h.msg('b1', 'a strange reply', t - 3000), role: 'assistant', author: 'companion', companion: h.ben, companionId: 'c_ben' };
+  await mock.seed(null);
+  const s0 = h.session2({ messages: [h.msg('u1', 'delete me please', t - 5000), h.msg('u2', 'keep me', t - 4000), said, h.msg('d1', 'private words', t - 2000, 'dm:c_ben')] });
+  const p = await h.newPage(b, { session: s0, extra: auth }); await h.openChat(p); await p.waitForTimeout(600);
+  const asked = []; p.on('dialog', (d) => { asked.push(d.message()); d.accept(); });
+  await p.getByRole('button', { name: 'Report this message' }).first().click(); await shot(p, 'report');
+  ok(await p.getByRole('button', { name: 'Send report' }).isDisabled(), 'a report needs a reason');
+  await p.getByRole('radio', { name: /Guilt/ }).click(); await p.getByRole('button', { name: 'Send report' }).click(); await p.getByRole('button', { name: 'Done' }).click();
+  ok(mock.reports.length === 1 && mock.reports[0].content === 'a strange reply' && !JSON.stringify(mock.reports).includes('private words') && !JSON.stringify(mock.reports).includes('keep me'), 'a report sends that one message and nothing else');
+  await p.getByRole('button', { name: 'Delete your message' }).first().click(); await p.waitForTimeout(1000);
+  let raw = JSON.stringify(await saved(p)) + JSON.stringify(await mock.cloud());
+  ok(!raw.includes('delete me please') && raw.includes('keep me') && raw.includes('private words'), 'one deleted message is gone here and in the cloud; the rest stay');
+  await p.getByRole('button', { name: 'Menu', exact: true }).click(); await p.getByRole('button', { name: /Delete this chat/ }).click(); await p.waitForTimeout(1000);
+  raw = JSON.stringify(await saved(p)) + JSON.stringify(await mock.cloud());
+  ok(!raw.includes('keep me') && !raw.includes('a strange reply') && raw.includes('private words'), 'deleting the group chat leaves private chats alone');
+  ok(asked.length === 2 && asked.every((x) => /remember/.test(x)), 'both ask first, and say that memories stay');
+  // Another device still has the old copy.
+  const q = await h.newPage(b, { session: s0, extra: auth }); await h.openChat(q); await q.waitForTimeout(1200);
+  ok(!JSON.stringify(await saved(q)).includes('delete me please') && !JSON.stringify(await mock.cloud()).includes('delete me please'), 'another device can’t bring them back');
+  mock.signedOut = true; await q.reload(); await q.waitForTimeout(1200); await h.openChat(q);
+  ok(await q.getByText(/You’ve been signed out/).count() === 1 && JSON.stringify(await saved(q)).includes('private words') && !(await q.evaluate(() => localStorage.getItem('other_token'))), 'signed out elsewhere: it says so, and keeps this device’s chats');
+  await shot(q, 'signedout'); mock.signedOut = false;
+  await p.getByRole('button', { name: 'Menu', exact: true }).click(); await p.getByRole('button', { name: /Settings/ }).click(); await shot(p, 'account');
+  await p.getByRole('button', { name: /Erase the synced copy/ }).click(); await p.waitForTimeout(800);
+  ok((await mock.cloud()) === null && JSON.stringify(await saved(p)).includes('private words'), 'the synced copy can be erased while this device keeps everything');
+  ok([...p.errors, ...q.errors].filter((e) => !/waiting/.test(e)).length === 0, 'no page errors');
+  await p.context().close(); await q.context().close();
 });
 
 await step('deleting a companion', async () => {

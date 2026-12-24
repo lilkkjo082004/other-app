@@ -19,7 +19,8 @@ import { pickSigns } from '../lib/zodiac.js';
 import { detectMood } from '../lib/evolution.js';
 import { DISCLOSURE_TEXT, BREAK_TEXT, isAcknowledged, acknowledgeDisclosure, consumeDailyReminder, breakReminderDue } from '../lib/disclosure.js';
 import { LegalLink } from './Legal.jsx';
-import { detectCrisis, CRISIS_RESOURCES, CRISIS_INTRO } from '../lib/crisis.js';
+import { crisisKind, CRISIS_RESOURCES, CRISIS_INTRO, DANGER_RESOURCES, DANGER_INTRO } from '../lib/crisis.js';
+import ReportSheet from '../components/ReportSheet.jsx';
 import { isAuthed as apiAuthed, logMood } from '../lib/api.js';
 import { aiEnabled, billingEnabled } from '../config.js';
 import { onDeviceActive, onDeviceSupported } from '../lib/ondevice.js';
@@ -64,7 +65,7 @@ import ChatInput from '../components/ChatInput.jsx';
 import { googleConnected, listUpcoming, insertEvent, upcomingLabel } from '../lib/gcal.js';
 import WakingUp from './WakingUp.jsx';
 
-export default function Chat({ companions: init, profile, trialStart, restored, onPersist, onReset, onUpdateProfile, storageWarn, onDismissStorageWarn, cloud, authed, email, sync, onSyncAgain, onEraseCopies, incoming, onSignIn, onSignOut }) {
+export default function Chat({ companions: init, profile, trialStart, restored, onPersist, onReset, onUpdateProfile, storageWarn, onDismissStorageWarn, cloud, authed, email, sync, onSyncAgain, onEraseCopies, incoming, onSignIn, onSignOut, onSignOutAll, onEraseCloud }) {
   const [comps, setComps] = useState(init.map((c) => ({ ...c, status: c.status || 'awake' })));
   const [msgs, setMsgs] = useState(restored ? restored.messages || [] : []);
   // Every message enters the transcript through here, so each one always has a
@@ -314,7 +315,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
     const conv = group ? GROUP : dmId(comps[0].id);
     const um = stamp({ role: 'user', content: text }, conv);
     post(um);
-    if (detectCrisis(text)) post({ role: 'system', kind: 'crisis' }, conv);
+    if (crisisKind(text)) post({ role: 'system', kind: 'crisis', topic: crisisKind(text) }, conv);
     // Who answers: solo → the one companion; group → 1–2 of them, so they don't
     // all talk over each other every turn.
     let responders = comps;
@@ -1181,7 +1182,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
     const nm = [...msgs, stamp({ role: 'user', content: u }, GROUP)];
     setMsgs(nm);
     setLoading(true);
-    if (detectCrisis(u)) post({ role: 'system', kind: 'crisis' }, GROUP);
+    if (crisisKind(u)) post({ role: 'system', kind: 'crisis', topic: crisisKind(u) }, GROUP);
     const mood = detectMood(u);
     if (mood && apiAuthed()) logMood(mood);
     bumpCloseness(room.map((c) => c.id), 'message');
@@ -1218,7 +1219,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
     setMsgs(nm);
     setLoading(true);
     // Safety: surface crisis resources when self-harm/suicidal ideation appears.
-    if (detectCrisis(u)) post({ role: 'system', kind: 'crisis' }, conv);
+    if (crisisKind(u)) post({ role: 'system', kind: 'crisis', topic: crisisKind(u) }, conv);
     // Long-term mood tracking (best-effort; only when signed in to the backend).
     const mood = detectMood(u);
     if (mood && apiAuthed()) logMood(mood, { companionId: priv ? priv.id : undefined });
@@ -1328,6 +1329,25 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
     if (c) post({ role: 'assistant', companion: c, content: `Okay, ${dl.name} is no longer in the group.` }, GROUP);
   }
 
+  // Delete chosen messages here and, through `removed`, on every synced device.
+  // The device archive goes first: if that fails, nothing is deleted.
+  const [reporting, setReporting] = useState(null);
+  async function removeMessages(gone, question) {
+    const ids = msgsRef.current.filter(gone).map((m) => m.id);
+    const old = msgsRef.current.some((m) => gone(m) && String(m.id).startsWith('l_'));
+    if (!window.confirm(`${question}${old ? '\n\nThe locked backup from before the last big update may keep a copy until that backup is removed. Companions never see it.' : ''}`)) return;
+    try { await dropOldCopies(gone, { keepOriginal: true }); }
+    catch (e) { window.alert('Some stored messages couldn’t be erased, so nothing was deleted. Close other tabs with Other open and try again.'); return; }
+    setRemoved((r) => addRemoved(r, ids));
+    setMsgs((p) => p.filter((m) => !gone(m)));
+  }
+  const removeOne = (m) => removeMessages((x) => x.id === m.id, 'Delete this message? Companions won’t see it again. Anything they already remember stays until you remove it from their profile.');
+  function clearChat() {
+    setShowMenu(false);
+    const conv = convOfMode(chatMode);
+    removeMessages((m) => m.conversationId === conv, `Delete every message in ${priv ? `your private chat with ${priv.name}` : 'the group chat'}? It can’t be undone. What companions already remember stays until you remove it from their profiles.`);
+  }
+
   function markPurchased(id) {
     setComps((p) => p.map((c) => (c.id === id ? { ...c, purchased: true } : c)));
     const c = comps.find((x) => x.id === id);
@@ -1431,7 +1451,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
     return (
       <Settings
         profile={profile} comps={comps} autoSpeak={autoSpeak} trialStart={trialStart}
-        cloud={cloud} authed={authed} email={email} sync={sync} onSignIn={onSignIn} onSignOut={onSignOut}
+        cloud={cloud} authed={authed} email={email} sync={sync} onSignIn={onSignIn} onSignOut={onSignOut} onSignOutAll={onSignOutAll} onEraseCloud={onEraseCloud}
         onAutoSpeak={setAutoSpeak} onUpdateProfile={onUpdateProfile}
         voiceCall={voiceCall} onVoiceCall={setVoiceCall}
         pushFrequency={pushFreq} onPushFrequency={setPushFreq}
@@ -1593,10 +1613,10 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
         </div>
       )}
 
-      {(sync === 'outdated' || sync === 'cleared') && (
+      {(sync === 'outdated' || sync === 'cleared' || (sync === 'signed_out' && !authed)) && (
         <div role="status" style={{ background: `${C.glow2}14`, borderBottom: `1px solid ${C.border}`, padding: '9px 14px', display: 'flex', gap: 10, alignItems: 'center', fontSize: 12, lineHeight: 1.5, color: C.textSoft }}>
-          <span style={{ flex: 1 }}>{sync === 'outdated' ? 'There’s a newer version of Other. Your chats are saved on this device and will sync after you reload.' : 'Your synced copy was erased on another device. This device still has its own.'}</span>
-          <button onClick={() => (sync === 'outdated' ? window.location.reload() : onSyncAgain?.())} style={{ flexShrink: 0, background: 'transparent', border: `1px solid ${C.glow1}`, color: C.glow1, borderRadius: 8, padding: '7px 11px', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>{sync === 'outdated' ? 'Reload' : 'Sync this copy'}</button>
+          <span style={{ flex: 1 }}>{sync === 'outdated' ? 'There’s a newer version of Other. Your chats are saved on this device and will sync after you reload.' : sync === 'signed_out' ? 'You’ve been signed out. Your chats are saved on this device. Sign in to sync again.' : 'Your synced copy was erased on another device. This device still has its own.'}</span>
+          <button onClick={() => (sync === 'outdated' ? window.location.reload() : sync === 'signed_out' ? onSignIn?.() : onSyncAgain?.())} style={{ flexShrink: 0, background: 'transparent', border: `1px solid ${C.glow1}`, color: C.glow1, borderRadius: 8, padding: '7px 11px', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>{sync === 'outdated' ? 'Reload' : sync === 'signed_out' ? 'Sign in' : 'Sync this copy'}</button>
         </div>
       )}
 
@@ -1686,6 +1706,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
           {!focusUntil && active.length > 0 && <button onClick={() => { const buddy = priv || active[0]; setShowMenu(false); startFocus(25, buddy); }} style={{ width: '100%', background: 'none', border: 'none', borderRadius: 7, padding: '7px 10px', color: C.text, cursor: 'pointer', textAlign: 'left', fontSize: 12, fontFamily: "'DM Sans',sans-serif", marginBottom: 4 }}>🎯  Quick focus (25 min)</button>}
           {active.length > 1 && <button onClick={() => { setShowMenu(false); startGroupCall(); }} style={{ width: '100%', background: 'none', border: 'none', borderRadius: 7, padding: '7px 10px', color: C.text, cursor: 'pointer', textAlign: 'left', fontSize: 12, fontFamily: "'DM Sans',sans-serif", marginBottom: 4 }}>📞  Group call (everyone)</button>}
           <button onClick={() => { setShowMenu(false); openPanel('settings'); }} style={{ width: '100%', background: 'none', border: 'none', borderRadius: 7, padding: '7px 10px', color: C.text, cursor: 'pointer', textAlign: 'left', fontSize: 12, fontFamily: "'DM Sans',sans-serif", marginBottom: 4 }}>⚙  Settings</button>
+          <button onClick={clearChat} style={{ width: '100%', background: 'none', border: 'none', borderRadius: 7, padding: '7px 10px', color: C.danger, cursor: 'pointer', textAlign: 'left', fontSize: 12, fontFamily: "'DM Sans',sans-serif", marginBottom: 4 }}>🗑  Delete this chat’s messages</button>
           <button onClick={() => setShowMenu(false)} style={{ width: '100%', background: 'none', border: `1px solid ${C.border}`, borderRadius: 7, padding: '5px', color: C.textSoft, cursor: 'pointer', fontSize: 11, fontFamily: "'DM Sans',sans-serif" }}>Close</button>
         </div>
       )}
@@ -1796,7 +1817,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
                 </div>
               </div>
             ) : m.role === 'system' ? (
-              m.kind === 'crisis' ? <CrisisCard /> : <DisclosureNote text={m.content} />
+              m.kind === 'crisis' ? <CrisisCard topic={m.topic} /> : <DisclosureNote text={m.content} />
             ) : (
             <div ref={(el) => { if (idx != null && idx >= 0) { if (el) msgRefs.current.set(idx, el); else msgRefs.current.delete(idx); } }} style={{ display: 'flex', justifyContent: m.role === 'user' ? 'flex-end' : 'flex-start', marginBottom: 7, animation: 'fadeUp 0.3s both', borderRadius: 14, boxShadow: flashIdx === idx ? `0 0 0 2px ${C.glow1}aa` : 'none', transition: 'box-shadow 0.6s ease' }}>
               {m.role === 'assistant' && <div style={{ marginRight: 7, flexShrink: 0, marginTop: chatMode === 'group' ? 14 : 0, lineHeight: 0 }}><Avatar comp={m.companion} size={24} glow={false} /></div>}
@@ -1816,6 +1837,8 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
                     <button aria-label="Read this message aloud" onClick={() => speakAs(m.content, m.companion)} style={{ background: 'none', border: 'none', color: C.textDim, fontSize: 13, cursor: 'pointer', opacity: 0.6, padding: '2px 0' }}>🔊</button>
                     <button aria-label="Copy message with attribution" onClick={() => copyMsg(m, i)} style={{ background: 'none', border: 'none', color: copiedIdx === i ? C.glow3 : C.textDim, fontSize: 12, cursor: 'pointer', opacity: copiedIdx === i ? 1 : 0.6, padding: '2px 0' }}>{copiedIdx === i ? '✓' : '⧉'}</button>
                     <button aria-label="Share as a card" title="Share as a card" onClick={async () => { try { const b = await makeCardBlob({ comp: m.companion, quote: m.content, profileName: profile?.name }); await shareOrDownloadCard(b, m.companion); } catch (e) { /* ignore */ } }} style={{ background: 'none', border: 'none', color: C.textDim, fontSize: 12, cursor: 'pointer', opacity: 0.6, padding: '2px 0' }}>🖼</button>
+                    {cloud && <button aria-label="Report this message" title="Report" onClick={() => setReporting(m)} style={{ background: 'none', border: 'none', color: C.textDim, fontSize: 12, cursor: 'pointer', opacity: 0.6, padding: '2px 0' }}>⚑</button>}
+                    <button aria-label="Delete this message" title="Delete" onClick={() => removeOne(m)} style={{ background: 'none', border: 'none', color: C.textDim, fontSize: 12, cursor: 'pointer', opacity: 0.6, padding: '2px 0' }}>🗑</button>
                   </div>
                 )}
                 {m.action && (
@@ -1837,7 +1860,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
                     </div>
                   </div>
                 )}
-                {m.ts && <span style={{ fontSize: 8.5, color: C.textDim, display: 'block', marginTop: 2, textAlign: m.role === 'user' ? 'right' : 'left' }}>{fmtTime(m.ts)}</span>}
+                {m.ts && <span style={{ fontSize: 8.5, color: C.textDim, display: 'block', marginTop: 2, textAlign: m.role === 'user' ? 'right' : 'left' }}>{fmtTime(m.ts)}{m.role === 'user' && !searching && <button aria-label="Delete your message" title="Delete" onClick={() => removeOne(m)} style={{ background: 'none', border: 'none', color: C.textDim, fontSize: 11, cursor: 'pointer', padding: '2px 0 2px 8px' }}>🗑</button>}</span>}
                 {m === lastAssistant && !loading && !searching && (
                   <button onClick={regenerateLast} aria-label="Regenerate this reply" style={{ background: 'none', border: 'none', color: C.textDim, fontSize: 10.5, cursor: 'pointer', padding: '2px 0', fontFamily: "'DM Sans',sans-serif" }}>↻ Regenerate</button>
                 )}
@@ -1913,6 +1936,8 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
 
       {showPaywall && <Paywall premium={ent?.tier === 'plus'} uid={ent?.uid} email={email} onRefresh={loadEnt} onClose={() => setShowPaywall(false)} />}
 
+      {reporting && <ReportSheet message={reporting} onClose={() => setReporting(null)} />}
+
       {confirmDel && (
         <div onClick={() => setConfirmDel(null)} style={{ position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(0,0,0,0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24, animation: 'fadeIn 0.2s' }}>
           <div onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" style={{ width: '100%', maxWidth: 320, background: C.card, border: `1px solid ${C.border}`, borderRadius: 18, padding: 22, textAlign: 'center' }}>
@@ -1984,12 +2009,13 @@ function DisclosureNote({ text }) {
   );
 }
 
-function CrisisCard() {
+function CrisisCard({ topic }) {
+  const danger = topic === 'danger';
   return (
     <div style={{ display: 'flex', justifyContent: 'center', margin: '10px 0' }}>
       <div style={{ width: '92%', background: `${C.glow2}10`, border: `1px solid ${C.glow2}55`, borderRadius: 14, padding: '12px 14px' }}>
-        <div style={{ fontSize: 12, color: C.text, lineHeight: 1.55, marginBottom: 10 }}>{CRISIS_INTRO}</div>
-        {CRISIS_RESOURCES.map((r) => (
+        <div style={{ fontSize: 12, color: C.text, lineHeight: 1.55, marginBottom: 10 }}>{danger ? DANGER_INTRO : CRISIS_INTRO}</div>
+        {(danger ? DANGER_RESOURCES : CRISIS_RESOURCES).map((r) => (
           <a key={r.name} href={r.href} target="_blank" rel="noreferrer" style={{ display: 'block', textDecoration: 'none', background: C.surface, border: `1px solid ${C.border}`, borderRadius: 10, padding: '9px 12px', marginBottom: 6 }}>
             <div style={{ fontSize: 12.5, color: C.glow2, fontWeight: 600 }}>{r.name}</div>
             <div style={{ fontSize: 11, color: C.textSoft }}>{r.detail}</div>

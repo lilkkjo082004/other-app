@@ -54,7 +54,7 @@ export default function App() {
     const known = () => { try { return Number(localStorage.getItem('other_sync_rev')) || 0; } catch (e) { return 0; } };
     engine.current = new Sync({
       api: { pull: api.pullState, push: api.pushState },
-      onStatus: setSync,
+      onStatus: (st) => { if (st === 'signed_out') { api.logout(); setAuthed(false); setEmailState(''); engine.current = null; } setSync(st); },
       known: known(),
       remember: (rev) => { try { localStorage.setItem('other_sync_rev', String(rev)); } catch (e) { /* only used to notice a reset elsewhere */ } },
       onIncoming: (session, { replace, cloudNewer, previous } = {}) => {
@@ -144,6 +144,7 @@ export default function App() {
         try { await api.clearState(); }
         catch (e) { throw new Error('Couldn’t reach the server to erase your synced copy, so nothing was deleted. Check your connection and try again.'); }
         try { await disablePush(); } catch (e) { /* no subscription on this device */ }
+        api.logout();
       }
       await wipeDevice();
     } catch (e) { wiping.current = false; engine.current = null; if (authed && !accountDeleted) startSync(loadSession()); throw e; }
@@ -183,7 +184,17 @@ export default function App() {
     setSync('off');
   }
 
+  // Remove the synced copy and stop syncing. Everything stays on this device.
+  async function eraseCloud() {
+    engine.current?.stop();
+    try { await api.clearState(); } catch (e) { startSync(loadSession()); throw new Error('Couldn’t reach the server, so nothing was erased. Try again.'); }
+    try { await disablePush(); } catch (e) { /* none on this device */ }
+    signOut();
+  }
+
   const accountProps = {
+    onSignOutAll: api.logoutEverywhere,
+    onEraseCloud: eraseCloud,
     cloud: cloudEnabled(),
     authed,
     email,

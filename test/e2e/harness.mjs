@@ -23,7 +23,7 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 export const PORT = 8123;
 
 export async function startServer(dist) {
-  const mock = { ai: [], auth: [], passes: 0, puts: [], store: memoryStore(), async cloud() { const r = await this.store.getState('u'); return r ? JSON.parse(r.blob) : null; }, async seed(state) { this.store = memoryStore(); if (state) await (state.schema ? this.store.writeState('u', JSON.stringify(state), { schema: 2, rev: 0 }) : this.store.writeLegacyState('u', JSON.stringify(state))); }, stateDelayMs: 0, failState: false, reply: 'mm, I hear you.' };
+  const mock = { ai: [], auth: [], reports: [], passes: 0, puts: [], store: memoryStore(), async cloud() { const r = await this.store.getState('u'); return r ? JSON.parse(r.blob) : null; }, async seed(state) { this.store = memoryStore(); if (state) await (state.schema ? this.store.writeState('u', JSON.stringify(state), { schema: 2, rev: 0 }) : this.store.writeLegacyState('u', JSON.stringify(state))); }, stateDelayMs: 0, failState: false, reply: 'mm, I hear you.' };
   const server = createServer(async (req, res) => {
     const url = new URL(req.url, 'http://x');
     let raw = ''; for await (const c of req) raw += c;
@@ -34,11 +34,13 @@ export async function startServer(dist) {
       return send({ text: typeof mock.reply === 'function' ? mock.reply(body) : mock.reply });
     }
     // The real backend's sync rules, on an in-memory store.
+    if (url.pathname === '/api/report') { mock.reports.push(JSON.parse(raw)); return send({ ok: true }); }
     if (url.pathname === '/api/state') {
+      if (mock.signedOut) return send({ error: 'unauthorized' }, 401);
       if (mock.failState) return send({ error: 'down' }, 500);
       if (mock.oldServer) return send(req.method === 'PUT' ? (mock.puts.push(JSON.parse(raw)), { ok: true }) : { state: null, updated_at: null });
       let r;
-      if (req.method === 'PUT') { r = await saveState(mock.store, 'u', JSON.parse(raw)); mock.puts.push({ status: r.status, body: JSON.parse(raw) }); }
+      if (req.method === 'PUT') { r = await saveState({ store: mock.store, BACKUP_KEY: 'b'.repeat(40) }, 'u', JSON.parse(raw)); mock.puts.push({ status: r.status, body: JSON.parse(raw) }); }
       else if (req.method === 'DELETE') { await mock.store.clearState('u', 2); r = { status: 200, body: { ok: true } }; }
       else { r = await readState(mock.store, 'u', Number(url.searchParams.get('schema')) || 1, url.searchParams.get('since')); await new Promise((x) => setTimeout(x, mock.stateDelayMs)); }
       return send(r.body, r.status);

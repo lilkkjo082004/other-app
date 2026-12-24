@@ -5,7 +5,7 @@ import { cap } from '../lib/zodiac.js';
 import { trialDaysLeft } from '../lib/entitlements.js';
 import { pushConfigured, pushSupported, isSubscribed, enablePush, disablePush, testPush, localNotify } from '../lib/push.js';
 import { locationSupported, locationEnabled, locationLabel, requestLocation, setLabel, clearLocation, getFavPlaces, addCurrentAsFavorite, removeFavPlace } from '../lib/location.js';
-import { deleteAccount, fetchEntitlement, enableCalendarFeed } from '../lib/api.js';
+import { deleteAccount, fetchEntitlement, enableCalendarFeed, disableCalendarFeed } from '../lib/api.js';
 import { googleCalendarConfigured, googleConnected, connectGoogle, disconnectGoogle, shareWithCompanions, setShareWithCompanions } from '../lib/gcal.js';
 import { MANAGE_URL } from '../config.js';
 import { onDeviceSupported, onDeviceEnabled, setOnDeviceEnabled, preloadEngine, setProgressHandler, ON_DEVICE_LABEL } from '../lib/ondevice.js';
@@ -20,7 +20,7 @@ import { LegalLink } from './Legal.jsx';
 import Paywall from '../components/Paywall.jsx';
 import ProfileEdit from './ProfileEdit.jsx';
 
-export default function Settings({ profile, comps, autoSpeak, trialStart, cloud, authed, email, sync, onSignIn, onSignOut, onAutoSpeak, onUpdateProfile, voiceCall, onVoiceCall, pushFrequency, onPushFrequency, pushSchedule, onPushSchedule, ambientAlerts, onAmbientAlerts, onSleepAll, onWakeAll, onReset, onBack }) {
+export default function Settings({ profile, comps, autoSpeak, trialStart, cloud, authed, email, sync, onSignIn, onSignOut, onSignOutAll, onEraseCloud, onAutoSpeak, onUpdateProfile, voiceCall, onVoiceCall, pushFrequency, onPushFrequency, pushSchedule, onPushSchedule, ambientAlerts, onAmbientAlerts, onSleepAll, onWakeAll, onReset, onBack }) {
   const [editing, setEditing] = useState(false);
   const [ent, setEnt] = useState(null);
   const [showPaywall, setShowPaywall] = useState(false);
@@ -156,12 +156,27 @@ export default function Settings({ profile, comps, autoSpeak, trialStart, cloud,
   const [feedErr, setFeedErr] = useState(null);
   const [feedCopied, setFeedCopied] = useState(false);
   const webcalUrl = feedUrl ? feedUrl.replace(/^https?:/, 'webcal:') : '';
-  async function getFeed() {
+  async function getFeed(fresh = false) {
     if (feedBusy) return;
+    if (fresh && !window.confirm('Make a new link? The old one stops working right away, so calendars using it need the new one.')) return;
     setFeedErr(null); setFeedBusy(true);
-    try { const d = await enableCalendarFeed(); setFeedUrl(d.url); }
+    try { const d = await enableCalendarFeed({ fresh }); setFeedUrl(d.url); }
     catch (e) { setFeedErr(String(e.message || e)); }
     setFeedBusy(false);
+  }
+  async function stopFeed() {
+    if (!window.confirm('Turn off the calendar link? Calendars using it stop updating.')) return;
+    setFeedErr(null);
+    try { await disableCalendarFeed(); setFeedUrl(null); } catch (e) { setFeedErr('The link wasn’t turned off. Try again.'); }
+  }
+  const [acctMsg, setAcctMsg] = useState(null);   // { ok, text }
+  async function signOutAll() {
+    if (!window.confirm('Sign out every other device? This one stays signed in.')) return;
+    try { await onSignOutAll(); setAcctMsg({ ok: true, text: 'Every other device is signed out.' }); } catch (e) { setAcctMsg({ text: 'Other devices weren’t signed out. Try again.' }); }
+  }
+  async function eraseCloud() {
+    if (!window.confirm('Erase the synced copy and stop syncing?\n\nYour chats, companions and memories stay on this device. The copy on our servers, including its backup, mood history and calendar link, is erased, and you’re signed out here. Your account itself is kept.')) return;
+    try { await onEraseCloud(); } catch (e) { setAcctMsg({ text: String(e.message || e) }); }
   }
   async function copyFeed() {
     try { await navigator.clipboard.writeText(webcalUrl); setFeedCopied(true); setTimeout(() => setFeedCopied(false), 1600); }
@@ -298,13 +313,20 @@ export default function Settings({ profile, comps, autoSpeak, trialStart, cloud,
             {authed ? (
               <>
                 <div style={{ ...card, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div><div style={{ fontSize: 13 }}>{email || 'Signed in'}</div><div style={{ fontSize: 11, color: C.textDim }}>{sync === 'paused' ? 'Sync is paused for maintenance. Everything is saved on this device.' : sync === 'outdated' ? 'Reload Other to keep syncing.' : sync === 'cleared' ? 'The synced copy was erased on another device.' : sync === 'error' ? 'Saved on this device. Will sync when the server is reachable.' : 'Synced across your devices'}</div></div>
-                  <span style={{ fontSize: 11, whiteSpace: 'nowrap', color: sync === 'synced' ? C.glow3 : sync === 'error' ? C.danger : C.textSoft }}>{sync === 'synced' ? '● Synced' : sync === 'paused' ? '○ Paused' : sync === 'outdated' ? '● Update needed' : sync === 'cleared' ? '○ Not syncing' : sync === 'error' ? '● Not synced' : '○ Syncing…'}</span>
+                  <div><div style={{ fontSize: 13 }}>{email || 'Signed in'}</div><div style={{ fontSize: 11, color: C.textDim }}>{sync === 'paused' ? 'Sync is paused for maintenance. Everything is saved on this device.' : sync === 'refused' ? 'This account can’t sync: its birth date is under 13. Email us if that’s a mistake.' : sync === 'outdated' ? 'Reload Other to keep syncing.' : sync === 'cleared' ? 'The synced copy was erased on another device.' : sync === 'error' ? 'Saved on this device. Will sync when the server is reachable.' : 'Synced across your devices'}</div></div>
+                  <span style={{ fontSize: 11, whiteSpace: 'nowrap', color: sync === 'synced' ? C.glow3 : sync === 'error' ? C.danger : C.textSoft }}>{sync === 'synced' ? '● Synced' : sync === 'paused' ? '○ Paused' : sync === 'outdated' ? '● Update needed' : sync === 'cleared' || sync === 'refused' ? '○ Not syncing' : sync === 'error' ? '● Not synced' : '○ Syncing…'}</span>
                 </div>
                 <button onClick={onSignOut} style={{ ...card, width: '100%', textAlign: 'left', cursor: 'pointer', color: C.text, fontFamily: "'DM Sans',sans-serif", display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <div><div style={{ fontSize: 13 }}>Sign out</div><div style={{ fontSize: 11, color: C.textDim }}>Keeps this device's copy; stops syncing</div></div>
                   <span style={{ color: C.textDim }}>›</span>
                 </button>
+                {[[signOutAll, 'Sign out everywhere else', 'Ends every other sign-in to this account'], [eraseCloud, 'Erase the synced copy', 'Keeps everything on this device; stops syncing']].map(([fn, title, sub]) => (
+                  <button key={title} onClick={fn} style={{ ...card, width: '100%', textAlign: 'left', cursor: 'pointer', color: C.text, fontFamily: "'DM Sans',sans-serif", display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <div><div style={{ fontSize: 13 }}>{title}</div><div style={{ fontSize: 11, color: C.textDim }}>{sub}</div></div>
+                    <span style={{ color: C.textDim }}>›</span>
+                  </button>
+                ))}
+                {acctMsg && <div role="status" style={{ fontSize: 12, color: acctMsg.ok ? C.glow3 : C.danger, margin: '0 2px 8px' }}>{acctMsg.text}</div>}
                 <button onClick={removeAccount} disabled={delBusy} style={{ ...card, width: '100%', textAlign: 'left', cursor: 'pointer', border: `1px solid ${C.danger}33`, fontFamily: "'DM Sans',sans-serif", display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <div><div style={{ fontSize: 13, color: C.danger }}>{delBusy ? 'Deleting…' : 'Delete account'}</div><div style={{ fontSize: 11, color: C.textDim }}>Erase your account and all server data permanently</div></div>
                   <span style={{ color: C.danger }}>›</span>
@@ -574,9 +596,11 @@ export default function Settings({ profile, comps, autoSpeak, trialStart, cloud,
                 <button onClick={copyFeed} style={{ marginLeft: 10, background: 'none', border: 'none', color: feedCopied ? C.glow3 : C.textSoft, fontSize: 12, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>{feedCopied ? '✓ Copied' : 'Copy link'}</button>
                 <div style={{ fontSize: 10.5, color: C.textDim, marginTop: 8, wordBreak: 'break-all', lineHeight: 1.5 }}>{webcalUrl}</div>
                 <div style={{ fontSize: 11, color: C.textDim, marginTop: 6, lineHeight: 1.5 }}>On iPhone: tap the button above. Elsewhere: paste the link into “Add calendar → From URL.” Anyone with this link can see the feed — keep it private.</div>
+                <button onClick={() => getFeed(true)} style={{ marginTop: 6, marginRight: 14, background: 'none', border: 'none', padding: 0, color: C.glow1, fontSize: 12, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>Make a new link</button>
+                <button onClick={stopFeed} style={{ background: 'none', border: 'none', padding: 0, color: C.danger, fontSize: 12, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>Turn off</button>
               </div>
             ) : (
-              <button onClick={getFeed} disabled={feedBusy} style={{ marginTop: 10, padding: '8px 16px', borderRadius: 9, background: 'transparent', border: `1px solid ${C.glow1}`, color: C.glow1, fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>{feedBusy ? 'Setting up…' : 'Get my calendar link'}</button>
+              <button onClick={() => getFeed()} disabled={feedBusy} style={{ marginTop: 10, padding: '8px 16px', borderRadius: 9, background: 'transparent', border: `1px solid ${C.glow1}`, color: C.glow1, fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>{feedBusy ? 'Setting up…' : 'Get my calendar link'}</button>
             )}
             {feedErr && <div style={{ fontSize: 11, color: C.danger, marginTop: 8 }}>{feedErr}</div>}
           </div>
