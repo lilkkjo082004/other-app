@@ -21,14 +21,14 @@ The browser suite needs Playwright, installed globally or locally, and Chrome (`
 |---|---|
 | Private conversation isolation, memory visibility | Covered |
 | Migration, full reset, vault encryption and locking | Covered |
-| Sync conflicts | Stale and offline device covered. Simultaneous edits not covered (M3) |
+| Sync conflicts, outdated apps, rollback | Covered, including the real previous version (`OLD_DIST`) |
 | No penalty for inactivity | Covered |
 | Authentication, API authorization | Partly |
-| Account deletion | Partly: token reuse after deletion is a known failure (B5) |
+| Account and companion deletion | Covered. Token reuse after account deletion is a known failure (B5) |
 | Backup and restore | Partly: migration covered, the file round trip is not |
 | AI spending limits | Covered, on real SQL, including 200 simultaneous requests |
 | Webhooks, entitlements | Partly |
-| Age restrictions, crisis safeguards | Client logic only |
+| Age restrictions, crisis safeguards, honesty | Rules covered. Live model behavior is not |
 | Accessibility, mobile navigation, personality consistency, notification preferences | Not covered |
 
 Existing `smoke-*.mjs` scripts at the root have hard-coded paths and aren't part of any suite. Fold them in or remove them.

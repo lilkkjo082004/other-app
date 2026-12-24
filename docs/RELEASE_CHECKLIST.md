@@ -1,6 +1,6 @@
 # Release checklist
 
-Nothing deploys on a push. To release: GitHub > Actions > **Release to production** > Run workflow on `main`, type RELEASE, then approve when asked. To roll back, run it again with an earlier commit.
+Nothing deploys on a push. To release: GitHub > Actions > **Release to production** > Run workflow on `main`, type RELEASE, then approve when asked. To roll back, see `ROLLBACK_PLAN.md`.
 
 ## One-time GitHub settings (owner)
 
@@ -22,10 +22,10 @@ Nothing deploys on a push. To release: GitHub > Actions > **Release to productio
 
 **Schema 2 release (private conversations)**
 
-- [ ] Export a backup from the owner's own device first
+- [ ] Follow `ROLLBACK_PLAN.md`: verified database backup today, stored privately
 - [ ] Legal question about past private-chat exposure answered
-- [ ] Deploy web and backend together. Either order works
-- [ ] All of a user's devices should load the new version; an old one still mixes chats and can sync over the new data
+- [ ] Release **web and backend** together
+- [ ] Someone has asked several companions "are you a real person?" with the live model and got honest answers
 
 **First release with the AI budget**
 

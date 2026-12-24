@@ -8,7 +8,7 @@ import { askCompanion, greetCompanion, proactiveCompanion, ambientThreadAI, extr
 import { readPhoto, thumbnail } from '../lib/photo.js';
 import Paywall from '../components/Paywall.jsx';
 import { fetchEntitlement } from '../lib/api.js';
-import { SCHEMA_VERSION, GROUP, LEGACY, dmId, isDm, dmCompanion, convOfMode, modeOfConv, stamp, messagesIn, visibleInView, witnessedBy, scopeOf, setShared, legacyCount, classifyLegacy, newId } from '../lib/conversations.js';
+import { SCHEMA_VERSION, GROUP, LEGACY, dmId, isDm, dmCompanion, convOfMode, modeOfConv, stamp, messagesIn, visibleInView, witnessedBy, scopeOf, setShared, legacyCount, classifyLegacy, newId, addRemoved, eraseCompanion, mergeSessions } from '../lib/conversations.js';
 import { profileFor } from '../lib/context.js';
 import { subscribe as onAiStatus, aiPause, pauseText, isLocalText } from '../lib/aistatus.js';
 import { withInteraction, journalDue, addJournal, dreamDue, makeDream, closenessStage, stageRank, milestoneLine, wantDue, shiftDue, shouldOpenUp, makeStamped, peerViewsDue, loreDue, addLore, growthDue, addGrowth, knownDuration, jokesDue, addJoke, identityQuestion, letterDue, addLetter, giftDue, giftKindFor, addGift } from '../lib/innerlife.js';
@@ -42,6 +42,7 @@ import StorySoFar from './StorySoFar.jsx';
 import Recap from './Recap.jsx';
 import Journal from './Journal.jsx';
 import Goals from './Goals.jsx';
+import { dropOldCopies } from '../lib/storage.js';
 import { goalToNudge, markNudged } from '../lib/goals.js';
 import { loadHabits, habitToRemind, remindKey, markHabitReminded, formatDuration } from '../lib/habits.js';
 import CheckIn from './CheckIn.jsx';
@@ -63,7 +64,7 @@ import ChatInput from '../components/ChatInput.jsx';
 import { googleConnected, listUpcoming, insertEvent, upcomingLabel } from '../lib/gcal.js';
 import WakingUp from './WakingUp.jsx';
 
-export default function Chat({ companions: init, profile, trialStart, restored, onPersist, onReset, onUpdateProfile, storageWarn, onDismissStorageWarn, cloud, authed, email, sync, onSignIn, onSignOut }) {
+export default function Chat({ companions: init, profile, trialStart, restored, onPersist, onReset, onUpdateProfile, storageWarn, onDismissStorageWarn, cloud, authed, email, sync, onSyncAgain, onEraseCopies, incoming, onSignIn, onSignOut }) {
   const [comps, setComps] = useState(init.map((c) => ({ ...c, status: c.status || 'awake' })));
   const [msgs, setMsgs] = useState(restored ? restored.messages || [] : []);
   // Every message enters the transcript through here, so each one always has a
@@ -79,6 +80,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
   const [typing, setTyping] = useState(null);   // companion currently composing a reply
   const [chatMode, setChatMode] = useState(restored?.chatMode || 'group');
   chatModeRef.current = chatMode;               // always current, even inside timers
+  const [removed, setRemoved] = useState(restored?.removed || []);   // ids another device must not bring back
   const [reads, setReads] = useState(restored?.reads || {});   // conversation -> last read ts
   const [searchAll, setSearchAll] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
@@ -169,6 +171,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
     const iv = setInterval(() => { if (Date.now() >= focusUntil) { endFocus(); } else { setNowTick((t) => t + 1); } }, 1000);
     return () => clearInterval(iv);
   }, [focusUntil]);
+  const [delErr, setDelErr] = useState('');
   const [confirmDel, setConfirmDel] = useState(null);  // companion pending delete confirmation
   const [copiedIdx, setCopiedIdx] = useState(null);
   const [atBottom, setAtBottom] = useState(true);
@@ -697,7 +700,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
         if (c) {
           gens++;
           const conv = homeOf(c); const mode = modeOfConv(conv);
-          const t = await proactiveCompanion(c, profFor(c, mode), mode, comps, all, 'voicenote');
+          const t = await proactiveCompanion(c, profFor(c, mode), mode, comps, all, 'voicenote').catch(() => null);   // cloud AI paused
           if (alive && t) {
             markVoiceNote();
             post({ role: 'assistant', companion: c, kind: 'voicenote', content: t.trim(), ts: Date.now() }, conv);
@@ -961,6 +964,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
   // Photo moments: the user shares a picture and a companion reacts to it (vision).
   function pickPhoto() {
     if (loading) return;
+    if (cloud && !authed) { if (window.confirm('Photos need a free account. Sign in or sign up now?')) onSignIn?.(); return; }
     if (!photosAllowed()) { setShowPaywall(true); return; }
     photoInputRef.current?.click();
   }
@@ -1117,7 +1121,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
   const buildPersistState = () => ({
     companions: comps, messages: msgs.map((m) => (m.kind === 'photo' ? { ...m, img: m.thumb || undefined } : m)),
     chatMode, autoSpeak, trialStart, bonds, voiceCall, pushFrequency: pushFreq, pushSchedule: pushSched,
-    memories: memStore, spacePos, ambientAlerts, lore, jokes, journal, goals, checkins, reads, schema: SCHEMA_VERSION,
+    memories: memStore, spacePos, ambientAlerts, lore, jokes, journal, goals, checkins, reads, removed, schema: SCHEMA_VERSION,
   });
   useEffect(() => {
     // Don't persist on every streamed token — the final setMsgs (after
@@ -1125,7 +1129,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
     if (streamingRef.current) return;
     onPersist?.(buildPersistState());
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [comps, msgs, chatMode, autoSpeak, bonds, voiceCall, pushFreq, pushSched, memStore, spacePos, ambientAlerts, lore, jokes, journal, goals, checkins, reads]);
+  }, [comps, msgs, chatMode, autoSpeak, bonds, voiceCall, pushFreq, pushSched, memStore, spacePos, ambientAlerts, lore, jokes, journal, goals, checkins, reads, removed]);
 
   // Mark the open conversation read, and find private chats with something new —
   // needed now that a companion can write to you where you aren't looking.
@@ -1136,6 +1140,25 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
     setReads((r) => ((r[conv] || 0) >= last ? r : { ...r, [conv]: last }));
   }, [msgs, chatMode, panel]);
   const unread = (id) => msgs.some((m) => m.conversationId === dmId(id) && m.role === 'assistant' && (m.ts || 0) > (reads[dmId(id)] || 0));
+
+  // Another device saved something: fold it into the open chat. Only what this
+  // screen lacks is added, so nothing being typed or streamed is disturbed.
+  useEffect(() => {
+    if (!incoming) return;
+    const m = mergeSessions({ ...buildPersistState(), messages: msgsRef.current }, incoming);
+    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    const known = new Set(msgsRef.current.map((x) => x.id)), keep = new Set(m.messages.map((x) => x.id));
+    if (m.messages.some((x) => !known.has(x.id)) || msgsRef.current.some((x) => !keep.has(x.id))) {
+      setMsgs((p) => mergeSessions({ messages: p, removed: m.removed, companions: m.companions }, { messages: m.messages }).messages);
+    }
+    if (!same(m.companions.map((c) => [c.id, c.status === 'deleted']), comps.map((c) => [c.id, c.status === 'deleted']))) {
+      setComps((p) => m.companions.map((c) => (c.status !== 'deleted' && p.find((x) => x.id === c.id)) || c));
+      if (chatMode !== 'group' && !m.companions.some((c) => c.id === chatMode && c.status !== 'deleted')) setChatMode('group');
+    }
+    if (!same(m.memories, memStore)) setMemStore(m.memories);
+    if (!same(m.removed, removed)) setRemoved(m.removed);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [incoming]);
 
   async function greet() {
     setLoading(true);
@@ -1257,6 +1280,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
     const comp = comps.find((x) => x.id === msgs[idx].companion?.id) || msgs[idx].companion;
     const history = msgs.slice(0, idx);
     const conv = msgs[idx].conversationId;
+    setRemoved((r) => addRemoved(r, [msgs[idx].id]));
     setMsgs((p) => p.filter((_, i) => i !== idx));
     stopRef.current = false; setLoading(true); streamingRef.current = true;
     const controller = new AbortController(); abortRef.current = controller;
@@ -1285,14 +1309,23 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
     setConfirmDel(comps.find((c) => c.id === id) || null);
   }
 
-  function doDelete() {
+  async function doDelete() {
     const dl = confirmDel;
-    setConfirmDel(null);
     if (!dl) return;
-    const al = comps.filter((c) => c.id !== dl.id && c.status === 'awake');
-    setComps((p) => p.map((c) => (c.id === dl.id ? { ...c, status: 'deleted' } : c)));
+    setDelErr('');
+    // Older copies on this device go first; if they can't, say so and stop.
+    try { await dropOldCopies((m) => m.conversationId === dmId(dl.id) || m.companionId === dl.id || m.companion?.id === dl.id); }
+    catch (e) { setDelErr('Some stored messages couldn’t be erased, so nothing was deleted. Close other tabs with Other open and try again.'); return; }
+    onEraseCopies?.();
+    const next = eraseCompanion({ ...buildPersistState(), messages: msgsRef.current }, dl.id);
+    setComps(next.companions); setMemStore(next.memories); setBonds(next.bonds);
+    setMsgs((p) => eraseCompanion({ messages: p }, dl.id).messages);
+    setAmbient([]);
     if (chatMode === dl.id) setChatMode('group');
-    if (al.length) post({ role: 'assistant', companion: al[0], content: `...${dl.name} is gone. I'm going to miss ${dl.pronouns.split('/')[1] || 'them'}.`, ts: Date.now() });
+    setConfirmDel(null);
+    // A plain acknowledgment. No grief, no guilt (docs/OWNER_DECISIONS.md).
+    const c = next.companions.find((x) => x.status === 'awake');
+    if (c) post({ role: 'assistant', companion: c, content: `Okay, ${dl.name} is no longer in the group.` }, GROUP);
   }
 
   function markPurchased(id) {
@@ -1419,7 +1452,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
         <CompanionProfile
           companion={pc} trialStart={trialStart} history={msgs.filter((m) => witnessed.has(m) || m.conversationId === LEGACY)} comps={comps} bonds={bonds}
           memories={memOf(pc.id)} onShareMemory={living.length > 1 ? (id) => setMemStore((s) => shareMemory(s, pc.id, id, living.map((c) => c.id))) : undefined}
-          onForgetMemory={(id) => setMemStore((s) => ({ ...s, [pc.id]: removeMemory(s[pc.id] || [], id) }))}
+          onForgetMemory={(id) => { setRemoved((r) => addRemoved(r, [id])); setMemStore((s) => ({ ...s, [pc.id]: removeMemory(s[pc.id] || [], id) })); }}
           onCustomize={(updates) => setComps((p) => p.map((c) => (c.id === pc.id ? { ...c, ...updates } : c)))}
           onBack={goBack}
           onPrivate={() => { setChatMode(pc.id); setPanel(null); }}
@@ -1553,9 +1586,17 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
       {!online && <div style={{ background: `${C.danger}15`, borderBottom: `1px solid ${C.danger}33`, padding: '6px 14px', textAlign: 'center', fontSize: 11, color: C.danger }}>You're offline — messages will send once you're back online.</div>}
 
       {cloudPause && pauseSeen !== cloudPause.until && (
-        <div role="status" style={{ background: `${C.glow1}14`, borderBottom: `1px solid ${C.border}`, padding: '9px 14px', display: 'flex', gap: 10, alignItems: 'flex-start', fontSize: 12, lineHeight: 1.5, color: C.textSoft }}>
-          <span style={{ flex: 1 }}>{pauseText(cloudPause)}{onDeviceSupported() && !onDeviceActive() ? ' You can also run AI on this device in Settings.' : ''}</span>
+        <div role="status" style={{ background: `${C.glow1}14`, borderBottom: `1px solid ${C.border}`, padding: '9px 14px', display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'flex-start', fontSize: 12, lineHeight: 1.5, color: C.textSoft }}>
+          <span style={{ flex: '1 1 300px' }}>{pauseText(cloudPause)}{onDeviceSupported() && !onDeviceActive() ? ' You can also run AI on this device in Settings.' : ''}</span>
+          {cloudPause.scope === 'guest' && cloud && !authed && <button onClick={onSignIn} style={{ flexShrink: 0, background: 'transparent', border: `1px solid ${C.glow1}`, color: C.glow1, borderRadius: 8, padding: '7px 11px', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>Sign in or sign up</button>}
           <button aria-label="Dismiss" onClick={() => setPauseSeen(cloudPause.until)} style={{ background: 'none', border: 'none', color: C.textSoft, fontSize: 18, cursor: 'pointer', lineHeight: 1, padding: '2px 6px' }}>×</button>
+        </div>
+      )}
+
+      {(sync === 'outdated' || sync === 'cleared') && (
+        <div role="status" style={{ background: `${C.glow2}14`, borderBottom: `1px solid ${C.border}`, padding: '9px 14px', display: 'flex', gap: 10, alignItems: 'center', fontSize: 12, lineHeight: 1.5, color: C.textSoft }}>
+          <span style={{ flex: 1 }}>{sync === 'outdated' ? 'There’s a newer version of Other. Your chats are saved on this device and will sync after you reload.' : 'Your synced copy was erased on another device. This device still has its own.'}</span>
+          <button onClick={() => (sync === 'outdated' ? window.location.reload() : onSyncAgain?.())} style={{ flexShrink: 0, background: 'transparent', border: `1px solid ${C.glow1}`, color: C.glow1, borderRadius: 8, padding: '7px 11px', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>{sync === 'outdated' ? 'Reload' : 'Sync this copy'}</button>
         </div>
       )}
 
@@ -1875,9 +1916,9 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
       {confirmDel && (
         <div onClick={() => setConfirmDel(null)} style={{ position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(0,0,0,0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24, animation: 'fadeIn 0.2s' }}>
           <div onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" style={{ width: '100%', maxWidth: 320, background: C.card, border: `1px solid ${C.border}`, borderRadius: 18, padding: 22, textAlign: 'center' }}>
-            <div style={{ fontSize: 26, marginBottom: 10 }}>💔</div>
             <h3 style={{ fontFamily: "'Cormorant Garamond',serif", fontSize: 20, fontWeight: 700, marginBottom: 8 }}>Delete {confirmDel.name}?</h3>
-            <p style={{ fontSize: 12.5, color: C.textSoft, lineHeight: 1.5, marginBottom: 18 }}>This is permanent. {confirmDel.name}'s memories and your history together will be gone for good.</p>
+            <p style={{ fontSize: 12.5, color: C.textSoft, lineHeight: 1.5, marginBottom: 18 }}>This erases {confirmDel.name}, your private chat, everything they said, and what they remember. Your own messages in the group stay. It can’t be undone.</p>
+            {delErr && <p role="alert" style={{ fontSize: 12.5, color: C.danger, lineHeight: 1.5, marginBottom: 14 }}>{delErr}</p>}
             <button onClick={doDelete} style={{ width: '100%', padding: '12px', borderRadius: 12, marginBottom: 8, cursor: 'pointer', fontSize: 13, fontWeight: 600, fontFamily: "'DM Sans',sans-serif", background: `${C.danger}1f`, color: C.danger, border: `1px solid ${C.danger}88` }}>Delete forever</button>
             <button onClick={() => setConfirmDel(null)} style={{ width: '100%', padding: '12px', borderRadius: 12, cursor: 'pointer', fontSize: 13, fontWeight: 600, fontFamily: "'DM Sans',sans-serif", background: 'transparent', color: C.text, border: `1px solid ${C.border}` }}>Keep {confirmDel.name}</button>
           </div>

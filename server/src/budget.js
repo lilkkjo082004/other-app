@@ -21,6 +21,7 @@ export const LEVELS = [80, 95, 100];
 // Background companion activity stops here, leaving the rest for conversations.
 export const BACKGROUND_SHARE = 0.8;
 export const MAX_INPUT_BYTES = 100_000;
+export const GUEST_MAX_BYTES = 60_000;
 
 // Anthropic list prices, USD per million tokens, checked 2026-12-24 at
 // platform.claude.com/docs/en/about-claude/pricing. A model must be listed here
@@ -37,6 +38,8 @@ export const FEATURES = {
   chat: 'live', photo: 'live', greeting: 'live', voice: 'live', other: 'live',
   proactive: 'background', memory: 'background', ambient: 'background', inner_life: 'background',
 };
+
+export const isBackground = (f) => FEATURES[f] === 'background';
 
 // A limit must be a plain non-negative number. 0 switches paid AI off. Anything
 // unreadable falls through to the next source, never to "unlimited".
@@ -57,6 +60,11 @@ export async function limits(env) {
     daily: usd(c.ai_daily_usd, env.AI_DAILY_BUDGET_USD, 2.5),
     monthly: usd(c.ai_monthly_usd, env.AI_MONTHLY_BUDGET_USD, 75),
     caller: usd(c.ai_caller_daily_usd, env.AI_CALLER_DAILY_USD, 0.5),
+    // Guests: each pass, each network, and all guests together, so visitors can
+    // never crowd out people with accounts.
+    guest: usd(c.ai_guest_daily_usd, env.AI_GUEST_DAILY_USD, 0.1),
+    guestNetwork: usd(env.AI_GUEST_NETWORK_DAILY_USD, 0.2),
+    guestShare: Math.min(1, usd(env.AI_GUEST_SHARE, 0.4)),
     alertEmail: c.alert_email || '',
   };
 }
@@ -101,7 +109,7 @@ export function actualCost(price, u) {
 }
 
 // Try to set money aside. Returns { ok, res } or { ok: false, scope, resetsAt }.
-export async function reserve(env, { cost, model, feature, uid, companionId, callerKey }, now = Date.now()) {
+export async function reserve(env, { cost, model, feature, uid, companionId, callerKey, guestNetwork = null }, now = Date.now()) {
   const kind = FEATURES[feature] || 'live';
   try {
     const L = await limits(env);
@@ -111,14 +119,18 @@ export async function reserve(env, { cost, model, feature, uid, companionId, cal
     const checks = [
       { period: `d:${p.day}`, limit: cap(L.daily, share), scope: 'day', resetsAt: p.dayEnds },
       { period: `m:${p.month}`, limit: cap(L.monthly, share), scope: 'month', resetsAt: p.monthEnds },
-      { period: `u:${callerKey}:${p.day}`, limit: cap(L.caller), scope: 'person', resetsAt: p.dayEnds },
+      { period: `u:${callerKey}:${p.day}`, limit: cap(guestNetwork ? L.guest : L.caller), scope: guestNetwork ? 'guest' : 'person', resetsAt: p.dayEnds },
+      ...(guestNetwork ? [
+        { period: `u:${guestNetwork}:${p.day}`, limit: cap(L.guestNetwork), scope: 'guest', resetsAt: p.dayEnds },
+        { period: `u:guests:${p.day}`, limit: cap(L.daily, L.guestShare), scope: 'guest', resetsAt: p.dayEnds },
+      ] : []),
     ];
     const id = crypto.randomUUID();
     const row = { id, ts: now, day: p.day, month: p.month, user_id: uid || null, companion_id: companionId || null, model, feature: FEATURES[feature] ? feature : 'other', kind, cost };
     if (await env.store.budgetReserve(checks, row)) return { ok: true, res: { id, cost, periods: checks.map((c) => c.period), now } };
     const used = await env.store.budgetUsed(checks.map((c) => c.period));
     const hit = checks.find((c) => (used[c.period] || 0) + cost > c.limit) || checks[0];
-    if (hit.scope !== 'person' && kind === 'live') later(env, noteLevels(env, now, hit.scope));
+    if ((hit.scope === 'day' || hit.scope === 'month') && kind === 'live') later(env, noteLevels(env, now, hit.scope));
     return { ok: false, scope: hit.scope, resetsAt: hit.resetsAt, background: kind === 'background' };
   } catch (e) {
     console.error('budget check failed; refusing paid AI', e);
@@ -201,8 +213,10 @@ export async function pruneBudget(env, now = Date.now()) {
 export async function report(env, now = Date.now()) {
   const L = await limits(env);
   const p = periodsAt(now, timeZone(env));
-  const used = await env.store.budgetUsed([`d:${p.day}`, `m:${p.month}`]);
+  const used = await env.store.budgetUsed([`d:${p.day}`, `m:${p.month}`, `u:guests:${p.day}`]);
   return {
+    guests: { used_usd: (used[`u:guests:${p.day}`] || 0) / MICRO, limit_usd: L.daily * L.guestShare, each_usd: L.guest },
+    sync: { ...(await env.store.stateCounts()), paused: (await env.store.getConfig()).sync_paused === '1' },
     timezone: timeZone(env),
     day: { key: p.day, used_usd: (used[`d:${p.day}`] || 0) / MICRO, limit_usd: L.daily, resets_at: p.dayEnds },
     month: { key: p.month, used_usd: (used[`m:${p.month}`] || 0) / MICRO, limit_usd: L.monthly, resets_at: p.monthEnds },

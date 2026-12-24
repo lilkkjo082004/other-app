@@ -17,12 +17,14 @@ owner decisions in `docs/MASTER_ROADMAP.md`.
 | AI spending limits | `docs/AI_BUDGET.md` |
 | Data, vault, privacy | `docs/SECURITY_AND_PRIVACY.md` |
 | Companion behavior rules | `docs/COMPANION_SIMULATION.md` |
-| Tests, releases | `docs/TESTING_STRATEGY.md`, `docs/RELEASE_CHECKLIST.md` |
+| Tests, releases, rollback | `docs/TESTING_STRATEGY.md`, `docs/RELEASE_CHECKLIST.md`, `docs/ROLLBACK_PLAN.md` |
 
 ## Rules that are easy to break
 
 - **`docs/OWNER_DECISIONS.md` is binding.** Work on a feature branch and open a pull request to `main`. Never push to `main` or start a release yourself.
 - **Every paid AI call goes through `reserve()`/`settle()`** (`server/src/budget.js`). Never raise a limit without the owner's approval.
+- **Never write to `states` or `other_session_v1`**, and never release a version from before `docs/ROLLBACK_PLAN.md`. Sync goes through `lib/sync.js` and `server/src/state.js`.
+- **Call AI only through `lib/aifetch.js`.** Never weaken `server/src/safety.js` or `lib/honesty.js`.
 - **The explicit adult tier is deferred.** Don't build or enable any of it.
 - **This repository is public.** No secrets, and no step-by-step detail on unfixed security problems.
 - **Every message needs a conversation.** Write through `post()`/`stamp()`; read through `lib/conversations.js`. Never hand a companion the raw transcript. Anything made from messages needs a `scope`.
@@ -68,6 +70,8 @@ src/
 │   ├── relationships.js     # inter-companion bonds + personality-aware ambient
 │   ├── conversations.js     # who may see what: conversations, migration, merge
 │   ├── context.js           # exactly what one companion is sent
+│   ├── sync.js, storage.js  # guarded cloud sync; local session and upgrade
+│   ├── aifetch.js, honesty.js  # paid AI access and guests; honest about being AI
 │   ├── vault.js, reset.js   # encrypted private notes; verified full reset
 │   ├── prompt.js            # per-companion system prompt builder
 │   ├── ai.js                # askCompanion / greetCompanion (proxy + placeholder)
@@ -79,8 +83,7 @@ src/
 │   ├── crisis.js            # self-harm/suicide detection + crisis resources (ToS §13)
 │   ├── evolution.js         # mood/familiarity/bond → system-prompt evolution block
 │   ├── entitlements.js      # trial/ownership rules (trialDaysLeft, isLimited)
-│   ├── purchase.js          # simulated one-time unlock (swap for a real SDK)
-│   └── storage.js           # localStorage session save/load/clear
+│   └── purchase.js          # simulated one-time unlock (swap for a real SDK)
 └── screens/
     ├── Welcome.jsx, Onboarding.jsx, ZodiacReveal.jsx,
     ├── CompanionPreference.jsx, WakingUp.jsx, CompanionSelect.jsx, Chat.jsx,

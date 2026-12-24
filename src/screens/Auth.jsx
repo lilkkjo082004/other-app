@@ -22,8 +22,7 @@ export default function Auth({ onAuthed, onBack }) {
     try {
       if (isSignup) await api.signup(email.trim().toLowerCase(), password);
       else await api.login(email.trim().toLowerCase(), password);
-      const state = await api.pullState();
-      onAuthed(state);
+      onAuthed(await api.pullState());
     } catch (e) {
       setBusy(false);
       setError(String(e.message || e));

@@ -204,19 +204,66 @@ export function classifyLegacy(msgs, target, dayKey = null) {
 // their latest message.
 export const lastSaved = (s) => s?.savedAt || (s?.messages || []).reduce((t, m) => Math.max(t, m.ts || 0), 0);
 
-// Combine two copies of a session. Settings, companions, and memories come from
-// the newer copy (so a memory forgotten there stays forgotten); messages are the
-// union of both, because losing a conversation is worse than showing one twice.
+// Things the user removed (messages, memories) are remembered by id, so a copy
+// from another device can't bring them back.
+export const addRemoved = (list, ids) => [...new Set([...(list || []), ...ids])].slice(-3000);
+
+const memKey = (m) => `${m.kind}:${(m.text || '').toLowerCase().trim()}`;
+
+// Combine two copies of a session. Settings come from the newer copy. Messages,
+// companions, and memories are the union of both, minus anything removed on
+// either side, because losing them is worse than seeing one twice.
 export function mergeSessions(newer, older) {
   if (!older) return newer;
   if (!newer) return older;
+  const removed = addRemoved(older.removed, newer.removed || []);
+  const gone = new Set(removed);
+  const had = new Map((older.companions || []).map((c) => [c.id, c]));
+  const companions = (newer.companions || []).map((c) => { const o = had.get(c.id); return o?.status === 'deleted' && c.status !== 'deleted' ? o : c; });
+  const have = new Set(companions.map((c) => c.id));
+  companions.push(...(older.companions || []).filter((c) => !have.has(c.id)));
+
   const byId = new Map();
   for (const m of older.messages || []) byId.set(m.id, m);
   for (const m of newer.messages || []) byId.set(m.id, m);
-  const messages = [...byId.values()].map((m, i) => [m, i]).sort((a, b) => (a[0].ts || 0) - (b[0].ts || 0) || a[1] - b[1]).map(([m]) => m);
-  const have = new Set((newer.companions || []).map((c) => c.id));
-  const extra = (older.companions || []).filter((c) => !have.has(c.id));
-  const memories = { ...(newer.memories || {}) };
-  for (const c of extra) if (older.memories?.[c.id]) memories[c.id] = older.memories[c.id];
-  return { ...newer, messages, companions: [...(newer.companions || []), ...extra], memories };
+  const messages = [...byId.values()].filter((m) => !gone.has(m.id)).map((m, i) => [m, i]).sort((a, b) => (a[0].ts || 0) - (b[0].ts || 0) || a[1] - b[1]).map(([m]) => m);
+
+  const memories = {};
+  for (const id of new Set([...Object.keys(newer.memories || {}), ...Object.keys(older.memories || {})])) {
+    const seen = new Map();
+    for (const m of [...(newer.memories?.[id] || []), ...(older.memories?.[id] || [])]) {
+      if (!m || gone.has(m.id)) continue;
+      const k = memKey(m), first = seen.get(k);
+      if (!first) seen.set(k, m); else if (m.scope === 'group' && first.scope !== 'group') seen.set(k, { ...first, scope: 'group' });
+    }
+    memories[id] = [...seen.values()].sort((a, b) => (b.ts || 0) - (a.ts || 0));
+  }
+  return companions.filter((c) => c.status === 'deleted').reduce((s, c) => eraseCompanion(s, c.id), { ...newer, removed, companions, messages, memories });
+}
+
+// Delete a companion for good: their private chat, everything they said, their
+// memories and inner life. What remains is a bare marker, so other devices
+// delete them too. The user's own words in the group are the user's and stay.
+export function eraseCompanion(s, id) {
+  const memories = { ...(s.memories || {}) }; delete memories[id];
+  return {
+    ...s, memories,
+    companions: (s.companions || []).map((c) => (c.id === id ? { id: c.id, name: c.name, status: 'deleted', purchased: !!c.purchased, color: c.color, personality: '', quirk: '' } : c)),
+    messages: (s.messages || []).filter((m) => m.conversationId !== dmId(id) && m.companionId !== id && m.companion?.id !== id),
+    bonds: Object.fromEntries(Object.entries(s.bonds || {}).filter(([k]) => !k.includes(id))),
+  };
+}
+
+// Did the upgrade keep everything? Compared field by field before the upgraded
+// copy is trusted or uploaded.
+export function verifyMigration(before, after) {
+  if (!before || !after) return before === after;
+  const sig = (m) => `${m.role}|${m.kind || ''}|${m.companion?.id || m.companionId || ''}|${m.ts || 0}|${m.content || ''}`;
+  const a = (before.messages || []).filter(Boolean), b = after.messages || [];
+  if (a.length !== b.length || a.some((m, i) => sig(m) !== sig(b[i]))) return false;
+  if (new Set(b.map((m) => m.id)).size !== b.length || b.some((m) => !m.conversationId)) return false;
+  const ids = (s) => (s.companions || []).map((c) => c.id).join();
+  if (ids(before) !== ids(after)) return false;
+  const count = (m, comps) => (Array.isArray(m) ? m.length * comps.length : Object.values(m || {}).reduce((n, l) => n + (l || []).filter(Boolean).length, 0));
+  return count(before.memories, before.companions || []) === count(after.memories, []);
 }

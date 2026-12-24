@@ -160,8 +160,10 @@ console.log('subscriptions');
     }
     return origFetch(url, opts);
   };
-  await subCall('POST', '/ai', { body: { model: 'spoofed-premium', messages: [{ role: 'user', content: 'hi' }] } });
-  ok(lastModel === 'claude-haiku-4-5-20251001', 'anonymous request is served the free model (ignores client model)');
+  const guestTok = (await subCall('POST', '/guest')).data.token;
+  ok((await subCall('POST', '/ai', { body: { messages: [{ role: 'user', content: 'hi' }] } })).status === 401 && lastModel === null, 'AI needs an account or a guest pass');
+  await subCall('POST', '/ai', { token: guestTok, body: { model: 'spoofed-premium', messages: [{ role: 'user', content: 'hi' }] } });
+  ok(lastModel === 'claude-haiku-4-5-20251001', 'a guest is served the free model (ignores client model)');
   await subCall('POST', '/ai', { token: subTok, body: { model: 'spoofed', messages: [{ role: 'user', content: 'hi' }] } });
   ok(lastModel === 'claude-sonnet-5', 'plus user is served the premium model');
   await subCall('POST', '/ai', { token: subTok, body: { messages: [{ role: 'user', content: 'hi' }] } }); // 2nd premium call (cap=2)
@@ -173,8 +175,10 @@ console.log('subscriptions');
   let reached = false;
   const wrap = globalThis.fetch;
   globalThis.fetch = async (url, opts) => { if (String(url).includes('api.anthropic.com')) reached = true; return wrap(url, opts); };
-  const anonPhoto = await subCall('POST', '/ai', { body: { messages: imgMsg, photo: true } });
-  ok(anonPhoto.status === 402 && !reached, 'photo from a free/anonymous user is blocked (402) when billing is on');
+  const freeTok = (await subCall('POST', '/auth/signup', { body: { email: 'free@other.app', password: 'hunter2pw' } })).data.token;
+  ok((await subCall('POST', '/ai', { token: guestTok, body: { messages: imgMsg } })).data.code === 'sign_in' && !reached, 'a guest is asked to sign in for photos');
+  const anonPhoto = await subCall('POST', '/ai', { token: freeTok, body: { messages: imgMsg, photo: true } });
+  ok(anonPhoto.status === 402 && !reached, 'photo from a free user is blocked (402) when billing is on');
   reached = false;
   const plusPhoto = await subCall('POST', '/ai', { token: subTok, body: { messages: imgMsg, photo: true } });
   ok(plusPhoto.status === 200 && reached, 'photo from a Plus user is allowed through to the vision model');
@@ -231,8 +235,9 @@ console.log('photo moments (billing off)');
     return origFetch(url, opts);
   };
   const imgMsg = [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: 'AAAA' } }, { type: 'text', text: 'react' }] }];
-  const res = await handle(new Request('http://api/ai', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ messages: imgMsg, photo: true }) }), env);
-  ok(res.status === 200 && reached, 'photo is allowed for everyone when billing is not configured');
+  const tok = (await (await handle(new Request('http://api/auth/signup', { method: 'POST', body: JSON.stringify({ email: 'p@other.app', password: 'hunter2pw' }) }), env)).json()).token;
+  const res = await handle(new Request('http://api/ai', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + tok }, body: JSON.stringify({ messages: imgMsg, photo: true }) }), env);
+  ok(res.status === 200 && reached, 'photo is allowed for anyone signed in when billing is not configured');
   globalThis.fetch = origFetch;
 }
 

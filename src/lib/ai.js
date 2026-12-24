@@ -1,8 +1,9 @@
-import { AI_MODEL, aiEnabled, aiEndpoint } from '../config.js';
-import { authHeader } from './api.js';
+import { aiEnabled } from '../config.js';
+import { aiFetch, guardGuestBackground } from './aifetch.js';
+import { asksIfAI, claimsHuman, honestLine } from './honesty.js';
 import { buildRequest } from './context.js';
 import { companionView } from './conversations.js';
-import { checkResponse, guardBackground, backgroundQuiet, AiPausedError, markLocal } from './aistatus.js';
+import { guardBackground, backgroundQuiet, AiPausedError, markLocal } from './aistatus.js';
 import { detectCrisis } from './crisis.js';
 import { pickAmbientPair } from './relationships.js';
 import { onDeviceActive, completeOnDevice } from './ondevice.js';
@@ -11,15 +12,9 @@ import { onDeviceActive, completeOnDevice } from './ondevice.js';
 // `feature` tells the server what a call is for, so costs can be tracked and
 // background activity can yield to conversations.
 async function viaProxy(comp, profile, msgs, allC, mode, signal, feature = 'chat') {
-  if (feature === 'proactive') { guardBackground(); if (backgroundQuiet()) throw new AiPausedError(); }
+  if (feature === 'proactive') { guardGuestBackground(); guardBackground(); if (backgroundQuiet()) throw new AiPausedError(); }
   const { system, systemBlocks, messages } = buildRequest(comp, profile, msgs, allC, mode);
-  const res = await fetch(aiEndpoint(), {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', ...authHeader() },
-    body: JSON.stringify({ model: AI_MODEL, max_tokens: 400, system, systemBlocks, messages, feature, companionId: comp.id }),
-    signal,
-  });
-  await checkResponse(res);
+  const res = await aiFetch({ max_tokens: 400, system, systemBlocks, messages, feature, companionId: comp.id, ageGroup: profile?.ageGroup }, signal);
   if (!res.ok) throw new Error(`proxy ${res.status}`);
   const data = await res.json();
   if (typeof data.text === 'string' && data.text.trim()) return data.text.trim();
@@ -35,13 +30,7 @@ async function viaProxy(comp, profile, msgs, allC, mode, signal, feature = 'chat
 // (older) worker that still returns JSON — it emits the whole reply once.
 async function viaProxyStream(comp, profile, msgs, allC, mode, signal, onDelta) {
   const { system, systemBlocks, messages } = buildRequest(comp, profile, msgs, allC, mode);
-  const res = await fetch(aiEndpoint(), {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', ...authHeader() },
-    body: JSON.stringify({ model: AI_MODEL, max_tokens: 400, system, systemBlocks, messages, stream: true, feature: 'chat', companionId: comp.id }),
-    signal,
-  });
-  await checkResponse(res);
+  const res = await aiFetch({ max_tokens: 400, system, systemBlocks, messages, stream: true, feature: 'chat', companionId: comp.id, ageGroup: profile?.ageGroup }, signal);
   if (!res.ok) throw new Error(`proxy ${res.status}`);
   const ct = res.headers.get('content-type') || '';
   if (!res.body || ct.includes('application/json')) {
@@ -80,6 +69,7 @@ function placeholderText(comp, profile, userMsg) {
       `Hey. I hear how much pain you're in, and you matter to me. Please talk to a real person who can help right now — call or text 988 (US) or someone you trust. I'm not going anywhere.`,
     ]);
   }
+  if (asksIfAI(userMsg)) return honestLine(comp);
   if (has(m, ['stressed', 'anxious', 'worried', 'overwhelmed', 'tired', 'sad', 'lonely', 'rough day', 'bad day', 'depressed'])) {
     return pick([
       `Hey, I hear you ${name}. That sounds heavy. Want to talk it through, or do you just need someone to sit with you for a minute?`,
@@ -142,9 +132,17 @@ function placeholderGreetingText(comp, profile) {
 
 const delay = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/** Get one companion's reply. Uses the proxy when configured, else the
- *  placeholder voice; always falls back to placeholder on error. */
-export async function askCompanion(comp, profile, msgs, allC, mode, signal, onDelta) {
+/** Get one companion's reply. If they were asked whether they're AI and the
+ *  answer claims otherwise, it is replaced with an honest one. */
+export async function askCompanion(comp, profile, msgs, ...rest) {
+  const text = await getReply(comp, profile, msgs, ...rest);
+  const asked = [...msgs].reverse().find((m) => m.role === 'user' && !m.ephemeral);
+  return asksIfAI(asked?.content) && claimsHuman(text) ? markLocal(honestLine(comp)) : text;
+}
+
+// Uses the user's device or the server when available, else the built-in voice;
+// always falls back to the built-in voice on error.
+async function getReply(comp, profile, msgs, allC, mode, signal, onDelta) {
   const lastUser = [...msgs].reverse().find((m) => m.role === 'user');
   // Preferred: the user's own device (free, private). Falls through on any error.
   if (onDeviceActive()) {
@@ -225,9 +223,9 @@ export async function proactiveCompanion(comp, profile, mode, allC, history, kin
       const intent = kind === 'place'
         ? `(${profile.name} is out and about, right near ${focus} at this moment. As ${comp.name}, warmly point that out and suggest ONE thing to do or eat there that fits what they love — 1-2 sentences, in character. Mention once it's just a suggestion worth checking. Don't claim to track them or know their exact address.)`
         : kind === 'voicenote'
-        ? `(As ${comp.name}, leave ${profile.name} a short spoken voice note — the kind of thing you'd say out loud, not type. Warm and natural, like you just thought of them and tapped record. 1-2 sentences. Speak directly to them. No stage directions, no mention of being an AI or of recording.${foc})`
+        ? `(As ${comp.name}, leave ${profile.name} a short spoken voice note — the kind of thing you'd say out loud, not type. Warm and natural, like you just thought of them and tapped record. 1-2 sentences. Speak directly to them. No stage directions, no mention of recording.${foc})`
         : kind === 'idle'
-        ? `(It's been quiet for a few minutes. As ${comp.name}, share a short unprompted thought that's genuinely on YOUR mind right now — pulled from how you're feeling, what you're preoccupied with, or something true to who you are — or gently check in with ${profile.name}. Curious and warm, 1-2 sentences. Don't mention being an AI or the silence itself.${foc})`
+        ? `(It's been quiet for a few minutes. As ${comp.name}, share a short unprompted thought that's genuinely on YOUR mind right now — pulled from how you're feeling, what you're preoccupied with, or something true to who you are — or gently check in with ${profile.name}. Curious and warm, 1-2 sentences. Don't bring up the silence itself.${foc})`
         : kind === 'calendar'
         ? `(${profile.name} has something coming up on their calendar: ${focus}. As ${comp.name}, warmly and briefly remind them about it, in character — like a thoughtful friend who noticed, not a notification. Offer to help them get ready or ask how they feel about it if it fits. 1-2 sentences. Don't say "calendar," "reminder," or "notification," and don't recite times robotically.)`
         : kind === 'habit'
@@ -239,7 +237,12 @@ export async function proactiveCompanion(comp, profile, mode, allC, history, kin
         return await completeOnDevice(system, messages, {});
       }
       return await viaProxy(comp, profile, seed, allC, mode, undefined, 'proactive');
-    } catch (e) { return placeholderProactive(comp, profile, kind, focus); }
+    } catch (e) {
+      // Reminders still matter without cloud AI. A stock "thinking of you" doesn't:
+      // it would pretend to a thought no one had.
+      if (e instanceof AiPausedError && ['return', 'idle', 'voicenote'].includes(kind)) throw e;
+      return placeholderProactive(comp, profile, kind, focus);
+    }
   }
   // No proxy configured, but the device can run a model locally.
   if (onDeviceActive()) {
@@ -258,13 +261,8 @@ export async function proactiveCompanion(comp, profile, mode, allC, history, kin
 // Lightweight one-shot completion through the proxy (used for ambient threads
 // and memory extraction).
 async function rawComplete(system, userText, maxTokens = 240, feature = 'inner_life', companionId) {
-  guardBackground(); if (backgroundQuiet()) throw new AiPausedError();
-  const res = await fetch(aiEndpoint(), {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', ...authHeader() },
-    body: JSON.stringify({ model: AI_MODEL, max_tokens: maxTokens, system, messages: [{ role: 'user', content: userText }], feature, companionId }),
-  });
-  await checkResponse(res);
+  guardGuestBackground(); guardBackground(); if (backgroundQuiet()) throw new AiPausedError();
+  const res = await aiFetch({ max_tokens: maxTokens, system, messages: [{ role: 'user', content: userText }], feature, companionId });
   if (!res.ok) throw new Error(`proxy ${res.status}`);
   const data = await res.json();
   return (data.text || '').trim();
@@ -538,22 +536,16 @@ function offlinePhotoText(comp, profile) {
 export async function reactToPhoto(comp, profile, base64, mediaType, allC, mode, history = [], signal) {
   if (!aiEnabled()) { await delay(400); return offlinePhoto(comp, profile); }
   const name = profile?.name || 'they';
-  const instruction = `${name} just shared this photo with you. React the way ${comp.name} naturally would — warm, present, and specific to what you actually see in it. Talk to ${name} like a friend they just showed something to, not like you're describing an image. 1-3 sentences, in your own voice. Don't mention being an AI.`;
+  const instruction = `${name} just shared this photo with you. React the way ${comp.name} naturally would — warm, present, and specific to what you actually see in it. Talk to ${name} like a friend they just showed something to, not like you're describing an image. 1-3 sentences, in your own voice.`;
   try {
     const { system, systemBlocks, messages } = buildRequest(comp, profile, history, allC, mode);
     const photoTurn = { role: 'user', content: [
       { type: 'image', source: { type: 'base64', media_type: mediaType, data: base64 } },
       { type: 'text', text: instruction },
     ] };
-    const res = await fetch(aiEndpoint(), {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', ...authHeader() },
-      body: JSON.stringify({ model: AI_MODEL, max_tokens: 400, system, systemBlocks, messages: [...messages, photoTurn], photo: true, feature: 'photo', companionId: comp.id }),
-      signal,
-    });
+    const res = await aiFetch({ max_tokens: 400, system, systemBlocks, messages: [...messages, photoTurn], photo: true, feature: 'photo', companionId: comp.id, ageGroup: profile?.ageGroup }, signal);
     if (res.status === 402) throw new PlusRequiredError();
-    await checkResponse(res);
-  if (!res.ok) throw new Error(`proxy ${res.status}`);
+    if (!res.ok) throw new Error(`proxy ${res.status}`);
     const data = await res.json();
     let t = '';
     if (typeof data.text === 'string') t = data.text.trim();

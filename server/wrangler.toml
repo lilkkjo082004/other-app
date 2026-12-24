@@ -31,6 +31,14 @@ AI_DAILY_BUDGET_USD = "2.50"
 AI_MONTHLY_BUDGET_USD = "75"
 # The most one account (or anonymous visitor) can use in a day.
 AI_CALLER_DAILY_USD = "0.50"
+# Guests (no account), all inside the limits above: per guest, per network, and
+# the share of the day's budget all guests together can use.
+AI_GUEST_DAILY_USD = "0.10"
+AI_GUEST_NETWORK_DAILY_USD = "0.20"
+AI_GUEST_SHARE = "0.4"
+# Abuse limits per network address, per day.
+GUEST_PASS_DAILY = "10"
+SIGNUP_DAILY = "10"
 # When "today" and "this month" begin.
 AI_BUDGET_TZ = "America/New_York"
 # Subscription model gating. Free tier => FREE_MODEL; Plus subscribers => PLUS_MODEL

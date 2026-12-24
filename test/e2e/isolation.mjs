@@ -9,7 +9,7 @@ const shot = (p, n) => (shots ? p.screenshot({ path: `${shots}/${n}.png` }) : nu
 const { mock, close } = await h.startServer(process.argv[2] || 'dist');
 const b = await h.launch();
 const promptsTo = (name) => mock.ai.filter((r) => String(r.system).startsWith(`You are ${name} (`));
-const saved = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('other_session_v1')));
+const saved = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('other_session_v2')));
 const auth = { other_token: 'tok', other_email: 'sam@example.com' };
 const step = async (name, fn) => { console.log(name); try { await fn(); } catch (e) { ok(false, `crashed: ${e.message.split('\n')[0]}`); } };
 
@@ -75,26 +75,68 @@ await step('migration', async () => {
 
 await step('sync safety', async () => {
   const t = Date.now();
-  const phone = h.session2({ messages: [{ role: 'user', content: 'NEWER FROM PHONE', ts: t }] });
-  const laptop = h.session2({ messages: [{ role: 'user', content: 'older laptop line', ts: t - 9e6 }] });
-  Object.assign(mock, { state: phone, stateDelayMs: 600 }); mock.puts.length = 0;
+  const phone = h.session2({ messages: [h.msg('p1', 'NEWER FROM PHONE', t)] }), laptop = h.session2({ messages: [h.msg('l1', 'older laptop line', t - 9e6)] });
+  const cloudHas = async (...x) => { const s = JSON.stringify(await mock.cloud()); return x.every((y) => s.includes(y)); };
+  await mock.seed(phone); mock.stateDelayMs = 600; mock.puts.length = 0;
   let p = await h.newPage(b, { session: laptop, extra: auth }); await p.waitForTimeout(1500);
-  ok(mock.puts.every((x) => JSON.stringify(x).includes('NEWER FROM PHONE')), 'a stale device never overwrites newer data');
-  ok(JSON.stringify(mock.state).includes('older laptop line'), 'and its own messages are kept too');
-  ok((await saved(p)).messages.some((m) => m.content === 'NEWER FROM PHONE'), 'the newer messages arrive on this device');
-  await p.context().close();
-  Object.assign(mock, { state: phone, failState: true }); mock.puts.length = 0;
+  ok(mock.puts.every((x) => JSON.stringify(x.body).includes('NEWER FROM PHONE')) && await cloudHas('NEWER FROM PHONE', 'older laptop line'), 'a stale device never overwrites newer data');
+  ok((await saved(p)).messages.length >= 2, 'the newer messages arrive on this device');
+  await p.context().close(); mock.stateDelayMs = 0;
+
+  await mock.seed(phone); mock.failState = true; mock.puts.length = 0;
   p = await h.newPage(b, { session: laptop, extra: auth }); await h.openChat(p); await h.say(p, 'written offline');
-  ok(mock.puts.length === 0 && mock.state === phone, 'nothing is uploaded while the cloud copy can’t be read');
-  mock.failState = false; await p.evaluate(() => window.dispatchEvent(new Event('online'))); await p.waitForTimeout(1500);
-  const all = JSON.stringify(mock.state);
-  ok(all.includes('NEWER FROM PHONE') && all.includes('written offline'), 'both sides survive reconnecting');
-  await p.context().close(); Object.assign(mock, { state: null, stateDelayMs: 0 });
+  ok(mock.puts.length === 0, 'nothing is uploaded while the cloud copy can’t be read');
+  mock.failState = false; await p.evaluate(() => window.dispatchEvent(new Event('online'))); await p.waitForTimeout(1200);
+  ok(await cloudHas('NEWER FROM PHONE', 'written offline'), 'both sides survive reconnecting');
+  await p.context().close();
+
+  // Two devices open at once
+  await mock.seed(null); const base = h.session2({ savedAt: t });
+  const one = await h.newPage(b, { session: base, extra: auth }), two = await h.newPage(b, { session: base, extra: auth });
+  await h.openChat(one); await h.openChat(two);
+  await Promise.all([h.say(one, 'from device one'), h.say(two, 'from device two')]); await one.waitForTimeout(800);
+  await h.say(one, 'one again'); await one.waitForTimeout(800);
+  ok(await cloudHas('from device one', 'from device two', 'one again'), 'two devices in use at once both keep their messages');
+  ok((await h.log(one)).includes('from device two'), 'and see each other’s without a reload');
+  await two.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await two.waitForTimeout(600);
+  ok((await h.log(two)).includes('one again'), 'coming back to the app catches it up');
+  await one.context().close(); await two.context().close();
+});
+
+await step('upgrade and outdated versions', async () => {
+  const t = Date.now();
+  const old = { profile: h.profile, companions: [h.ava, h.ben], chatMode: 'group', checkins: h.session2().checkins, memories: {}, messages: [{ role: 'user', content: 'original words', ts: t }] };
+  await mock.seed(old);
+  const p = await h.newPage(b, { session: old, extra: auth }); await h.openChat(p); await h.goPrivate(p, 'Ava'); await h.say(p, 'private marigold');
+  const keys = await p.evaluate(() => [localStorage.getItem('other_session_v1'), localStorage.getItem('other_session_v2')]);
+  ok(keys[0] === JSON.stringify(old), 'the original on this device is untouched after upgrading');
+  ok(keys[1].includes('marigold') && !keys[0].includes('marigold'), 'so an older app version there never sees new private messages');
+  ok((await mock.store.getLegacyState('u')).blob === JSON.stringify(old) && JSON.stringify(await mock.cloud()).includes('marigold'), 'the server keeps the original too');
+  // What the previous app version does
+  const asOld = await p.evaluate(async () => { const g = await fetch('/api/state'); const u = await fetch('/api/state', { method: 'PUT', body: JSON.stringify({ state: { companions: [], messages: [] } }) }); return [g.status, await g.text(), u.status]; });
+  ok(asOld[0] === 426 && !asOld[1].includes('marigold') && asOld[2] === 426 && JSON.stringify(await mock.cloud()).includes('marigold'), 'an outdated app is refused, and told to update');
+  await p.context().close();
+  if (process.env.OLD_DIST) {
+    const { readFileSync } = await import('node:fs');
+    const q = await b.newContext({ serviceWorkers: 'block' }).then((c) => c.newPage());
+    await q.goto(`http://localhost:${h.PORT}/manifest.webmanifest`);
+    await q.evaluate(([a, z, x]) => { localStorage.setItem('other_session_v1', a); localStorage.setItem('other_session_v2', z); for (const k in x) localStorage.setItem(k, x[k]); }, [...keys, auth]);
+    await q.route('**/*', (r) => { const u = new URL(r.request().url()); if (u.pathname.startsWith('/api/') || u.hostname !== 'localhost') return r.continue(); const f = `${process.env.OLD_DIST}${u.pathname === '/' ? '/index.html' : u.pathname}`; try { r.fulfill({ body: readFileSync(f), contentType: f.endsWith('.js') ? 'text/javascript' : 'text/html' }); } catch (e) { r.fulfill({ status: 404 }); } });
+    mock.ai.length = 0; mock.puts.length = 0; await q.goto(`http://localhost:${h.PORT}/`); await q.waitForTimeout(2500);
+    ok((await q.content()).includes('Sam') && mock.puts.length > 0 && mock.puts.every((x) => x.status === 426), 'the real previous version, opened on this data, runs but every save is refused');
+    ok(await q.evaluate((z) => localStorage.getItem('other_session_v2') === z, keys[1]) && JSON.stringify(await mock.cloud()).includes('marigold'), 'it changes nothing private');
+    ok(!(await q.content()).includes('marigold') && !JSON.stringify(mock.ai).includes('marigold'), 'and shows or sends none of it');
+    await q.context().close(); mock.ai.length = 0;
+  }
+  await mock.seed(null); mock.oldServer = true; mock.puts.length = 0;
+  const r = await h.newPage(b, { session: h.session2(), extra: auth }); await h.openChat(r); await h.say(r, 'hello'); 
+  ok(mock.puts.length === 0, 'a new app never sends private chats to a server that can’t protect them');
+  mock.oldServer = false; await r.context().close();
 });
 
 const settings = async (p) => { await h.openChat(p); await p.getByRole('button', { name: 'Menu', exact: true }).click(); await p.getByRole('button', { name: /Settings/ }).last().click(); await p.waitForTimeout(300); };
 await step('reset', async () => {
-  mock.state = null;
+  await mock.seed(null);
   const p = await h.newPage(b, { session: h.session2(), extra: { ...auth, other_vault_v2: '{"v":2}', other_habits_v1: '[]', other_fav_places_v1: '[]' } });
   await settings(p); await p.waitForTimeout(500);
   await p.getByRole('button', { name: /Reset everything/ }).click(); await shot(p, 'reset');
@@ -102,7 +144,7 @@ await step('reset', async () => {
   ok(await p.getByRole('alert').count() === 1 && await p.evaluate(() => !!localStorage.getItem('other_vault_v2')), 'if the cloud copy can’t be erased it says so and deletes nothing');
   mock.failState = false; await p.getByRole('button', { name: 'Erase everything', exact: true }).click(); await p.waitForTimeout(1800);
   const left = await p.evaluate(() => Object.keys(localStorage).filter((k) => /^other_(session|vault|habits|fav|token|email)/.test(k)));
-  ok(left.length === 0 && mock.state === null, 'device and cloud copies are both gone');
+  ok(left.length === 0 && (await mock.cloud()) === null, 'device and cloud copies are both gone');
   ok(await p.getByRole('button', { name: /begin|start|meet/i }).count() > 0, 'and the app starts fresh');
   await p.context().close();
 });
@@ -144,6 +186,40 @@ await step('spending limit reached', async () => {
   ok((await saved(p)).messages.some((m) => m.content === '@Ben are you still there?'), 'the user’s message is kept');
   mock.budgetUntil = 0; await h.say(p, '@Ben and now?'); await p.waitForTimeout(300);
   ok(await p.getByText(/reached its usage limit/).count() === 0, 'and it clears when cloud AI returns');
+  await p.context().close();
+});
+
+await step('guests', async () => {
+  mock.ai.length = 0; mock.auth.length = 0; mock.passes = 0;
+  const p = await h.newPage(b, { session: h.session2() }); await h.openChat(p); await h.say(p, '@Ava hello');
+  ok(mock.passes === 1 && mock.auth.every((a) => a === 'Bearer guest-pass') && promptsTo('Ava').length > 0, 'someone without an account can talk to a companion');
+  ok(mock.ai.every((r) => ['chat', 'greeting'].includes(r.feature)), 'with no paid background activity');
+  mock.budgetScope = 'guest'; mock.budgetUntil = Date.now() + 5 * 3600000; await h.say(p, '@Ava more?'); await p.waitForTimeout(300);
+  ok(await p.getByText(/today’s guest replies/).count() === 1, 'at the guest limit, the notice says so');
+  await shot(p, 'guest'); await p.getByRole('button', { name: 'Sign in or sign up' }).click(); await p.waitForTimeout(200);
+  ok(await p.getByPlaceholder(/email/i).count() === 1, 'and leads straight to signing in');
+  mock.budgetUntil = 0; mock.budgetScope = null; await p.context().close();
+});
+
+await step('honest about being AI', async () => {
+  const p = await h.newPage(b, { session: h.session2() }); await h.openChat(p);
+  mock.reply = 'lol no, I’m a real person'; await h.say(p, '@Ben are you a real person?'); await p.waitForTimeout(300);
+  const t = await h.log(p); ok(!t.includes('I’m a real person') && /I'm an AI/.test(t), 'a false claim to be human never stays on screen');
+  mock.reply = 'mm, I hear you.'; await p.context().close();
+});
+
+await step('deleting a companion', async () => {
+  await mock.seed(null); const t = Date.now();
+  const s0 = h.session2({ messages: [h.msg('u1', 'group hello', t - 5000), { ...h.msg('b1', 'ben said this', t - 4000), role: 'assistant', author: 'companion', companion: h.ben, companionId: 'c_ben' }, h.msg('d1', 'secret for ben', t - 3000, 'dm:c_ben')], memories: { c_ben: [{ id: 'mm', kind: 'fact', text: 'ben memory', scope: 'private', ts: t }] } });
+  const p = await h.newPage(b, { session: s0, extra: auth }); await h.openChat(p); await p.waitForTimeout(600);
+  await p.getByRole('button', { name: 'Menu', exact: true }).click(); await p.getByRole('button', { name: 'Delete', exact: true }).last().click(); await shot(p, 'delete');
+  await p.getByRole('button', { name: /^Delete/ }).last().click(); await p.waitForTimeout(1200);
+  const raw = JSON.stringify(await saved(p)) + JSON.stringify(await mock.cloud());
+  const left = (await mock.cloud()).companions.find((c) => c.id === 'c_ben');
+  ok(!/secret for ben|ben said this|ben memory/.test(raw) && left.status === 'deleted' && !left.self && !left.personality, 'their private chat, words and memories are erased here and in the cloud');
+  ok(raw.includes('group hello'), 'the user’s own group messages stay');
+  const log = await h.log(p); ok(log.includes('Ben is no longer in the group') && !/miss|gone\.|lonely|without/i.test(log.split('no longer')[0].slice(-60)), 'the acknowledgment is brief and carries no guilt');
+  ok(p.errors.filter((e) => !/waiting/.test(e)).length === 0, 'no page errors');
   await p.context().close();
 });
 

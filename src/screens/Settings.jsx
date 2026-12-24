@@ -298,8 +298,8 @@ export default function Settings({ profile, comps, autoSpeak, trialStart, cloud,
             {authed ? (
               <>
                 <div style={{ ...card, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div><div style={{ fontSize: 13 }}>{email || 'Signed in'}</div><div style={{ fontSize: 11, color: C.textDim }}>{sync === 'error' ? 'Saved on this device. Will sync when the server is reachable.' : 'Synced across your devices'}</div></div>
-                  <span style={{ fontSize: 11, whiteSpace: 'nowrap', color: sync === 'synced' ? C.glow3 : sync === 'error' ? C.danger : C.textSoft }}>{sync === 'synced' ? '● Synced' : sync === 'error' ? '● Not synced' : '○ Syncing…'}</span>
+                  <div><div style={{ fontSize: 13 }}>{email || 'Signed in'}</div><div style={{ fontSize: 11, color: C.textDim }}>{sync === 'paused' ? 'Sync is paused for maintenance. Everything is saved on this device.' : sync === 'outdated' ? 'Reload Other to keep syncing.' : sync === 'cleared' ? 'The synced copy was erased on another device.' : sync === 'error' ? 'Saved on this device. Will sync when the server is reachable.' : 'Synced across your devices'}</div></div>
+                  <span style={{ fontSize: 11, whiteSpace: 'nowrap', color: sync === 'synced' ? C.glow3 : sync === 'error' ? C.danger : C.textSoft }}>{sync === 'synced' ? '● Synced' : sync === 'paused' ? '○ Paused' : sync === 'outdated' ? '● Update needed' : sync === 'cleared' ? '○ Not syncing' : sync === 'error' ? '● Not synced' : '○ Syncing…'}</span>
                 </div>
                 <button onClick={onSignOut} style={{ ...card, width: '100%', textAlign: 'left', cursor: 'pointer', color: C.text, fontFamily: "'DM Sans',sans-serif", display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <div><div style={{ fontSize: 13 }}>Sign out</div><div style={{ fontSize: 11, color: C.textDim }}>Keeps this device's copy; stops syncing</div></div>
@@ -716,7 +716,7 @@ export default function Settings({ profile, comps, autoSpeak, trialStart, cloud,
           <div role="group" aria-label="Confirm reset" style={{ ...card, border: `1px solid ${C.danger}77` }}>
             <div style={{ fontSize: 13.5, fontWeight: 600, marginBottom: 6 }}>Erase everything?</div>
             <p style={{ fontSize: 12.5, color: C.textSoft, lineHeight: 1.55, margin: '0 0 6px' }}>This permanently deletes your profile, companions, chats, memories, journals, goals, habits, saved places, sounds, settings, and private vault from this device{authed ? ', plus your synced copy' : ''}. It can’t be undone.</p>
-            <p style={{ fontSize: 12, color: C.textDim, lineHeight: 1.5, margin: '0 0 12px' }}>{authed ? 'Your account and its mood log stay until you use Delete account above. Another signed-in device still holds its own copy, so reset it too. ' : ''}Want a copy first? Export a backup.</p>
+            <p style={{ fontSize: 12, color: C.textDim, lineHeight: 1.5, margin: '0 0 12px' }}>{authed ? 'Your account and its mood log stay until you use Delete account above. Another signed-in device still holds its own copy, but it won’t sync back unless you ask it to. ' : ''}Want a copy first? Export a backup.</p>
             {resetErr && <div role="alert" style={{ fontSize: 12, color: C.danger, lineHeight: 1.5, marginBottom: 10 }}>{resetErr}</div>}
             <div style={{ display: 'flex', gap: 8 }}>
               <button disabled={resetBusy} onClick={() => { setResetAsk(false); setResetErr(null); }} style={{ flex: 1, minHeight: 42, background: C.surfaceUp, border: `1px solid ${C.border}`, borderRadius: 10, color: C.text, fontSize: 12.5, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>Keep my data</button>

@@ -405,12 +405,17 @@ console.log('conversation isolation');
   ok(c.sharedCount(A, m.messages) === 3, 'familiarity survives the upgrade');
 
   console.log('merging two devices');
-  const phone = { savedAt: 2, companions: [A], memories: { a: [] }, messages: [{ id: '1', ts: 1 }, { id: '3', ts: 3 }] };
-  const laptop = { savedAt: 1, companions: [A, B], memories: { a: [{ text: 'forgotten on phone' }], b: [{ text: 'bens' }] }, messages: [{ id: '1', ts: 1 }, { id: '2', ts: 2 }] };
+  const phone = { savedAt: 2, companions: [A], removed: ['f'], memories: { a: [{ id: 'n', kind: 'fact', text: 'new on phone' }] }, messages: [{ id: '1', ts: 1 }, { id: '3', ts: 3 }] };
+  const laptop = { savedAt: 1, companions: [A, B], memories: { a: [{ id: 'f', kind: 'fact', text: 'forgotten on phone' }, { id: 'k', kind: 'fact', text: 'learned on laptop' }], b: [{ id: 'z', kind: 'fact', text: 'bens' }] }, messages: [{ id: '1', ts: 1 }, { id: '2', ts: 2 }] };
   const mg = c.mergeSessions(phone, laptop);
   ok(mg.messages.map((x) => x.id).join('') === '123', 'messages from both devices are kept, in order');
   ok(mg.companions.length === 2 && mg.memories.b.length === 1, 'no companion is lost');
-  ok(mg.memories.a.length === 0, 'a memory forgotten on the newer device stays forgotten');
+  ok(mg.memories.a.map((x) => x.id).sort().join('') === 'kn', 'memories from both are kept, except ones the user removed');
+  ok(c.mergeSessions(laptop, phone).memories.a.every((x) => x.id !== 'f'), 'whichever device removed them');
+  const del = c.eraseCompanion({ ...laptop, messages: [{ id: '9', ts: 9, conversationId: 'dm:b' }] }, 'b');
+  const back = c.mergeSessions({ ...laptop, savedAt: 9 }, del); ok(back.companions.find((x) => x.id === 'b').status === 'deleted' && !back.memories.b, 'a deleted companion stays deleted on every device');
+  ok(c.verifyMigration(old, m) && !c.verifyMigration(old, { ...m, messages: m.messages.slice(1) }) && !c.verifyMigration(old, { ...m, memories: {} }), 'the upgrade check notices anything missing');
+
 }
 
 console.log('vault encryption');

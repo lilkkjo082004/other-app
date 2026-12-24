@@ -10,7 +10,8 @@ name: Release to production
 #      Settings > Environments > production > Required reviewers.
 #   4. The backend deploys, then the website.
 #
-# To roll back, run it again with an earlier commit from main.
+# To roll back, see docs/ROLLBACK_PLAN.md. Versions from before private
+# conversations were protected are refused.
 
 on:
   workflow_dispatch:
@@ -24,6 +25,10 @@ on:
         type: choice
         options: [web and backend, web only, backend only]
         default: web and backend
+      backup:
+        description: I exported the live database today and verify-backup.mjs said OK
+        type: boolean
+        default: false
       confirm:
         description: Type RELEASE to confirm
         type: string
@@ -45,9 +50,12 @@ jobs:
       - name: Only from main, only when confirmed
         env:
           CONFIRM: ${{ inputs.confirm }}
+          BACKUP: ${{ inputs.backup }}
+          PARTS: ${{ inputs.parts }}
         run: |
           [ "$GITHUB_REF" = "refs/heads/main" ] || { echo "::error::Releases run from main only."; exit 1; }
           [ "$CONFIRM" = "RELEASE" ] || { echo "::error::Type RELEASE to confirm."; exit 1; }
+          [ "$PARTS" = "web only" ] || [ "$BACKUP" = "true" ] || { echo "::error::Verify a backup of the live database first (docs/ROLLBACK_PLAN.md)."; exit 1; }
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -58,6 +66,9 @@ jobs:
         run: |
           sha=$(git rev-parse --verify --end-of-options "${WANT:-$GITHUB_SHA}^{commit}")
           git merge-base --is-ancestor "$sha" origin/main || { echo "::error::$sha is not on main."; exit 1; }
+          # Rollback floor: older versions mix private chats into the group, so
+          # they can never be released again (docs/ROLLBACK_PLAN.md).
+          git cat-file -e "$sha:docs/ROLLBACK_PLAN.md" 2>/dev/null || { echo "::error::$sha is from before private conversations were protected. See docs/ROLLBACK_PLAN.md."; exit 1; }
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
           echo "Releasing $(git log -1 --format='%h' "$sha")" >> "$GITHUB_STEP_SUMMARY"
 

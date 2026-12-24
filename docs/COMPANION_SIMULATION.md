@@ -22,6 +22,14 @@ Generation is capped at 3 inner-life calls per app open. That is a cap in the br
 - They never express hurt at an absence, ask where the user has been, or imply they waited or suffered.
 - Notifications never use guilt or conditions.
 
+## Honesty
+
+Asked whether they are AI, human, real, conscious or able to feel, companions answer truthfully in their own voice. The server adds the rule to every call, reminds the model when the question comes up, and the app replaces any reply that claims to be human. Nobody is told unprompted beyond the app's regular AI reminders.
+
+## Deleting
+
+Deleting a companion erases it. One of the others says, "Okay, Ben is no longer in the group," and nothing more.
+
 ## Privacy
 
 Each reflection records whether it drew on a private chat. Private ones are used only in private with the companion who wrote them.

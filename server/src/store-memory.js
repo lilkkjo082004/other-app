@@ -2,7 +2,7 @@
 // Mirrors the async surface of the D1-backed store exactly.
 export function memoryStore() {
   const usersByEmail = new Map();
-  const states = new Map();
+  const states = new Map(), v2 = new Map();
   const moods = [];
   const pushSubs = new Map(); // endpoint -> sub
   const rl = new Map(); // rate-limit key -> { count, windowStart }
@@ -33,12 +33,19 @@ export function memoryStore() {
       usersByEmail.set(email, user);
       return user;
     },
-    async getState(uid) {
-      return states.get(uid) || null;
+    async getState(uid) { return v2.get(uid) || this.getLegacyState(uid); },
+    async getLegacyState(uid) { const r = states.get(uid); return r ? { ...r, rev: 0, schema: 1 } : null; },
+    async writeState(uid, blob, { schema, rev, legacyAt, legacySha }) {
+      const cur = v2.get(uid), now = Date.now();
+      if (rev > 0) { if (!cur || cur.rev !== rev || cur.schema > schema) return null; v2.set(uid, { ...cur, blob, rev: rev + 1, schema, updated_at: now }); return rev + 1; }
+      if (cur || (states.get(uid)?.updated_at || 0) !== (legacyAt || 0)) return null;
+      v2.set(uid, { blob, rev: 1, schema, updated_at: now, upgraded_at: now, legacy_sha: legacySha || null }); return 1;
     },
-    async putState(uid, blob) {
-      states.set(uid, { blob, updated_at: Date.now() });
-    },
+    async writeLegacyState(uid, blob) { if (v2.has(uid)) return false; states.set(uid, { blob, updated_at: Math.max(Date.now(), (states.get(uid)?.updated_at || 0) + 1) }); return true; },
+    async dropLegacyState(uid) { if (v2.has(uid)) states.delete(uid); },
+    async clearState(uid, schema) { const c = v2.get(uid); v2.set(uid, { blob: 'null', rev: (c?.rev || 0) + 1, schema: c?.schema || schema, updated_at: Date.now(), upgraded_at: c?.upgraded_at || Date.now(), legacy_sha: null }); states.delete(uid); },
+    async stateCounts() { const old = [...states.keys()]; return { upgraded: v2.size, waiting: old.filter((u) => !v2.has(u)).length, backups: old.filter((u) => v2.has(u)).length }; },
+    async legacyBackups(after, limit) { return [...states].filter(([u]) => v2.has(u) && u > after).sort().slice(0, limit).map(([u, r]) => ({ user_id: u, blob: r.blob, legacy_sha: v2.get(u).legacy_sha })); },
     async addMood(uid, companionId, mood, score) {
       moods.push({ user_id: uid, companion_id: companionId || null, mood, score: score ?? null, created_at: Date.now() });
     },
@@ -75,7 +82,7 @@ export function memoryStore() {
     },
     async deleteAccount(uid) {
       for (const [email, u] of usersByEmail) if (u.id === uid) usersByEmail.delete(email);
-      states.delete(uid);
+      states.delete(uid); v2.delete(uid);
       for (let i = moods.length - 1; i >= 0; i--) if (moods[i].user_id === uid) moods.splice(i, 1);
       for (const [ep, s] of pushSubs) if (s.user_id === uid) { pushSubs.delete(ep); for (const k of reminderSends.keys()) if (k.startsWith(ep + '\n')) reminderSends.delete(k); }
       calTokens.delete(uid);

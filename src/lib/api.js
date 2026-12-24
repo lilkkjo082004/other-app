@@ -1,4 +1,5 @@
 import { API_BASE, cloudEnabled } from '../config.js';
+import { SCHEMA_VERSION } from './conversations.js';
 
 // Thin client for the Other backend (auth, cloud state sync, mood). When no
 // backend is configured (VITE_API_BASE empty) the app stays fully local.
@@ -30,7 +31,7 @@ async function call(path, { method = 'GET', body } = {}) {
     body: body ? JSON.stringify(body) : undefined,
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || `request failed (${res.status})`);
+  if (!res.ok) throw Object.assign(new Error(data.error || `request failed (${res.status})`), { status: res.status, code: data.code });
   return data;
 }
 
@@ -51,13 +52,10 @@ export async function deleteAccount() {
   await call('/account', { method: 'DELETE' });
 }
 
-export async function pullState() {
-  const d = await call('/state');
-  return d.state;
-}
-export async function pushState(state) {
-  return call('/state', { method: 'PUT', body: { state } });
-}
+// Synced session (lib/sync.js). Both name the schema this app understands.
+export const pullState = (since) => call(`/state?schema=${SCHEMA_VERSION}${since ? `&since=${since}` : ''}`);
+export const pushState = (body) => call('/state', { method: 'PUT', body });
+export const clearState = () => call('/state', { method: 'DELETE' });
 
 export async function logMood(mood, { score, companionId } = {}) {
   try { await call('/mood', { method: 'POST', body: { mood, score, companionId } }); } catch (e) { /* best-effort */ }

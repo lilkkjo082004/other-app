@@ -4,7 +4,9 @@
 
 | Data | Where | Synced with an account | How to delete it |
 |---|---|---|---|
-| Profile, companions, chats, memories, journal, goals, check-ins | `localStorage: other_session_v1` | Yes, D1 `states` | Reset, Delete account |
+| Profile, companions, chats, memories, journal, goals, check-ins | `localStorage: other_session_v2` | Yes, D1 `states_v2` | Reset, Delete account |
+| Copy from before the private-chat upgrade | `other_session_v1` | D1 `states`, frozen | Reset, Delete account, or deleting any companion |
+| Guest pass (random, no personal details) | `other_guest` | No | Reset |
 | Safety copy from the last sync merge | `other_session_backup_v1` | No | Reset |
 | Older messages (past 600) | IndexedDB `other-archive` | No | Reset |
 | Private vault | `other_vault_v2` (encrypted) | **Never** | Vault reset, Reset |
@@ -25,7 +27,7 @@
 
 Chat text goes to the AI provider to generate replies, unless on-device AI is on. The backend stores synced sessions as readable text.
 
-**Reset** clears the cloud session first and stops if that fails, then erases this browser's data and checks that it is gone. It keeps the account and its mood log. Another signed-in device still holds its own copy and will upload it again.
+**Reset** clears the cloud session first and stops if that fails, then erases this browser's data and checks that it is gone. It keeps the account and its mood log. Another signed-in device still holds its own copy, but doesn't upload it again unless the person asks.
 
 ## Private vault
 
@@ -54,7 +56,7 @@ Rules are in `ARCHITECTURE.md`. Limits to be honest about:
 
 ## Backend review
 
-Open items B1 to B10 are in `TECHNICAL_AUDIT.md`. In place today: PBKDF2 password hashing (100,000 iterations), signed tokens, per-IP rate limits, server-side model choice, and refusal to run without its secrets.
+Open items are in `TECHNICAL_AUDIT.md`. In place today: PBKDF2 password hashing (100,000 iterations), signed tokens, per-IP rate limits, server-side model choice, and refusal to run without its secrets.
 
 ## Needs professional legal review
 

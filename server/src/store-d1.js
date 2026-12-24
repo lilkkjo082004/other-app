@@ -16,6 +16,7 @@ const LATE_TABLES = [
   'CREATE TABLE IF NOT EXISTS ai_alerts (period TEXT NOT NULL, level INTEGER NOT NULL, ts INTEGER NOT NULL, detail TEXT, delivered TEXT, PRIMARY KEY (period, level))',
   'CREATE TABLE IF NOT EXISTS app_config (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at INTEGER NOT NULL)',
   'CREATE TABLE IF NOT EXISTS app_config_log (id INTEGER PRIMARY KEY AUTOINCREMENT, key TEXT NOT NULL, value TEXT NOT NULL, ts INTEGER NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS states_v2 (user_id TEXT PRIMARY KEY, blob TEXT NOT NULL, rev INTEGER NOT NULL, schema INTEGER NOT NULL, updated_at INTEGER NOT NULL, upgraded_at INTEGER NOT NULL, legacy_sha TEXT)',
 ];
 
 export function d1Store(DB) {
@@ -51,15 +52,56 @@ export function d1Store(DB) {
         .bind(id, email, hash, salt, Date.now()).run();
       return { id, email };
     },
+    // The current session: schema 2+ if the account has been upgraded, else the
+    // original row (rev 0). See state.js for the rules.
     async getState(uid) {
-      const r = await DB.prepare('SELECT blob, updated_at FROM states WHERE user_id = ?').bind(uid).first();
-      return r ? { blob: r.blob, updated_at: r.updated_at } : null;
+      const r = await DB.prepare('SELECT blob, rev, schema, updated_at FROM states_v2 WHERE user_id = ?').bind(uid).first();
+      return r || await this.getLegacyState(uid);
     },
-    async putState(uid, blob) {
-      await DB.prepare(
-        'INSERT INTO states (user_id, blob, updated_at) VALUES (?, ?, ?) ' +
-        'ON CONFLICT(user_id) DO UPDATE SET blob = excluded.blob, updated_at = excluded.updated_at'
-      ).bind(uid, blob, Date.now()).run();
+    async getLegacyState(uid) {
+      const r = await DB.prepare('SELECT blob, updated_at FROM states WHERE user_id = ?').bind(uid).first();
+      return r ? { blob: r.blob, rev: 0, schema: 1, updated_at: r.updated_at } : null;
+    },
+    // Each write is a single conditional statement, so a stale writer can't win a
+    // race. Returns the new revision, or null if the copy has moved on.
+    async writeState(uid, blob, { schema, rev, legacyAt, legacySha }) {
+      const now = Date.now();
+      const r = rev > 0
+        ? await DB.prepare('UPDATE states_v2 SET blob = ?, rev = rev + 1, schema = ?, updated_at = ? WHERE user_id = ? AND rev = ? AND schema <= ?').bind(blob, schema, now, uid, rev, schema).run()
+        : await DB.prepare('INSERT INTO states_v2 (user_id, blob, rev, schema, updated_at, upgraded_at, legacy_sha) SELECT ?, ?, 1, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM states_v2 WHERE user_id = ?) AND COALESCE((SELECT updated_at FROM states WHERE user_id = ?), 0) = ?')
+          .bind(uid, blob, schema, now, now, legacySha || null, uid, uid, legacyAt || 0).run();
+      return r.meta.changes === 1 ? rev + 1 : null;
+    },
+    // Outdated apps may keep saving only until the account is upgraded.
+    async writeLegacyState(uid, blob) {
+      const r = await DB.prepare(
+        'INSERT INTO states (user_id, blob, updated_at) SELECT ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM states_v2 WHERE user_id = ?) ' +
+        'ON CONFLICT(user_id) DO UPDATE SET blob = excluded.blob, updated_at = MAX(excluded.updated_at, states.updated_at + 1)'
+      ).bind(uid, blob, Date.now(), uid).run();
+      return r.meta.changes === 1;
+    },
+    async dropLegacyState(uid) {
+      await DB.prepare('DELETE FROM states WHERE user_id = ? AND EXISTS (SELECT 1 FROM states_v2 WHERE user_id = ?)').bind(uid, uid).run();
+    },
+    // Erase the session but remember that the account is upgraded, so an
+    // outdated device can't quietly put old data back.
+    async clearState(uid, schema) {
+      const now = Date.now();
+      await DB.batch([
+        DB.prepare("INSERT INTO states_v2 (user_id, blob, rev, schema, updated_at, upgraded_at) VALUES (?, 'null', 1, ?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET blob = 'null', rev = states_v2.rev + 1, updated_at = excluded.updated_at, legacy_sha = NULL").bind(uid, schema, now, now),
+        DB.prepare('DELETE FROM states WHERE user_id = ?').bind(uid),
+      ]);
+    },
+    async stateCounts() {
+      const one = async (sql) => (await DB.prepare(sql).first())?.n || 0;
+      return {
+        upgraded: await one('SELECT COUNT(*) AS n FROM states_v2'),
+        waiting: await one('SELECT COUNT(*) AS n FROM states WHERE user_id NOT IN (SELECT user_id FROM states_v2)'),
+        backups: await one('SELECT COUNT(*) AS n FROM states WHERE user_id IN (SELECT user_id FROM states_v2)'),
+      };
+    },
+    async legacyBackups(after, limit) {
+      return (await DB.prepare('SELECT s.user_id, s.blob, v.legacy_sha FROM states s JOIN states_v2 v ON v.user_id = s.user_id WHERE s.user_id > ? ORDER BY s.user_id LIMIT ?').bind(after, limit).all()).results || [];
     },
     async addMood(uid, companionId, mood, score) {
       await DB.prepare('INSERT INTO mood_events (user_id, companion_id, mood, score, created_at) VALUES (?, ?, ?, ?, ?)')
@@ -105,6 +147,7 @@ export function d1Store(DB) {
         DB.prepare('DELETE FROM push_subscriptions WHERE user_id = ?').bind(uid),
         DB.prepare('DELETE FROM mood_events WHERE user_id = ?').bind(uid),
         DB.prepare('DELETE FROM states WHERE user_id = ?').bind(uid),
+        DB.prepare('DELETE FROM states_v2 WHERE user_id = ?').bind(uid),
         DB.prepare('DELETE FROM entitlements WHERE user_id = ?').bind(uid),
         // Totals must stay right, so costs are kept but no longer tied to anyone.
         DB.prepare('UPDATE ai_usage SET user_id = NULL, companion_id = NULL WHERE user_id = ?').bind(uid),

@@ -2,6 +2,7 @@ import { handle } from './handlers.js';
 import { d1Store } from './store-d1.js';
 import { importVapid, sendPush } from './webpush.js';
 import { wallToInstant } from './tz.js';
+import { patchState } from './state.js';
 import { deliverAlerts, pruneBudget } from './budget.js';
 
 // --- Timezone-aware check-in scheduling -----------------------------------
@@ -86,12 +87,12 @@ function followupLine(name, text) {
 // re-reading immediately before writing so we don't stomp recent client syncs.
 async function markFollowedInState(store, userId, compId, memId) {
   try {
-    const blob = JSON.parse((await store.getState(userId))?.blob || '{}');
-    const list = blob.memories && !Array.isArray(blob.memories) ? blob.memories[compId] : null;
-    if (!Array.isArray(list)) return;
-    let changed = false;
-    for (const m of list) if (m && m.id === memId && !m.followed) { m.followed = true; changed = true; }
-    if (changed) await store.putState(userId, JSON.stringify(blob));
+    await patchState(store, userId, (blob) => {
+      const list = blob.memories && !Array.isArray(blob.memories) ? blob.memories[compId] : null;
+      const m = Array.isArray(list) && list.find((x) => x && x.id === memId && !x.followed);
+      if (m) m.followed = true;
+      return !!m;
+    });
   } catch (e) { /* best-effort */ }
 }
 
@@ -244,6 +245,11 @@ export default {
       AI_DAILY_BUDGET_USD: env.AI_DAILY_BUDGET_USD,
       AI_MONTHLY_BUDGET_USD: env.AI_MONTHLY_BUDGET_USD,
       AI_CALLER_DAILY_USD: env.AI_CALLER_DAILY_USD,
+      AI_GUEST_DAILY_USD: env.AI_GUEST_DAILY_USD,
+      AI_GUEST_NETWORK_DAILY_USD: env.AI_GUEST_NETWORK_DAILY_USD,
+      AI_GUEST_SHARE: env.AI_GUEST_SHARE,
+      GUEST_PASS_DAILY: env.GUEST_PASS_DAILY,
+      SIGNUP_DAILY: env.SIGNUP_DAILY,
       AI_BUDGET_TZ: env.AI_BUDGET_TZ,
       AI_TTS_USD_PER_1K_CHARS: env.AI_TTS_USD_PER_1K_CHARS,
       ADMIN_TOKEN: env.ADMIN_TOKEN,
@@ -301,7 +307,7 @@ export default {
 
     for (const s of subs) {
       let blob = {};
-      try { blob = JSON.parse((await store.getState(s.user_id))?.blob || '{}'); } catch (e) { /* empty */ }
+      try { blob = JSON.parse((await store.getState(s.user_id))?.blob || '{}') || {}; } catch (e) { /* empty */ }
       const sched = blob.pushSchedule;
       // Legacy blobs (no pushSchedule) that explicitly chose "off" stay fully
       // muted — don't surprise them with the new reminder channel.
