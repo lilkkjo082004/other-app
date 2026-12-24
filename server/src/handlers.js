@@ -1,4 +1,4 @@
-import { hashPassword, verifyPassword, signToken, verifyToken } from './crypto.js';
+import { hashPassword, signToken, verifyToken } from './crypto.js';
 import { importVapid, sendPush } from './webpush.js';
 import { cleanRequest, worstCase, actualCost, priceOf, isBackground, GUEST_MAX_BYTES, reserve, settle, later, MICRO } from './budget.js';
 import { admin } from './admin.js';
@@ -8,6 +8,9 @@ import { ageOf } from './age.js';
 import { applyBillingEvent, sameSecret } from './billing.js';
 import { freeModel, fallbackFor, settingsFor, worthRetrying } from './models.js';
 import { sendToOwner } from './budget.js';
+import * as account from './account.js';
+import { sendLater, emailReady } from './email.js';
+import { beforeErasing } from './holds.js';
 
 const ANTHROPIC_URL = 'https://api.anthropic.com/v1/messages';
 const ANTHROPIC_VERSION = '2023-06-01';
@@ -130,7 +133,44 @@ async function route(request, env) {
       const who = await signedIn(request, env);
       if (!who) return json({ error: 'unauthorized' }, 401, env);
       await env.store.endAllSignIns(who.uid);
+      const me = await env.store.getUserById(who.uid);
+      if (me) sendLater(env, 'signed_out', me.email);
       return json({ ok: true, token: await newSignIn(who.uid, env) }, 200, env);   // this device stays signed in
+    }
+    // Forgotten and changed passwords, and confirming an email: account.js.
+    if (['/auth/forgot', '/auth/reset', '/auth/verify'].includes(p) && request.method === 'POST') {
+      const limited = await rateLimited(env, `recover:${clientIp(request)}`, 10, 900_000) || await rateLimited(env, `recover:day:${clientIp(request)}`, 40, 86_400_000);
+      if (limited) return limited;
+      const b = await body(request) || {};
+      if (p === '/auth/forgot' && !emailOk(account.tidyEmail(b.email))) return json({ error: 'valid email required' }, 400, env);
+      const r = p === '/auth/forgot' ? account.forgot(env, b.email) : p === '/auth/reset' ? await account.reset(env, b.token, b.password) : await account.verify(env, b.token);
+      return json(r.body, r.status, env);
+    }
+    if (p === '/auth/password' && request.method === 'POST') {
+      const uid = await authUid(request, env), b = await body(request) || {};
+      if (!uid) return json({ error: 'unauthorized' }, 401, env);
+      const r = await account.change(env, uid, b.current, b.password);
+      return json(r.status === 200 ? { ok: true, token: await newSignIn(uid, env) } : r.body, r.status, env);   // this device stays signed in
+    }
+    if (p === '/auth/verify/send' && request.method === 'POST') {
+      const uid = await authUid(request, env);
+      if (!uid) return json({ error: 'unauthorized' }, 401, env);
+      if (!emailReady(env)) return json({ error: 'Account email isn’t available yet.', code: 'no_email' }, 503, env);
+      if (!(await env.store.isVerified(uid))) account.askToVerify(env, await env.store.getUserById(uid));
+      return json({ ok: true }, 200, env);
+    }
+    if (p === '/account' && request.method === 'GET') {
+      const uid = await authUid(request, env);
+      if (!uid) return json({ error: 'unauthorized' }, 401, env);
+      return json({ email: (await env.store.getUserById(uid))?.email || '', verified: await env.store.isVerified(uid), email_on: emailReady(env) }, 200, env);
+    }
+    if (p === '/account/export' && request.method === 'GET') {
+      const uid = await authUid(request, env);
+      if (!uid) return json({ error: 'unauthorized' }, 401, env);
+      const limited = await rateLimited(env, `export:${uid}`, 10, 86_400_000);
+      if (limited) return limited;
+      const me = await env.store.getUserById(uid), st = await env.store.getState(uid);
+      return json({ made_at: new Date().toISOString(), account: { id: uid, email: me?.email, created_at: me?.created_at, email_confirmed: await env.store.isVerified(uid) }, turns_18_on: await env.store.getAdultOn(uid), synced_session: st ? JSON.parse(st.blob) : null, pre_upgrade_backup_kept: await env.store.hasBackup(uid), calendar_link_active: !!(await env.store.getCalToken(uid)), ...(await env.store.personalData(uid)) }, 200, env);
     }
     if (p === '/report' && request.method === 'POST') return report(request, env);
     if (p === '/guest' && request.method === 'POST') return guestPass(request, env);
@@ -192,6 +232,7 @@ async function route(request, env) {
         return json(r.body, r.status, env);
       }
       if (request.method === 'DELETE') {
+        await beforeErasing(env, uid);
         await env.store.clearState(uid, SCHEMA);
         return json({ ok: true }, 200, env);
       }
@@ -273,7 +314,10 @@ async function route(request, env) {
     if (p === '/account' && request.method === 'DELETE') {
       const uid = await authUid(request, env);
       if (!uid) return json({ error: 'unauthorized' }, 401, env);
+      const me = await env.store.getUserById(uid);
+      await beforeErasing(env, uid);
       await env.store.deleteAccount(uid);
+      if (me) sendLater(env, 'deleted', me.email);
       return json({ ok: true }, 200, env);
     }
 
@@ -406,22 +450,24 @@ async function signup(request, env) {
   const email = (b?.email || '').trim().toLowerCase();
   const password = b?.password || '';
   if (!emailOk(email)) return json({ error: 'valid email required' }, 400, env);
-  if (typeof password !== 'string' || password.length < 8) return json({ error: 'password must be at least 8 characters' }, 400, env);
+  const weak = account.passwordProblem(password, email);
+  if (weak) return json({ error: weak }, 400, env);
   if (await env.store.getUserByEmail(email)) return json({ error: 'an account with that email already exists' }, 409, env);
   const { hash, salt } = await hashPassword(password);
   const user = await env.store.createUser(email, hash, salt);
+  account.askToVerify(env, user);
   return json({ token: await newSignIn(user.id, env), email }, 200, env);
 }
 
 async function login(request, env) {
   if (!env.SECRET) return json({ error: 'auth not configured' }, 503, env);
   const b = await body(request);
-  const email = (b?.email || '').trim().toLowerCase();
-  const password = b?.password || '';
-  const user = await env.store.getUserByEmail(email);
-  if (!user || !(await verifyPassword(password, user.pw_salt, user.pw_hash))) {
-    return json({ error: 'wrong email or password' }, 401, env);
-  }
+  const email = account.tidyEmail(b?.email);
+  // Ten tries per address from one network, without locking the account itself.
+  const limited = await rateLimited(env, `login:${(await account.digest(`${env.SECRET}|${email}|${clientIp(request)}`)).slice(0, 24)}`, 10, 900_000);
+  if (limited) return limited;
+  const user = await account.checkLogin(env, email, b?.password || '');
+  if (!user) return json({ error: 'wrong email or password' }, 401, env);
   return json({ token: await newSignIn(user.id, env), email }, 200, env);
 }
 

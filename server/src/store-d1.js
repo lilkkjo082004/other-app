@@ -24,6 +24,12 @@ const LATE_TABLES = [
   'CREATE TABLE IF NOT EXISTS billing_events (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, event_ts INTEGER NOT NULL, seen_at INTEGER NOT NULL)',
   'CREATE TABLE IF NOT EXISTS reports (id TEXT PRIMARY KEY, user_id TEXT, ts INTEGER NOT NULL, reason TEXT NOT NULL, content TEXT NOT NULL, note TEXT, model TEXT)',
   'CREATE INDEX IF NOT EXISTS idx_sign_ins_user ON sign_ins (user_id)',
+  'CREATE TABLE IF NOT EXISTS email_tokens (hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, kind TEXT NOT NULL, expires_at INTEGER NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS verified_emails (user_id TEXT PRIMARY KEY, at INTEGER NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS email_log (id TEXT PRIMARY KEY, ts INTEGER NOT NULL, kind TEXT NOT NULL, result TEXT NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS erasures (user_id TEXT NOT NULL, what TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (user_id, what))',
+  'CREATE TABLE IF NOT EXISTS legal_holds (user_id TEXT PRIMARY KEY, reference TEXT NOT NULL, placed_at INTEGER NOT NULL, review_at INTEGER NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS held_records (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, data BLOB NOT NULL, sha TEXT NOT NULL, ts INTEGER NOT NULL)',
 ];
 
 export function d1Store(DB) {
@@ -38,6 +44,43 @@ export function d1Store(DB) {
     },
     async getUserByEmail(email) {
       return await DB.prepare('SELECT id, email, pw_hash, pw_salt FROM users WHERE email = ?').bind(email).first();
+    },
+    async getUserById(uid) { return await DB.prepare('SELECT id, email, pw_hash, pw_salt, created_at FROM users WHERE id = ?').bind(uid).first(); },
+    // A new password ends every sign-in and every emailed link, all together.
+    async setPassword(uid, hash, salt) {
+      const now = Date.now();
+      await DB.batch([
+        DB.prepare('UPDATE users SET pw_hash = ?, pw_salt = ? WHERE id = ?').bind(hash, salt, uid),
+        DB.prepare('DELETE FROM email_tokens WHERE user_id = ?').bind(uid),
+        DB.prepare('DELETE FROM sign_ins WHERE user_id = ?').bind(uid),
+        DB.prepare("INSERT INTO sign_ins (id, user_id, created_at, expires_at) VALUES ('cut:' || ?, ?, ?, ?)").bind(uid, uid, now, now + 40 * 86400000),
+      ]);
+    },
+    async addEmailToken(hash, uid, kind, expires) { await DB.prepare('INSERT INTO email_tokens (hash, user_id, kind, expires_at) VALUES (?, ?, ?, ?)').bind(hash, uid, kind, expires).run(); },
+    // Reads and removes in one statement: a link works once.
+    async useEmailToken(hash, kind, now) { return (await DB.prepare('DELETE FROM email_tokens WHERE hash = ? AND kind = ? AND expires_at > ? RETURNING user_id').bind(hash, kind, now).first())?.user_id || null; },
+    async setVerified(uid) { await DB.prepare('INSERT OR IGNORE INTO verified_emails (user_id, at) VALUES (?, ?)').bind(uid, Date.now()).run(); },
+    async isVerified(uid) { return !!(await DB.prepare('SELECT 1 AS x FROM verified_emails WHERE user_id = ?').bind(uid).first()); },
+    async logEmail(id, kind, result) { await DB.prepare('INSERT INTO email_log (id, ts, kind, result) VALUES (?, ?, ?, ?)').bind(id, Date.now(), kind, String(result).slice(0, 80)).run(); },
+    async emailReport(since) { return (await DB.prepare("SELECT kind, result, COUNT(*) AS n FROM email_log WHERE ts > ? GROUP BY kind, result ORDER BY n DESC").bind(since).all()).results || []; },
+    // ── Erasure and legal holds ──
+    async listErasures() { return (await DB.prepare('SELECT user_id, what, at FROM erasures ORDER BY at').all()).results || []; },
+    async getHold(uid) { return await DB.prepare('SELECT user_id FROM legal_holds WHERE user_id = ?').bind(uid).first(); },
+    async setHold(h) { await DB.prepare('INSERT INTO legal_holds (user_id, reference, placed_at, review_at) VALUES (?, ?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET reference = excluded.reference, review_at = excluded.review_at').bind(h.user_id, h.reference, h.placed_at, h.review_at).run(); },
+    async addHeld(r) { await DB.prepare('INSERT INTO held_records (id, user_id, data, sha, ts) VALUES (?, ?, ?, ?, ?)').bind(r.id, r.user_id, r.data, r.sha, r.ts).run(); },
+    async dropHold(uid) { await DB.batch(['held_records', 'legal_holds'].map((t) => DB.prepare(`DELETE FROM ${t} WHERE user_id = ?`).bind(uid))); },
+    async listHolds() { return (await DB.prepare('SELECT user_id, reference, placed_at, review_at, (SELECT COUNT(*) FROM held_records r WHERE r.user_id = h.user_id) AS copies FROM legal_holds h ORDER BY review_at').all()).results || []; },
+    // Everything the server holds about one person, for their own copy.
+    async personalData(uid) {
+      const all = async (sql) => (await DB.prepare(sql).bind(uid).all()).results || [];
+      return {
+        moods: await all('SELECT companion_id, mood, score, created_at FROM mood_events WHERE user_id = ? ORDER BY created_at'),
+        push_devices: await all('SELECT endpoint, last_notified FROM push_subscriptions WHERE user_id = ?'),
+        sign_ins: await all("SELECT created_at, expires_at FROM sign_ins WHERE user_id = ? AND id NOT LIKE 'cut:%'"),
+        subscription: (await all('SELECT tier, status, provider, expires_at, updated_at FROM entitlements WHERE user_id = ?'))[0] || null,
+        reports: await all('SELECT ts, reason, content, note FROM reports WHERE user_id = ?'),
+        ai_use: await all('SELECT ts, model, feature, cost, input_tokens, cached_tokens, output_tokens FROM ai_usage WHERE user_id = ? ORDER BY ts'),
+      };
     },
     async setCalToken(uid, token) {
       await DB.prepare(
@@ -103,6 +146,7 @@ export function d1Store(DB) {
       await DB.batch([
         DB.prepare('DELETE FROM states WHERE user_id = ? AND EXISTS (SELECT 1 FROM states_v2 WHERE user_id = ?)').bind(uid, uid),
         DB.prepare('DELETE FROM state_backups WHERE user_id = ?').bind(uid),
+        DB.prepare("INSERT INTO erasures (user_id, what, at) VALUES (?, 'original', ?) ON CONFLICT(user_id, what) DO UPDATE SET at = excluded.at").bind(uid, Date.now()),
       ]);
     },
     // Erase the session but remember that the account is upgraded, so an
@@ -111,6 +155,7 @@ export function d1Store(DB) {
       const now = Date.now();
       await DB.batch([
         DB.prepare("INSERT INTO states_v2 (user_id, blob, rev, schema, updated_at, upgraded_at) VALUES (?, 'null', 1, ?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET blob = 'null', rev = states_v2.rev + 1, updated_at = excluded.updated_at, legacy_sha = NULL").bind(uid, schema, now, now),
+        DB.prepare("INSERT INTO erasures (user_id, what, at) VALUES (?, 'session', ?) ON CONFLICT(user_id, what) DO UPDATE SET at = excluded.at").bind(uid, Date.now()),
         ...['states', 'state_backups', 'mood_events', 'cal_tokens'].map((t) => DB.prepare(`DELETE FROM ${t} WHERE user_id = ?`).bind(uid)),
       ]);
     },
@@ -124,6 +169,7 @@ export function d1Store(DB) {
       };
     },
     // ── Pre-upgrade backups (backups.js only) ──
+    async hasBackup(uid) { return !!(await DB.prepare('SELECT 1 AS x FROM state_backups WHERE user_id = ?').bind(uid).first()); },
     async getBackup(uid) { return await DB.prepare('SELECT user_id, data, sha FROM state_backups WHERE user_id = ?').bind(uid).first(); },
     async backupsToCheck(before, limit) { return (await DB.prepare('SELECT user_id, data, sha FROM state_backups WHERE checked_at < ? ORDER BY checked_at LIMIT ?').bind(before, limit).all()).results || []; },
     async backupChecked(uid, good, ts) { await DB.prepare('UPDATE state_backups SET checked_at = ?, ok = ? WHERE user_id = ?').bind(ts, good ? 1 : 0, uid).run(); },
@@ -159,6 +205,12 @@ export function d1Store(DB) {
     async pruneAccounts(now) {
       await DB.batch([
         DB.prepare('DELETE FROM sign_ins WHERE expires_at < ?').bind(now),
+        DB.prepare('DELETE FROM email_tokens WHERE expires_at < ?').bind(now),
+        DB.prepare('DELETE FROM email_log WHERE ts < ?').bind(now - 30 * 86400000),
+        DB.prepare('DELETE FROM rate_limits WHERE window_start < ?').bind(now - 3 * 86400000),
+        // An erasure is remembered while any export made before it still exists,
+        // and at least 90 days (longer than Cloudflare can rewind).
+        DB.prepare('DELETE FROM erasures WHERE at < ? AND NOT EXISTS (SELECT 1 FROM backup_inventory b WHERE b.deleted_at IS NULL AND b.made_at < erasures.at)').bind(now - 90 * 86400000),
         DB.prepare('DELETE FROM reports WHERE ts < ?').bind(now - 180 * 86400000),
         DB.prepare('DELETE FROM billing_events WHERE seen_at < ?').bind(now - 400 * 86400000),
       ]);
@@ -208,10 +260,11 @@ export function d1Store(DB) {
         DB.prepare('DELETE FROM mood_events WHERE user_id = ?').bind(uid),
         DB.prepare('DELETE FROM states WHERE user_id = ?').bind(uid),
         DB.prepare('DELETE FROM states_v2 WHERE user_id = ?').bind(uid),
-        ...['entitlements', 'state_backups', 'sign_ins', 'ages', 'billing_events', 'reports'].map((t) => DB.prepare(`DELETE FROM ${t} WHERE user_id = ?`).bind(uid)),
+        ...['entitlements', 'state_backups', 'sign_ins', 'ages', 'billing_events', 'reports', 'email_tokens', 'verified_emails'].map((t) => DB.prepare(`DELETE FROM ${t} WHERE user_id = ?`).bind(uid)),
         // Totals must stay right, so costs are kept but no longer tied to anyone.
         DB.prepare('UPDATE ai_usage SET user_id = NULL, companion_id = NULL WHERE user_id = ?').bind(uid),
         DB.prepare('DELETE FROM users WHERE id = ?').bind(uid),
+        DB.prepare("INSERT INTO erasures (user_id, what, at) VALUES (?, 'account', ?) ON CONFLICT(user_id, what) DO UPDATE SET at = excluded.at").bind(uid, Date.now()),
       ]);
     },
     // ── AI budget (see budget.js) ──

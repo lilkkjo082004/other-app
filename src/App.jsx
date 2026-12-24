@@ -18,15 +18,23 @@ import WakingUp from './screens/WakingUp.jsx';
 import CompanionSelect from './screens/CompanionSelect.jsx';
 import Chat from './screens/Chat.jsx';
 import Auth from './screens/Auth.jsx';
+import Recover from './screens/Recover.jsx';
 
 const hasLiving = (s) => s && Array.isArray(s.companions) && s.companions.some((c) => c.status !== 'deleted');
 
 // Resume from local storage if there's a session with at least one living companion.
 const saved = loadSession();
 const resumable = hasLiving(saved);
+const opened = cloudEnabled() ? api.takeEmailLink() : null;   // arrived from an account email
 
 export default function App() {
   const [screen, setScreen] = useState(resumable ? 'chat' : 'welcome');
+  const [link, setLink] = useState(opened), [authStart, setAuthStart] = useState('login');
+  // A link tapped while the app is already open.
+  useEffect(() => {
+    const on = () => { const l = cloudEnabled() && api.takeEmailLink(); if (l) setLink(l); };
+    window.addEventListener('hashchange', on); return () => window.removeEventListener('hashchange', on);
+  }, []);
   const [profile, setProfile] = useState(resumable ? withAgeVerification(saved.profile) : null);
   const [allC, setAllC] = useState([]);
   const [wI, setWI] = useState(0);
@@ -202,11 +210,15 @@ export default function App() {
     onSyncAgain: () => engine.current?.resume(),
     onEraseCopies: () => { if (engine.current) engine.current.dropBackup = true; },
     incoming,
-    onSignIn: () => setScreen('auth'),
+    onSignIn: () => { setAuthStart('login'); setScreen('auth'); },
     onSignOut: signOut,
   };
 
-  if (screen === 'auth') return <Auth onAuthed={onAuthed} onBack={() => setScreen(profile ? 'chat' : 'welcome')} />;
+  if (link) {
+    const toAuth = (start) => { if (!api.isAuthed() && authed) { engine.current?.stop(); engine.current = null; setAuthed(false); setEmailState(''); setSync('off'); } setLink(null); setAuthStart(start); setScreen('auth'); };
+    return <Recover key={link.token} link={link} onSignIn={() => toAuth('login')} onForgot={() => toAuth('forgot')} onContinue={() => setLink(null)} />;
+  }
+  if (screen === 'auth') return <Auth start={authStart} onAuthed={onAuthed} onBack={() => setScreen(profile ? 'chat' : 'welcome')} />;
   if (screen === 'chat') return <Chat key={epoch} companions={selC} profile={profile} trialStart={trialStart} restored={restored} onPersist={persist} onReset={reset} onUpdateProfile={updateProfile} storageWarn={storageWarn} onDismissStorageWarn={() => setStorageWarn(null)} {...accountProps} />;
   if (screen === 'welcome') return <Welcome onStart={() => setScreen('onboarding')} onSignIn={cloudEnabled() ? () => setScreen('auth') : undefined} />;
   if (screen === 'onboarding') return <Onboarding onComplete={handleOB} />;

@@ -23,6 +23,11 @@
 | Push subscriptions, reminder log | D1 `push_subscriptions`, `reminder_sends` | n/a | Turn off push, Delete account |
 | Calendar feed token | D1 `cal_tokens` | n/a | Turn off or replace the link, Erase the synced copy, Delete account |
 | Sign-ins, one row per device | D1 `sign_ins` | n/a | Sign out, Sign out everywhere, Delete account |
+| Emailed links, as hashes | D1 `email_tokens` | n/a | Used once, or 30 minutes (reset) and 24 hours (confirm) |
+| Whether the email is confirmed | D1 `verified_emails` | n/a | Delete account |
+| Count of emails sent, without addresses | D1 `email_log` | n/a | 30 days |
+| Random ids of erased accounts | D1 `erasures` | n/a | When no kept export needs them, 90 days at least |
+| Legal holds | D1 `legal_holds`, `held_records` | n/a | Off, empty (`LEGAL_HOLDS.md`) |
 | The date the person turns 18 | D1 `ages` | n/a | Delete account. The owner can clear a mistyped one |
 | Reported messages, with reason and note | D1 `reports` | Only when the person sends one | Owner marks done, 180 days, Delete account |
 | Billing event ids | D1 `billing_events` | n/a | 400 days, Delete account |

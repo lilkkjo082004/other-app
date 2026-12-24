@@ -10,6 +10,7 @@ import { join, extname } from 'node:path';
 import { createRequire } from 'node:module';
 import { execSync } from 'node:child_process';
 import { memoryStore } from '../../server/src/store-memory.js';
+import { handle } from '../../server/src/handlers.js';
 import { readState, saveState } from '../../server/src/state.js';
 
 function loadPlaywright() {
@@ -45,6 +46,11 @@ export async function startServer(dist) {
       else { r = await readState(mock.store, 'u', Number(url.searchParams.get('schema')) || 1, url.searchParams.get('since')); await new Promise((x) => setTimeout(x, mock.stateDelayMs)); }
       return send(r.body, r.status);
     }
+    // Accounts run on the real server code, with outgoing email captured.
+    if (mock.accounts && /^\/api\/(auth\/|account)/.test(url.pathname)) {
+      const r = await handle(new Request('http://x' + url.pathname.slice(4) + url.search, { method: req.method, headers: { 'cf-connecting-ip': '1.1.1.1', authorization: req.headers.authorization || '' }, body: raw || undefined }), mock.accounts);
+      res.writeHead(r.status, { 'content-type': 'application/json' }); return res.end(await r.text());
+    }
     if (url.pathname === '/api/guest') { mock.passes++; return send({ token: 'guest-pass' }); }
     if (url.pathname.startsWith('/api/')) return send({ ok: true, tier: 'free', active: false });
     let f = join(dist, decodeURIComponent(url.pathname));
@@ -54,6 +60,13 @@ export async function startServer(dist) {
   });
   await new Promise((r) => server.listen(PORT, r));
   return { mock, close: () => server.close() };
+}
+
+export function useAccounts(mock) {
+  mock.mail = [];
+  const real = globalThis.fetch;
+  globalThis.fetch = async (u, o) => (String(u).startsWith('https://api.resend.com/') ? (mock.mail.push(JSON.parse(o.body)), new Response('{"id":"1"}')) : real(u, o));
+  mock.accounts = { store: memoryStore(), SECRET: 's', RESEND_API_KEY: 'k', EMAIL_FROM: 'Other <hi@mail.example.com>', APP_URL: `http://localhost:${PORT}/`, waitUntil: () => {} };
 }
 
 export async function launch() {

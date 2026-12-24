@@ -19,13 +19,16 @@ Milestones run in dependency order. No large features until M1 to M3 are verifie
 
 Done: spending limits and owner page (B3); guests and server safety rules (B2); outdated-app protection (B1); companion deletion (B10); honest answers (B13); old proxy retired (B8); revocable sign-ins (B5); billing events (B4, still switched off); server age record (B6); calendar links and error messages (B9); crisis detection and reporting (B12); deleting one message, one chat, or only the synced copy; encrypted backups with a retention clock.
 
-1. Run the model comparison, then decide (`MODEL_COMPARISON.md`)
-2. Change password, and reset a forgotten one. The reset needs an email service, which is an owner decision
-3. A person's own export of everything the server holds about them
+Also done: password change and recovery, email confirmation and security notices, a person's download of everything the server holds, cleaning erased people out of old exports, and legal holds (built, off).
+
+1. Owner: set up Resend and test real delivery (`EMAIL_SETUP.md`)
+2. Owner: run the model comparison (`MODEL_COMPARISON.md`)
+3. Changing the email address on an account. Until then, a mistyped address can only be fixed by making a new account
+4. Then M3: split up `Chat.jsx` and `Settings.jsx`
 
 ## Visual work
 
-The Design Bible's stages run alongside M2 to M5 without holding up safety work: Stage 1 (architecture) now, Stage 2 (starter room) once benchmark art is approved, Stages 3 to 5 in M5 and M6, Stage 6 later. See `VISUAL_ARCHITECTURE.md`.
+The Design Bible's stages run alongside M2 to M5 without holding up safety work: the owner has approved the Celestial Retreat as the visual master, so Stages 1 and 2 are settled. **Its code and artwork aren't in this repository yet.** They were built in a separate session and need their own pull request before Stage 3. Release conditions are in `OWNER_DECISIONS.md`.
 
 ## Branches and releases
 
@@ -33,9 +36,9 @@ One branch per milestone, merged to `main` by pull request. See `RELEASE_CHECKLI
 
 ## Release gate for private conversations
 
-Everything in `ROLLBACK_PLAN.md` is built. Still needed from the owner: the GitHub, budget and `BACKUP_KEY` setup, a sealed database backup on release day, and legal advice on the past private-chat exposure, backup retention and policy text.
+Everything in `ROLLBACK_PLAN.md` is built. Still needed from the owner: the GitHub, budget, `BACKUP_KEY` and Resend setup, confirmation that `other-app.com` is hers, a sealed database backup on release day, and legal advice on the past private-chat exposure, backup retention and policy text.
 
 ## Owner decisions still open
 
-1. **Free model.** *After the comparison has run.*
-2. **Password reset emails.** Without them, someone who forgets their password can't get back in. *Recommended: choose an email service before the closed beta.*
+1. **Email domain.** Real users can't receive account emails without one the owner controls. *Recommended: a subdomain of a domain already owned.*
+2. **Free model.** *After the comparison has run.*

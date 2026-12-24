@@ -238,6 +238,42 @@ await step('deleting, reporting, signing out', async () => {
   await p.context().close(); await q.context().close();
 });
 
+await step('forgotten password', async () => {
+  h.useAccounts(mock); await mock.seed(null);
+  await mock.accounts.store.getUserByEmail('x');
+  const s0 = h.session2({ messages: [h.msg('d1', 'private words', Date.now() - 9e4, 'dm:c_ben')] });
+  const p = await h.newPage(b, { session: s0 }); await h.openChat(p);
+  await p.getByRole('button', { name: 'Menu', exact: true }).click(); await p.getByRole('button', { name: /Settings/ }).click(); await p.getByText('Sign in / Create account').click();
+  await p.getByRole('button', { name: /New here/ }).click(); await p.getByLabel('Email').fill('sam@example.com'); await p.getByLabel('Password').fill('first password'); await p.getByRole('button', { name: 'Create account', exact: true }).click(); await p.waitForTimeout(1200);
+  const linkIn = (word) => [...mock.mail].reverse().find((m) => m.text.includes(`#${word}=`))?.text.match(/http\S+/)[0];
+  const openLink = async (url) => { const q = await p.context().newPage(); q.errors = []; q.on('pageerror', (e) => q.errors.push(e.message)); await q.goto(url); await q.waitForTimeout(800); return q; };
+  let q = await openLink(linkIn('verify'));
+  ok(await q.getByRole('heading', { name: 'Confirm your email' }).count() === 1 && !(await mock.accounts.store.isVerified('u_1')), 'opening a confirmation link does nothing until the button is pressed');
+  await q.getByRole('button', { name: 'Confirm this email' }).click(); await q.getByRole('heading', { name: 'Email confirmed' }).waitFor(); ok(await mock.accounts.store.isVerified('u_1'), 'then the address is confirmed'); await q.close();
+
+  q = await h.newPage(b, {}); await q.getByRole('button', { name: /sign in/i }).first().click(); await q.getByRole('button', { name: 'Forgot your password?' }).click(); await shot(q, 'forgot');
+  await q.getByLabel('Email').fill('nobody@example.com'); await q.getByRole('button', { name: 'Send me a link' }).click(); await q.getByText(/If there’s an account/).waitFor(); const same = await q.locator('p').first().innerText(); await q.context().close();
+  q = await h.newPage(b, {}); await q.getByRole('button', { name: /sign in/i }).first().click(); await q.getByRole('button', { name: 'Forgot your password?' }).click();
+  await q.getByLabel('Email').fill('sam@example.com'); await q.getByRole('button', { name: 'Send me a link' }).click(); await q.getByText(/If there’s an account/).waitFor();
+  ok(await q.locator('p').first().innerText() === same && mock.mail.filter((m) => /Reset/.test(m.subject)).length === 1, 'the screen says the same thing for a real and an unknown address'); await shot(q, 'forgot-sent'); await q.context().close();
+  const link = linkIn('reset'); q = await openLink(link);
+  ok(!q.url().includes('reset=') && !(await q.evaluate(() => JSON.stringify(localStorage))).includes(link.split('=')[1]), 'the link leaves the address bar at once and isn’t stored'); await shot(q, 'reset-link');
+  await q.getByLabel('New password', { exact: true }).fill('second password'); await q.getByLabel('New password again').fill('something else'); await q.getByRole('button', { name: 'Change password' }).click();
+  ok(await q.getByText(/don’t match/).count() === 1, 'a mistyped password is caught first');
+  await q.getByLabel('New password again').fill('second password'); await q.getByRole('button', { name: 'Change password' }).click(); await q.getByRole('heading', { name: 'Password changed' }).waitFor();
+  ok(!(await q.evaluate(() => localStorage.getItem('other_token'))) && /was changed/.test(mock.mail.at(-1).subject), 'it isn’t signed in automatically, and a notice goes out');
+  await q.getByRole('button', { name: 'Sign in' }).click(); await q.getByLabel('Email').fill('sam@example.com'); await q.getByLabel('Password').fill('second password'); q.on('dialog', (d) => d.accept()); await q.getByRole('button', { name: 'Sign in', exact: true }).click(); await q.waitForTimeout(1500);
+  ok((await q.evaluate(() => localStorage.getItem('other_token'))) && JSON.stringify(await saved(q)).includes('private words'), 'signing in with the new password works, and this device’s chats are untouched');
+  const again = await openLink(link); await again.getByLabel('New password', { exact: true }).fill('third password'); await again.getByLabel('New password again').fill('third password'); await again.getByRole('button', { name: 'Change password' }).click();
+  await again.getByRole('button', { name: 'Get a new link' }).waitFor(); ok(await again.getByText(/already used/).count() === 1, 'using the link again explains itself and offers a new one'); await shot(again, 'reset-dead'); await again.close();
+  await h.openChat(q); await q.getByRole('button', { name: 'Menu', exact: true }).click(); await q.getByRole('button', { name: /Settings/ }).click(); await q.getByRole('button', { name: /Change password/ }).click(); await shot(q, 'security');
+  await q.getByLabel('Current password').fill('second password'); await q.getByLabel(/New password \(/).fill('fourth password'); await q.getByLabel('New password again').fill('fourth password'); await q.getByRole('button', { name: 'Save new password' }).click();
+  ok(await q.getByText(/Every other device was signed out/).waitFor().then(() => true), 'a signed-in person can change it in Settings');
+  const [file] = await Promise.all([q.waitForEvent('download'), q.getByRole('button', { name: /Download what our servers hold/ }).click()]); ok(/other-server-data/.test(file.suggestedFilename()), 'and download what the server holds');
+  ok([...p.errors, ...q.errors].filter((e) => !/waiting/.test(e)).length === 0, 'no page errors');
+  await p.context().close(); mock.accounts = null;
+});
+
 await step('deleting a companion', async () => {
   await mock.seed(null); const t = Date.now();
   const s0 = h.session2({ messages: [h.msg('u1', 'group hello', t - 5000), { ...h.msg('b1', 'ben said this', t - 4000), role: 'assistant', author: 'companion', companion: h.ben, companionId: 'c_ben' }, h.msg('d1', 'secret for ben', t - 3000, 'dm:c_ben')], memories: { c_ben: [{ id: 'mm', kind: 'fact', text: 'ben memory', scope: 'private', ts: t }] } });

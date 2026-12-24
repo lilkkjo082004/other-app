@@ -160,3 +160,22 @@ CREATE TABLE IF NOT EXISTS billing_events (id TEXT PRIMARY KEY, user_id TEXT NOT
 CREATE TABLE IF NOT EXISTS reports (id TEXT PRIMARY KEY, user_id TEXT, ts INTEGER NOT NULL, reason TEXT NOT NULL, content TEXT NOT NULL, note TEXT, model TEXT);
 
 CREATE INDEX IF NOT EXISTS idx_sign_ins_user ON sign_ins (user_id);
+
+-- Emailed links (src/account.js). Only a hash of each is kept.
+CREATE TABLE IF NOT EXISTS email_tokens (hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, kind TEXT NOT NULL, expires_at INTEGER NOT NULL);
+
+-- Accounts whose email address is confirmed.
+CREATE TABLE IF NOT EXISTS verified_emails (user_id TEXT PRIMARY KEY, at INTEGER NOT NULL);
+
+-- Whether account emails went out. Never who to, or what link.
+CREATE TABLE IF NOT EXISTS email_log (id TEXT PRIMARY KEY, ts INTEGER NOT NULL, kind TEXT NOT NULL, result TEXT NOT NULL);
+
+-- Random account ids whose data was erased, so a restored backup can be
+-- cleaned again. Kept only as long as a backup could still hold them.
+CREATE TABLE IF NOT EXISTS erasures (user_id TEXT NOT NULL, what TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (user_id, what));
+
+-- Legal holds (src/holds.js). Off: both tables stay empty.
+CREATE TABLE IF NOT EXISTS legal_holds (user_id TEXT PRIMARY KEY, reference TEXT NOT NULL, placed_at INTEGER NOT NULL, review_at INTEGER NOT NULL);
+
+-- Encrypted copies set aside under a hold.
+CREATE TABLE IF NOT EXISTS held_records (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, data BLOB NOT NULL, sha TEXT NOT NULL, ts INTEGER NOT NULL);

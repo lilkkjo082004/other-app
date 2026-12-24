@@ -27,6 +27,7 @@ The browser suite needs Playwright, installed globally or locally, and Chrome (`
 | Account and companion deletion | Covered, including tokens after deletion |
 | Backup and restore | Encryption, damage, wrong key, recovery and the 60-day notices covered. The app's own export and import file is not |
 | AI spending limits | Covered, on real SQL, including 200 simultaneous requests |
+| Password recovery and account email | Covered on both stores and in the browser with a pretend mailbox. **Real delivery: not yet** |
 | Webhooks, entitlements | Covered with made-up events. Not tried with a real provider |
 | Age restrictions, crisis safeguards, honesty | Rules covered. Live model behavior is not |
 | Accessibility, mobile navigation, personality consistency, notification preferences | Not covered |

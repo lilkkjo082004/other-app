@@ -24,6 +24,9 @@ AI-only `../worker/` when you want a full backend.
 | POST   | `/billing/webhook` | — | RevenueCat events (`src/billing.js`). Off until `BILLING_WEBHOOK_SECRET` is set |
 | POST   | `/auth/logout`, `/auth/logout-all` | ✓ | End this sign-in, or every other one |
 | POST   | `/calendar/enable?new=1`, DELETE `/calendar` | ✓ | Replace or remove the calendar link |
+| POST   | `/auth/forgot`, `/auth/reset`, `/auth/verify` | — | Password recovery and email confirmation (`src/account.js`) |
+| POST   | `/auth/password`, `/auth/verify/send` | ✓ | Change password; send a confirmation |
+| GET    | `/account`, `/account/export` | ✓ | Email status; everything held about this person |
 | POST   | `/report` | guest or ✓ | One message the person chose to report |
 
 Auth is a Bearer token (`Authorization: Bearer <token>`) — a stateless

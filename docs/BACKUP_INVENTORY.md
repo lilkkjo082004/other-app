@@ -19,9 +19,27 @@ Accounts that haven't opened the new version yet have no backup. Their session i
 - **Never deleted by time.** The owner is notified at 14, 7 and 1 days left and when the 60 days end. There is no bulk delete in the code or on the owner page.
 - **Legal review counts as open** until the owner marks it finished. That marks it only; it deletes nothing.
 
-## One thing for the lawyer
+## When someone deletes their data
 
-People can still erase their own data: resetting, erasing the synced copy, deleting a companion or deleting an account removes that person's own backup immediately, as the Terms promise. If a preservation duty applies, ask whether that must change **before** release.
+| Copy | What happens |
+|---|---|
+| Active systems | Gone at once |
+| Their encrypted pre-upgrade original | Gone at once |
+| Database exports | Flagged on the owner page as needing cleaning, with a monthly reminder |
+| Cloudflare Time Travel | Ages out by itself: 30 days at most, 7 on the free plan |
+| Their own devices | Reset clears the one they use. Others clear when they next sync or are reset |
+
+**Cleaning an export:** on the owner page, press **Download erasure list**. Then:
+
+```bash
+node scripts/backup.mjs clean ../../other-backup.enc ../../other-backup-2.enc ../../erasures.json
+```
+
+It makes a new backup without those people. Delete the old file, press **I deleted it**, and add the new fingerprint. **Always clean an export before restoring it,** or deleted data would come back.
+
+The erasure list holds only random account ids, and is itself forgotten once no kept export needs it, after at least 90 days.
+
+Subject to legal review. If a lawyer establishes a duty to preserve someone's records: `LEGAL_HOLDS.md`.
 
 ## Key safety
 

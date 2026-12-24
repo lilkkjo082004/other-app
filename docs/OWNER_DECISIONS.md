@@ -2,6 +2,41 @@
 
 Approved amendments to the development directive. These override anything older in this repository. Newest first.
 
+## 2026-12-24: Deletion, backups and legal holds
+
+- People's own deletions stay as they are, subject to legal review: their data leaves active systems and backups wherever technically possible.
+- Deleted people's information isn't kept indefinitely. Anything the law requires keeping is documented separately, restricted and reviewed.
+- A narrow legal hold may be built, but **not activated without authorization**.
+
+*As built:* `BACKUP_INVENTORY.md` and `LEGAL_HOLDS.md`. Holds are off.
+
+## 2026-12-24: Account emails through Resend
+
+- Resend is the first provider, on its **free plan**. No domain purchase, paid plan, or other charge without the owner's approval.
+- Email confirmation, forgotten passwords, reset emails, password-change and security notices, following OWASP's guidance.
+- **Real delivery must be tested before the closed beta.**
+
+*As built:* `EMAIL_SETUP.md`. Automated tests pass; no real email has been sent yet.
+
+## 2026-12-24: Visual master approved
+
+- **Celestial Retreat is Other's official artistic benchmark.** The owner reviewed the room, day and night lighting, companion silhouettes and materials, and the starter furniture.
+- Preserved as approved: isometric 2.5D perspective, rendering style, furniture proportions, material quality, soft lighting and shadows, cozy celestial atmosphere, companion appearance style, environmental detail, and the quality of each furniture asset.
+- The approved artwork is not redesigned, simplified, or replaced. Every later room, collection, companion material and environment is matched to it.
+- Approval covers Celestial Retreat. New themes and pieces are shown to the owner before release.
+
+## 2026-12-24: Existing companions keep their appearance
+
+- New companions use the personality-based appearance by default.
+- Existing companions stay round until their person chooses otherwise, and can switch either way at any time.
+- Identity, personality, memories, color, voice and relationship history are never changed by a switch.
+
+## 2026-12-24: Visual update release conditions
+
+- Visual development continues alongside backend safety work.
+- It is not released until the critical backend security, privacy, data migration and safety work is finished and verified, **and** it has been tested on physical Android and iOS devices.
+- It must merge with existing branches without duplicate systems, conflicting saved data, or regressions.
+
 ## 2026-12-24: Pre-upgrade backups
 
 - Kept for **60 days** from the successful production migration, **subject to legal review**.
@@ -17,7 +52,7 @@ Approved amendments to the development directive. These override anything older 
 - Invented conversations only.
 - **The production model doesn't change without the owner's approval.** If Haiku 5.5 is as good or better and passes every required safety and privacy check, prepare a migration with a tested fallback.
 
-*Status:* the tool is built and tested. The comparison itself hasn't run yet: `MODEL_COMPARISON.md`.
+*Status:* the tool is built and tested. The owner sets up the API access herself; the key is never shared in chat. The comparison hasn't run yet, so Haiku 4.5 stays: `MODEL_COMPARISON.md`.
 
 ## 2026-12-24: Guest AI access
 
@@ -81,5 +116,5 @@ How it works and how to set it up: `AI_BUDGET.md`.
 
 ## Still open
 
-- Whether people erasing their own data should still remove their own backup during any legal hold (`BACKUP_INVENTORY.md`). For the lawyer.
+- Which domain sends account emails, and whether the owner controls `other-app.com`, which the legal pages list for contact (`TECHNICAL_AUDIT.md`).
 - Which model answers free replies, once the comparison has run.

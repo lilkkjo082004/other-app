@@ -4,10 +4,13 @@
 //   node scripts/backup.mjs seal  ../../other-export.sql ../../other-backup.enc
 //   node scripts/backup.mjs check ../../other-backup.enc
 //   node scripts/backup.mjs open  ../../other-backup.enc ../../restored.sql
+//   node scripts/backup.mjs clean ../../other-backup.enc ../../other-backup-2.enc ../../erasures.json
 //
 // `seal` loads the export into a fresh database and checks it, encrypts it with
 // your passphrase (scrypt + AES-256-GCM, from Node's own crypto), then opens the
 // result again and checks that too. Prints counts only, never content.
+// `clean` makes a new backup without the people who erased their data since; the
+// list comes from the owner page. Always clean a backup before restoring it.
 // Files must stay outside this folder: they hold people's private data, and this
 // repository is public.
 import { DatabaseSync } from 'node:sqlite';
@@ -15,9 +18,9 @@ import { readFileSync, writeFileSync, existsSync, rmSync } from 'node:fs';
 import { createHash, scryptSync, randomBytes, createCipheriv, createDecipheriv } from 'node:crypto';
 import { resolve } from 'node:path';
 
-const [cmd, from, to] = process.argv.slice(2);
+const [cmd, from, to, list] = process.argv.slice(2);
 const stop = (msg, code = 1) => { console.error(msg); process.exit(code); };
-if (!['seal', 'check', 'open'].includes(cmd) || !from || (cmd !== 'check' && !to)) stop('Usage: node scripts/backup.mjs seal <export.sql> <backup.enc> | check <backup.enc> | open <backup.enc> <out.sql>', 2);
+if (!['seal', 'check', 'open', 'clean'].includes(cmd) || !from || (cmd !== 'check' && !to) || (cmd === 'clean' && !list)) stop('Usage: node scripts/backup.mjs seal <export.sql> <backup.enc> | check <backup.enc> | open <backup.enc> <out.sql> | clean <backup.enc> <new.enc> <erasures.json>', 2);
 const repo = resolve(new URL('../..', import.meta.url).pathname) + '/';
 for (const f of [from, to]) if (f && resolve(f).startsWith(repo)) stop('That file is inside the public repository folder. Use somewhere private.', 2);
 if (to && existsSync(to)) stop(`${to} already exists. Choose another name.`, 2);
@@ -68,7 +71,35 @@ function verify(sql) {
   if (!count('users')) console.log('Note: no accounts in this export. Check it came from the live database.');
 }
 
-if (cmd === 'seal') {
+// Rebuild the export without what people have erased.
+function clean(sql, erasures) {
+  const db = new DatabaseSync(':memory:'); db.exec(sql.toString('utf8'));
+  const tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all().map((t) => t.name);
+  const owned = tables.filter((t) => db.prepare(`PRAGMA table_info("${t}")`).all().some((c) => c.name === 'user_id'));
+  const drop = { account: owned, session: ['states', 'states_v2', 'state_backups', 'mood_events', 'cal_tokens'], original: ['states', 'state_backups'] };
+  let rows = 0; const people = new Set();
+  for (const e of erasures) {
+    if (!drop[e.what] || typeof e.user_id !== 'string') stop('That erasure list can’t be read.');
+    let n = 0;
+    if (e.what === 'account') { if (tables.includes('reminder_sends')) db.prepare('DELETE FROM reminder_sends WHERE endpoint IN (SELECT endpoint FROM push_subscriptions WHERE user_id = ?)').run(e.user_id); n += Number(db.prepare('DELETE FROM users WHERE id = ?').run(e.user_id).changes); }
+    for (const t of drop[e.what]) if (owned.includes(t)) n += Number(db.prepare(`DELETE FROM "${t}" WHERE user_id = ?`).run(e.user_id).changes);
+    if (n) { rows += n; people.add(e.user_id); }
+  }
+  const lit = (v) => (v === null ? 'NULL' : typeof v === 'number' || typeof v === 'bigint' ? String(v) : v instanceof Uint8Array ? `X'${Buffer.from(v).toString('hex')}'` : `'${String(v).replace(/'/g, "''")}'`);
+  const out = ['PRAGMA defer_foreign_keys=TRUE;', ...db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all().map((x) => x.sql + ';')];
+  for (const t of tables) { const cols = db.prepare(`PRAGMA table_info("${t}")`).all().map((c) => `"${c.name}"`).join(','); for (const r of db.prepare(`SELECT * FROM "${t}"`).iterate()) out.push(`INSERT INTO "${t}" (${cols}) VALUES(${Object.values(r).map(lit).join(',')});`); }
+  out.push(...db.prepare("SELECT sql FROM sqlite_master WHERE type = 'index' AND sql IS NOT NULL").all().map((x) => x.sql + ';'));
+  console.log(`removed ${rows} rows belonging to ${people.size} people`);
+  return Buffer.from(out.join('\n') + '\n');
+}
+
+if (cmd === 'clean') {
+  const pass = await passphrase(false), before = decrypt(readFileSync(from), pass);
+  const after = clean(before, JSON.parse(readFileSync(list, 'utf8')).erasures || stop('That erasure list can’t be read.')); verify(after);
+  writeFileSync(to, encrypt(after, pass), { mode: 0o600 });
+  if (!decrypt(readFileSync(to), pass).equals(after)) { rmSync(to); stop('The encrypted copy didn’t match, so it was removed. Try again.'); }
+  console.log(`\nOK: this backup restores.\nFingerprint: ${fingerprint(readFileSync(to))}\nNow delete ${from}, press "I deleted it" on the owner page, and add this one.`);
+} else if (cmd === 'seal') {
   const plain = readFileSync(from); verify(plain);
   const pass = await passphrase(true);
   if (pass.length < 14) stop('Use a passphrase of at least 14 characters.');

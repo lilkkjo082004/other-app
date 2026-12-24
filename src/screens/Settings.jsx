@@ -19,6 +19,7 @@ import { AMBIANCES, currentAmbiance, setAmbiance, playAmbiance, stopAmbiance, is
 import { LegalLink } from './Legal.jsx';
 import Paywall from '../components/Paywall.jsx';
 import ProfileEdit from './ProfileEdit.jsx';
+import AccountSecurity from '../components/AccountSecurity.jsx';
 
 export default function Settings({ profile, comps, autoSpeak, trialStart, cloud, authed, email, sync, onSignIn, onSignOut, onSignOutAll, onEraseCloud, onAutoSpeak, onUpdateProfile, voiceCall, onVoiceCall, pushFrequency, onPushFrequency, pushSchedule, onPushSchedule, ambientAlerts, onAmbientAlerts, onSleepAll, onWakeAll, onReset, onBack }) {
   const [editing, setEditing] = useState(false);
@@ -316,6 +317,7 @@ export default function Settings({ profile, comps, autoSpeak, trialStart, cloud,
                   <div><div style={{ fontSize: 13 }}>{email || 'Signed in'}</div><div style={{ fontSize: 11, color: C.textDim }}>{sync === 'paused' ? 'Sync is paused for maintenance. Everything is saved on this device.' : sync === 'refused' ? 'This account can’t sync: its birth date is under 13. Email us if that’s a mistake.' : sync === 'outdated' ? 'Reload Other to keep syncing.' : sync === 'cleared' ? 'The synced copy was erased on another device.' : sync === 'error' ? 'Saved on this device. Will sync when the server is reachable.' : 'Synced across your devices'}</div></div>
                   <span style={{ fontSize: 11, whiteSpace: 'nowrap', color: sync === 'synced' ? C.glow3 : sync === 'error' ? C.danger : C.textSoft }}>{sync === 'synced' ? '● Synced' : sync === 'paused' ? '○ Paused' : sync === 'outdated' ? '● Update needed' : sync === 'cleared' || sync === 'refused' ? '○ Not syncing' : sync === 'error' ? '● Not synced' : '○ Syncing…'}</span>
                 </div>
+                <AccountSecurity card={card} email={email} />
                 <button onClick={onSignOut} style={{ ...card, width: '100%', textAlign: 'left', cursor: 'pointer', color: C.text, fontFamily: "'DM Sans',sans-serif", display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <div><div style={{ fontSize: 13 }}>Sign out</div><div style={{ fontSize: 11, color: C.textDim }}>Keeps this device's copy; stops syncing</div></div>
                   <span style={{ color: C.textDim }}>›</span>
