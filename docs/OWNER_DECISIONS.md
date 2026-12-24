@@ -18,10 +18,24 @@ Approved amendments to the development directive. These override anything older 
 
 *As built:* `EMAIL_SETUP.md`. Automated tests pass; no real email has been sent yet.
 
-## 2026-12-24: Celestial Retreat is the visual master
+## 2026-12-24: Visual master approved
 
-- The living room, its day and night lighting, the six companion silhouettes and materials, and the starter furniture are the strict benchmark for all later artwork.
-- Not to be redesigned, simplified or replaced. New work is compared side by side and shown to the owner before release.
+- **Celestial Retreat is Other's official artistic benchmark.** The owner reviewed the room, day and night lighting, companion silhouettes and materials, and the starter furniture.
+- Preserved as approved: isometric 2.5D perspective, rendering style, furniture proportions, material quality, soft lighting and shadows, cozy celestial atmosphere, companion appearance style, environmental detail, and the quality of each furniture asset.
+- The approved artwork is not redesigned, simplified, or replaced. Every later room, collection, companion material and environment is matched to it.
+- Approval covers Celestial Retreat. New themes and pieces are shown to the owner before release.
+
+## 2026-12-24: Existing companions keep their appearance
+
+- New companions use the personality-based appearance by default.
+- Existing companions stay round until their person chooses otherwise, and can switch either way at any time.
+- Identity, personality, memories, color, voice and relationship history are never changed by a switch.
+
+## 2026-12-24: Visual update release conditions
+
+- Visual development continues alongside backend safety work.
+- It is not released until the critical backend security, privacy, data migration and safety work is finished and verified, **and** it has been tested on physical Android and iOS devices.
+- It must merge with existing branches without duplicate systems, conflicting saved data, or regressions.
 
 ## 2026-12-24: Pre-upgrade backups
 
