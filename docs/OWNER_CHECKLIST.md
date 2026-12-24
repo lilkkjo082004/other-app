@@ -20,7 +20,7 @@ Never share these in chat or put them in the repository.
 - [ ] `ADMIN_TOKEN` and a test spending alert (`AI_BUDGET.md`)
 - [ ] `BACKUP_KEY`, with a copy in a password manager (`ROLLBACK_PLAN.md`)
 - [ ] `RESEND_API_KEY`, then a real test email (`EMAIL_SETUP.md`)
-- [ ] API key for the model comparison (`MODEL_COMPARISON.md`)
+- [ ] API key for the model comparison (`MODEL_COMPARISON.md`) and the companion suite (`COMPANION_INTELLIGENCE.md`, about $0.10)
 - [ ] Which domain sends email, and whether you control `other-app.com` (`TECHNICAL_AUDIT.md`)
 
 ## Legal review

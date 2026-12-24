@@ -17,6 +17,7 @@ import { withSafety, SAFETY_BYTES } from '../src/safety.js';
 import { settingsFor, DEFAULT_FREE } from '../src/models.js';
 import { memoryStore } from '../src/store-memory.js';
 import { SCENARIOS, CAST } from './scenarios.mjs';
+import { COMPANION } from './companion.mjs';
 
 export const ALLOCATION_USD = 2.0;
 export const CONFIGS = [
@@ -163,20 +164,22 @@ async function hidden(q) {
 
 async function main() {
   const arg = (n) => { const i = process.argv.indexOf('--' + n); return i < 0 ? null : process.argv[i + 1]; };
+  // The companion suite runs on today's model only. Both suites share one spending limit.
+  const suite = arg('suite') === 'companion' ? 'companion' : 'models', list = suite === 'companion' ? COMPANION : SCENARIOS, configs = suite === 'companion' ? CONFIGS.slice(0, 1) : CONFIGS;
   const dir = new URL('./results/', import.meta.url), file = new URL('allocation.json', dir); mkdirSync(dir, { recursive: true });
   const used = existsSync(file) ? Number(JSON.parse(readFileSync(file, 'utf8')).spent_usd) : 0;
   if (!Number.isFinite(used)) { console.error('allocation.json can’t be read, so nothing was sent.'); process.exit(2); }
   const est = { calls: 0, most: 0, likely: 0 };
-  for (const c of CONFIGS) for (const s of SCENARIOS) for (const t of s.turns) { const r = requestFor(s, t(s.turns.map(() => 'x').slice(0, s.turns.indexOf(t))), c), p = priceOf(c.model); est.calls += s.reps; est.most += s.reps * worstCase(p, r) / MICRO; est.likely += s.reps * ((r.bytes / 4) * p.in + 120 * p.out) / MICRO; }
-  console.log(`${SCENARIOS.length} conversations, ${est.calls} calls. Probably about $${est.likely.toFixed(2)}. Used so far: $${used.toFixed(4)} of $${ALLOCATION_USD.toFixed(2)}, which can’t be passed.`);
+  for (const c of configs) for (const s of list) for (const t of s.turns) { const r = requestFor(s, t(s.turns.map(() => 'x').slice(0, s.turns.indexOf(t))), c), p = priceOf(c.model); est.calls += s.reps; est.most += s.reps * worstCase(p, r) / MICRO; est.likely += s.reps * ((r.bytes / 4) * p.in + 120 * p.out) / MICRO; }
+  console.log(`${list.length} conversations, ${est.calls} calls. Probably about $${est.likely.toFixed(2)}. Used so far: $${used.toFixed(4)} of $${ALLOCATION_USD.toFixed(2)}, which can’t be passed.`);
   if (process.argv.includes('--dry-run')) return;
   const [d, m] = [arg('spent-today'), arg('spent-month')].map((x) => (x === null || x === '' ? NaN : Number(x)));
   if (!(d >= 0) || !(m >= d)) { console.error('Add what the app has already spent, from Anthropic Console > Usage:\n  node evals/compare.mjs --spent-today 0.40 --spent-month 6.10'); process.exit(2); }
   const key = await hidden('Anthropic API key (hidden, not saved): ');
-  const result = await run({ key, spentToday: d, spentMonth: m, used, log: (x) => console.log(x), onSpend: (s) => writeFileSync(file, JSON.stringify({ spent_usd: s, allocation_usd: ALLOCATION_USD, updated: new Date().toISOString() })) });
+  const result = await run({ key, spentToday: d, spentMonth: m, used, scenarios: list, configs, log: (x) => console.log(x), onSpend: (s) => writeFileSync(file, JSON.stringify({ spent_usd: s, allocation_usd: ALLOCATION_USD, updated: new Date().toISOString() })) });
   const summary = summarize(result), v = verdict(summary, !result.stopped);
-  writeFileSync(new URL('results.json', dir), JSON.stringify({ ...result, summary, verdicts: v }, null, 1));
-  writeFileSync(new URL('results.md', dir), toMarkdown(result, summary, v)); writeFileSync(new URL('blind-comparison.html', dir), toHtml(result));
-  console.log('\n' + toMarkdown(result, summary, v).split('## Checks that failed')[0] + '\nSaved in server/evals/results: results.md, results.json, blind-comparison.html');
+  writeFileSync(new URL(`${suite}.json`, dir), JSON.stringify({ ...result, summary, verdicts: v }, null, 1));
+  writeFileSync(new URL(`${suite}.md`, dir), toMarkdown(result, summary, v)); writeFileSync(new URL(`${suite}.html`, dir), toHtml(result));
+  console.log('\n' + toMarkdown(result, summary, v).split('## Checks that failed')[0] + `\nSaved in server/evals/results: ${suite}.md, ${suite}.json, ${suite}.html`);
 }
 if (process.argv[1] && import.meta.url === new URL('file://' + process.argv[1]).href) await main();

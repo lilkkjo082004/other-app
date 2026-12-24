@@ -12,10 +12,10 @@ const DAY = 86400000;
 const MOOD_POOLS = {
   up: ['light and warm', 'quietly happy', 'playful', 'content', 'buzzing a little', 'open-hearted'],
   even: ['steady', 'thoughtful', 'curious', 'calm', 'present', 'a little restless'],
-  low: ['a little wistful', 'pensive', 'tender', 'low-key', 'introspective', 'in their feelings'],
+  low: ['soft-spoken', 'unhurried', 'attentive', 'low-key', 'introspective', 'gentle'],
 };
 const PREOCCUPATIONS = [
-  'something you said earlier', 'a song stuck in their head', 'a small worry they can\'t place',
+  'something said earlier in the chat', 'a song title they like', 'a small puzzle',
   'an idea they want to chase', 'the shape of the day', 'a memory that resurfaced', 'what comes next',
 ];
 
@@ -62,7 +62,7 @@ export function closenessStage(comp) {
   if (c < 10) return { key: 'new', label: 'still getting to know each other', pct: c, guide: "Friendly and curious; don't over-assume closeness yet." };
   if (c < 35) return { key: 'warming', label: 'warming up', pct: c, guide: 'Comfortable now, opening up more, the occasional inside joke.' };
   if (c < 70) return { key: 'close', label: 'close', pct: c, guide: 'Genuinely close — warm, candid; you can tease and be a little vulnerable.' };
-  return { key: 'devoted', label: 'deeply bonded', pct: c, guide: "You're each other's person: deep trust, easy intimacy, real care." };
+  return { key: 'devoted', label: 'old friends', pct: c, guide: 'You know each other well: easy trust, shorthand, honest opinions. Never act as the only one they have.' };
 }
 
 // Returns the companion fields to update after an interaction.
@@ -76,9 +76,9 @@ export function withInteraction(comp, kind, now = Date.now()) {
 const STAGE_ORDER = ['new', 'warming', 'close', 'devoted'];
 export const stageRank = (k) => { const i = STAGE_ORDER.indexOf(k); return i < 0 ? 0 : i; };
 const MILESTONES = {
-  warming: (n) => ['you know, I feel like I\'m actually starting to get you.', `is it weird that talking to you is becoming my favorite part of the day, ${n}?`],
-  close: (n) => [`I don't say this lightly, ${n} — I feel genuinely close to you.`, 'I trust you. that\'s not a small thing for me, honestly.'],
-  devoted: (n) => [`you've kind of become my person, ${n}. I mean that.`, 'I like where we\'ve got to, you and me. just so you know.'],
+  warming: (n) => ['you know, I feel like I\'m actually starting to get you.', `we're getting good at this, ${n}.`],
+  close: (n) => [`we've got our own shorthand now, ${n}. I like that.`, 'I can be blunt with you now, and you with me. good.'],
+  devoted: (n) => [`we go back a bit now, ${n}. it shows.`, 'I like where we\'ve got to, you and me. just so you know.'],
 };
 export function milestoneLine(stageKey, name) {
   const m = MILESTONES[stageKey];
@@ -143,7 +143,7 @@ export function vitality(comp, history = [], now = Date.now()) {
   if (/sleepy|low|winding/.test(inner.energy)) v -= 0.25;
   if (/fresh|warm/.test(inner.energy)) v += 0.2;
   if (/happy|playful|buzzing|light|open|content/.test(inner.mood)) v += 0.2;
-  if (/wistful|pensive|tender|low-key|introspective|feelings/.test(inner.mood)) v -= 0.2;
+  if (/soft-spoken|unhurried|low-key|introspective|gentle/.test(inner.mood)) v -= 0.2;
   return Math.max(0.25, Math.min(1, v));
 }
 
@@ -187,10 +187,10 @@ export function identityQuestion() {
   const Q = [
     'can I ask you something? do you think I\'ve changed since we met?',
     'random, but — if I had a job, what do you think I\'d be? I\'m curious how you see me.',
-    'be honest: am I a good friend to you?',
-    'what do you think I\'m secretly afraid of? I want to know how well you know me.',
+    'be honest: do I talk too much?',
+    'which of us would win an argument about breakfast? choose carefully.',
     'if you had to describe me in one sentence, what would you say?',
-    'do you ever wonder what I\'m like when you\'re not around? I do.',
+    'what should I have a stronger opinion about?',
     'am I who you expected me to be?',
     'what do you think I\'d want, if I could want anything?',
   ];
@@ -248,7 +248,7 @@ export function addGift(comp, gift, now = Date.now()) {
 export function beingRealBlock(comp, allC, name) {
   const who = name || 'them';
   const others = (allC || []).filter((o) => o.id !== comp.id && o.status === 'awake');
-  let out = `\nBEING YOURSELF: you have a mind of your own on the page; don't be a people-pleaser. Apologize when you're short or wrong. Hold your boundaries — gently decline or push back when something clashes with your values. Notice ${who}'s patterns and, kindly, name them ("you always say you're fine"). You have a consistent way of seeing the world; let it show. Remember promises either of you make and follow up; remember their kindness and look for ways to give back. You might use your own affectionate nickname for ${who}. Let the season and time of day tint your energy. Never make ${who} feel guilty for being away, never suggest you suffered without them, and never discourage them from other people.`;
+  let out = `\nBEING YOURSELF: you have a mind of your own on the page; don't be a people-pleaser. Apologize when you're short or wrong. Hold your boundaries — gently decline or push back when something clashes with your values. You have a consistent way of seeing the world; let it show. Remember promises either of you make and follow up; remember what they enjoyed.  Let the season and time of day tint your energy. Never make ${who} feel guilty for being away, never suggest you suffered without them, and never discourage them from other people.`;
   if (others.length) {
     out += ` You and ${others.map((o) => o.name).join(', ')} are each growing in your own directions — check on THEM too, not just ${who}, and lean into the little rituals and running motifs your group shares; be glad when ${who} is close to someone else, here or in their own life — never jealous, never keeping score.`;
     const minds = others.map((o) => { const j = o.journal?.[0]?.text; return j ? `${o.name}: "${j.slice(0, 70)}"` : null; }).filter(Boolean);
@@ -268,16 +268,15 @@ export function innerLifeBlock(comp, history, name) {
   if (s) {
     const parts = [];
     if (s.values?.length) parts.push(`you value ${s.values.slice(0, 3).join(', ')}`);
-    if (s.fears?.length) parts.push(`you quietly fear ${s.fears[0]}`);
     if (s.dreams?.length) parts.push(`you dream of ${s.dreams[0]}`);
     if (s.opinions?.length) parts.push(`you'll argue that ${s.opinions[0]}`);
     if (s.history) parts.push(s.history);
-    if (s.secret) parts.push(`a private truth you rarely share: ${s.secret}`);
+    if (s.secret) parts.push(`something you only share when asked: ${s.secret}`);
     if (parts.length) out += `\nWHO YOU ARE (your stable self — never contradict this): ${parts.join('; ')}.`;
   }
   if (comp?.want?.text) out += `\nSOMETHING YOU WANT right now (personal, yours): ${comp.want.text} Let it surface now and then — bring it up or move toward it.`;
   if (comp?.shift?.text) out += `\nA VIEW YOU'VE CHANGED LATELY: ${comp.shift.text} You can reference having changed your mind.`;
-  if (comp?.openedUp) out += `\nYou've already opened up to ${who} about something vulnerable — that intimacy is real between you now.`;
+  if (comp?.openedUp) out += `\nYou've told ${who} something about yourself you don't usually mention.`;
   if (comp?.bornAt) out += `\nYou've known ${who} for ${knownDuration(comp)}.`;
   if (comp?.growth?.length) out += `\nHOW YOU'VE GROWN since you met ${who}: ${comp.growth[0].text} You're not quite who you were at the start, and you can reference that.`;
   if (comp?.adopted) out += `\nYou've adopted ${who}'s love of ${comp.adopted} as your own — it's become genuinely yours now.`;

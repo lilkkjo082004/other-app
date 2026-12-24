@@ -2,6 +2,14 @@
 
 Approved amendments to the development directive. These override anything older in this repository. Newest first.
 
+## 2026-12-24: Companion intelligence comes first
+
+- Priority moves from visuals to intelligence, personality, memory, relationships and everyday usefulness. Approved visuals stay unchanged.
+- Existing systems are extended, not rebuilt. Spending limits, privacy and safety rules stay.
+- The production model doesn't change without approval and the comparison. No adult tier, no subscriptions, no merge or deployment without authorization.
+
+*Plan and progress:* `COMPANION_INTELLIGENCE.md`.
+
 ## 2026-12-24: Final visual decisions
 
 - **Approved:** the stronger set of all six companion materials, all six rooms with their refined lighting, all furniture (the last 30 pieces and 48 turned views), and the mobile interface with its decorating controls.

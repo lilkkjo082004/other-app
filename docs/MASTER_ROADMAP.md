@@ -9,7 +9,7 @@ Milestones run in dependency order. No large features until M1 to M3 are verifie
 | **M2 Backend safety and cost** | 1.5, 1.6, 1.7: AI access rules, per-account limits, global budget, token and cost ledger, owner report, token revocation, webhook fixes, server-side age rules, crisis handling, companion deletion, error and payload limits | M1 | Every open item B2 to B10 has a test |
 | **M3 Reliable sync** | 1.4: conflict protection **done**. Chat and Settings split up **done**. Remaining: send only changes, not whole sessions | M1 | Two devices editing at once lose nothing (**passing**) |
 | **M4 Memory Center** (built) | 2.5: search, correct, share, restrict, "don't remember this", and no re-learning of forgotten things | M1, M3 | A forgotten memory never returns |
-| **M5 Companion identity** | 2.1 to 2.4: structured profile, turn-taking, inner lives | M2, M4 | Personality-consistency suite |
+| **M5 Companion identity** | The companion intelligence directive, stages A to F: `COMPANION_INTELLIGENCE.md`. **Stage A done** | M2, M4 | Rule tests and the live suite pass |
 | **M6 The Space and navigation** | 3.x activities and starter room, 6.x four-tab navigation, Home, design tokens, accessibility | M5 | Works with no AI calls; smooth on a mid-range phone |
 | **M7 Shared experiences and onboarding** | 4.x, 5.x | M6 | – |
 | **M8 Commercial readiness** | 7.x billing in sandbox, then retire the trial and $4.99 unlocks, honoring every purchase; 8.x analytics and notifications, closed beta | M2, owner approval | Sandbox purchase, refund and restore pass |
@@ -26,6 +26,10 @@ Also done: password change and recovery, email confirmation and security notices
 Owner items are deferred (`OWNER_DECISIONS.md`) and tracked in `release-blockers.json`. Also done: correcting and changing an account's email, and sign-up that doesn't reveal who has an account.
 
 3. M5: companion identity (2.1 to 2.4)
+
+## Current phase
+
+Companion intelligence comes before more visual work (owner, 2026-12-24). Plan and progress: `COMPANION_INTELLIGENCE.md`.
 
 ## Visual work
 

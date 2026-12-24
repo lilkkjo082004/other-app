@@ -3,10 +3,12 @@
 // It re-applies the conversation filter itself, so a caller that passes too
 // much history still can't leak one companion's private chat to another.
 import { buildSystemBlocks } from './prompt.js';
+import { turnNote, roomFor } from './turn.js';
 import { recallBlock } from './recall.js';
 import { transcriptFor, witnessedBy, sharedCount, memoriesFor, loreFor } from './conversations.js';
 
 export const MAX_HISTORY = 30;
+export const MAX_CHARS = 14000;            // recent chat sent with one reply; older talk is recalled by topic
 
 // The user's profile as one companion may know it in one kind of chat.
 export function profileFor(comp, profile, mode, { msgs = [], memories = [], lore = [], jokes = [], ...rest } = {}) {
@@ -26,14 +28,17 @@ export function buildRequest(comp, profile, msgs, allC, mode) {
   // tail carries live state and recall, which change turn to turn.
   const { stable, volatile } = buildSystemBlocks(comp, profile, allC, mode, convo);
   let volatileText = volatile;
-  const recent = convo.length > MAX_HISTORY ? convo.slice(convo.length - MAX_HISTORY) : convo;
+  let from = Math.max(0, convo.length - MAX_HISTORY), size = 0;
+  for (let i = convo.length - 1; i >= from; i--) { size += String(convo[i].content || '').length; if (size > MAX_CHARS && i < convo.length - 2) { from = i + 1; break; } }
+  const recent = convo.slice(from), older = convo.slice(0, from);
   // Pull a few relevant messages from before the recent window, keyed off the
   // user's latest line, and add them to the volatile tail as long-term recall.
-  if (convo.length > MAX_HISTORY) {
+  if (older.length) {
     const lastUser = [...recent].reverse().find((m) => m.role === 'user');
-    const block = recallBlock(convo.slice(0, convo.length - MAX_HISTORY), lastUser?.content, profile.name);
+    const block = recallBlock(older, lastUser?.content, profile.name);
     if (block) volatileText += `\n\n${block}`;
   }
+  volatileText += turnNote({ comp, convo, name: profile.name, mode });
   // systemBlocks enables prompt caching on the new worker; `system` (plain
   // string) is the backward-compatible fallback an older worker still handles,
   // so a client deploy can never outrun a worker deploy.
@@ -52,5 +57,6 @@ export function buildRequest(comp, profile, msgs, allC, mode) {
   if (!apiMsgs.length) {
     apiMsgs.push({ role: 'user', content: `${profile.name || 'User'} just opened the chat. Say hello in your own voice.` });
   }
-  return { system, systemBlocks, messages: apiMsgs };
+  const last = [...convo].reverse().find((m) => m.role === 'user');
+  return { system, systemBlocks, messages: apiMsgs, maxTokens: last && !last.ephemeral ? roomFor(last.content) : 400 };
 }

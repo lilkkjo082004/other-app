@@ -1,4 +1,5 @@
-import { stamp, GROUP, convOfMode, addRemoved } from '../lib/conversations.js';
+import { chooseSpeakers } from '../lib/turn.js';
+import { stamp, GROUP, convOfMode, addRemoved, messagesIn } from '../lib/conversations.js';
 import { crisisKind } from '../lib/crisis.js';
 import { detectMood } from '../lib/evolution.js';
 import { isAuthed as apiAuthed, logMood } from '../lib/api.js';
@@ -59,19 +60,12 @@ export function useReplies({ loading, active, setAtBottom, msgs, setMsgs, setLoa
     const mood = detectMood(u);
     if (mood && apiAuthed()) logMood(mood, { companionId: priv ? priv.id : undefined });
     // Who answers: private → that companion; group → an @mentioned or targeted
-    // companion if any, otherwise a semi-random subset of the room.
+    // companion if any, otherwise whoever fits the moment (lib/turn.js).
     let act;
     if (priv) {
       act = [priv];
     } else {
-      const mentioned = active.find((c) => u.toLowerCase().includes('@' + c.name.toLowerCase()));
-      const target = mentioned || (directTo ? active.find((c) => c.id === directTo) : null);
-      if (target) {
-        act = [target];
-      } else {
-        const responders = active.filter(() => Math.random() > 0.15);
-        act = responders.length ? responders : [active[0]].filter(Boolean);
-      }
+      act = chooseSpeakers({ text: u, awake: active, history: messagesIn(msgs, GROUP), directTo }).map((x) => active.find((c) => c.id === x.id));
     }
     // Reply in turn so each companion can see and react to what the others just
     // said this turn. A per-companion typing indicator keeps it feeling live.

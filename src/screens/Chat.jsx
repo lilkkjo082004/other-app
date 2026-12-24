@@ -14,6 +14,7 @@ import { admit, allowed, learningOn, readable, rulesOf } from '../lib/memoryrule
 import { forgetMemory, learnedFrom } from '../lib/memorycenter.js';
 import { mergeMemories, pendingFollowups, markFollowed, gossipPick, absorbOverheard } from '../lib/memory.js';
 import { isLimited } from '../lib/entitlements.js';
+import { ensureIdentity } from '../lib/identity.js';
 import { genComp } from '../lib/companions.js';
 import { pickSigns } from '../lib/zodiac.js';
 import { DISCLOSURE_TEXT, BREAK_TEXT, isAcknowledged, acknowledgeDisclosure, consumeDailyReminder, breakReminderDue } from '../lib/disclosure.js';
@@ -51,7 +52,9 @@ import { chatPanel } from '../chat/chatPanel.jsx';
 import { arrangeMessages } from '../chat/arrange.js';
 
 export default function Chat({ companions: init, profile, trialStart, restored, onPersist, onReset, onUpdateProfile, storageWarn, onDismissStorageWarn, cloud, authed, email, onEmail, sync, onSyncAgain, onEraseCopies, incoming, onSignIn, onSignOut, onSignOutAll, onEraseCloud }) {
-  const [comps, setComps] = useState(init.map((c) => ({ ...c, status: c.status || 'awake' })));
+  const [comps, setComps] = useState(init.map((c) => ensureIdentity({ ...c, status: c.status || 'awake' })));
+  // Anyone new, or brought in from another device, gets a lasting identity too.
+  useEffect(() => { if (comps.some((c) => ensureIdentity(c) !== c)) setComps((p) => p.map(ensureIdentity)); }, [comps]);
   const [msgs, setMsgs] = useState(restored ? restored.messages || [] : []);
   // Every message enters the transcript through here, so each one always has a
   // conversation. A companion speaking up on their own talks in their private
