@@ -499,14 +499,17 @@ console.log('isometric space');
   ok(order(at('c', 1, 4), at('s', 0, 3, 1, 3)) === 'sc' && order(at('s', 1, 3, 1, 3), at('c', 0, 5)) === 'cs', 'a companion passes in front of and behind a long sofa');
   ok(order(at('b', 2, 2, 1, 1, 1, 1), at('t', 2, 2)) === 'tb', 'something on a table is drawn over it');
   ok(order(at('c', 4, 4, 0.8, 0.8), at('r', 2, 3, 5, 4, 0)) === 'rc', 'rugs stay under companions');
-  let sound = true;
-  for (let k = 0; k < 300; k++) {               // random non-overlapping rooms: nothing in front is ever painted first
+  // Seeded, so a failure can be repeated. Only pieces that overlap on screen
+  // have a right order.
+  let sound = true, pairs = 0, seed = 7; const rnd = (n) => { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return (seed >>> 8) % n; };
+  const onScreen = (a, b) => a.x - a.y - a.d < b.x + b.w - b.y && b.x - b.y - b.d < a.x + a.w - a.y;
+  for (let k = 0; k < 5000; k++) {
     const boxes = [];
-    for (let i = 0; i < 14; i++) { const b = at('i' + i, Math.floor(Math.random() * 8), Math.floor(Math.random() * 8), 1 + Math.floor(Math.random() * 3), 1 + Math.floor(Math.random() * 3)); if (!boxes.some((o) => iso.overlaps(o, b))) boxes.push(b); }
-    const o = iso.paintOrder(boxes);
-    for (let i = 0; i < o.length; i++) for (let j = i + 1; j < o.length; j++) if (o[i].x >= o[j].x + o[j].w && o[i].y < o[j].y + o[j].d && o[i].y + o[i].d > o[j].y) sound = false;
+    for (let i = 0; i < 14; i++) { const b = at('i' + i, rnd(8), rnd(8), 1 + rnd(3), 1 + rnd(3)); if (!boxes.some((o) => iso.overlaps(o, b))) boxes.push(b); }
+    const o = iso.paintOrder(boxes); if (o.length !== boxes.length) sound = false;
+    for (let i = 0; i < o.length; i++) for (let j = i + 1; j < o.length; j++) if (onScreen(o[i], o[j])) { pairs++; if (o[i].x >= o[j].x + o[j].w || o[i].y >= o[j].y + o[j].d) sound = false; }
   }
-  ok(sound, 'depth order holds in 300 random rooms');
+  ok(sound && pairs > 10000, `depth order holds for ${pairs} overlapping pairs in 5,000 rooms`);
   ok(catalogueProblems().length === 0, 'the asset manifest is valid');
   ok(catalogueProblems({ x: { ...CATALOGUE.sofa, id: 'x', status: 'approved', file: 'a.webp', px: [1, 1] } }).some((t) => /license/.test(t)), 'art can’t be approved without a license');
   ok(!Object.values(CATALOGUE).some(drawable), 'nothing is drawable until its art is approved');
