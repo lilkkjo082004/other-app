@@ -32,7 +32,7 @@ export function newId() {
 // Messages used to embed the whole companion object — including their journal
 // and letters — in every single message. Keep only what rendering, speech, and
 // attribution need.
-const HEAVY = ['self', 'journal', 'letters', 'gifts', 'growth', 'dream', 'want', 'shift', 'peerViews', 'peerViewsAt'];
+const HEAVY = ['self', 'journal', 'letters', 'gifts', 'growth', 'dream', 'want', 'shift', 'peerViews', 'peerViewsAt', 'look'];
 export function slimCompanion(c) {
   if (!c) return c;
   const out = { ...c };

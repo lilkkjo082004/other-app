@@ -11,6 +11,8 @@ import { speakAs, listBrowserVoices, NATURAL_VOICE_PRESETS, VOICE_TONES, browser
 import { localVoiceEnabled, supportsLocalTts, LOCAL_VOICE_PRESETS } from '../lib/localtts.js';
 import { splitMemories } from '../lib/memory.js';
 import SquishyBlob from '../components/SquishyBlob.jsx';
+import { NEW_VISUALS } from '../lib/visuals.js';
+import { FORMS, MATERIALS, appearanceOf, wearsNew, switchLook } from '../lib/space/look.js';
 import { currentActivity } from '../lib/presence.js';
 import { closenessStage, knownDuration, vitality } from '../lib/innerlife.js';
 
@@ -123,7 +125,7 @@ export default function CompanionProfile({ companion: c, trialStart, history, co
               <div style={{ height: 6, borderRadius: 4, background: C.surfaceUp, marginTop: 8, overflow: 'hidden' }}>
                 <div style={{ width: `${Math.max(4, st.pct)}%`, height: '100%', background: `linear-gradient(90deg,${col},${col}88)` }} />
               </div>
-              <div style={{ fontSize: 11, color: C.textDim, marginTop: 6 }}>Grows when you talk and spend time together; cools if you're away a while.</div>
+              <div style={{ fontSize: 11, color: C.textDim, marginTop: 6 }}>Grows when you talk and spend time together.</div>
             </div>
           );
         })()}
@@ -151,6 +153,21 @@ export default function CompanionProfile({ companion: c, trialStart, history, co
               <span style={label}>Appearance</span>
               <SquishyBlob comp={c} size={40} glow={false} softness={typeof c.blob === 'number' ? c.blob : null} />
             </div>
+            {NEW_VISUALS && (
+              <div role="radiogroup" aria-label={`${c.name}'s shape`} style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 200px))', gap: 10, justifyContent: 'center', margin: '10px 0 6px' }}>
+                {['original', 'new'].map((style) => {
+                  const on = wearsNew(c) === (style === 'new'), a = appearanceOf(c);
+                  return (
+                    <button key={style} role="radio" aria-checked={on} onClick={() => { if (!on) onCustomize(switchLook(c, style)); }}
+                      style={{ background: C.surfaceUp, border: `2px solid ${on ? col : C.border}`, borderRadius: 16, padding: '4px 8px 12px', cursor: 'pointer', color: C.text, fontFamily: "'DM Sans',sans-serif", display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                      <SquishyBlob originalPad={20} comp={{ ...c, ...switchLook(c, style) }} size={132} glow={false} />
+                      <span style={{ fontSize: 13, fontWeight: 600 }}>{style === 'new' ? 'Personality shape' : 'Original round'}</span>
+                      <span style={{ fontSize: 11.5, color: C.textSoft, marginTop: 2 }}>{style === 'new' ? `${FORMS[a.form].name}, ${MATERIALS[a.material].name.toLowerCase()}` : 'The classic body'}</span>
+                    </button>);
+                })}
+                <div style={{ gridColumn: '1 / -1', fontSize: 12, color: C.textSoft, textAlign: 'center' }}>Only the shape changes, and you can switch back any time.</div>
+              </div>
+            )}
             <div style={{ fontSize: 12, color: C.textSoft, margin: '6px 0 12px' }}>{c.colorName}</div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
               {COMP_COLORS.map((opt) => {
