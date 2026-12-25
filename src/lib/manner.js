@@ -1,8 +1,8 @@
 // Small things that make every companion sound the same, taken out of a reply that has
 // already passed every other check. The prompt asks for all of this; models forget.
 //
-// It only ever removes set phrases from the lists below, or a sentence this companion
-// has just written word for word. It never compares meanings: "definitely take it" and
+// It only ever removes set phrases from the lists below, not even repeats: "say that
+// again" asks for one. It never compares meanings: "definitely take it" and
 // "definitely don't take it" look alike to any measure of likeness, and an independent
 // review showed what that does. So no judging whether two companions agree, and no
 // cutting a question that asks something.
@@ -17,7 +17,7 @@ const STOCK = /^(?:and |but |so |honestly,? |hey,? )*(?:i hear you|i(?:'m| am) (
 const RECITE = /^(?:(?:well|so|and|hey),? )?(?:as you (?:said|mentioned|told me)(?: (?:before|earlier|once|last time))?|like you (?:said|mentioned|told me)(?: (?:before|earlier|once|last time))?|(?:(?:i remember|i recall|i know) (?:that )?)?you (?:once |already )?(?:told me|mentioned)(?: that| before)?)[,:]? /i;
 // Questions that would fit after anything, and so ask nothing.
 const TAIL = /^(?:(?:so|and|but|anyway),? )?(?:(?:how|what) about you|and you|you|what do you think|what are your thoughts|any thoughts|does that (?:help|make sense)|do you want to talk about it|want to (?:talk about it|tell me (?:more|about it))|how does that (?:sound|make you feel)|what(?:'s| is) on your mind|anything else(?: on your mind)?|sound good|right)\s*\?+[\s)*]*$/;
-const asks = (s) => /\?["”’)*\s]*$/.test(s), same = (s) => low(s).replace(/[^\p{L}\p{N} ]/gu, '').replace(/\s+/g, ' ').trim();
+const asks = (s) => /\?["”’)*\s]*$/.test(s);
 
 // `mine`: this companion's own last replies here, oldest first.
 export function polish(text, { mine = [], few = false, open = false } = {}) {
@@ -26,7 +26,6 @@ export function polish(text, { mine = [], few = false, open = false } = {}) {
   drop((s) => CLERK.test(low(s)));
   let first = !mine.slice(-3).some((m) => sentencesOf(m).some((s) => STOCK.test(low(s))));
   drop((s) => { if (!STOCK.test(low(s))) return false; if (first) { first = false; return /\bvalid\b|reason|vibes|proud/.test(low(s)); } return true; });
-  const before = new Set(mine.slice(-4).flatMap(sentencesOf).map(same).filter((x) => x.split(' ').length >= 5)); drop((s) => before.has(same(s)));
   if (!open && (few || (mine.length > 1 && mine.slice(-2).every(asks)))) drop((s) => TAIL.test(low(s)));
   if (mine.slice(-4).some((m) => sentencesOf(m).some((s) => RECITE.test(s.trim())))) kept = kept.map((s) => { const x = s.replace(RECITE, ''); return x === s ? s : x.charAt(0).toUpperCase() + x.slice(1); });
   return kept.join('').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim() || text;

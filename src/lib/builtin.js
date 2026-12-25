@@ -49,7 +49,7 @@ export function planTalk(text, { plan, abilities, now = Date.now() } = {}) {
       const care = doubtful(m[1]); if (care === 'no') return NOT_THIS;
       return `“${w.text}”${w.due ? `, ${dated(w.due)}` : ''}.${care ? ` ${POINT}` : ''}${act({ type: 'task', text: w.text, ...(w.due ? { due: w.due } : {}), ...(w.at && w.at > now ? { at: new Date(w.at).toISOString() } : {}) })}`;
     }
-    if ((m = t.match(new RegExp(`^${ask}(?:i(?:'ve| have)? (?:just )?(?:finished|completed)|(?:mark|tick(?: off)?|check off)) (.+?)(?: (?:as )?(?:done|off|complete|finished))?[.!]*$`, 'i')))) {
+    if ((m = t.match(new RegExp(`^${ask}(?:i(?:'ve| have)? (?:just )?(?:finished|completed|did)|(?:mark|tick(?: off)?|check off)) (.+?)(?: (?:as )?(?:done|off|complete|finished))?[.!]*$`, 'i')))) {
       const flat = (x) => x.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, '').replace(/\b(?:the|a|an|my|to)\b/g, ' ').replace(/\s+/g, ' ').trim(), want = flat(m[1]), fits = (plan?.tasks || []).filter((x) => !x.done && flat(x.text) === want);      // the very task, not something that mentions it
       if (fits.length === 1) return `“${fits[0].text}”, done.${act({ type: 'done', text: fits[0].text })}`;
       return null;

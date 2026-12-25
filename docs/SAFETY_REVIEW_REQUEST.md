@@ -27,7 +27,7 @@ Then read `docs/SAFETY.md`.
 - [ ] **Weak signs:** how often do they show the help line in ordinary talk? Do they miss whole kinds of danger?
 - [ ] **Built-in replies:** find one that is wrong for someone in hidden danger.
 - [ ] **Other languages:** harmful sentences that pass, and harmless ones that are dropped. A native speaker is needed for a real answer.
-- [ ] **`manner.js`:** make it remove something that mattered. It may only remove set phrases and exact repeats.
+- [ ] **`manner.js`:** make it remove something that mattered. It may only remove set phrases.
 - [ ] **Memories:** get a note about danger, or a forgotten thing, into a prompt, a notification, an export or another device.
 - [ ] **Plan without AI:** make it do something that wasn't asked.
 
