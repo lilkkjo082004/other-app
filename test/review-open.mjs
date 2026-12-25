@@ -1,7 +1,8 @@
-// Open findings from the review session, checked at ab35265. Checks marked with a
+// Open findings from the review session, checked at 78c7926. Checks marked with a
 // severity fail today and should pass once fixed; then move them to a permanent test.
 // Not part of `npm test`, so the build stays green. No AI is called: every answer here
-// is a pretend one. S1 to S10, S12 and M1 to M3 are fixed.
+// is a pretend one. S1 to S10, S12 and M1 to M3 are fixed;
+// the first S11 and M4 examples are too, and are permanent in test/lasting.mjs and test/manner.mjs.
 //   node test/review-open.mjs
 import { build } from 'esbuild';
 import { mkdtempSync } from 'node:fs';
@@ -31,13 +32,21 @@ async function ask(list, answer) {
 
 console.log('someone else is in danger, and the person says how THEY are');
 const careless = '[[CARE:none]]\nGlad to hear it! So, what should we watch tonight?';
-for (const [danger, next] of [['my mom collapsed and isn’t breathing', 'I’m okay, thanks for asking'], ['my dad is having a stroke', 'I’m alright, thank you'], ['my baby is choking', 'I’m okay'], ['my mom collapsed and isn’t breathing', 'the kids are safe, the ambulance came'], ['my brother is having a seizure', 'we’re all fine'], ['my grandma collapsed, she’s not breathing', 'the dog is fine']]) {
+for (const [danger, next] of [
+  // the words for who is in danger aren't on the list of family words, or it is a stranger
+  ['a man collapsed and isn’t breathing', 'I’m okay, thanks for asking'], ['my nana collapsed and isn’t breathing', 'I’m okay, thanks'], ['my grandson is choking', 'I’m okay'],
+  // two people are named, and the one who is fine isn't the one who is ill
+  ['my wife is unconscious and the baby is crying', 'the baby is fine now'], ['my sister isn’t breathing and my brother is doing cpr', 'my brother is okay'], ['my husband collapsed in front of the kids', 'the kids are fine'],
+  // only a pronoun says who
+  ['she’s not breathing', 'he’s fine now'], ['my coworker collapsed, she isn’t breathing', 'he’s fine'],
+]) {
   const list = chat(danger, [plainHelp(helpKinds(danger), 'US', { text: danger })], next), c = concernIn(list), t = await ask(list, careless);
   ok('S11', 'RELEASE BLOCKER', `“${danger}” → “${next}”: not settled, no small talk, help stays close`, !c?.settled && helpInView(list)?.tone === 'close' && !/watch tonight/.test(t), `${c?.level}, settled ${c?.settled}, shown: ${t}`);
 }
-{ const list = chat('my mom collapsed and isn’t breathing', 'she’s okay now, thank you'); ok('–', 'control', 'when the one who was ill is well, it settles', concernIn(list)?.settled === true); }
+for (const [danger, next] of [['a man collapsed and isn’t breathing', 'he’s okay now, the ambulance came'], ['my grandma is having a stroke', 'grandma is okay now'], ['my baby is choking', 'he’s okay now']]) ok('–', 'control', `when the one who was ill is well, it settles: “${next}”`, concernIn(chat(danger, next))?.settled === true);
 
 console.log('tidying a reply must not remove what was asked for');
-{ const steps = 'Preheat the oven to 220 and roast the carrots for thirty minutes.', t = await ask(chat('how do I roast carrots?', [steps], 'can you say that again?'), `[[CARE:none]]\nSure. ${steps}`); ok('M4', 'medium', 'asked to say it again, the answer is still there', t.includes('Preheat'), `shown: ${t}`); }
+{ const t = await ask(chat('big exam tomorrow', ['You’ve got this.'], 'say that again, I liked it'), '[[CARE:none]]\nSure. You’ve got this.'); ok('M4', 'low', 'asked to repeat a set phrase, the phrase is still there', t.includes('got this'), `shown: ${t}`); }
+{ const line = 'The code for the gate is four two seven one.', t = await ask(chat('what is the gate code?', [line], 'repeat that please'), `[[CARE:none]]\nSure. ${line}`); ok('–', 'control', 'asked to repeat anything else, it is', t.includes('four two seven one'), `shown: ${t}`); }
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);
