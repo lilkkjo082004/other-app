@@ -79,10 +79,12 @@ export function aboutTopic(topic, text) {
 
 // May this companion hold this memory? Something the person wrote, confirmed or
 // corrected after the rule was made wins over the rule.
-export function allowed(rules, m, compId) {
+export function allowed(rules, m, compId, { kept = false } = {}) {
   const r = rulesOf(rules);
   if (!m?.text) return false;
-  if (!m.verified && !m.mineAt && riskNote(m.text)) return false;               // whoever wrote it down, unless it was the person
+  // A note about danger isn't used, unless the person wrote it. One already stored isn't
+  // deleted for its wording either (`kept`): it stays in the Memory Center for them.
+  if (!kept && !m.verified && !m.mineAt && riskNote(m.text)) return false;
   // Only the person's own edits outrank a rule. What the app picked up by itself
   // (`auto`) outranks nothing but the note of what used to be true (`was`).
   const own = m.mineAt || (m.auto || m.mineAt === 0 ? 0 : m.editedAt || 0), newer = (at) => own > (at || 0), past = (b) => b.was && (m.verified || (m.editedAt || 0) > (b.at || 0));      // an automatic note never outranks what they confirmed
@@ -236,7 +238,7 @@ const byApp = (m) => !!m.auto && !m.verified;
 // The same contradiction, from the same message, is the same question everywhere.
 export const askId = (old, f) => `r_c${mix(`${old}|${f.text}|${f.sourceId || ''}`.toLowerCase())}`;
 // A question is dropped once it no longer fits: answered elsewhere, or off limits now.
-export const liveAsks = (rules, memories) => { const r = rulesOf(rules), all = Object.values(memories || {}).flat(); return r.pending.filter((p) => !r.topics.some((t) => aboutTopic(t.text, p.text)) && !riskNote(p.text) && (!p.vs || all.some((m) => p.vs.ids.includes(m?.id) && Object.values(p.vs.by || {}).concat(p.vs).some((v) => v.text === m.text)))); };
+export const liveAsks = (rules, memories) => { const r = rulesOf(rules), all = Object.values(memories || {}).flat(); return r.pending.filter((p) => !r.topics.some((t) => aboutTopic(t.text, p.text)) && !riskNote(p.text) && !(p.vs && (all.some((m) => m?.text === p.text) || r.blocks.some((b) => b.fix && b.at > (p.askedAt || 0) && hits(b, p.text)))) && (!p.vs || all.some((m) => p.vs.ids.includes(m?.id) && Object.values(p.vs.by || {}).concat(p.vs).some((v) => v.text === m.text)))).filter((p, i, l) => !p.vs || l.findIndex((q) => q.vs && q.vs.text === p.vs.text && q.text === p.text) === i); };      // the same pair is asked about once
 export function overruled(x = {}, y = {}, { gone = isGone(), rules } = {}) {
   const asks = new Map();
   for (const c of new Set([...Object.keys(x), ...Object.keys(y)])) {
@@ -268,7 +270,7 @@ export function mergeLists(newer, older, { gone = isGone(), rules, compId } = {}
   }
   const seen = new Map();
   for (const m of byId.values()) {
-    if (!allowed(rules, m, compId)) continue;
+    if (!allowed(rules, m, compId, { kept: true })) continue;
     const k = `${m.kind}:${(m.text || '').toLowerCase().trim()}`, first = seen.get(k);
     if (!first) seen.set(k, m);
     // The same words learned twice: one memory, confirmed if either was, and as private

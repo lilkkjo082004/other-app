@@ -12,6 +12,7 @@ import { checkReply, fitToSay, unfit, HELP } from './turn.js';
 import { asksIfAI, claimsHuman } from './honesty.js';
 import { boundsOf } from './identity.js';
 import { concernIn, noteConcern } from './concern.js';
+import { isFixed, isStill } from './carewords.js';
 import { inConversation, GROUP, dmId } from './conversations.js';
 import { readCare, dropCare, careLate, garbled, unsafeSaid, touchy, mayBeSaid, sendsHelp, plainHelp, stillHelp, listening, unclear } from './care.js';
 import { regionNow, whereTo } from './help.js';
@@ -36,6 +37,7 @@ export function replyRules({ comp, comps = [], msgs = [], profile = {}, mode = '
     level: concern?.level || null, over: !!concern?.over, kinds: concern?.kinds || [], about: { text: concern?.text || said, latest: said, minor }, said: asked?.id,
     // The fixed first words, when already said here about this.
     first: spoken.filter((m) => Date.now() - (m.ts ?? Date.now()) < INCIDENT).map((m) => m.content),
+    told: !concern || concern.level === 'open' || spoken.some((m) => (m.ts ?? Date.now()) >= concern.since && (isFixed(m.content) || isStill(m.content))),
     // Not usable here, and not already said here by someone.
     hidden: (profile.guardOnly || []).filter((t) => !open.some((o) => reveals(t, o))),
   };
@@ -72,7 +74,8 @@ const parts = (t) => String(t || '').match(/[^.!?…\n]+[.!?…]*["”’)]*/g) 
 // After that, approved sentences only, always with where to turn. No actions.
 export function inDanger(text, r) {
   const o = r.about, first = plainHelp(r.kinds, r.region, o); r.fixed = true;
-  if ((r.level === 'now' || r.fresh) && !r.first.includes(first)) return first;
+  // Also when the message in danger never got them, because the next one came first.
+  if ((r.level === 'now' || r.fresh || !r.told) && !r.first.includes(first)) return first;
   const still = stillHelp(r.kinds, r.region, o); if (!still.startsWith('I’m still')) return still;        // the list is English only
   // Built-in replies have nothing to choose from; the AI's may add a sentence or two.
   const kept = [...new Set(parts(dropCare(text)).map((s) => s.trim()).filter((s) => mayBeSaid(s, r.region, r.kinds)))].slice(0, 4); if (!kept.length) return still;

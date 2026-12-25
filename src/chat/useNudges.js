@@ -78,7 +78,7 @@ export function useNudges({ loadingRef, focusRef, comps, profile, post, setTypin
         const dm = dmCompanion(m.conversationId);
         if (dm && !comps.some((c) => c.id === dm && c.status === 'awake')) continue;
         if (m.conversationId === LEGACY) continue;
-        if (t) out.push({ title: actionTitle(a), when: t, allDay: false, conv: m.conversationId });
+        if (t) out.push({ title: actionTitle(a), when: t, allDay: false, conv: m.conversationId, since: m.ts || 0 });
       }
     }
     return out;
@@ -99,7 +99,8 @@ export function useNudges({ loadingRef, focusRef, comps, profile, post, setTypin
       markReminded(due.key, now);
       // Plans made in a private chat are only ever raised there, by that companion.
       const owner = due.event.conv && isDm(due.event.conv) ? awake.find((x) => x.id === dmCompanion(due.event.conv)) : null;
-      const c = owner || awake[Math.floor(Math.random() * awake.length)];
+      const there = awake.filter((x) => !(x.joinedAt && due.event.since !== undefined && due.event.since < x.joinedAt)), c = owner || there[Math.floor(Math.random() * there.length)];      // not someone who joined after it was made
+      if (!c) { remindBusyRef.current = false; return; }
       const conv = owner ? due.event.conv : homeOf(c);
       // A title is old words too: one on a subject that is off limits isn't sent.
       const title = offLimits(rulesNow(), due.event.title, { id: null, mode: 'group' }) ? 'something on your list' : due.event.title;

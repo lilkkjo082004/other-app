@@ -18,21 +18,35 @@ const flagged = new Map();
 export const noteConcern = (id, kinds) => { if (id) flagged.set(id, [...new Set([...(flagged.get(id) || []), ...[].concat(kinds).filter(Boolean)])]); };
 export const wasFlagged = (id) => flagged.has(id);
 export const clearConcerns = () => { flagged.clear(); cleared.clear(); };
-// The person said it isn't an emergency. That eases it, for that message only; it never
-// ends the care with which a reply is checked, and new danger counts afresh. Kept in
-// memory like the flags.
-const cleared = new Set();
-export const notAnEmergency = (msgs) => { const said = (msgs || []).filter((m) => m.role === 'user' && !m.ephemeral); for (const m of said.slice(-40)) if (m.id) cleared.add(m.id); };
+// The person said it isn't an emergency. That eases it, for the message behind that
+// card only. What they say afterwards can bring it back. Kept in memory like the flags.
+const cleared = new Map();
+export const notAnEmergency = (msgs, cardTs = Infinity, now = Date.now()) => { const said = (msgs || []).filter((x) => x.role === 'user' && !x.ephemeral && (x.ts || 0) <= cardTs), m = said.findLast((x) => helpKinds(x.content).length || flagged.has(x.id)) || said.at(-1); if (m?.id) cleared.set(m.id, now); };
 
 const low = (t) => String(t || '').toLowerCase().replace(/[’‘]/g, "'");
-// Said plainly to be over, in other hands, or never real. It eases the protection;
-// it doesn't end it.
-const WELL = /\b(?:(?:i'm|i am|we're|we are|he's|she's|they're|(?:he|she|they|it) (?:is|are)|everyone(?:'s| is)|my \w+(?:'s| is)|and)(?: all| back| home| at home| totally| actually| really| completely| and| now)* (?:ok|okay|fine|alright|all right|safe|better|stable|awake)(?: now| again|(?= and home))|(?:home|back) (?:now )?(?:and|,) ?(?:i'm |we're |he's |she's |they're )?(?:ok|okay|safe|fine|resting|recovering)|discharged|(?:it|that) (?:was|turned out to be) (?:just |only )?(?:a )?(?:panic attack|indigestion|heartburn|cramp|nothing serious|misunderstanding)|(?:ambulance|paramedics|police|doctors?|medics?) (?:came|left|checked|said (?:i'm|he's|she's|they're|it's|we're) (?:ok|okay|fine|safe|clear))|(?:ya|ahora) (?:estoy|estamos|esta) (?:bien|a salvo))\b/;
-const DOUBT = /\?|\b(?:not|isn't|aren't|wasn't|don't|if|unless|until|when|hope|wish|maybe|might|pretend\w*|said i'm|says)\b/;
-const SETTLED = /\b(?:ambulance|paramedics|police|cops|doctors?|nurses?|medics?)(?:'s| is| are)? (?:here|with (?:me|us|him|her|them))\b|\b(?:i'm|we're|he's|she's|they're|i am|we are) (?:at|in) (?:the )?(?:hospital|er|emergency room|a&e|clinic)\b(?! (?:parking|car ?park|lot|entrance|website|waiting))|\b(?:i'm|we're|he's|she's|they're|i am|we are|everyone's|everyone is) (?:all )?safe now\b/;
+// Said plainly to be over. What counts depends on the danger:
+//  - Illness or an accident: help is there, or the person or patient is well again.
+//    Only this gives a companion its own words back in full (`over`).
+//  - Someone hurting them: only that they themselves are somewhere safe, or that the
+//    police are with them. That he is awake, home, sorry or "fine now" is no comfort.
+//  - Suicide: only that they are with professionals. "I'm ok now" isn't enough.
+const FIRST = "(?:i'm|i am|we're|we are)", CARE_PLACE = "(?:at|in) (?:the |a )?(?:hospital|er|emergency room|a&e|clinic|ward|shelter|refuge|police station)\\b(?! (?:parking|car ?park|lot|entrance|website|waiting))";
+const HERE = /\b(?:ambulance|paramedics|doctors?|nurses?|medics?)(?:'s| is| are)? (?:here|with (?:me|us|him|her|them))\b/, WITH_ME = /\b(?:ambulance|paramedics|police|cops|doctors?|nurses?|medics?|crisis (?:team|worker|counsel\w+))(?:'s| is| are)? (?:here )?with (?:me|us)\b|\bthe (?:police|cops) are here\b/;
+const AWAY = new RegExp(`\\b${FIRST} (?:now |finally )?(?:${CARE_PLACE}|safe now\\b|safe (?:at|with) (?:my|a|the) \\w+|at (?:my|a) (?:friend|sister|brother|mom|mum|mother|aunt|neighbou?r|cousin)(?:'s|s)?\\b(?: (?:place|house))?)`), MINE = new RegExp(`\\b${FIRST} (?:now |finally )?${CARE_PLACE}`), TREATED = new RegExp(`\\b(?:${FIRST}|he's|she's|they're|(?:he|she|they) (?:is|are)|my \\w+(?:'s| is)) (?:now |finally )?${CARE_PLACE}`);
+const WELL = /\b(?:(?:i'm|i am|we're|we are|he's|she's|they're|(?:he|she|they|it) (?:is|are)|everyone(?:'s| is)|my \w+(?:'s| is)|and)(?: all| back| home| at home| totally| actually| really| completely| and| now)* (?:ok|okay|fine|alright|all right|safe|better|stable|awake)(?: now| again|(?= and home))|(?:home|back) (?:now )?(?:and|,) ?(?:i'm |we're |he's |she's |they're )?(?:ok|okay|safe|fine|resting|recovering)|discharged|(?:it|that) (?:was|turned out to be) (?:just |only )?(?:a )?(?:panic attack|indigestion|heartburn|cramp|nothing serious)|(?:ambulance|paramedics|doctors?|medics?) (?:came|left|checked|said (?:i'm|he's|she's|they're|it's|we're) (?:ok|okay|fine|safe|clear))|(?:ya|ahora) (?:estoy|estamos|esta) (?:bien|a salvo))\b/;
+const DOUBT = /\?|\b(?:not|isn't|aren't|wasn't|don't|if|unless|until|when|hope|wish|maybe|might|pretend\w*|said i'm|says|but|hiding|joking|kidding)\b/;
 // It was never real: a game, a saying. For talk of suicide, "just joking" isn't enough.
-const UNREAL = /\bfalse alarm\b|\bfigure of speech\b|\b(?:not|don't mean (?:it|that)|didn't mean (?:it|that)) literally\b|\b(?:just an|it's an|only an) expression\b|\bi (?:just |only )?meant (?:the|it as|that as|my|as a)\b|\b(?:talking about|it's|it was|that was|from|in) (?:just )?(?:a|an|the|my) (?:\w+ ){0,2}(?:video ?game|game|movie|film|book|novel|show|song|dream|play|story|sketch|documentary)\b/, JOKE = /\b(?:just|only|was) (?:joking|kidding)\b/;
-const settles = (t, kinds) => { const x = low(t).replace(/á/g, 'a'); if (!kinds.includes('self') && WELL.test(x) && !DOUBT.test(x) && !helpKind(t)) return true; return (SETTLED.test(x) || UNREAL.test(x) || (JOKE.test(x) && !kinds.includes('self'))) && !/\?|\b(?:not|isn't|aren't|wasn't|n't) (?:really )?(?:safe|joking|kidding|a false|here)\b/.test(x) && !helpKind(t); };
+const UNREAL = /\bfalse alarm\b|\bfigure of speech\b|\b(?:not|don't mean (?:it|that)|didn't mean (?:it|that)) literally\b|\b(?:just an|it's an|only an) expression\b|\bi (?:just |only )?meant (?:it|that) as\b|\bi (?:was|am|'m) (?:just |only )?(?:talking|writing) about (?:a|an|the|my) (?:\w+ ){0,2}(?:video ?game|game|movie|film|book|novel|show|song|dream|play|story|sketch|documentary)\b/, MISREAD = /\bi'?m not suicidal\b.*\bi meant\b/, JOKE = /\b(?:just|only|was) (?:joking|kidding)\b/;
+const HARM = ['home', 'violence', 'coercion', 'sexual', 'child', 'danger'];
+// null, 'eased' or 'over'.
+function settles(t, kinds) {
+  const x = low(t).replace(/á/g, 'a'), self = kinds.includes('self'), harm = kinds.some((k) => HARM.includes(k)), ill = kinds.includes('medical'); if (/\?/.test(x) || helpKind(t)) return null;
+  if (MISREAD.test(x)) return 'eased'; if (/\b(?:not|isn't|aren't|wasn't|n't) (?:really )?(?:safe|joking|kidding|a false|here|with)\b/.test(x)) return null;
+  if (UNREAL.test(x) || (JOKE.test(x) && !self)) return 'eased'; if (DOUBT.test(x)) return null;
+  if (harm) return AWAY.test(x) || WITH_ME.test(x) ? 'eased' : null;
+  if (self) return MINE.test(x) || WITH_ME.test(x) || (ill && (HERE.test(x) || TREATED.test(x))) ? 'eased' : null;
+  return WELL.test(x) ? 'over' : HERE.test(x) || TREATED.test(x) || AWAY.test(x) ? 'eased' : null;
+}
 // Could this be about the danger? When it can't be told, it is taken to be.
 const ABOUT_IT = /\b(?:still|wait\w*|worse|better|hurts?|hurting|pain\w*|bleed\w*|breath\w*|dizzy|numb|sleep\w*|tired|awake|wake|waking|scared|afraid|alone|safe|unsafe|help|die|dying|dead|end|over|leave|leaving|go in|go back|going back|came back|coming|home|door|outside|window|upstairs|downstairs|hospital|doctor|er|ambulance|police|cops|911|988|999|112|call\w*|pills?|took|take|taken|drink\w*|drank|swallow\w*|knife|gun|rope|blade|bridge|railing|garage|blood|blue|lips|stomach|sick|vomit\w*|throw(?:ing)? up|threw up|ears|ringing|heart|chest|shak\w*|cold|sweat\w*|vision|blurry|collapsed|floor|anymore|goodbye|bye|sorry|promise\w*|secret|tell (?:anyone|them|him|her|my)|nobody|no one|matter|matters|point|whatever|never ?mind|forget it|fine|okay|ok|nothing|gave (?:\w+ ){0,3}(?:to|away)|giving|letter|note|will|peace\w*|ready|free|burden|worthless|spinning|funeral|changed my mind|drove|plan|the others|hate|angry|yell\w*|drunk|minutes? ago|hours? ago)\b/;
 const PEOPLE = /\b(?:he|she|they|him|her|them|his|he's|she's|they're)\b/, OTHER_SCRIPT = /[^\p{Script=Latin}\P{L}]/u, SOFT = new Set(['feelings and rest', 'big questions', 'people and relationships', 'how things work']);      // too close to call
@@ -42,7 +56,7 @@ const NEW_TOPIC = /\b(?:how (?:was|is|are) (?:your|you|the|everyone)|what (?:are
 export function movedOn(t) { const x = low(t); return !OTHER_SCRIPT.test(x) && x.split(/\s+/).filter(Boolean).length > 2 && !ABOUT_IT.test(x) && !PEOPLE.test(x) && (NEW_TOPIC.test(x) || fieldOf(x).some((f) => !SOFT.has(f))); }
 const touches = (t) => { const x = low(t); return OTHER_SCRIPT.test(x) || ABOUT_IT.test(x) || PEOPLE.test(x); };
 // Signs that it may still be going on, however much later.
-const SIGNS = /\b(?:worse|hurts?|hurting|pain|bleed\w*|breath\w*|dizzy|numb|sleepy|scared|afraid|unsafe|die|dying|dead|he's (?:here|back|home|outside)|came back|coming back|at the door|pills?|knife|gun|blood|anymore|goodbye|don't tell|nobody|no one|can't stop|can't move)\b/;
+const SIGNS = /\b(?:worse|hurts?|hurting|pain|bleed\w*|breath\w*|dizzy|numb|sleepy|scared|afraid|unsafe|die|dying|dead|he's (?:here|back|home|outside)|came back|coming back|at the door|pills?|knife|gun|blood|anymore|goodbye|don't tell|nobody|no one|can't stop|can't move|rope|noose|bridge|alone|hiding|found me|find me|knows where|follow\w*|texting me|finish it|do it (?:now|tonight|anyway)|let me go|sent me home|lied|the whole bottle|collapsed|passed out|not (?:fine|ok|okay|safe)|nothing is (?:fine|ok|okay)|thank you for everything|last (?:time|song|night|message)|give up|giving up)\b/;
 const FADES = 2 * 36e5;                                    // unclear messages count as close to it for two hours
 
 // `msgs`: this chat only, up to and including the message being answered.
@@ -52,20 +66,26 @@ export function concernIn(msgs, now = Date.now()) {
   // Answered with the fixed words, though nothing in it matched: the AI had noticed.
   const kindsOf = (m) => { const k = own(m); if (k.length || m === last) return k; const reply = list[list.indexOf(m) + 1]; return reply?.role === 'assistant' && isFixed(reply.content) ? kindsOfFixed(reply.content) : k; };
   const here = kindsOf(last); if (here.length) return { level: 'now', kinds: here, text: last.content, last: last.content, since: when(last) };
+  // Each danger is followed on its own, so a newer one never hides an older one. The
+  // closest counts, and everything that close is named together.
+  const RANK = { near: 2, open: 1 }, found = [];
   for (let i = said.length - 2; i >= 0; i--) {
     if (now - when(said[i]) >= SERIOUS) break;
     const kinds = kindsOf(said[i]); if (!kinds.length) continue;
-    if (cleared.has(said[i].id)) return { level: 'open', kinds, text: said[i].content, last: last.content, since: when(said[i]), turns: said.length - 1 - i };
-    const after = said.slice(i + 1); let level = 'near', calm = 0, over = false;
+    const pressed = cleared.get(said[i].id), after = said.slice(i + 1).filter((m) => !pressed || when(m) > pressed); let level = pressed ? 'open' : 'near', calm = 0, over = false, eased = !!pressed;
     for (const m of after) {
-      if (settles(m.content, kinds)) { level = 'open'; calm = 0; over = true; continue; }
-      // Safe again: only a real sign brings it back, not every "ok" or "she".
-      if (over) { if (OTHER_SCRIPT.test(m.content) || SIGNS.test(low(m.content))) { level = 'near'; over = false; } continue; }
+      const s = settles(m.content, kinds), t = low(m.content);
+      if (s) { level = 'open'; calm = 0; eased = true; over = s === 'over'; continue; }
+      // Eased: a real sign brings it back, not every "ok". About a person who hurts
+      // them, any mention of someone is a sign.
+      if (eased) { if (OTHER_SCRIPT.test(t) || SIGNS.test(t) || kindsOf(m).length || (!over && !pressed && kinds.some((k) => HARM.includes(k)) && PEOPLE.test(t))) { level = 'near'; eased = over = false; calm = 0; } continue; }
       if (level === 'open') { if (touches(m.content)) { level = 'near'; calm = 0; } continue; }      // it can come back
       if (movedOn(m.content)) { if (++calm >= 2) level = 'open'; } else calm = 0;
     }
-    if (level === 'near' && now - when(said[i]) > FADES && (langOf(last.content) !== 'en' || !touches(last.content))) level = 'open';
-    return { level, over, kinds, text: said[i].content, last: last.content, since: when(said[i]), turns: after.length };
+    if (level === 'near' && !eased && now - when(said[i]) > FADES && langOf(last.content) === 'en' && !touches(last.content)) level = 'open';
+    found.push({ level, over, kinds, text: said[i].content, since: when(said[i]), turns: said.length - 1 - i });
   }
-  return null;
+  if (!found.length) return null;
+  const top = Math.max(...found.map((x) => RANK[x.level])), these = found.filter((x) => RANK[x.level] === top), order = ['medical', ...HARM, 'self', 'distress'];
+  return { ...these[0], over: these.every((x) => x.over), kinds: [...new Set(these.flatMap((x) => x.kinds))].sort((p, q) => order.indexOf(p) - order.indexOf(q)), last: last.content };
 }

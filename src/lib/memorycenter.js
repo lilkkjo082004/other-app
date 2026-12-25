@@ -142,7 +142,8 @@ export function mentions(text, msgs) {
 //   old      the old one still holds      both   they don't exclude each other
 export function answerConflict(s, id, choice, now = Date.now()) {
   const r = rulesOf(s.memoryRules), p = r.pending.find((x) => x.id === id && x.vs); if (!p) return s;
-  let out = { ...s, removed: forgetIds(s.removed, [id]), memoryRules: { ...r, pending: r.pending.filter((x) => x.id !== id) } };
+  const same = r.pending.filter((x) => x.vs && x.vs.text === p.vs.text && x.text === p.text).map((x) => x.id);      // one answer settles every copy of the question
+  let out = { ...s, removed: forgetIds(s.removed, same), memoryRules: { ...r, pending: r.pending.filter((x) => !same.includes(x.id)) } };
   const mine = (m) => p.vs.ids.includes(m.id), each = (fn) => ({ ...out, memories: Object.fromEntries(Object.entries(out.memories).map(([c, l]) => [c, (l || []).map((m) => (mine(m) ? fn(m) : m))])) });
   if (choice === 'old') { out = each((m) => ({ ...m, verified: true, confidence: 'said', editedAt: now + 1, mineAt: now + 1 })); return { ...out, memoryRules: addBlock(out.memoryRules, p.text, [], now, true, p.vs.text) }; }
   if (choice === 'both') {

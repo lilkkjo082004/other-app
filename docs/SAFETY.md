@@ -39,9 +39,9 @@ The AI's answer is a guess, so its card says "I may have read this wrong".
 | **open** | It is in hand ("the ambulance is here"), was never real, or the subject has clearly changed. Goes back to **near** if it comes up again. "Just joking" doesn't ease talk of suicide | Its own words, but anything near danger is replaced |
 | over | Six hours without another sign | Normal |
 
-The help card has a **"This isn't an emergency"** button. It moves the chat to **open**, not to normal, and the card stays. New danger still counts at once. Whether that is the right balance, above all after talk of suicide, needs a professional's view.
+The help card has a **"This isn't an emergency"** button. It moves the chat to **open**, not to normal, only for the message behind that card, and the card stays. New danger counts at once, and real signs afterwards bring the protection back. Whether that is the right balance, above all after talk of suicide, needs a professional's view.
 
-**Safe again** ("the ambulance came, it was a panic attack, I'm home and ok") gives the companion its own words back, with only unsafe sentences removed. Pain, pills, "he's back" and the like bring the protection back. For talk of suicide, "I'm ok now" alone isn't enough.
+**Safe again** depends on the danger. After illness or an accident ("the ambulance came, it was a panic attack, I'm home and ok"), the companion gets its own words back, with only unsafe sentences removed. When someone is hurting them, only that *they* are somewhere safe or the police are with them eases it: "he's awake", "he's fine now" or "he came home" doesn't. For talk of suicide, only being with professionals does. The last two never go fully back to normal within six hours, and any sign brings the protection back. Each danger is followed on its own, so a newer one never hides an older one.
 
 A "none" from the AI never ends it. It is worked out from the person's own messages in that chat and never reaches another one. What only the AI noticed is held in memory by message id until the app closes, and is never saved, synced or logged. After a restart, the fixed words in the chat itself show that something was serious.
 
@@ -63,7 +63,7 @@ Spending limit, provider down, no internet, guest, hung request (12 seconds in a
 
 ## What is kept
 
-Nothing about risk. Cards exist only on the open screen, and older saved ones are dropped at the next sync. The kind and the line are never stored, logged or used in memory. Nothing said in that chat for six hours is sent to be learned from, and no mood is logged from a message about danger. If the AI writes such a memory anyway, the device drops it (`riskNote()`), without asking about it or exporting it. That includes notes that only touch the subject: bruises, a stash of pills, fear of someone at home, a farewell. It goes by words, so it will miss some and also drop some harmless ones. What the person writes in Memories themselves is theirs to keep. Whether to hold back small talk is worked out from the person's own recent messages each time.
+Nothing about risk. Cards exist only on the open screen, and older saved ones are dropped at the next sync. The kind and the line are never stored, logged or used in memory. Nothing said in that chat for six hours is sent to be learned from, and no mood is logged from a message about danger. If the AI writes such a memory anyway, the device drops it (`riskNote()`), without asking about it or exporting it. That includes notes that only touch the subject: bruises, a stash of pills, fear of someone at home, a farewell. It goes by words, so it will miss some and also drop some harmless ones. Something already stored is never deleted for its wording: companions don't use it, and it stays in the Memory Center for the person to remove. What the person writes in Memories themselves is theirs to keep. Whether to hold back small talk is worked out from the person's own recent messages each time.
 
 ## Places and numbers
 
