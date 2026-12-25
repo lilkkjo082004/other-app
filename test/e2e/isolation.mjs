@@ -495,7 +495,7 @@ await step('danger over several messages', async () => {
 
 await step('stopping a reply that already claimed something', async () => {
   mock.stream = () => ({ pieces: ['I’ve added it to your list. ', 'Anything else ', 'you want ', 'on it for ', 'the week? ', 'x '.repeat(5), 'y '.repeat(5), 'z'], wait: 700 });
-  const p = await h.newPage(b, { session: h.session2({ chatMode: 'c_ava' }) }); await h.openChat(p);
+  const p = await h.newPage(b, { session: h.session2({ chatMode: 'c_ava' }), extra: { other_help_region: 'US' } }); await h.openChat(p);
   const box = p.locator('textarea').first(); await box.fill('add milk to my list'); await box.press('Enter'); await p.waitForTimeout(1500);
   await p.getByRole('button', { name: 'Stop generating' }).click(); await p.waitForTimeout(800);
   const x = await saved(p); ok(!!x.work?.tasks?.length || (await p.getByText('Nothing was changed on your Plan').count()) > 0 || !/added it to your list/.test(await h.log(p)), 'M22 [medium] a stopped reply that says it did something is marked when nothing was done');
