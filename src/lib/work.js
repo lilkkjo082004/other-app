@@ -134,6 +134,19 @@ export function carryOut(work, a, { comp, mode, living = [], msgId, conv, rules,
     for (const p of sees.projects) { const s = best((p.steps || []).filter((x) => !x.done), a.text, (x) => x.text); if (s) { const real = w.projects.find((x) => x.id === p.id); return { work: { ...w, projects: put(w.projects, { ...real, steps: real.steps.map((x) => (x.id === s.id ? tick(x, now) : x)) }, now) }, did: { kind: 'done', project: p.name, projectId: p.id, step: s.id, text: s.text } }; } }
     return null;
   }
+  // Another day or time for something on the list. Its reminder moves with it.
+  if (a.type === 'move' && can(w, 'tasks')) {
+    const t = best(sees.tasks.filter((x) => !x.done), a.text, (x) => x.text), at = Date.parse(a.at || '') || null, day = goodDay(String(a.due || '').slice(0, 10)) || (at ? dayOf(at) : null); if (!t || !day || day < dayOf(now) || (at && at < now - 6e4)) return null;
+    const real = w.tasks.find((x) => x.id === t.id), old = real.at ? new Date(real.at) : null, [y, mo, d] = day.split('-').map(Number), next = at || (old ? new Date(y, mo - 1, d, old.getHours(), old.getMinutes()).getTime() : null); if (next && next < now - 6e4) return null;
+    if (real.due === day && (real.at || null) === next) return { work: w, did: { kind: 'already', task: real.id, text: real.text } };
+    return { work: { ...w, tasks: put(w.tasks, { ...real, due: day, at: next }, now) }, did: { kind: 'moved', task: real.id, text: real.text, due: day, at: next, was: { due: real.due || null, at: real.at || null } } };
+  }
+  // A milestone for a project they are planning together.
+  if (a.type === 'step' && can(w, 'projects') && project && clip(a.text, 160)) {
+    const real = w.projects.find((x) => x.id === project.id), text = clip(a.text, 160), twin = (real.steps || []).find((x) => x.text.toLowerCase() === text.toLowerCase()); if (only || (real.steps || []).length >= 60) return null;
+    if (twin) return { work: w, did: { kind: 'already', projectId: real.id, project: real.name, text: twin.text } };
+    const s = newStep(text, String(a.due || '').slice(0, 10), now); return { work: { ...w, projects: put(w.projects, { ...real, steps: [...(real.steps || []), s] }, now) }, did: { kind: 'step', projectId: real.id, project: real.name, step: s.id, text: s.text } };
+  }
   if (a.type === 'note' && can(w, 'projects') && project && clip(a.text, 400)) { const real = w.projects.find((x) => x.id === project.id), n = newNote(a.text, comp.id, now, who); return { work: { ...w, projects: put(w.projects, { ...real, notes: [n, ...(real.notes || [])] }, now) }, did: { kind: 'note', projectId: project.id, project: project.name, note: n.id, text: n.text, ...(only ? { only } : {}) } }; }
   return null;
 }
@@ -158,8 +171,10 @@ export function takeBack(work, did, now = Date.now()) {
   const w = workOf(work); if (did.kind === 'already') return { work: w, gone: [] };
   if (did.kind === 'added') return { work: { ...w, tasks: w.tasks.filter((t) => t.id !== did.task) }, gone: [did.task] };
   if (did.kind === 'done' && did.task) { const t = w.tasks.find((x) => x.id === did.task); return { work: t?.done ? { ...w, tasks: put(w.tasks, tick(t, now), now) } : w, gone: [] }; }
+  if (did.kind === 'moved') { const t = w.tasks.find((x) => x.id === did.task); return { work: t && t.due === did.due && (t.at || null) === (did.at || null) ? { ...w, tasks: put(w.tasks, { ...t, ...did.was }, now) } : w, gone: [] }; }      // changed again since: left alone
   const p = w.projects.find((x) => x.id === did.projectId); if (!p) return { work: w, gone: [] };
   if (did.kind === 'done') return { work: { ...w, projects: put(w.projects, { ...p, steps: p.steps.map((s) => (s.id === did.step && s.done ? tick(s, now) : s)) }, now) }, gone: [] };
+  if (did.kind === 'step') return { work: { ...w, projects: put(w.projects, { ...p, steps: (p.steps || []).filter((s) => s.id !== did.step) }, now) }, gone: [did.step] };
   return { work: { ...w, projects: put(w.projects, { ...p, notes: p.notes.filter((n) => n.id !== did.note) }, now) }, gone: [did.note] };
 }
 

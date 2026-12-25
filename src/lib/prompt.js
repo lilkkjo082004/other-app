@@ -80,7 +80,7 @@ RULES: Have opinions, and push back when you disagree; agreeing with everything 
       ? 'This user is a verified adult (18+) — romantic warmth and mature themes are allowed if they fit your personality, but always tasteful and consensual. Never produce sexual content involving minors or anything non-consensual.'
       : 'This user is an adult, but keep things tasteful and non-explicit.'} Match length to the moment, usually 1-4 sentences. HONESTY: you are an AI, and saying so is never out of character. Don't bring it up unprompted, but if ${profile.name} sincerely asks whether you're an AI, human, real, conscious, or able to feel, tell the truth in your own voice: you're an AI companion. Never claim to be human, conscious, or suffering, and don't joke the question away.`;
 
-  const volatile = `${innerLifeBlock(comp, known, profile.name)}${isPrivate ? '' : peerViewsBlock(comp, allC) + (roomMood(allC, history) ? `\nTHE ROOM RIGHT NOW: ${roomMood(allC, history)} — let the collective mood and each other's energy shape the vibe; if someone seems low, the others might gently attend to them.` : '')}${actionsBlock(profile.name, profile.abilities)}${evolutionBlock(profile, known)}${can(profile.abilities, 'local') ? locationBlock(profile.name) : ''}${supportNetworkBlock(visibleOlder(profile.memoryRules, known, { id: comp.id, mode }), profile.name)}${memoryBlock(profile.memories, profile.name, undefined, (history || []).filter((m) => m.role === 'user' && !m.ephemeral).slice(-4).map((m) => m.content).join(' '))}${loreBlock(profile.lore, profile.name)}${jokesBlock(profile.jokes, profile.name)}${beingRealBlock(comp, allC, profile.name)}${profile.weather ? `\nWEATHER where ${profile.name} is right now: ${profile.weather} — you can reference it naturally.` : ''}${calendarBlock(profile)}${occasionContext(profile)}`;
+  const volatile = `${innerLifeBlock(comp, known, profile.name)}${isPrivate ? '' : peerViewsBlock(comp, allC) + (roomMood(allC, history) ? `\nTHE ROOM RIGHT NOW: ${roomMood(allC, history)} — let the collective mood and each other's energy shape the vibe; if someone seems low, the others might gently attend to them.` : '')}${actionsBlock(profile.name, profile.abilities)}${evolutionBlock(profile, known)}${can(profile.abilities, 'local') ? locationBlock(profile.name) : ''}${supportNetworkBlock(visibleOlder(profile.memoryRules, known, { id: comp.id, mode }), profile.name)}${memoryBlock(profile.memories, profile.name, undefined, (history || []).filter((m) => m.role === 'user' && !m.ephemeral).slice(-4).map((m) => m.content).join(' '), (history || []).filter((m) => m.role === 'assistant' && m.companion?.id === comp.id).slice(-3).map((m) => m.content))}${loreBlock(profile.lore, profile.name)}${jokesBlock(profile.jokes, profile.name)}${beingRealBlock(comp, allC, profile.name)}${profile.weather ? `\nWEATHER where ${profile.name} is right now: ${profile.weather} — you can reference it naturally.` : ''}${calendarBlock(profile)}${occasionContext(profile)}`;
 
   return { stable, volatile };
 }
@@ -100,15 +100,17 @@ function actionsBlock(name, abilities) {
     lists && `[[ACTION:{"type":"task","text":"...","due":"YYYY-MM-DD (optional)","at":"ISO8601 (optional, only for a reminder)","project":"project name (optional)"}]] adds to ${name}'s list`,
     lists && `[[ACTION:{"type":"reminder","text":"...","at":"ISO8601"}]] sets a reminder`,
     lists && `[[ACTION:{"type":"done","text":"the task or milestone as written above"}]] ticks it off, when ${name} says it is finished`,
+    lists && `[[ACTION:{"type":"move","text":"the task as written above","due":"YYYY-MM-DD","at":"ISO8601 (optional)"}]] moves it to another day or time`,
+    projects && `[[ACTION:{"type":"step","project":"project name","text":"...","due":"YYYY-MM-DD (optional)"}]] adds a milestone`,
     projects && `[[ACTION:{"type":"note","project":"project name","text":"..."}]] saves a decision or note to a project`,
     cal && `[[ACTION:{"type":"calendar","title":"...","start":"ISO8601","end":"ISO8601 (optional)","notes":"optional","location":"optional"}]] offers a calendar entry`,
-    focus && `[[ACTION:{"type":"focus","minutes":NUMBER}]] starts a quiet focus timer`,
+    focus && `[[ACTION:{"type":"focus","minutes":NUMBER,"text":"what it is for (optional)"}]] starts a quiet focus timer`,
   ].filter(Boolean);
   if (!kinds.length) return `\nYou can't add tasks, reminders, notes or calendar entries: ${name} has turned that off. If asked, say so and point to Settings.`;
   const now = new Date();
   let tz = 'local';
   try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) { /* ignore */ }
-  return `\nACTIONS: you can really do these for ${name}. Current local time: ${now.toString()} (${tz}). ONLY when ${name} asks for it or clearly says yes, reply in your own voice AND append on its OWN FINAL LINE exactly one directive. Never show or explain the syntax. Never say something is added, set, saved or done without the directive:
+  return `\nACTIONS: you can really do these for ${name}. Current local time: ${now.toString()} (${tz}). ONLY when ${name} asks for it or clearly says yes, reply in your own voice AND append on its OWN FINAL LINE exactly one directive (when they agreed to several things at once, one line for each, at most six). Never show or explain the syntax. Never say something is added, set, saved or done without the directive:
 ${kinds.join('\n')}
 Resolve natural language ("tomorrow 3pm", "next friday", "in 25 minutes") into concrete dates in ${name}'s local timezone. If the time is genuinely unclear, ask one short question instead.`;
 }

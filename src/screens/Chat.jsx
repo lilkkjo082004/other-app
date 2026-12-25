@@ -223,7 +223,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
     catch (e) { setTyping(null); throw e; }            // stopped: nothing was shown, nothing was done
     const asked = parseAction(raw), finalText = asked.clean || raw, w = workRef.current;
     const focus = asked.actions.find((a) => a.type === 'focus'), cal = asked.actions.find((a) => a.type === 'calendar'), mayFocus = focus && can(w, 'focus'), mayCal = cal && can(w, 'calendar') && fineToKeep([cal.title, cal.notes, cal.location].filter(Boolean).join(' '));
-    if (mayFocus) startFocus(focus.minutes, c);
+    if (mayFocus) startFocus(focus.minutes, c, { about: focus.text, conv });
     const { did, short } = actAll(asked, c, conv, sid);                        // only what really changed
     const nothing = short || (focus && !mayFocus) || (cal && !mayCal) || (!asked.actions.length && claimsDone(finalText));
     const extra = { ...(did.length ? { did } : {}), ...(nothing ? { nothing: did.length ? 'some' : true } : {}), ...(mayCal ? { action: cal } : {}) };

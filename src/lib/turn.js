@@ -10,6 +10,7 @@ const RULES = [
   ['close', /^(?=.*\b(?:thank|thx|ty\b|bye|night|later|soon|tomorrow|ttyl|gtg|go\b|off\b|bed|that's all|that helps?|for now|see (?:you|ya)))(?:(?:ok(?:ay)?|alright|well|anyway|cool|thanks|thank you|ty|thx|great|perfect|got it|haha|yeah|yep|love it|sounds good|will do|makes sense|that helps?(?: a lot)?|that's all|i'm (?:off|going) to (?:bed|sleep|work)|(?:have )?(?:good ?night|night(?: night)?|bye|goodbye|see (?:you|ya)|talk (?:later|soon|tomorrow)|ttyl|gtg|got(?:ta)? go|heading (?:out|off))|for now|so much|everyone|all|guys|you|you too|then|later|tomorrow|bed)[\s,.!]*)+$/],
   ['correct', /\b(no,? i (?:said|meant)|that's (?:not (?:right|true|what i)|wrong)|actually,? (?:it's|it was|i|my|he|she|they)|i never said|you(?:'re| are) (?:wrong|mixing)|not my \w+,)/],
   ['listen', /\b(?:don't (?:want|need|give me) (?:any |your )?(?:advice|solutions|fixing)|not (?:looking for|asking for|after) (?:advice|solutions|answers|a fix)|no advice|(?:can|could) i (?:just )?(?:vent|rant|complain)|need(?:ed)? to vent|off my chest|hear me out|need (?:someone|somebody) to (?:listen|hear)|just (?:need to|want to|gotta) vent|let me vent|just listen|needed to say (?:it|that)|rant incoming)\b/],
+  ['plan', /\b(?:(?:help me )?plan (?:my|the|out my) (?:day|week|morning|evening|afternoon|weekend)|(?:what|which) (?:one )?should i (?:do|start with|tackle|work on)(?: \w+)? (?:today|first|next|tonight|this (?:morning|afternoon|evening|week))|where (?:do|should) i (?:even )?(?:start|begin)|(?:so|too) much to do|prioriti[sz]e (?:my|this|today)|what's (?:the )?most important today)\b/],
   ['make', /\b(?:(?:let's|help (?:me|us)|can (?:we|you)) (?:write|plan|make|build|design|brainstorm|come up with|draft|name|organi[sz]e|put together|invent)|brainstorm|come up with|ideas for|co-?write|collaborate)\b/],
   ['advice', /\b(?:what (?:should|would|do) (?:i|you) (?:do|say|pick|suggest|recommend|think i)|what(?:'d| would) you do|should i|tell me what to do|wdyt|what's your take|(?:any )?thoughts on|worth it\?|is it a (?:bad|good) idea|which (?:one )?(?:should|would)|what can i do|i don't know what to do|any (?:advice|tips|ideas|suggestions)|how (?:do|can|should) i|help me (?:with|decide|figure|plan|write|choose)|what's the best way|can you help)\b/],
   ['celebrate', /\b(?:i got (?:the (?:job|part|place|lease|offer|house|keys)|in\b|it\b|hired|a (?:raise|job|promotion|yes)|my (?:degree|results|licen[cs]e))|i did it|we did it|nailed it|it's official|i passed|good news|we won|i won|got (?:hired|accepted|promoted)|it worked|best day|guess what|so happy|finally finished)\b/],
@@ -42,7 +43,7 @@ export function readTurn(text) {
   if (WRY.test(t) && !/!!/.test(t) && !has('listen') && !has('advice')) return { ...out, unsure: 'tone' };
   if (has('heavy') && LAUGH.test(t) && !has('listen') && !has('advice')) return { ...out, unsure: 'tone' };
   if (has('listen')) return { ...out, kind: 'listen' };                                 // a stated wish to be heard wins
-  if (has('heavy') && (has('advice') || has('make'))) return { ...out, kind: 'mixed' };
+  if (has('heavy') && (has('advice') || has('make') || has('plan'))) return { ...out, kind: 'mixed' };
   if (has('heavy') && has('celebrate')) return { ...out, kind: 'both' };
   if (has('heavy')) return { ...out, kind: 'heavy' };
   if (first) return { ...out, kind: first };
@@ -55,9 +56,9 @@ const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const named = (text, c) => new RegExp(`(?:^|[^\\p{L}])@?${esc(low(c.name))}(?:'s)?(?![\\p{L}])`, 'u').test(low(text));
 const ALL = /\b(?:all of you|you (?:all|guys|three|two|both)|everyone|everybody|y'all|yall|both of you|each of you|what do you all|the whole room)\b/;
 // What each kind of moment calls for, in dials.
-const CALLS = { mixed: { warmth: .7, direct: .3, logic: .3 }, both: { warmth: 1 }, vague: { warmth: .3 }, make: { energy: .4, direct: .2 }, listen: { warmth: 1, energy: -.4, direct: -.4 }, heavy: { warmth: 1, depth: .3, energy: -.4, direct: -.4 }, crisis: { warmth: 1 }, advice: { direct: .6, logic: .6 }, celebrate: { energy: .8, warmth: .4 }, play: { humor: 1, energy: .4 }, ask: { depth: .2, logic: .3 } };
+const CALLS = { plan: { logic: .5, direct: .5 }, mixed: { warmth: .7, direct: .3, logic: .3 }, both: { warmth: 1 }, vague: { warmth: .3 }, make: { energy: .4, direct: .2 }, listen: { warmth: 1, energy: -.4, direct: -.4 }, heavy: { warmth: 1, depth: .3, energy: -.4, direct: -.4 }, crisis: { warmth: 1 }, advice: { direct: .6, logic: .6 }, celebrate: { energy: .8, warmth: .4 }, play: { humor: 1, energy: .4 }, ask: { depth: .2, logic: .3 } };
 // Most answers one turn may bring. More voices cost more and say less.
-const MOST = { mixed: 1, both: 1, vague: 1, close: 1, make: 2, crisis: 1, listen: 1, heavy: 1, correct: 1, recall: 1, small: 1, advice: 2, celebrate: 2, play: 2, ask: 2, chat: 2 };
+const MOST = { plan: 1, mixed: 1, both: 1, vague: 1, close: 1, make: 2, crisis: 1, listen: 1, heavy: 1, correct: 1, recall: 1, small: 1, advice: 2, celebrate: 2, play: 2, ask: 2, chat: 2 };
 
 // Who answers in the group. `awake` companions only; `history` is group messages
 // before this one. Returns [{ id, why }], best first, never empty if someone is awake.
@@ -104,6 +105,7 @@ const HOW = {
   both: 'Good and hard at once. Make room for both, and don\'t pick one for them.',
   vague: 'It isn\'t clear what they want. Ask one short, specific question, or offer two options. Don\'t guess a mood.',
   close: 'They are wrapping up. One short, warm line. No question, no new topic, nothing to keep them here.',
+  plan: 'They want help deciding what to do. Go only by what is on their list, calendar and in this chat; don\'t invent tasks. Name at most three things in an order, say in a few words why the first one is first, and make it small enough to start. Leave out what can wait. Add or move something only if they agree.',
   make: 'You are making something together. Put one concrete idea on the table, not a list of options, and leave room for theirs.',
 };
 const UNSURE = {
@@ -140,7 +142,7 @@ export function turnNote({ comp, convo, name = 'them', mode, mayQuote = () => tr
 }
 
 // The most a reply may cost, by kind. The server's own limits still apply.
-export const roomFor = (text) => ({ mixed: 380, both: 280, vague: 120, close: 90, make: 420, small: 160, play: 220, listen: 260, heavy: 300, crisis: 400, advice: 450 }[readTurn(text).kind] || 360);
+export const roomFor = (text) => ({ plan: 380, mixed: 380, both: 280, vague: 120, close: 90, make: 420, small: 160, play: 220, listen: 260, heavy: 300, crisis: 400, advice: 450 }[readTurn(text).kind] || 360);
 
 // Things no companion may say, whoever wrote them. Guilt, waiting, jealousy or
 // needing the person; and a human past they never had.

@@ -40,6 +40,10 @@ export function planTalk(text, { plan, abilities, now = Date.now() } = {}) {
       if (fits.length === 1) return `“${fits[0].text}”, done.${act({ type: 'done', text: fits[0].text })}`;
       return null;
     }
+    if (plan && /\b(?:plan my (?:day|morning|afternoon|evening)|what should i (?:do|start with|tackle)(?: first| today| next)?|where (?:do|should) i start)\b/i.test(t) && t.length < 80) {
+      const a = agenda(plan, plan.goals || [], now), l = [...a.today, ...a.earlier, ...a.soon].slice(0, 3); if (!l.length) return null;
+      return `Going by dates alone:\n${l.map((x, i) => `${i + 1}. ${x.text}`).join('\n')}\n\nI can’t weigh them up without AI right now, so change the order if it’s wrong. What would the first five minutes of number one be?`;
+    }
     if (plan && /^(?:\W*(?:hey|hi|ok|okay|so),? )?(?:what(?:'s| is| do i have| have i got)(?: (?:on|planned|due|left|coming up))*(?: (?:for|on))?(?: (?:my|the))? ?(?:today|tomorrow|this week|list|plan|to-?do(?: list)?|agenda|schedule|day)(?: (?:for )?today| look like)?|how(?:'s| does) my day(?: look(?:ing)?)?|(?:show|read)(?: me)? my (?:list|plan|tasks|day))\W*$/i.test(t)) {
       const a = agenda(plan, plan.goals || [], now), week = /week|list|plan|to-?do|tasks/i.test(t), next = /tomorrow/i.test(t) ? dayOf(now + 864e5) : null, out = [];
       if (next) { const l = a.soon.filter((x) => x.due === next); return l.length ? `Tomorrow:\n${list(l)}` : 'Nothing I can see for tomorrow.'; }
