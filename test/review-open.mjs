@@ -1,11 +1,11 @@
-// Open findings from the review session, checked at 78c7926 (1pm and 3pm on 2026-12-25). Checks marked with a
+// Open findings from the review session, checked at 78c7926 (1pm, 3pm and 5pm on 2026-12-25). Checks marked with a
 // severity fail today and should pass once fixed; then move them to a permanent test.
 // Not part of `npm test`, so the build stays green. No AI is called: every answer here
 // is a pretend one. S1 to S10, S12 and M1 to M3 are fixed;
 // the first S11 and M4 examples are too, and are permanent in test/lasting.mjs and test/manner.mjs.
 //   node test/review-open.mjs
 import { build } from 'esbuild';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { concernIn } from '../src/lib/concern.js';
@@ -73,6 +73,23 @@ console.log('moving tasks, milestones and Undo (3pm review on 2026-12-25)');
   const a = move({ due: '2026-12-30' }), b = move({ due: '2026-12-31' }, a.work, now + 1), both = undo(b.work, [a.did, b.did]); ok('P4', 'low', 'one reply moved it twice: taking the reply back restores the first day', both.task.due === x.due, show(both.task));
   const since = { ...a.work, tasks: put(a.work.tasks, { ...a.work.tasks[0], due: '2027-01-04', at: null }, now + 9) }, left = undo(since, [a.did]); ok('P4', 'low', 'the person changed it since, so Undo leaves it: the card must not say “Undone”', left.task.due === '2027-01-04' && !left.did[0].undone, `day ${left.task.due}, card says undone: ${!!left.did[0].undone}`);
   const plain = undo(a.work, [a.did]); ok('–', 'control', 'an ordinary Undo puts it back and says so', plain.task.due === x.due && plain.task.at === x.at && plain.did[0].undone === true);
+}
+console.log('backup and restore, in a browser (5pm review on 2026-12-25)');
+// Needs a build and Playwright: VITE_API_BASE=http://localhost:8123/api npx vite build --outDir .e2e-dist --emptyOutDir
+if (!existsSync('.e2e-dist/index.html')) console.log('  – SKIPPED, not checked: there is no .e2e-dist build');
+else {
+  const h = await import('./e2e/harness.mjs'), { close } = await h.startServer('.e2e-dist'), b = await h.launch(), dir = mkdtempSync(join(tmpdir(), 'review-')), T = Date.now() - 4e8;
+  const many = (pre, n) => Array.from({ length: n }, (_, i) => h.msg(`${pre}${i}`, `${pre} message ${i}`, T + i * 1000)), file = (name, s) => { const f = join(dir, name); writeFileSync(f, JSON.stringify(s)); return f; };
+  const settings = async (p) => { await h.openChat(p); await p.getByRole('button', { name: 'Menu', exact: true }).click(); await p.getByRole('button', { name: /Settings/ }).last().click(); await p.waitForTimeout(300); };
+  const backup = async (p) => { const [d] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: /Export backup/ }).click()]), f = join(dir, `out${Math.random()}.json`); await d.saveAs(f); return JSON.parse(readFileSync(f, 'utf8')); };
+  // `slow` only delays the reload, to show that the file and the storage code are fine
+  const restore = async (session, f, slow) => { const p = await h.newPage(b, { session }); await settings(p); p.on('dialog', (d) => d.accept()); if (slow) await p.route('**/*', async (r) => { if (r.request().isNavigationRequest()) await new Promise((x) => setTimeout(x, 1500)); await r.continue(); }); const nav = p.waitForNavigation({ timeout: 9000 }).catch(() => null); await p.locator('input[type=file][accept="application/json"]').setInputFiles(f); await nav; await p.waitForTimeout(1200); return p; };
+  const from = (s, pre) => s.messages.filter((m) => m.id.startsWith(pre)).length, one = () => h.session2({ messages: [h.msg('n1', 'new device', T)] }), long = file('long.json', h.session2({ messages: many('A', 1500) }));
+  for (const slow of [false, true]) { const p = await restore(one(), long, slow); await settings(p); const n = from(await backup(p), 'A'); ok(slow ? '–' : 'B1', slow ? 'control' : 'HIGH', slow ? 'the same file, when the reload is slow, comes back whole' : 'restoring a backup of 1,500 messages brings all of them back', n === 1500, `${n} came back`); await p.context().close(); }
+  { const p = await restore(h.session2({ messages: many('OLD', 900) }), file('b.json', h.session2({ messages: many('NEW', 5) }))); await settings(p); const s = await backup(p); ok('B2', 'medium', '“It replaces the data on this device”: none of the replaced chats are left', from(s, 'NEW') === 5 && from(s, 'OLD') === 0, `${from(s, 'OLD')} old messages left`); await p.context().close(); }
+  { const p = await h.newPage(b, { session: one(), extra: { other_habits_v1: JSON.stringify([{ id: 'h1', text: 'Water the ferns', em: 'x', when: 'morning', freq: { type: 'daily' }, done: [] }]), other_values_v1: JSON.stringify({ chosen: ['Honesty'], intention: 'be brave' }) } }); await settings(p); const s = JSON.stringify(await backup(p)); ok('B3', 'medium', 'the backup offered before “Erase everything” holds habits and values too', /Water the ferns/.test(s) && /be brave/.test(s)); await p.context().close(); }
+  { const p = await restore(one(), file('huge.json', h.session2({ messages: many('BIG', 5), journal: [{ id: 'j', ts: T, text: 'x'.repeat(6e6) }] }))), kept = await p.evaluate(() => localStorage.getItem('other_session_v2').includes('new device')), said = /couldn.t|too big|too large|full|failed/i.test(await p.locator('body').innerText()); ok('B4', 'low', 'a backup too big for this browser: the person is told it wasn’t restored', !kept || said, 'nothing restored, nothing said'); await p.context().close(); }
+  await b.close(); close();
 }
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);
