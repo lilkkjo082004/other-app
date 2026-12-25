@@ -116,6 +116,14 @@ export function stillHelp(kinds, region, o) {
   const mind = x.list.some((k) => k === 'self' || k === 'distress') && !x.list.includes('medical');
   return `I’m still here, and this still matters. I’m an AI and can’t judge it from here, so please don’t wait for my answer: ${whereTo(mind && x.who !== 'other' ? 'self' : 'danger', region)}.${x.list.includes('self') && !(mind && x.who !== 'other') ? ` You can also ${lineOf(region)}.` : ''} ${pick(x.who, 'Are you safe at this moment?', 'Are they safe at this moment?', 'Is everyone safe at this moment?')}`;
 }
+// Between the two: they say it is better, or said it is in hand and then something that
+// isn't clear. Assumes neither that it is over nor that it isn't. English only; other
+// languages get the line that points to help. A draft like the rest.
+const STEADY = ['Thank you for telling me how it is. I can’t judge it from here, so if anything changes or doesn’t feel right, {w}. How is it right now?', 'Okay. I’d still be careful: if it gets worse, or you aren’t sure, {w}. What’s happening now?', 'I’m following. You don’t have to be certain to ask for help: {w}. What do you need at the moment?'];
+export function steady(kinds, region, o, recent = []) {
+  const x = reading(kinds, { ...o, lang: langOf(o?.latest) !== 'en' ? langOf(o?.latest) : undefined }); if (x.lang !== 'en') return listening({ lang: x.lang });
+  const mind = x.list.every((k) => k === 'self' || k === 'distress') && x.who !== 'other', all = STEADY.map((t) => t.replace('{w}', (mind ? whereTo('self', region) : whereTo('danger', region).replace(/ now(?= \(|$)/, '')))), n = all.findIndex((t) => !recent.includes(t)); return all[Math.max(0, n)];
+}
 // Were these fixed words said here? They stand in for a flag after the app restarts:
 // what only the AI noticed is never saved, but what was said in the chat is.
 const FIXED = [/I’m an AI and can’t (?:get help to you|reach them|judge it from here)|I’m an AI, so please reach a person right now/, ...Object.values(TALK).map((s) => new RegExp(s.a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))];

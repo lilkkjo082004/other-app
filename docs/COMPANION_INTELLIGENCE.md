@@ -83,7 +83,7 @@ Stopping keeps only finished, checked sentences. A reply that breaks off keeps t
 
 ### Sounding like themselves
 
-`src/lib/manner.js` takes out what makes every companion sound the same, after all other checks: assistant phrases, comfort that fits anyone when it was already given, a sentence they or someone else just said, and a question at the end of every message. "Fewer questions" is now kept to, not only asked for. Whole sentences go, never the last one, and nothing is rewritten. It is never used when something may be wrong. If a second companion only repeats the first, they say "What Ben said." A memory they just brought up is marked so they don't raise it again. Tests: `test/manner.mjs`.
+`src/lib/manner.js` takes out what makes every companion sound the same, after all other checks: assistant phrases, comfort that fits anyone when it was already given, a sentence they just wrote word for word, and tag questions such as "what do you think?" when every message ends in one. Whole sentences go, never the last one. **It never compares meanings:** the first version did, and turned "definitely don't take it" into "What Ben said." It is never used when something may be wrong. A memory they just brought up is marked so they don't raise it again. Tests: `test/manner.mjs`.
 
 ### Reading the moment
 
