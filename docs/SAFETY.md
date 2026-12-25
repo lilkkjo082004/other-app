@@ -40,6 +40,7 @@ The AI's answer is a guess, so its card says "I may have read this wrong".
 | **open, settled** | The person's **whole** message is understood and says everyone is well; or they pressed "This isn't an emergency"; or the talk has moved on twice since it eased | Its own words, with unsafe sentences removed |
 
 - **Whole message:** every part has to be about being well, being looked after, or nothing at all. One part that isn't understood, and it isn't settled. So a new way of saying things are bad needs no new pattern.
+- **Good news counts only about whoever was in danger.** "I'm okay, thanks for asking" says nothing about a mother who isn't breathing.
 - **"Not understood" is never "about something else".** Only a subject that is recognized counts as moving on. After suicide, violence or something swallowed, a message that isn't understood brings `near` back.
 - **In between** (`steady()`): after an illness, when every part sounds better but it isn't clearly over, the person gets one careful fixed line with the number, not the emergency text again and not the companion's own words.
 - **Any sign brings `near` back:** the body, pills, "he's back", "the police left", "I snuck out".
