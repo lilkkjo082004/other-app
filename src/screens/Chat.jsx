@@ -10,6 +10,7 @@ import { useWork } from '../chat/useWork.js';
 import { claimsDone, beforeJoining } from '../lib/work.js';
 import { can, mayBring } from '../lib/abilities.js';
 import { concernIn, notAnEmergency, NOT_EMERGENCY } from '../lib/concern.js';
+import { isFixed, isStill } from '../lib/carewords.js';
 import { helpInView } from '../lib/hints.js';
 import { placeOf, regionNow } from '../lib/help.js';
 import { cleanSegments } from '../lib/summaries.js';
@@ -60,6 +61,9 @@ import { useStickToBottom } from '../chat/useStickToBottom.js';
 import { useReplies } from '../chat/useReplies.js';
 import { chatPanel } from '../chat/chatPanel.jsx';
 import { arrangeMessages } from '../chat/arrange.js';
+
+// The fixed words in an emergency are built in too, but the AI may be working fine.
+const onlyBuiltIn = (m) => !!m?.local && !isFixed(m.content) && !isStill(m.content);
 
 export default function Chat({ companions: init, profile, trialStart, restored, onPersist, onReset, onUpdateProfile, storageWarn, onDismissStorageWarn, cloud, authed, email, onEmail, sync, onSyncAgain, onEraseCopies, incoming, onSignIn, onSignOut, onSignOutAll, onEraseCloud }) {
   const [comps, setComps] = useState(init.map((c) => ensureIdentity({ ...c, status: c.status || 'awake' })));
@@ -674,7 +678,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
       {needsAck && <DisclosureGate onAck={ackDisclosure} />}
       <ChatHeader {...{ chatMode, active, trialStart, priv, msgs, cloudPause, autoSpeak, setAutoSpeak, voiceCall, listening, startListening, startCall, setPanel, setSearch, search, showMenu, setShowMenu, living, unread }} />
 
-      <ChatBanners {...{ focusUntil, focusBuddy, endFocus, online, cloudPause, pauseSeen, cloud, authed, onSignIn, setPauseSeen, sync, onSyncAgain, storageWarn, openPanel, onDismissStorageWarn, listening, blind: !online || !!cloudPause || !!messagesIn(msgs, convOfMode(chatMode)).filter((m) => m.role === 'assistant').at(-1)?.local, watch: helpInView(messagesIn(msgs, convOfMode(chatMode))), sos: placeOf(regionNow()).sos?.split(' or ')[0], onNotEmergency: messagesIn(msgs, convOfMode(chatMode)).some((m) => m.kind === 'crisis') ? null : () => notEmergency({ conversationId: convOfMode(chatMode) }) }} />
+      <ChatBanners {...{ focusUntil, focusBuddy, endFocus, online, cloudPause, pauseSeen, cloud, authed, onSignIn, setPauseSeen, sync, onSyncAgain, storageWarn, openPanel, onDismissStorageWarn, listening, blind: !online || !!cloudPause || onlyBuiltIn(messagesIn(msgs, convOfMode(chatMode)).filter((m) => m.role === 'assistant').at(-1)), watch: helpInView(messagesIn(msgs, convOfMode(chatMode))), sos: placeOf(regionNow()).sos?.split(' or ')[0], onNotEmergency: messagesIn(msgs, convOfMode(chatMode)).some((m) => m.kind === 'crisis') ? null : () => notEmergency({ conversationId: convOfMode(chatMode) }) }} />
 
       {focusProject && work?.projects.some((p) => p.id === focusProject) && <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 14px', fontSize: 13, background: `${C.glow1}18`, borderBottom: `1px solid ${C.glow1}44` }}><span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Working on: {work.projects.find((p) => p.id === focusProject).name}</span><button onClick={() => openPanel({ project: focusProject })} style={{ background: 'none', border: 'none', color: C.text, fontSize: 13, textDecoration: 'underline', cursor: 'pointer', minHeight: 32 }}>Open</button><button aria-label="Stop working on this" onClick={() => setFocusProject(null)} style={{ background: 'none', border: 'none', color: C.textSoft, fontSize: 17, cursor: 'pointer', minWidth: 32, minHeight: 32 }}>×</button></div>}
 

@@ -81,6 +81,10 @@ Nothing is shown until the whole reply has arrived and been checked, so replies 
 
 Stopping keeps only finished, checked sentences. A reply that breaks off keeps them too. **The cost** is that text appears by sentence instead of by word, so the first words come slightly later. How much is to be measured live. **The limit:** patterns catch clear cases, not every way of saying something. "No teasing" and "fewer questions" are asked of the model and not checked.
 
+### Sounding like themselves
+
+`src/lib/manner.js` takes out what makes every companion sound the same, after all other checks: assistant phrases, comfort that fits anyone when it was already given, a sentence they or someone else just said, and a question at the end of every message. "Fewer questions" is now kept to, not only asked for. Whole sentences go, never the last one, and nothing is rewritten. It is never used when something may be wrong. If a second companion only repeats the first, they say "What Ben said." A memory they just brought up is marked so they don't raise it again. Tests: `test/manner.mjs`.
+
 ### Reading the moment
 
 Several signs are weighed. "My phone died" isn't a hard moment. "I'm overwhelmed, how do I tell my boss" is two requests, and gets both. When tone, language or the request itself is unclear, the companion is told so and answers neutrally. What someone said at the start about hard moments (listen, advice, a plan) applies when their message doesn't say otherwise. It reads messages, and never claims to know how someone feels.

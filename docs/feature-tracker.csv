@@ -288,3 +288,7 @@ Navigation,Four tabs,"Home, Chat, Plan, You",Verified,P1,NEW; components/TabBar.
 Settings,What companions may do,"A switch for each kind of help and each kind of message they start; Why this? on each",Verified,P1,NEW; lib/abilities.js
 Notifications,Private by default,"Reminders, habits and check-ins name nothing on the lock screen unless the person turns titles on; private and sensitive ones never do",Verified,P0,NEW; server/src/worker.js; Settings > Notifications
 Data/Privacy,Confirmed memories win between devices,"An automatic change from a device that had not synced becomes a question instead of replacing what the person confirmed",Verified,P0,NEW; lib/memoryrules.js; lib/memorychange.js; test/merge-random.mjs
+Safety,Help stays on screen,"A line with help stays in the chat while something serious may be going on, and for hours after; it doesn't depend on the AI",Testing,P0,"NEW; lib/hints.js; needs the live model and a clinician's view"
+AI,Companions repeat themselves less,"Stock comfort, repeated sentences and constant questions are taken out of replies; fewer questions is kept to",Testing,P1,NEW; lib/manner.js; needs the live model
+Plan,Move tasks and add milestones by chatting,"Companions can move a task or add a milestone when asked, with Undo",Testing,P1,NEW; lib/work.js
+Plan,Plan by chatting without AI,"Reminders, tasks, today and project status work as plain rules when the AI is away",Testing,P1,NEW; lib/builtin.js

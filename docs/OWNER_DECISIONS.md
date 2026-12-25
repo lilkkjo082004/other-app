@@ -193,5 +193,6 @@ How it works and how to set it up: `AI_BUDGET.md`.
 
 ## Still open
 
+- **For the owner and a clinician:** how long protection lasts after an emergency (now six hours), whether a chat should go back to normal sooner, and what "This isn't an emergency" should do when the danger was suicide. The careful interim rule is in `SAFETY.md`.
 - Which domain sends account emails, and whether the owner controls `other-app.com`. **Release blocker** (`release-blockers.json`).
 - Which model answers free replies, once the comparison has run.

@@ -110,3 +110,10 @@ Card, account and ID numbers, and passwords. Not even when typed into the Memory
 ## Notes of long chats
 
 Short notes of older parts of a chat, listed under Memories. The rules they follow are in `PLAN_AND_ABILITIES.md`.
+
+## Rules added on 2026-12-25
+
+- **Changing who may know something isn't approving it.** A note about danger that the app picked up is used only if the person confirms it.
+- **An automatic change keeps the audience the person chose**, and merging never opens it up (`test/merge-random.mjs`, three devices in random order).
+- **A correction made after a forget on another device** isn't lost and doesn't bring anything back: the person is asked once whether to keep their own later words.
+- **What companions write** (journals, letters, gifts, shared history, jokes, tasks and notes they made) is held to the same rules when written, used and synced: `fineToKeep()` and `mayUseWriting()`. Existing ones about danger are removed. What the person wrote is never touched.

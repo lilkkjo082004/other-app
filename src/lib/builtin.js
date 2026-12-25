@@ -65,7 +65,7 @@ export const LINES = {
   food: ['I don’t get a plate, but I do get opinions. What are you in the mood for?', 'What’s in the kitchen?'],
   music: ['What have you been listening to?', 'What’s been on repeat lately?'],
   work: ['Is it the workload or the people?', 'What happened there?'],
-  ask: ['That deserves a real answer, and this is only a built-in reply. Try me again in a little while?', 'I can’t think that through properly right now. What matters most to you in it?'],
+  ask: ['That deserves a real answer, and I can’t give one right now. Try me again in a little while?', 'I can’t think that through properly right now. What matters most to you in it?'],
   other: ['Tell me a bit more about that.', 'How did that come about?', 'I’m listening. Say as much or as little as you like.'],
 };
 const TOPICS = [['hard', ['stressed', 'anxious', 'worried', 'overwhelmed', 'tired', 'exhausted', 'sad', 'lonely', 'rough day', 'bad day', 'depressed', 'scared', 'crying', 'awful']], ['news', ['excited', 'amazing', 'great news', 'so happy', 'best day', 'guess what']], ['food', ['food', 'hungry', 'dinner', 'lunch', 'restaurant', 'recipe', 'cooking']], ['music', ['music', 'song', 'playlist', 'artist', 'album']], ['work', ['work', 'job', 'boss', 'meeting', 'deadline']]];

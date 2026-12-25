@@ -97,7 +97,7 @@ export function mergeMemories(existing = [], incoming = []) {
       const prev = byKey.get(k);
       prev.ts = m.ts;
       if (m.at && !prev.at) prev.at = m.at;
-      if (m.scope === 'group') prev.scope = 'group';   // since said in front of everyone
+      if (m.scope === 'group' && !prev.scopeAt) prev.scope = 'group';   // since said in front of everyone, unless they chose who may know
     } else {
       byKey.set(k, m);
     }

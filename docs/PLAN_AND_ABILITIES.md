@@ -15,9 +15,15 @@
 
 **Sensitive things** a companion writes down for the person, such as a health appointment, are kept for the person only until they share them. Card numbers and passwords are never kept.
 
-**What companions do is real.** They can add a task, set a reminder, tick something off or save a note, only when asked. The card on the message shows what actually changed, with Undo. If a reply says it did something and nothing changed, the message says so. If it isn't clear which task was meant, nothing changes.
+**What companions do is real.** They can add a task, set a reminder, move it to another day, tick something off, add a milestone or save a note, only when asked. The card on the message shows what actually changed, with Undo. If a reply says it did something and nothing changed, the message says so. If it isn't clear which task was meant, nothing changes.
 
 **The person decides.** Settings has a switch for each kind of help and each kind of message companions may start. Every such message has "Why this?" with a way to turn them off.
+
+**Planning a day.** "Help me plan my day" or "where do I even start" gets at most three things, in order, from the real list only. A focus session can say what it is for, and asks at the end whether it is finished.
+
+**Without AI** the plan still works in the chat: "remind me to…", "add … to my list", "I finished …", "what's on today?", "where are we with …?" and "plan my day" are plain rules (`src/lib/builtin.js`) that go through the same steps, switches and Undo.
+
+**Goals** that are personal or about danger are never brought up by a companion, and stay out of the group.
 
 **Notes of long chats.** Companions are sent the last 30 messages. Every 40 older ones become up to six short notes, used only in that chat (group notes also in private with someone who was there). They are not made with memory off, from a chat set not to be learned from, from "don't remember" messages, from guests, or from anything about danger. Deleting a message they came from, or forgetting what was in it, removes them. They can be read and removed under Memories. At most about $0.005 for every 40 messages.
 

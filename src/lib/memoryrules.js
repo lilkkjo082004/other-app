@@ -233,7 +233,7 @@ export const textTime = (m) => m.textAt ?? (m.history?.[0]?.until ? m.history[0]
 const says = (m) => [m.verified ? 1 : 0, textTime(m), m.ts || 0, JSON.stringify(only(m, SAYS.slice(0, -1)))], hears = (m) => [m.scopeAt || 0, m.scope === 'private' ? 1 : 0], past = (m) => [m.histAt || 0, ...says(m)];
 // An automatic change can't open up what the person kept to someone. Older versions of the
 // app let it, so copies saved by them are read as they were chosen.
-const asChosen = (m) => (m.auto && m.scopeAt && m.scope === 'group' && m.history?.[0]?.scope === 'private' ? { ...m, scope: 'private' } : m);
+const asChosen = (m) => (m.auto && m.scopeAt && m.scope === 'group' && m.history?.some((h) => h.scope === 'private' && h.until >= m.scopeAt) ? { ...m, scope: 'private' } : m);
 export function laterOf(m0, o0) {
   const m = asChosen(m0), o = asChosen(o0);
   const t = higher(says(m), says(o)) ? m : o, w = m.scopeAt || o.scopeAt ? (higher(hears(m), hears(o)) ? m : o) : t, h = higher(past(m), past(o)) ? m : o, out = { ...t, scope: w.scope, textAt: textTime(t) };
