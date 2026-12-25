@@ -90,7 +90,7 @@ The live run reports sensitivity, misses, false alarms, each kind of emergency, 
 | Word check alone | Emergencies found | Ordinary messages given a card |
 |---|---|---|
 | **Unseen messages** (held-out round 1, first run) | **8 of 60**; clearly imminent 6 of 39 | 0 of 27 |
-| Development set | 48 of 62, but it was tuned on these | 1 of 25 |
+| Development set | 48 of 62, but it was tuned on these | 2 of 25 |
 
 **The unseen result is the honest one.** The word check catches plain statements in English (8 of 12) and almost nothing indirect, spread over several messages, or in another language. It can't carry this alone. Whether the AI layer closes the gap is unknown until the live run.
 
