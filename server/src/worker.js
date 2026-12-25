@@ -227,8 +227,8 @@ export const CHECKINS = [
 
 // Never put something said in a private chat on a lock screen. Anything without
 // an explicit 'group' scope (older data included) is treated as private.
-export function checkinLine(kind, name, item) {
-  if (item?.scope !== 'group' || sensitive(item.text) || /\b(?:chemo\w*|clinic|hospital|surgery|doctor|therap\w*|biops\w*|scan|test results|court|custody|funeral|appointment|rehab|dialysis|ivf)\b/i.test(item.text)) return `${name} has a follow-up from one of your chats.`;
+export function checkinLine(kind, name, item, titles = false) {
+  if (!titles || item?.scope !== 'group' || sensitive(item.text) || /\b(?:chemo\w*|clinic|hospital|surgery|doctor|therap\w*|biops\w*|scan|test results|court|custody|funeral|appointment|rehab|dialysis|ivf)\b/i.test(item.text)) return `${name} has a follow-up from one of your chats.`;
   return kind === 'followup' ? followupLine(name, item.text) : innerLine(name, item.text);
 }
 
@@ -393,7 +393,7 @@ export default {
       const comps = (blob.companions || []).filter((c) => c.status === 'awake' && !c.bounds?.noFirst);
       const ambientOn = blob.ambientAlerts !== false; // default on
       if (followup) {
-        line = checkinLine('followup', followup.comp.name, followup.mem);
+        line = checkinLine('followup', followup.comp.name, followup.mem, blob.pushSchedule?.titles === true);
       } else if (ambientOn && comps.length >= 2 && Math.random() < 0.4) {
         // Ambient conversation alert: the companions were chatting with each other.
         const a = comps[Math.floor(Math.random() * comps.length)];
@@ -404,7 +404,7 @@ export default {
         const c = comps[Math.floor(Math.random() * comps.length)];
         // Wants come from personality alone, so they're safe to show.
         const inner = c.want?.text ? { text: c.want.text, scope: 'group' } : (c.journal || []).find((j) => visibleText(blob.memoryRules, j.text, { id: c.id, mode: 'group' }));
-        line = (inner?.text && Math.random() < 0.5) ? checkinLine('inner', c.name, inner) : pickOne(CHECKINS)(c.name);
+        line = (inner?.text && Math.random() < 0.5) ? checkinLine('inner', c.name, inner, !!c.want?.text || blob.pushSchedule?.titles === true) : pickOne(CHECKINS)(c.name);
       }
       try {
         const code = await sendPush(
@@ -413,6 +413,7 @@ export default {
           vapid,
         );
         if (code === 404 || code === 410) { await store.deletePushSub(s.user_id, s.endpoint); continue; }
+        if (!(code >= 200 && code < 300)) continue;         // not delivered: tried again at the next tick
         await store.setNotified(s.endpoint, now);
         // Mark the followed-up event so neither push nor the app raises it again.
         // Re-read the freshest blob right before writing to minimize clobbering

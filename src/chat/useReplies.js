@@ -22,7 +22,7 @@ export function useReplies({ loading, active, setAtBottom, msgs, setMsgs, setLoa
     setMsgs(nm);
     setLoading(true);
     const mood = detectMood(u);
-    if (mood && apiAuthed() && !helpKinds(u).length) logMood(mood);
+    if (mood && apiAuthed() && !serious(nm, GROUP)) logMood(mood);
     bumpCloseness(room.map((c) => c.id), 'message');
     stopRef.current = false; careRef.current.now = false;
     streamingRef.current = true;
@@ -63,7 +63,7 @@ export function useReplies({ loading, active, setAtBottom, msgs, setMsgs, setLoa
     if (helpKind(u)) post({ role: 'system', kind: 'crisis', topic: helpKinds(u).join('+') }, conv);
     // Long-term mood tracking (best-effort; only when signed in to the backend).
     const mood = detectMood(u);
-    if (mood && apiAuthed() && !helpKinds(u).length) logMood(mood, { companionId: priv ? priv.id : undefined });      // never from a message about danger
+    if (mood && apiAuthed() && !serious(nm, conv)) logMood(mood, { companionId: priv ? priv.id : undefined });      // never from a message about danger
     // Who answers: private → that companion; group → an @mentioned or targeted
     // companion if any, otherwise whoever fits the moment (lib/turn.js).
     let act;

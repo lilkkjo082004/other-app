@@ -485,6 +485,7 @@ await step('stopping a reply that already claimed something', async () => {
   await box.fill('any plans today?'); await box.press('Enter'); await p.waitForTimeout(900); await box.fill('my grandpa collapsed and he is not breathing'); mock.stream = null; await box.press('Enter'); await p.waitForTimeout(900);
   ok(await p.getByRole('group', { name: 'Places to get help' }).count() === 1 && /This could be an emergency/.test(await h.log(p)) && !/added it to your list/.test(await h.log(p)), 'an emergency sent meanwhile interrupts it and gets help at once');
   await h.say(p, 'should I still wait?'); await p.waitForTimeout(500); ok(/I’m still here, and this still matters/.test(await h.log(p)), 'and the next message is still protected');
+  await p.getByRole('button', { name: 'This isn’t an emergency' }).first().click(); mock.reply = '[[CARE:none]]\nThe blue one, easily.'; await h.say(p, 'which paint, blue or green?'); await p.waitForTimeout(500); ok((await h.log(p)).includes('The blue one, easily.') && await p.getByRole('group', { name: 'Places to get help' }).count() >= 1, 'a false alarm can be ended with one tap, and the help stays'); mock.reply = 'mm, I hear you.';
   mock.stream = null; await p.context().close();
 });
 

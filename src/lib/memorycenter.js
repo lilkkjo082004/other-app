@@ -2,7 +2,7 @@
 // Each action takes { memories, memoryRules, removed } and returns a new one, so
 // nothing here touches the screen or storage. Rules: memoryrules.js.
 import { makeMemory, isPersonaKind } from './memory.js';
-import { addBlock, addTopic, addRemoved as forgetIds, blocksFor, dropBlocks, aboutTopic, admit, isWithheld, rulesOf, sameThing, words } from './memoryrules.js';
+import { addBlock, addTopic, addRemoved as forgetIds, blocksFor, dropBlocks, textTime, aboutTopic, admit, isWithheld, rulesOf, sameThing, words } from './memoryrules.js';
 import { neverKeep } from './subjects.js';
 import { revise } from './memorychange.js';
 
@@ -47,7 +47,7 @@ export function filterMemories(groups, { who = 'all', what = 'all', query = '' }
 
 const editCopies = (s, g, fn, chose = false) => {
   const memories = { ...s.memories };
-  for (const { comp, id } of g.copies) memories[comp] = (memories[comp] || []).map((m) => { if (m.id !== id) return m; const x = fn(m); return { ...x, mineAt: x.editedAt || Date.now(), auto: undefined, ...(x.text !== m.text || (x.verified && !m.verified) ? { textAt: Math.max(x.editedAt || Date.now(), (m.textAt || 0) + 1) } : {}), ...(chose ? { scopeAt: Math.max(x.editedAt || Date.now(), (m.scopeAt || 0) + 1) } : {}) }; });      // the person did this
+  for (const { comp, id } of g.copies) memories[comp] = (memories[comp] || []).map((m) => { if (m.id !== id) return m; const x = fn(m); return { ...x, textAt: textTime(m), mineAt: x.editedAt || Date.now(), auto: undefined, ...(x.text !== m.text || (x.verified && !m.verified) ? { textAt: Math.max(x.editedAt || Date.now(), textTime(m) + 1) } : {}), ...(chose ? { scopeAt: Math.max(x.editedAt || Date.now(), (m.scopeAt || 0) + 1) } : {}) }; });      // the person did this
   return { ...s, memories };
 };
 const without = (s, copies) => {

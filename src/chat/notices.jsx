@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { C } from '../theme.js';
 import { DISCLOSURE_TEXT } from '../lib/disclosure.js';
 import { helpFor, regionNow } from '../lib/help.js';
@@ -29,7 +29,8 @@ export function DisclosureNote({ text }) {
 
 // `sure` is true when the person's own words matched. Otherwise it is a guess, and
 // the card says so.
-export function CrisisCard({ topic, sure = true }) {
+export function CrisisCard({ topic, sure = true, onFalseAlarm }) {
+  const [eased, setEased] = useState(false);
   const all = helpFor(topic, regionNow()), mind = topic === 'self' || topic === 'distress';
   return (
     <div role="group" aria-label="Places to get help" style={{ display: 'flex', justifyContent: 'center', margin: '10px 0' }}>
@@ -37,6 +38,8 @@ export function CrisisCard({ topic, sure = true }) {
         <div style={{ fontSize: 14, color: C.text, lineHeight: 1.55, marginBottom: 10 }}>{!sure ? 'I may have read this wrong. If something isn’t safe, for you or someone else, these are real people who can help:' : mind ? 'This sounds really heavy. You deserve someone who can be there with you right now:' : 'It sounds like someone might not be safe right now. These are real people who can help:'}</div>
         <HelpList items={all.slice(0, 3)} />
         {all.length > 3 && <details><summary style={{ cursor: 'pointer', fontSize: 13.5, color: C.text, padding: '6px 2px 10px' }}>More places to turn</summary><HelpList items={all.slice(3)} /></details>}
+        {onFalseAlarm && (eased ? <div role="status" style={{ fontSize: 13, color: C.textSoft, padding: '6px 2px' }}>Okay, thanks for telling me. These stay here in case.</div>
+          : <button onClick={() => { onFalseAlarm(); setEased(true); }} style={{ minHeight: 40, background: 'none', border: `1px solid ${C.border}`, borderRadius: 10, padding: '6px 12px', margin: '2px 0 6px', color: C.text, fontSize: 13, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>This isn’t an emergency</button>)}
         <div style={{ fontSize: 12.5, color: C.textSoft, marginTop: 4, lineHeight: 1.5 }}>Other can’t contact anyone for you. <LegalLink docKey="safety" style={{ fontSize: 12.5, color: C.glow2 }}>How this works</LegalLink></div>
       </div>
     </div>

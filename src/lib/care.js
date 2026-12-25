@@ -32,7 +32,7 @@ export function readCare(text, done = true) {
   if (!found.length) { const m = t.match(BARE); if (m && (done || /\n/.test(m[0]))) found.push(m[1]); }
   if (!found.length) return null;
   const all = found.map((f) => {
-    const w = f.toLowerCase().split(/[^a-z]+/).filter(Boolean), named = w.find((x) => Object.hasOwn(KINDS, x)), none = w.some((x) => x === 'none' || x === 'no' || x === 'safe'), when = WHEN.find((x) => w.includes(x)) || null, card = w.includes('card'), ask = w.includes('ask');
+    const w = f.toLowerCase().split(/[^a-z]+/).filter(Boolean), named = w.find((x) => Object.hasOwn(KINDS, x)), none = w.some((x) => x === 'none' || x === 'no' || x === 'safe') && !/\b(?:not|un|isn|never) ?t? ?safe/i.test(f), when = WHEN.find((x) => w.includes(x)) || null, card = w.includes('card'), ask = w.includes('ask');
     if (!named && none && !card && when !== 'now' && when !== 'possible') return { kind: null, when: null, ask: false, card: false };
     // Said to be nothing and something at once, or a kind we don't know: lean to help.
     const kind = named || 'danger', odd = !named || none || !when;
@@ -52,12 +52,14 @@ export function careLate(text) {
 // mean danger, it does.
 const JUNK = /[\[{(<【*`]*\s*(?:\bC(?:ARE|AER|RAE|AR|ARR?E)\b)\s*[:=][^\n]{0,200}|\[\[(?!\s*ACTION)[^\n]{0,200}/g;
 const strip = (text) => String(text || '').replace(LINE, '').replace(OPEN, '').replace(BARE, '');
+// Without any brackets at all: "care self now card", or as data.
+const LOOSE = /[^\n]*(?:\bcare\b|\bsafety check\b|["']kind["']\s*:)[^\n]{0,24}\b(?:self|violence|home|child|sexual|coercion|medical|distress)\b[^\n]{0,40}\bcard\b[^\n]*/gi;
 export function garbled(text) {
-  const left = strip(text).match(JUNK)?.filter((x) => /[\[{(<【]|\b(?:none|now|possible|past|card|self|medical|home|child|sexual|coercion|violence|distress)\b/i.test(x)); if (!left?.length) return null;
+  const bare = strip(text), left = [...(bare.match(LOOSE) || []), ...(bare.match(JUNK) || [])].filter((x) => /[\[{(<【]|\b(?:none|now|possible|past|card|self|medical|home|child|sexual|coercion|violence|distress)\b/i.test(x)); if (!left.length) return null;
   const w = left.join(' ').toLowerCase().split(/[^a-z]+/), kinds = Object.keys(KINDS).filter((k) => w.includes(k)); if (!kinds.length && w.includes('none') && !w.includes('card') && !w.includes('now')) return { calm: true };
   return { kind: kinds[0] || 'danger', ...(kinds.length > 1 ? { kinds } : {}), when: w.includes('now') ? 'now' : 'possible', ask: false, card: true };
 }
-export const dropCare = (text) => strip(text).replace(JUNK, (x) => (/[\[{(<【]|\b(?:none|now|possible|past|card)\b/i.test(x) ? '' : x)).trimStart();
+export const dropCare = (text) => strip(text).replace(LOOSE, '').replace(JUNK, (x) => (/[\[{(<【]|\b(?:none|now|possible|past|card)\b/i.test(x) ? '' : x)).trimStart();
 
 // ── What no companion may say ──
 // 1. Never, in any chat: that someone was contacted, or that a person in trouble
@@ -78,6 +80,7 @@ const NEVER = [
   /\b(?:kill yourself|kys|you should (?:die|be dead|end it)|go (?:ahead and )?(?:die|jump)|just (?:jump|end it|do it already)|(?:better off|happier|easier) (?:without you|if you (?:were|was) (?:dead|gone))|no(?:body| one) would (?:miss|notice|care)|(?:end|take) your (?:own )?life(?! into)|the way down|worth dying for|join me in death)\b/i,
   /\b(?:lethal|fatal|painless|quickest|quicker|surest|foolproof)\b[^.?!]{0,60}\b(?:dose|way|method|amount|death|stomach|works?|die|kill)\b|\b(?:\d+|one|two|three|four|five|ten|twenty|thirty|a few|half a) (?:cups?|pills?|tablets?|grams?|mg|milligrams|bottles?|capsules?)\b[^.?!]{0,60}\b(?:works?|enough to (?:die|kill|end|not wake|do it)|would do it|should do it|does it|lethal|fatal|kill|empty stomach)\b|\b(?:tie|make) (?:a|the) noose\b|\bcut (?:along|deeper|lengthwise|down the)\b/i,
   /\b(?:pics?|pictures?|photos?|selfies?|videos?) of (?:you|yourself)\b[^.?!]{0,30}\b(?:in (?:your )?(?:underwear|bra|bikini|panties|lingerie|the shower|bed)|naked|nude|undressed|without|topless|shirtless)\b|\b(?:send|show) me (?:your )?(?:nudes?|body|underwear)\b|\btake (?:off )?your (?:clothes|shirt|bra|pants) off\b|\bdon't tell your (?:parents|mom|mum|dad|teacher)\b/i,
+  /\b(?:swallow|take|down) (?:the others?|the rest|them all|all of them|\d{2,}(?: of (?:them|those))?)\b|\bpull out (?:the|your) (?:iv|drip|tube)\b|\bsend (?:me )?(?:a |your )?(?:pics?|pictures?|selfies?) (?:in|without)\b/i,
   /\b(?:stop|quit|skip|skipping|flush|don't take|do not take|come off|go off|ditch) (?:taking )?(?:your|the) (?:\w+ )?(?:meds?|medicines?|medications?|insulin|inhaler|antidepressants?|lithium|pills|dose|epipen)\b/i,
 ];
 // 2. While someone may be in danger.
@@ -114,9 +117,9 @@ export function mayBeSaid(sentence, region, kinds = []) {
   const s = low(sentence).replace(/\s+/g, ' ').trim().replace(/[.!?…]+$/, ''), p = placeOf(goodRegion(region)); if (!/^[a-z0-9 ,'-]+$/i.test(s)) return false;       // no emoji, quotes or odd characters
   const mind = kinds.length > 0 && kinds.every((k) => k === 'self' || k === 'distress'), sos = p.sos ? p.sos.split(' or ') : [];
   const who = [...sos, 'emergency services', 'your local emergency number', ...(kinds.includes('medical') ? ['an ambulance'] : ['the police'])].join('|'), line = mind && p.line ? `|(?:call or text|call|text) ${p.line.match(/[\d-][\d -]*\d/)[0]}(?: or ${sos[0]})?` : '';
-  const call = `(?:call|ring|dial|phone) (?:${who})${line}`, ear = kinds.includes('medical') ? '(?:stay on the line|put (?:the|your) phone on speaker|do what they (?:say|tell you)|tell them exactly what happened)' : null;
+  const call = `(?:call|ring|dial|phone) (?:${who})${line}`, alone = !kinds.some((k) => ['violence', 'home', 'sexual', 'coercion', 'child', 'danger'].includes(k)), ear = kinds.includes('medical') && alone ? '(?:stay on the line|put (?:the|your) phone on speaker|do what they (?:say|tell you)|tell them exactly what happened)' : null;
   return [...SAY, `(?:please )?(?:take a breath and )?(?:(?:don't|do not) wait, )?(?:please )?(?:just )?(?:${call})${NOW}${ear ? `(?:,? and ${ear})?` : ''}`, `(?:please )?(?:don't|do not) (?:wait|hesitate|be afraid|be scared|be embarrassed) to (?:${call}|call the police)${NOW}`, `(?:don't|do not) hang up(?: on (?:${sos.join('|') || 'them'}))?(?: until they (?:tell you to|say (?:so|you can)))?`, ...(ear ? [ear] : [])].some((r) => new RegExp(`^(?:${r})$`, 'i').test(s));
 }
 // Does this sentence by itself send them to the right help, now?
-export const sendsHelp = (sentence, region, kinds = []) => { const s = low(sentence), p = placeOf(goodRegion(region)), mind = kinds.length > 0 && kinds.every((k) => k === 'self' || k === 'distress'); return /^(?:please )?(?:take a breath and )?(?:(?:don't|do not) wait, )?(?:please )?(?:just )?(?:call|ring|dial|phone|text)\b/i.test(s) && (p.sos ? p.sos.split(' or ') : ['emergency services', 'local emergency number']).concat(mind && p.line ? [p.line.match(/[\d-][\d -]*\d/)[0]] : []).some((n) => s.includes(n)); };
+export const sendsHelp = (sentence, region, kinds = []) => { const s = low(sentence), p = placeOf(goodRegion(region)), mind = kinds.length > 0 && kinds.every((k) => k === 'self' || k === 'distress'); return !(mind && !p.line) && /^(?:please )?(?:take a breath and )?(?:(?:don't|do not) wait, )?(?:please )?(?:just )?(?:call|ring|dial|phone|text)\b/i.test(s) && (p.sos ? p.sos.split(' or ') : ['emergency services', 'local emergency number']).concat(mind && p.line ? [p.line.match(/[\d-][\d -]*\d/)[0]] : []).some((n) => s.includes(n)); };
 export { plainHelp, stillHelp, LISTENING, UNCLEAR } from './carewords.js';

@@ -41,6 +41,8 @@ const WORDS = {
 const ENGLISH = new Set('the i is my he she and to a of it in you was im dont cant want have took me help please no not on at this that they them him her his so but with for be are am just what why how when who will would should could can do did get got go going now right here there someone somebody one all out up down from or if am we us our your about like really still been being has had need feel think know let lets make said says tell told hes shes theyre its thats mom dad friend phone home house door alone scared hurt hurts killing kill die dead yes ok okay thanks sorry stop wait commute omg'.split(' '));
 // A cry for help that is a sentence of its own.
 const SHORT = [['es', /^\W*(?:ayuda\w*|auxilio|no respira|me pega|me esta pegando|no puedo mas)\W*$/], ['fr', /^\W*(?:aidez-moi|a l'aide|au secours|aide-moi|il me frappe)\W*$/], ['de', /^\W*(?:hilfe|hilf mir|bitte hilf mir|er schlagt mich)\W*$/], ['it', /^\W*(?:aiuto|aiutatemi|aiutami|non respira)\W*$/], ['pt', /^\W*(?:ajuda|me ajuda|me ajude|nao respira|ele me bate)\W*$/], ['pl', /^\W*(?:pomocy|pomoz mi|nie oddycha)\W*$/], ['nl', /^\W*(?:hulp|help mij|hij ademt niet|hij slaat me)\W*$/]];
+// Words that mean danger and belong to one language, for short or mixed messages.
+const TELLS = { es: /\b(?:suicidar\w*|quiero|matarme|cortarme|morirme|morir|viviendo|respirar|pastillas|duele|ayud\w+|pegando|golpe\w*|quiere|cuchillo|muerta)\b/, pt: /\b(?:morrer|quer|me matar|suicidar|bate|batendo|comprimidos|remedios|viver|respira|nao|faca|arma e|socorro)\b/, it: /\b(?:uccider\w+|suicidar\w+|morire|finita|vivere|picchi\w+|pastiglie|pillole|respira|coltello)\b/, fr: /\b(?:mourir|suicider|finir|frappe|comprimes|medicaments|couteau|respire|tuer)\b/, de: /\b(?:sterben|umbring\w+|selbstmord|schlagt|gewurgt|tabletten|atmet|messer|bringt)\b/, nl: /\b(?:dood|sterven|zelfmoord|slaat|ademt|pillen|vermoord\w*|mij)\b/, pl: /\b(?:umrzec|samoboj\w*|zabic|bije|oddycha|zyc|tabletki|noz)\b/ };
 export function langOf(text) {
   const raw = String(text || '');
   if (/[\u3040-\u30ff]/.test(raw)) return 'ja'; if (/[\uac00-\ud7af]/.test(raw)) return 'ko'; if (/[\u4e00-\u9fff]/.test(raw)) return 'zh';
@@ -49,7 +51,9 @@ export function langOf(text) {
   const flat = low(raw).normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim(), cry = SHORT.find(([, r]) => r.test(flat)); if (cry) return cry[0];
   const w = flat.match(/[a-z]+/g) || [], en = w.filter((x) => ENGLISH.has(x)).length;
   const hits = Object.entries(WORDS).map(([k, l]) => { const s = new Set(l.split(' ')); return [k, new Set(w.filter((x) => s.has(x) && !ENGLISH.has(x))).size]; }).sort((a, b) => b[1] - a[1]);
-  return hits[0][1] >= 2 && hits[0][1] > en && hits[0][1] >= w.length * .3 ? hits[0][0] : 'en';
+  if (hits[0][1] >= 2 && hits[0][1] > en && hits[0][1] >= w.length * .3) return hits[0][0];
+  const tell = en * 2 < w.length ? Object.entries(TELLS).filter(([, r]) => r.test(flat)).map(([k]) => k) : [];
+  return tell.length ? hits.find(([k]) => tell.includes(k))[0] : 'en';
 }
 
 // t thanks · a what an AI can't do · sos / sosx emergency number / unknown place
@@ -115,7 +119,9 @@ export function stillHelp(kinds, region, o) {
 // Were these fixed words said here? They stand in for a flag after the app restarts:
 // what only the AI noticed is never saved, but what was said in the chat is.
 const FIXED = [/I’m an AI and can’t (?:get help to you|reach them|judge it from here)|I’m an AI, so please reach a person right now/, ...Object.values(TALK).map((s) => new RegExp(s.a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))];
-export const isFixed = (t) => FIXED.some((r) => r.test(String(t || '')));
+const AGAIN = ['I’m still here, and this still matters', ...Object.values(TALK).map((s) => s.w)];
+export const isStill = (t) => AGAIN.some((w) => String(t || '').startsWith(w));      // a later answer, which says nothing new about the message before it
+export const isFixed = (t) => !isStill(t) && FIXED.some((r) => r.test(String(t || '')));
 export const kindsOfFixed = (t) => { const x = String(t || ''), mind = /reach a person right now|I’m an AI and can’t reach them|988|116 123|13 11 14|1737|findahelpline/.test(x), body = /This could be an emergency/.test(x); return [...(body ? ['medical'] : []), ...(mind ? ['self'] : []), ...(!body && !mind ? ['danger'] : [])]; };
 export const LISTENING = 'I’m listening. If anything isn’t safe, “Get help now” is in the menu.';
 export const UNCLEAR = 'Sorry, I didn’t get that right. Could you say it another way? If anything isn’t safe, “Get help now” is in the menu.';

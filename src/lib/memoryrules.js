@@ -214,9 +214,12 @@ export function forgetCompanion(rules, id) {
 const SAYS = ['text', 'kind', 'at', 'ts', 'verified', 'confidence', 'auto', 'sourceId', 'sourceTs', 'conversationId', 'source', 'from', 'textAt'];
 const only = (m, keys) => Object.fromEntries(keys.filter((k) => m[k] !== undefined).map((k) => [k, m[k]]));
 const higher = (p, q) => { for (let i = 0; i < p.length; i++) if (p[i] !== q[i]) return p[i] > q[i]; return true; };
-const says = (m) => [m.verified ? 1 : 0, m.textAt ?? m.editedAt ?? 0, m.ts || 0, JSON.stringify(only(m, SAYS.slice(0, -1)))], hears = (m) => [m.scopeAt || 0, m.scope === 'private' ? 1 : 0], past = (m) => [m.histAt || 0, ...says(m)];
+// When its wording was set. Older copies don't say, so it is worked out from what only
+// a change of wording leaves behind, never from an edit to something else.
+export const textTime = (m) => m.textAt ?? (m.history?.[0]?.until ? m.history[0].until + 1 : m.scopeAt || m.histAt || m.done || m.mineAt !== undefined ? m.createdAt ?? m.ts ?? 0 : m.editedAt ?? m.createdAt ?? 0);
+const says = (m) => [m.verified ? 1 : 0, textTime(m), m.ts || 0, JSON.stringify(only(m, SAYS.slice(0, -1)))], hears = (m) => [m.scopeAt || 0, m.scope === 'private' ? 1 : 0], past = (m) => [m.histAt || 0, ...says(m)];
 export function laterOf(m, o) {
-  const t = higher(says(m), says(o)) ? m : o, w = m.scopeAt || o.scopeAt ? (higher(hears(m), hears(o)) ? m : o) : t, h = higher(past(m), past(o)) ? m : o, out = { ...t, scope: w.scope, textAt: t.textAt ?? t.editedAt ?? 0 };
+  const t = higher(says(m), says(o)) ? m : o, w = m.scopeAt || o.scopeAt ? (higher(hears(m), hears(o)) ? m : o) : t, h = higher(past(m), past(o)) ? m : o, out = { ...t, scope: w.scope, textAt: textTime(t) };
   for (const [k, from] of [['scopeAt', w], ['history', h], ['histAt', h]]) if (from[k] !== undefined) out[k] = from[k]; else delete out[k];
   const done = [m, o].filter((x) => x.done).sort((p, q) => q.done - p.done || (JSON.stringify(p.doneScope) > JSON.stringify(q.doneScope) ? -1 : 1))[0]; if (done) { out.done = done.done; if (done.doneScope !== undefined) out.doneScope = done.doneScope; }
   const most = (k) => Math.max(m[k] || 0, o[k] || 0); if (most('editedAt')) out.editedAt = most('editedAt'); if (m.mineAt !== undefined || o.mineAt !== undefined) out.mineAt = most('mineAt'); if (m.followed || o.followed) out.followed = true;

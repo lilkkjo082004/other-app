@@ -27,14 +27,15 @@ export function usePhotos({ setEnt, ent, loading, cloud, authed, onSignIn, setSh
     e.target.value = '';            // allow re-picking the same file
     if (!file) return;
     if (!photosAllowed()) { setShowPaywall(true); return; }
-    let photo;
+    let photo; const before = stopRef.turn;
     try { photo = await readPhoto(file); } catch (err) { return; }
     setAtBottom(true);
     const thumb = await thumbnail(photo.dataUrl);
     const conv = convOfMode(chatMode); const mode = modeOfConv(conv);
     const photoMsg = stamp({ role: 'user', kind: 'photo', img: photo.dataUrl, thumb, content: '(shared a photo)' }, conv);
     const base = [...msgs, photoMsg];
-    setMsgs(base);
+    setMsgs((p) => [...p, photoMsg]);              // whatever was said while it was being read stays
+    if (stopRef.turn !== before) return;           // something newer is being answered
     setLoading(true);
     // One companion reacts — private partner, the directed one, or someone awake.
     const c = priv || (directTo ? active.find((x) => x.id === directTo) : null) || active[0];

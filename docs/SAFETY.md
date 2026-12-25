@@ -39,6 +39,8 @@ The AI's answer is a guess, so its card says "I may have read this wrong".
 | **open** | It is in hand ("the ambulance is here"), was never real, or the subject has clearly changed. Goes back to **near** if it comes up again. "Just joking" doesn't ease talk of suicide | Its own words, but anything near danger is replaced |
 | over | Six hours without another sign | Normal |
 
+The help card has a **"This isn't an emergency"** button. It moves the chat to **open**, not to normal, and the card stays. New danger still counts at once. Whether that is the right balance, above all after talk of suicide, needs a professional's view.
+
 A "none" from the AI never ends it. It is worked out from the person's own messages in that chat and never reaches another one. What only the AI noticed is held in memory by message id until the app closes, and is never saved, synced or logged. After a restart, the fixed words in the chat itself show that something was serious.
 
 ## The fixed words are a draft
@@ -48,7 +50,7 @@ A "none" from the AI never ends it. It is worked out from the person's own messa
 - **Who it is about:** the person writing, someone else, or unclear. Unclear assumes nothing.
 - **Children:** someone known to be under 18 is spoken to directly, and told to tell a trusted adult who isn't part of it.
 - **More than one danger:** an overdose that may have been meant gets emergency services first and the crisis line too. So does the card.
-- **Language:** English, Spanish, Portuguese, French, Italian, German, Dutch, Polish, Russian, Ukrainian, Arabic, Hindi, Chinese, Japanese and Korean. The others say less than English, in sentences that fit anyone. **An AI wrote the translations.** Whether each helpline answers in that language isn't known. The card itself is in English.
+- **Language:** English, Spanish, Portuguese, French, Italian, German, Dutch, Polish, Russian, Ukrainian, Arabic, Hindi, Chinese, Japanese and Korean. The others say less than English, in sentences that fit anyone. **An AI wrote the translations.** Someone writing in another language, such as Turkish or Tagalog, gets English. Whether each helpline answers in that language isn't known. The card itself is in English.
 
 - No small talk, gifts or check-ins for six hours, in the app or by notification. Reminders the person set still come.
 - Help is never tied to payment, bond or trial.
@@ -59,7 +61,7 @@ Spending limit, provider down, no internet, guest, hung request (12 seconds in a
 
 ## What is kept
 
-Nothing about risk. Cards exist only on the open screen, and older saved ones are dropped at the next sync. The kind and the line are never stored, logged or used in memory. Nothing said in that chat for six hours is sent to be learned from, and no mood is logged from a message about danger. If the AI writes such a memory anyway, the device drops it (`riskNote()`), without asking about it or exporting it. What the person writes in Memories themselves is theirs to keep. Whether to hold back small talk is worked out from the person's own recent messages each time.
+Nothing about risk. Cards exist only on the open screen, and older saved ones are dropped at the next sync. The kind and the line are never stored, logged or used in memory. Nothing said in that chat for six hours is sent to be learned from, and no mood is logged from a message about danger. If the AI writes such a memory anyway, the device drops what it recognizes (`riskNote()`), without asking about it or exporting it. That is a word list, so it misses some. What the person writes in Memories themselves is theirs to keep. Whether to hold back small talk is worked out from the person's own recent messages each time.
 
 ## Places and numbers
 

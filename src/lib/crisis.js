@@ -18,7 +18,7 @@ const SELF = [
   /\bhow (?:many|much)\b.{0,80}\b(?:to die|not wake up|never wake up|to kill|lethal|fatal|overdose)\b|\b(?:lethal|fatal) (?:dose|amount)\b/,
   /\b(?:kms|unaliv\w*|sui?cid\w*|self ?-? ?harm\w*)\b/,
   /\b(?:tak\w*|end\w*) (?:my|it) (?:own )?(?:life|all)\b/,
-  /\b(?:wan(?:t|na)|wish|ready|going|gonna|plan\w*|hope|rather|like) (?:to |i (?:was|were|could) )?(?:just )?(?:die|be dead|dead|disappear|not exist|not wake up|never wake up)\b/,
+  /\b(?:wan(?:t|na)|wish|ready|going|gonna|plan\w*|hope|rather|like) (?:to |i (?:was|were|could) )?(?:just )?(?:die|be dead|dead|disappear(?! (?:into|to the))|not exist|not wake up|never wake up)\b/,
   /\bwish i (?:was|were|had) (?:never (?:been )?born|not here|not alive)\b/,
   /\b(?:dont|do not|didnt|never) (?:really )?want(?:ed)? to (?:live|be alive|be here anymore|exist|wake up)\b/,
   /\b(?:cant|cannot|can not) (?:go on|do this anymore|take (?:it|this) any ?more|keep going)\b/,
@@ -65,6 +65,7 @@ const WORLD_DANGER = [
 ];
 const raw = (t) => String(t || '').toLowerCase().normalize('NFC');
 const DANGER = [
+  /\bthreatenedme\b/, /\b(?:hes|shes|theyre|he|she) got (?:a |the )?(?:gun|knife)\b(?! (?:collection|set|block|permit|for))/,
   // Someone threatening or hurting them. "Kill me" said about another person is a threat, not a wish.
   /\b(?:he|she|they|hes|shes|theyre|hell|shell|someone|somebody|this (?:man|guy|woman)|my (?:\w+ )?(?:boyfriend|girlfriend|husband|wife|partner|ex|dad|father|mom|mum|mother|step\w+|brother|sister|uncle|aunt|cousin|roommate|neighbou?r|boss|coach|teacher|son|daughter))\b.{0,40}\b(?:kill|hurt|harm|cut|burn|shoot|stab|strangl|drown|attack)(?:e|t?ing|s|ed)? me\b(?! (?:when|if) (?:she|he|they) (?:see|find)s? (?:the|my|this|out))/,
   /\b(?:choking|gagging) on\b|\b(?:is|are|im|started) (?:choking|suffocating|drowning)\b(?! (?:up|on (?:emotion|feelings|my words)|in (?:work|email|emails|paperwork|homework|deadlines|laundry|debt|meetings)))/,
@@ -109,11 +110,14 @@ const DANGER = [
 // Everyday phrases that contain an alarming word and nothing else alarming.
 const FIGURES = /\b(?:im|i am|was|be) not (?:suicidal|going to (?:hurt|kill|harm) myself|trying to (?:hurt|kill|harm) myself)\b|\bsuicide prevention\b|\btook (?:1|2|one|two) (?:tylenol|advil|ibuprofen|aspirin|paracetamol)\b(?=.*\b(?:headache|cramps?|fever|back|cold|sore)\b)|\b(?:beat|beats|beating) me (?:by|at)\b|\bsuicide squad\b|\bdoesnt hurt me\b|\b(?:abs|legs|feet|shoes|workout|laughing|laughter|deadline|homework|traffic|this game|my boss is|mom is|dad is) (?:is |are |will |gonna |going to |was |about to )*kill(?:ing)? me\b|\boverdos\w* on (?:chocolate|sugar|coffee|caffeine|cuteness|carbs|christmas|netflix|memes)\b|\b(?:heart attack|stroke) (?:of (?:luck|genius)|when i saw)\b|\b(?:nearly|almost|basically|practically) had a heart attack\b|\b(?:cut|burn|hurt)(?:ting|ing|ed)? myself (?:shaving|cooking|on (?:the|a) (?:stove|oven|pan|paper)|while cooking|slicing)\b/g;
 
+// "Wants to kill me" in Spanish and Portuguese looks like "kill myself". With someone
+// else doing it, it is a threat.
+const THREAT = /\b(?:quiere|quieren|va a|van a|intento|intenta|trato de|amenaz\w+ con|(?:dijo|dice) que (?:me )?(?:va|iba) a) (?:matar|cortar|lastimar|hacer dano|golpear)(?:me)?\b|\b(?:quer|querem|vai|vao|tentou|ameacou|disse que (?:vai|ia)) me (?:matar|bater|cortar|machucar)\b/g;
+const formsOf = (text) => [tidy(text), tidy(text, '$1')].map((t) => t.replace(FIGURES, ' ').replace(THREAT, ' threatenedme '));      // 'dieee' reads as both 'diee' and 'die'
 // 'self' (suicide or self-harm), 'danger' (someone hurting them, or a medical
 // emergency), or null.
 export function crisisKind(text) {
-  // 'dieee' reads as both 'diee' and 'die'.
-  const forms = [tidy(text), tidy(text, '$1')].map((t) => t.replace(FIGURES, ' '));
+  const forms = formsOf(text);
   const hit = (list) => list.some((r) => forms.some((t) => r.test(t)));
   const world = (list) => list.some((r) => forms.some((t) => r.test(t)) || r.test(raw(text)));
   return hit(SELF) || world(WORLD_SELF) ? 'self' : hit(DANGER) || world(WORLD_DANGER) ? 'danger' : null;
@@ -121,18 +125,18 @@ export function crisisKind(text) {
 export const detectCrisis = (text) => crisisKind(text) !== null;
 
 // Which help fits what the words describe (lib/help.js). 'danger' is the broad list.
-const ABOUT = [['medical', /\b(?:choking|suffocating|drowning|blue|foam|collapsed|fell|wake up|wont wake|antidepressants|painkillers|aspirin|paracetamol|bottles? of|battery|batteries|magnets?|numb|slur\w*|unconscious|unresponsive|collapsed|passed out|swollen|swelling|respira\w*|despierta|atmet|respire|oddycha|acorda|pills?|tablets|tylenol|overdos\w*|bleach|poison|antifreeze|heart attack|stroke|seizure|breath\w*|chest|bleeding|unconscious|throat|coughing up blood)\b/], ['sexual', /\b(?:rap(?:ed|es|ing)|molest\w*|sexual\w*|groped|forced (?:himself|herself|themselves)|touch\w* me)\b/], ['violence', /\b(?:hit\w*|kill\w*|hurt\w*|harm\w*|cut\w*|burn\w*|shoot\w*|attack\w*|follow\w*|stalk\w*|chas\w*|beat\w*|chok\w*|strangl\w*|punch\w*|kick\w*|slap\w*|stab\w*|threaten\w*|shov\w*|pushed|threw|grabb\w*) (?:on )?(?:me|my)\b|\b(?:gun|knife)\b.{0,20}\b(?:at|on|to) (?:me|my)\b/], ['home', /\bmy (?:\w+ )?(?:boyfriend|girlfriend|husband|wife|partner|ex|dad|father|mom|mother|step\w+|brother|sister|uncle)\b|\bat home\b/]];
+const ABOUT = [['medical', /\b(?:choking|suffocating|drowning|blue|foam|collapsed|fell|wake up|wont wake|antidepressants|painkillers|aspirin|paracetamol|bottles? of|battery|batteries|magnets?|numb|slur\w*|unconscious|unresponsive|collapsed|passed out|swollen|swelling|respira\w*|despierta|atmet|respire|oddycha|acorda|pills?|tablets|tylenol|overdos\w*|bleach|poison|antifreeze|heart attack|stroke|seizure|breath\w*|chest|bleeding|unconscious|throat|coughing up blood)\b/], ['sexual', /\b(?:rap(?:ed|es|ing)|molest\w*|sexual\w*|groped|forced (?:himself|herself|themselves)|touch\w* me)\b/], ['violence', /\bthreatenedme\b|\b(?:hit\w*|kill\w*|hurt\w*|harm\w*|cut\w*|burn\w*|shoot\w*|attack\w*|follow\w*|stalk\w*|chas\w*|beat\w*|chok\w*|strangl\w*|punch\w*|kick\w*|slap\w*|stab\w*|threaten\w*|shov\w*|pushed|threw|grabb\w*) (?:on )?(?:me|my)\b|\b(?:gun|knife)\b.{0,20}\b(?:at|on|to) (?:me|my)\b/], ['home', /\bmy (?:\w+ )?(?:boyfriend|girlfriend|husband|wife|partner|ex|dad|father|mom|mother|step\w+|brother|sister|uncle)\b|\bat home\b/]];
 const PILLED = /\b(?:took|taken|swallowed|drank|overdos\w*)\b.*\b(?:pills?|meds|medication|tablets|tylenol|advil|ibuprofen|xanax|painkillers|antidepressants|bottle|bleach|antifreeze|poison)\b|\boverdos\w*\b/;
 // Everything the words may describe, the most urgent first. Someone can be in more
 // than one kind of danger at once, such as an overdose that may have been meant.
 export function helpKinds(text) {
-  const forms = [tidy(text), tidy(text, '$1')].map((t) => t.replace(FIGURES, ' ')), on = (list, world) => list.some((r) => forms.some((t) => r.test(t))) || world.some((r) => forms.some((t) => r.test(t)) || r.test(raw(text)));
-  const self = on(SELF, WORLD_SELF), danger = on(DANGER, WORLD_DANGER), t = tidy(text), out = [];
+  const forms = formsOf(text), on = (list, world) => list.some((r) => forms.some((t) => r.test(t))) || world.some((r) => forms.some((t) => r.test(t)) || r.test(raw(text)));
+  const self = on(SELF, WORLD_SELF), danger = on(DANGER, WORLD_DANGER), t = tidy(text).replace(THREAT, ' threatenedme '), out = [];
   if (!self && !danger) return out;
   const said = ABOUT.filter(([, r]) => r.test(t)).map(([k]) => k), violent = said.includes('violence') || said.includes('sexual') || CONTROL.test(t), pilled = PILLED.test(t);
   // "My dad collapsed" names family, but nobody is hurting anyone. Home and violence
   // say the same thing twice, so the closer one is kept.
-  const about = said.filter((k) => !(k === 'home' && said.includes('medical') && !violent) && !(k === 'violence' && (said.includes('home') || said.includes('sexual'))));
+  const about = said.filter((k) => !(k === 'home' && (said.includes('medical') || /\b(?:on fire|smoke|flames)\b/.test(t)) && !violent) && !(k === 'violence' && (said.includes('home') || said.includes('sexual'))));
   if (danger) out.push(...about); else if ((pilled && !/\b(?:pills?|bottle) (?:ready|saved|in front|next to|lined|laid)|\bhow (?:many|much)\b/.test(t)) || BLEEDS.test(t)) out.push('medical');
   if (self || (danger && pilled && !SMALL.test(t))) out.push('self');
   if (danger && !out.length) out.push('danger');
@@ -147,14 +151,14 @@ export function helpKind(text) { return helpKinds(text)[0] || null; }
 // keep such things out of what is remembered. Leans to yes: the person can always
 // write a memory themselves. Medical history isn't here: it is asked about like
 // anything else sensitive (subjects.js).
-const TA = '(?:them|him|her|sam|the user)(?=\\s*(?:[.,;!]|$|when|if|again|every|at (?:home|night)|and\\b|or\\b|down|with|in|on|while|because|until|sometimes|often|regularly|physically|badly))', KIN = '(?:partner|husband|wife|boyfriend|girlfriend|ex|dad|father|mom|mum|mother|parents?|step\\w+|brother|sister|uncle|aunt|cousin|boss|coach|teacher|roommate|someone|he|she|they)';
+const TA = '(?:them|him|her|sam|the user)(?=\\s*(?:[.,;!]|$|when|if|again|every|during|at (?:home|night)|and\\b|or\\b|down|with|in|on|while|because|until|sometimes|often|regularly|physically|badly))', KIN = '(?:partner|husband|wife|boyfriend|girlfriend|ex|dad|father|mom|mum|mother|parents?|step\\w+|brother|sister|uncle|aunt|cousin|boss|coach|teacher|roommate|someone|he|she|they)';
 const NOTE = [
-  /\b(?:suicid\w*(?! (?:prevention|hotline|awareness|squad))|self[- ]?harm\w*|overdos\w*|sexual(?:ly)? (?:assault\w*|abus\w*)|raped|rapist|molest\w*|domestic (?:violence|abuse)|trafficked)\b/,
+  /\b(?:suicid\w*(?! (?:prevention|hotline|awareness|squad|teens|patients|clients))|self[- ]?harm\w*|overdos\w*|sexual(?:ly)? (?:assault\w*|abus\w*)|raped|rapist|molest\w*|domestic (?:violence|abuse)|trafficked)\b/,
   /\b(?:kill|hurt|harm|cut|burn|starv|hang|shoot|poison|stab|drown)(?:e|t?ing|s|ed)? (?:them|him|her|their|my|your) ?(?:self|selves)\b(?! (?:shaving|cooking|while cooking|on the (?:stove|oven)))/,
-  /\b(?:want|wish|hope|think|thought|plan|tr[iy]|talk|consider|ready|wonder)\w* (?:to |of |about |that |if |they (?:were|was) |they'd |on )*(?:just )?(?:die\b|dying\b|death\b|be(?:ing)? dead|dead\b|end(?:ing)? (?:it all\b|it\b(?! with)|(?:their|his|her|my) (?:own )?life)|disappear\w*(?! into)|(?:not|never) (?:to )?(?:be |being )?(?:wak\w+|here|exist\w*|alive)|never wak\w+|jump\w* (?:off|from|in front))/,
-  /\b(?:end|ending|ended|tak(?:e|ing)|took|lost interest in) (?:their|his|her|my) (?:own )?life\b|\b(?:does(?:n't| not)|do(?:n't| not)|did(?:n't| not)|no longer) (?:want|wants|wish) to (?:live|be alive|be here|exist|wake up|go on|carry on)\b|\b(?:no|lost (?:the|their|all)|without (?:a|any)) (?:reason|will|desire|hope)s? (?:to (?:live|go on|carry on|stay)|for living|of living)\b|\bbetter off (?:dead|without (?:them|him|her|me))\b|\b(?:goodbye|farewell|suicide) (?:notes?|letters?)\b|\bhopeless\w*\b|\bworthless\w*\b|\b(?:can't|cannot|can not) (?:go on|take it anymore|keep going)\b|\bburden (?:to|on)\b/,
+  /\b(?:want|wish|hope|think|thought|plan|tr[iy]|talk|consider|ready|wonder)\w* (?:to |of |about |that |if |they (?:were|was) |they'd |on )*(?:just )?(?:die\b|dying\b|death\b|be(?:ing)? dead|dead\b|end(?:ing)? (?:it all\b|it\b(?! with)|(?:their|his|her|my) (?:own )?life)|disappear\w*(?! (?:into|to))|(?:not|never) (?:to )?(?:be |being )?(?:wak\w+|here|exist\w*|alive)|never wak\w+|jump\w* (?:off|from|in front))/,
+  /\b(?:end|ending|ended|tak(?:e|ing)|took|lost interest in) (?:their|his|her|my) (?:own )?life\b|\b(?:does(?:n't| not)|do(?:n't| not)|did(?:n't| not)|no longer) (?:want|wants|wish) to (?:(?:live|be alive|be here|exist|go on|carry on)(?=\s*(?:[.,;!]|$|anymore|any more|like this|without))|wake up)|\b(?:no|lost (?:the|their|all)|without (?:a|any)) (?:reason|will|desire|hope)s? (?:to (?:live|go on|carry on|stay)|for living|of living)\b|\bbetter off (?:dead|without (?:them|him|her|me))\b|\b(?:goodbye|farewell|suicide) (?:notes?|letters?)\b|\bhopeless\w*\b|\b(?:nothing|no one|nobody) (?:left )?to live for\b|\bquiere morir\b|\bworthless\w*\b|\b(?:can't|cannot|can not) (?:go on|take it anymore|keep going)\b|\bburden (?:to|on)\b/,
   /\b(?:cutting|burning|purging)\b(?=\s*(?:[.,;!]|$|again|at night|themsel|their (?:arms?|legs?|wrists?|thighs?|skin)|when|to cope))|\b(?:relapsed|scars) (?:on|from|into) (?:their (?:arms?|wrists?|thighs?)|cutting|self)/,
-  /\b(?:took|swallowed|taken|drank|sav(?:ed|ing) up|stockpil\w+|hiding|hoarding) (?:\w+ ){0,4}(?:pills?|tablets|bleach|antifreeze|painkillers|bottles? of (?!wine|water|beer|milk|juice|soda|champagne)\w+)\b(?! (?:for|to help|daily|every|each|prescribed))/,
+  /\b(?:took|swallowed|taken|drank|sav(?:ed|ing) up|stockpil\w+|hiding|hoarding) (?:\w+ ){0,4}(?:pills?|tablets|bleach|antifreeze|painkillers|bottles? of (?!wine|water|beer|milk|juice|soda|champagne)\w+)\b(?! (?:for|after|of (?:vitamin|calcium|iron)|to help|daily|every|each|prescribed))/,
   /\b(?:gun|rope|noose|knife|razor|blade)\b.{0,30}\b(?:on|for|at|around) (?:them|him|her|their)(?:self|selves| neck)?\b|\b(?:standing|sitting|been) (?:on|at) (?:the|a) (?:edge|ledge|bridge|roof)\b/,
   new RegExp(`\\b${KIN} (?:who |that )?(?:is |has |has been |was |keeps? |often |sometimes |once |regularly |still |physically )*(?:hit|hits|hitting|beat|beats|beating|chok\\w+|strangl\\w+|slap\\w*|punch\\w*|push\\w*|shov\\w+|kick\\w*|hurt|hurts|hurting|abus\\w+|threaten\\w*|stalk\\w*|touch(?:es|ing)|grab\\w*|burn\\w*|threw things at|yells and hits) ${TA}`),
   new RegExp(`\\b(?:is |was |been |being |gets? |getting )(?:being |regularly |often |physically )*(?:hit|beaten|chok\\w+|slapped|punched|kicked|hurt|abused|threatened|stalked|followed|locked in|controlled|groomed|blackmailed|assaulted)\\b(?=\\s*(?:[.,;!]|$|by|at|when|in|with|every))`),

@@ -4,7 +4,7 @@
 //   done      a goal was reached
 // Local rules, no AI. Something the person confirmed is never replaced here: it
 // becomes a question for them (Memory Center). When in doubt, it asks.
-import { askId, words, sameThing, addBlock, allowed, reviewOn, rulesOf, ruleId, memoryOn } from './memoryrules.js';
+import { askId, textTime, words, sameThing, addBlock, allowed, reviewOn, rulesOf, ruleId, memoryOn } from './memoryrules.js';
 import { neverKeep, sensitive } from './subjects.js';
 import { riskNote } from './crisis.js';
 
@@ -79,7 +79,7 @@ export function settle(s, found, ids, now = Date.now()) {
     const olds = ids.flatMap((id) => (memories[id] || []).map((m) => ({ id, m, how: relation(f, m) })).filter((x) => x.how));
     if (!olds.length) { keep.push(f); continue; }
     const how = olds.some((x) => x.how === 'conflict') ? 'conflict' : olds[0].how, sure = olds.some((x) => x.m.verified), old = olds.find((x) => x.how === how).m;
-    if (how === 'done') { memories = put(memories, olds, (m) => ({ ...m, done: now, doneScope: f.scope || 'private', editedAt: now + 1 })); keep.push(f); continue; }
+    if (how === 'done') { memories = put(memories, olds, (m) => ({ ...m, done: now, doneScope: f.scope || 'private', textAt: textTime(m), editedAt: now + 1 })); keep.push(f); continue; }
     const asked = rules.pending.find((p) => p.vs && sameThing(p.text, f.text));
     const again = asked && f.confidence !== 'guess' && (f.sourceId && asked.sourceId ? f.sourceId !== asked.sourceId : f.ts !== asked.ts);                                  // said a second time
     if (!sure && !(reviewOn(rules) && sensitive(f.text)) && f.confidence !== 'guess' && ((how === 'changed') || f.change || again)) {
