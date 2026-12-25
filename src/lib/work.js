@@ -82,12 +82,12 @@ export function whereWeAre(p, tasks = []) {
 const since = (item) => item?.edits?.with || item?.ts || 0;
 export const knows = (item, compId, mode, living, joinedAt = 0) => { const w = item?.with ?? 'all'; return (w === 'all' && !(joinedAt && since(item) < joinedAt)) || w !== 'all' && (mode === 'group' ? (living || []).length > 0 && living.every((id) => w.includes(id)) : w.includes(compId)); };
 // When someone new joins, what 'everyone' knew stays with those who were here.
-export function beforeJoining(work, ids, now = Date.now()) { if (!work) return work; const w = workOf(work), fix = (l) => l.map((x) => (x.with === 'all' ? changed(x, { ...x, with: ids }, now) : x)); return { ...w, tasks: fix(w.tasks), projects: fix(w.projects.map((p) => ({ ...p, notes: (p.notes || []).map((n) => ((n.with ?? 'all') === 'all' ? { ...n, with: ids } : n)) }))) }; }
+export function beforeJoining(work, ids, now = Date.now()) { if (!work) return work; const w = workOf(work), fix = (l) => l.map((x) => (x.with === 'all' ? changed(x, { ...x, with: ids }, now) : x)); return { ...w, tasks: fix(w.tasks), projects: fix(w.projects.map((p) => ({ ...p, steps: (p.steps || []).map((s) => (s.with === 'all' ? { ...s, with: ids } : s)), notes: (p.notes || []).map((n) => ((n.with ?? 'all') === 'all' ? { ...n, with: ids } : n)) }))) }; }
 // A task or note inside a project needs both: the project shared, and itself shared.
 export const knowsAll = (work, item, compId, mode, living, joinedAt = 0) => { const p = item.projectId && workOf(work).projects.find((x) => x.id === item.projectId); return knows(item, compId, mode, living, joinedAt) && (!item.projectId || (!!p && knows(p, compId, mode, living, joinedAt))); };       // its project is gone: nobody's
 export function visibleWork(work, goals, { compId, mode, living, rules, joinedAt = 0 }) {
   const w = workOf(work), who = { id: compId, mode }, ok = (t, made) => !offLimits(rules, t, who) && !(made && (forgottenText(rules, t) || !fineToKeep(t)));      // made: a companion wrote it down from a chat
-  const projects = can(w, 'projects') ? w.projects.filter((p) => p.status !== 'done' && knows(p, compId, mode, living, joinedAt) && ok(p.name)).map((p) => ({ ...p, about: ok(p.about) ? p.about : '', steps: (p.steps || []).filter((s) => ok(s.text)), notes: (p.notes || []).filter((n) => ok(n.text, n.by) && (!n.by || memoryOn(rules)) && knows(n, compId, mode, living, joinedAt)) })) : [], ids = new Set(projects.map((p) => p.id));
+  const projects = can(w, 'projects') ? w.projects.filter((p) => p.status !== 'done' && knows(p, compId, mode, living, joinedAt) && ok(p.name)).map((p) => ({ ...p, about: ok(p.about) ? p.about : '', steps: (p.steps || []).filter((s) => ok(s.text, s.by) && (!s.with || knows(s, compId, mode, living, joinedAt))), notes: (p.notes || []).filter((n) => ok(n.text, n.by) && (!n.by || memoryOn(rules)) && knows(n, compId, mode, living, joinedAt)) })) : [], ids = new Set(projects.map((p) => p.id));
   const tasks = can(w, 'tasks') ? w.tasks.filter((t) => ok(t.text, t.from) && knows(t, compId, mode, living, joinedAt) && (!t.projectId || ids.has(t.projectId))) : [];
   return { projects, tasks, goals: can(w, 'tasks') ? (goals || []).filter((g) => ok(g.text) && !(mode === 'group' && !fineToKeep(g.text)) && !(joinedAt && (g.ts || 0) < joinedAt)).map((g) => ({ ...g, steps: (g.steps || []).filter((s) => ok(s.text)) })) : [] };
 }
@@ -145,7 +145,7 @@ export function carryOut(work, a, { comp, mode, living = [], msgId, conv, rules,
   if (a.type === 'step' && can(w, 'projects') && project && clip(a.text, 160)) {
     const real = w.projects.find((x) => x.id === project.id), text = clip(a.text, 160), twin = (real.steps || []).find((x) => x.text.toLowerCase() === text.toLowerCase()); if (only || (real.steps || []).length >= 60) return null;
     if (twin) return { work: w, did: { kind: 'already', projectId: real.id, project: real.name, text: twin.text } };
-    const s = newStep(text, String(a.due || '').slice(0, 10), now); return { work: { ...w, projects: put(w.projects, { ...real, steps: [...(real.steps || []), s] }, now) }, did: { kind: 'step', projectId: real.id, project: real.name, step: s.id, text: s.text } };
+    const s = { ...newStep(text, String(a.due || '').slice(0, 10), now), by: comp.id, ...(who === 'all' ? {} : { with: who }) }; return { work: { ...w, projects: put(w.projects, { ...real, steps: [...(real.steps || []), s] }, now) }, did: { kind: 'step', projectId: real.id, project: real.name, step: s.id, text: s.text, ...(who !== 'all' ? { mine: true } : {}) } };
   }
   if (a.type === 'note' && can(w, 'projects') && project && clip(a.text, 400)) { const real = w.projects.find((x) => x.id === project.id), n = newNote(a.text, comp.id, now, who); return { work: { ...w, projects: put(w.projects, { ...real, notes: [n, ...(real.notes || [])] }, now) }, did: { kind: 'note', projectId: project.id, project: project.name, note: n.id, text: n.text, ...(only ? { only } : {}) } }; }
   return null;
@@ -209,5 +209,5 @@ export function mergeWork(a, b, gone) {
 }
 export function workWithout(work, compId) {
   if (!work) return work; const w = workOf(work), cut = (x) => (Array.isArray(x.with) && x.with.includes(compId) ? { ...x, with: x.with.filter((i) => i !== compId) } : x);
-  return { ...w, tasks: w.tasks.map((t) => cut(t.from?.by === compId ? { ...t, from: null } : t)), projects: w.projects.map((p) => cut({ ...p, notes: (p.notes || []).map((n) => cut(n.by === compId ? { ...n, by: null } : n)) })) };
+  return { ...w, tasks: w.tasks.map((t) => cut(t.from?.by === compId ? { ...t, from: null } : t)), projects: w.projects.map((p) => cut({ ...p, steps: (p.steps || []).map((s) => cut(s.by === compId ? { ...s, by: null } : s)), notes: (p.notes || []).map((n) => cut(n.by === compId ? { ...n, by: null } : n)) })) };
 }

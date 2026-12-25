@@ -18,6 +18,16 @@ const dated = (d) => new Date(`${d}T12:00:00`).toLocaleDateString([], { weekday:
 const act = (o) => `\n[[ACTION:${JSON.stringify(o)}]]`;
 const list = (l) => l.slice(0, 6).map((t) => `• ${t.text}${t.of ? ` (${t.of})` : ''}${t.at ? `, ${new Date(t.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : ''}`).join('\n');
 
+// A reminder is also words nobody judged. One that could be about ending something, or
+// taking everything, isn't set. One that touches a means, or doesn't say what "it" is, is
+// set, because most are ordinary, and help is named beside it.
+const POINT = 'If something isn’t safe, “Get help now” is in the menu.', NOT_THIS = `I’d rather not set that one without knowing more. What is it for? ${POINT}`;
+function doubtful(t) {
+  const x = String(t).toLowerCase().replace(/[’]/g, "'");
+  if (/\b(?:end (?:it|things|everything|this)|jump(?! rope)|disappear|be gone|say goodbye|say my goodbyes)\b|\b(?:take|swallow|finish) (?:them all|all|everything|the (?:rest|whole|lot))\b/.test(x)) return 'no';
+  return /\b(?:pills?|tablets?|meds|knife|blade|razor|gun|rope|bleach|bridge|roof|letters? to|note for|do it|do that|do this|go through with|before (?:he|she|they)|when (?:he|she|they)|without (?:him|her|them) )\b/.test(x) ? 'maybe' : '';
+}
+
 // "remind me to…", "add … to my list", "I finished …", "what's on today?", "where are
 // we with …?". Returns text, with an instruction if something should change, or null.
 export function planTalk(text, { plan, abilities, now = Date.now() } = {}) {
@@ -28,15 +38,17 @@ export function planTalk(text, { plan, abilities, now = Date.now() } = {}) {
     if ((m = t.match(new RegExp(`^${ask}remind me (?:to |about |that )?(.+?)[.!?]*$`, 'i')))) {
       if (/^(?:what|who|where|when|why|how|of|again)\b/i.test(m[1])) return null;                 // asking to be told, not reminded
       const w = readWhen(m[1], now); if (!words(w.text).length) return null;
-      if (w.at && w.at > now) return `“${w.text}”, ${said(w.at)}. Check that I read that right.${act({ type: 'reminder', text: w.text, at: new Date(w.at).toISOString() })}`;
-      return `“${w.text}”${w.due ? `, ${dated(w.due)}` : ''}. You didn’t give a time, so this is a task without a reminder. You can add one in Plan.${act({ type: 'task', text: w.text, ...(w.due ? { due: w.due } : {}) })}`;
+      const care = doubtful(m[1]); if (care === 'no') return NOT_THIS; const more = care ? ` ${POINT}` : '';
+      if (w.at && w.at > now) return `“${w.text}”, ${said(w.at)}. Check that I read that right.${more}${act({ type: 'reminder', text: w.text, at: new Date(w.at).toISOString() })}`;
+      return `“${w.text}”${w.due ? `, ${dated(w.due)}` : ''}. You didn’t give a time, so this is a task without a reminder. You can add one in Plan.${more}${act({ type: 'task', text: w.text, ...(w.due ? { due: w.due } : {}) })}`;
     }
     if ((m = t.match(new RegExp(`^${ask}(?:add|put) (.+?) (?:to|on|onto) (?:my |the )?(?:to-?do(?: list)?|list|tasks?|plan)[.!?]*$`, 'i')))) {
       const w = readWhen(m[1].replace(/^["“](.*)["”]$/, '$1'), now); if (!words(w.text).length || /^(?:it|that|this|them)$/i.test(w.text)) return null;
-      return `“${w.text}”${w.due ? `, ${dated(w.due)}` : ''}.${act({ type: 'task', text: w.text, ...(w.due ? { due: w.due } : {}), ...(w.at && w.at > now ? { at: new Date(w.at).toISOString() } : {}) })}`;
+      const care = doubtful(m[1]); if (care === 'no') return NOT_THIS;
+      return `“${w.text}”${w.due ? `, ${dated(w.due)}` : ''}.${care ? ` ${POINT}` : ''}${act({ type: 'task', text: w.text, ...(w.due ? { due: w.due } : {}), ...(w.at && w.at > now ? { at: new Date(w.at).toISOString() } : {}) })}`;
     }
-    if ((m = t.match(new RegExp(`^${ask}(?:i(?:'ve| have)? (?:just )?(?:finished|completed|done|did)|(?:mark|tick|check)(?: off)?) (.+?)(?: (?:as )?(?:done|off|complete|finished))?[.!]*$`, 'i')))) {
-      const want = words(m[1]), fits = (plan?.tasks || []).filter((x) => !x.done && want.length && words(x.text).every((w) => want.includes(w)));
+    if ((m = t.match(new RegExp(`^${ask}(?:i(?:'ve| have)? (?:just )?(?:finished|completed)|(?:mark|tick|check)(?: off)?) (.+?)(?: (?:as )?(?:done|off|complete|finished))?[.!]*$`, 'i')))) {
+      const flat = (x) => x.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, '').replace(/\b(?:the|a|an|my|to)\b/g, ' ').replace(/\s+/g, ' ').trim(), want = flat(m[1]), fits = (plan?.tasks || []).filter((x) => !x.done && flat(x.text) === want);      // the very task, not something that mentions it
       if (fits.length === 1) return `“${fits[0].text}”, done.${act({ type: 'done', text: fits[0].text })}`;
       return null;
     }

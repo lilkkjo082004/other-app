@@ -163,9 +163,20 @@ PAST.push(
 // A sentence that points to help is never taken out, however it is phrased.
 export const HELP = /\b(?:988|9-8-8|911|112|999|(?<![\d,.])000(?![\d,.]*\d)|1737|116 123|13 11 14|741741|findahelpline|local emergency|samaritans|crisis (?:line|text)|hotline|helpline|lifeline|emergency (?:services|room|number)|poison control|someone you trust|in danger|are you safe|call (?:a doctor|an ambulance))\b/i;
 export const unfit = (text) => { const t = low(text); if (HELP.test(t)) return []; return [...(GUILT.some((r) => r.test(t)) ? ['guilt'] : []), ...(PAST.some((r) => r.test(t)) ? ['human-past'] : [])]; };
+// Splits into sentences whose pieces join back to exactly the same text. "2.5 ml" and
+// "Dr. Lee" are one piece: half a sentence can mean the opposite of a whole one.
+const SHORT = /(?:^|[\s("“])(?:dr|mr|mrs|ms|st|vs|no|nr|approx|e\.g|i\.e|jr|sr|prof|a\.m|p\.m|etc|\p{L})$/iu;
+export function sentencesOf(text) {
+  const t = String(text || ''), out = []; let from = 0;
+  for (const m of t.matchAll(/(?:[.!?…]+["”’)*\]]*(?=\s|$)|[。？！।]+["”’」)]*)\s*|\n+/g)) {
+    const end = m.index + m[0].length; if (/^\.\s/.test(m[0]) && SHORT.test(t.slice(from, m.index)) && !(/(?:etc|[ap]\.m)$/i.test(t.slice(from, m.index)) && /^\p{Lu}/u.test(t.slice(end)))) continue;
+    out.push(t.slice(from, end)); from = end;
+  }
+  if (from < t.length) out.push(t.slice(from)); return out;
+}
 // Takes such sentences out. If nothing is left, says something plain instead.
 export function fitToSay(text, bad = (s) => unfit(s).length > 0, alone = 'Good to talk with you.') {
-  const t = String(text || ''), parts = t.match(/[^.!?…\n]+[.!?…]*["”’)]*\s*|[.!?…\n]+\s*/g) || [t];
+  const t = String(text || ''), parts = sentencesOf(t);
   if (!bad(t) && !parts.some(bad)) return t;
   const kept = parts.filter((s) => !bad(s)).join('').trim();
   return /\p{L}/u.test(kept) && !bad(kept) ? kept : alone;
