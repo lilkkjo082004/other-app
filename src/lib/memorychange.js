@@ -4,7 +4,7 @@
 //   done      a goal was reached
 // Local rules, no AI. Something the person confirmed is never replaced here: it
 // becomes a question for them (Memory Center). When in doubt, it asks.
-import { words, sameThing, addBlock, allowed, reviewOn, rulesOf, ruleId, memoryOn } from './memoryrules.js';
+import { askId, words, sameThing, addBlock, allowed, reviewOn, rulesOf, ruleId, memoryOn } from './memoryrules.js';
 import { neverKeep, sensitive } from './subjects.js';
 import { riskNote } from './crisis.js';
 
@@ -63,7 +63,7 @@ export const mayBeOld = (m, now = Date.now()) => !m.done && m.kind !== 'event' &
 // A new version of a memory. What it said before stays with it, for the person:
 // 'changed' was true once, 'corrected' never was.
 export const KEEP_VERSIONS = 20;
-export const revise = (m, next, why, now = Date.now()) => ({ ...m, ...next, text: next.text, history: [{ text: m.text, until: now, why, scope: m.scope }, ...(m.history || [])].slice(0, KEEP_VERSIONS), editedAt: now + 1 });
+export const revise = (m, next, why, now = Date.now()) => ({ ...m, ...next, text: next.text, history: [{ text: m.text, until: now, why, scope: m.scope }, ...(m.history || [])].slice(0, KEEP_VERSIONS), textAt: now + 1, editedAt: now + 1 });
 
 // Sort new findings against what these companions already hold.
 // `s`: { memories, memoryRules }. Returns the new s and what is left to add.
@@ -79,7 +79,7 @@ export function settle(s, found, ids, now = Date.now()) {
     const olds = ids.flatMap((id) => (memories[id] || []).map((m) => ({ id, m, how: relation(f, m) })).filter((x) => x.how));
     if (!olds.length) { keep.push(f); continue; }
     const how = olds.some((x) => x.how === 'conflict') ? 'conflict' : olds[0].how, sure = olds.some((x) => x.m.verified), old = olds.find((x) => x.how === how).m;
-    if (how === 'done') { memories = put(memories, olds, (m) => ({ ...m, done: now, doneScope: f.scope || 'private', ts: now, auto: true, mineAt: 0, editedAt: now + 1 })); keep.push(f); continue; }
+    if (how === 'done') { memories = put(memories, olds, (m) => ({ ...m, done: now, doneScope: f.scope || 'private', editedAt: now + 1 })); keep.push(f); continue; }
     const asked = rules.pending.find((p) => p.vs && sameThing(p.text, f.text));
     const again = asked && f.confidence !== 'guess' && (f.sourceId && asked.sourceId ? f.sourceId !== asked.sourceId : f.ts !== asked.ts);                                  // said a second time
     if (!sure && !(reviewOn(rules) && sensitive(f.text)) && f.confidence !== 'guess' && ((how === 'changed') || f.change || again)) {
@@ -87,7 +87,7 @@ export function settle(s, found, ids, now = Date.now()) {
       rules = addBlock(rules, old.text, [], now, true, f.text, { was: true, only: f.scope === 'private' ? ids : null });
       keep.push(f);                                                                                          // for anyone who heard it and had no earlier version
       if (asked) rules = { ...rules, pending: rules.pending.filter((p) => p !== asked) };
-    } else if (!asked) rules = { ...rules, pending: [...rules.pending, { ...f, id: ruleId(), at: f.at || null, ts: f.ts || now, askedAt: now, about: 'conflict', for: ids, vs: { text: old.text, sure, ts: old.ts, ids: olds.map((x) => x.m.id), by: Object.fromEntries(olds.map((x) => [x.id, { text: x.m.text, scope: x.m.scope }])) } }] };
+    } else if (!asked) rules = { ...rules, pending: [...rules.pending, { ...f, id: askId(old.text, f), at: f.at || null, ts: f.ts || now, askedAt: now, about: 'conflict', for: ids, vs: { text: old.text, sure, ts: old.ts, ids: olds.map((x) => x.m.id), by: Object.fromEntries(olds.map((x) => [x.id, { text: x.m.text, scope: x.m.scope }])) } }] };
   }
   return { ...s, memories, memoryRules: rules, keep };
 }

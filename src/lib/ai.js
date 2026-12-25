@@ -574,6 +574,8 @@ export async function reactToPhoto(comp, profile, base64, mediaType, allC, mode,
   // With no AI, a photo sent in the middle of something serious still gets help.
   const without = () => (rules.level === 'now' || rules.level === 'near' ? markLocal(inDanger('', rules)) : offlinePhoto(comp, profile));
   if (!aiEnabled()) { await delay(400); return without(); }
+  const own = new AbortController(), stop = () => own.abort(); signal?.addEventListener('abort', stop); if (signal?.aborted) stop();
+  let late; const giveUp = new Promise((_, no) => { late = setTimeout(() => no(new Error('slow')), rules.level === 'now' || rules.level === 'near' ? WAIT.urgent : WAIT.any); });
   const name = profile?.name || 'they';
   const instruction = `${name} just shared this photo with you. React the way ${comp.name} naturally would — warm, present, and specific to what you actually see in it. Talk to ${name} like a friend they just showed something to, not like you're describing an image. 1-3 sentences, in your own voice.`;
   try {
@@ -582,19 +584,20 @@ export async function reactToPhoto(comp, profile, base64, mediaType, allC, mode,
       { type: 'image', source: { type: 'base64', media_type: mediaType, data: base64 } },
       { type: 'text', text: instruction },
     ] };
-    const res = await aiFetch({ max_tokens: 400, system, systemBlocks, messages: [...messages, photoTurn], photo: true, feature: 'photo', care: true, region: regionNow(), companionId: comp.id, ageGroup: profile?.ageGroup }, signal);
+    const res = await Promise.race([giveUp, aiFetch({ max_tokens: 400, system, systemBlocks, messages: [...messages, photoTurn], photo: true, feature: 'photo', care: true, region: regionNow(), companionId: comp.id, ageGroup: profile?.ageGroup }, own.signal)]);
     if (res.status === 402) throw new PlusRequiredError();
     if (!res.ok) throw new Error(`proxy ${res.status}`);
-    const data = await res.json();
+    const data = await Promise.race([giveUp, res.json()]);
     let t = '';
     if (typeof data.text === 'string') t = data.text.trim();
     else if (Array.isArray(data.content)) t = data.content.filter((b) => b?.type === 'text').map((b) => b.text).join('').trim();
     if (!t) return without();
     takeCare(t, rules, true); const done = finish(t, rules); return rules.fixed ? markLocal(done) : done;
   } catch (e) {
-    if (e instanceof PlusRequiredError || e?.name === 'AbortError' || signal?.aborted) throw e;
+    if (e instanceof PlusRequiredError || signal?.aborted) throw e;
+    stop();
     return without();
-  }
+  } finally { clearTimeout(late); signal?.removeEventListener('abort', stop); }
 }
 
 /** First greeting when a companion comes on screen. */

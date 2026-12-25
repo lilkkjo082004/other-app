@@ -24,7 +24,8 @@ The AI's answer is a guess, so its card says "I may have read this wrong".
 - A missing or late safety line: an ordinary reply is still used, but one that comes near danger, health or secrets is replaced by a built-in line.
 - One companion answers, whatever the group settings. An emergency interrupts a reply that is still arriving.
 - **First answer: fixed words** (`src/lib/carewords.js`), said again if more than an hour has passed or the danger is a different one.
-- **After that: a short list of approved sentences** (`mayBeSaid()` in `care.js`). A sentence the AI writes is used only if the whole of it is on the list, such as "Don't wait, call 911 right now" or "Is someone with you?". Everything else is left out, however it is phrased, and fixed words are used instead. A number that is wrong for the person's country is never repeated.
+- **After that: a very short list of approved sentences** (`mayBeSaid()` in `care.js`): pointing to the right help now, thanks, and two or three plain questions. A sentence the AI writes is used only if the whole of it is on the list. Nothing on it agrees with, praises or doubts what the person said, or tells them what to do in a place we can't see. Otherwise fixed words are used. The right number for the country and the danger always follows.
+- **What still depends on the AI:** if the word check misses a danger and the AI also says `none`, only a short list of the worst sentences is stopped (urging death, methods, intimate pictures, stopping medicine). Nothing else would catch it.
 - In any chat, sentences that claim to have contacted someone, or that turn a person away from help, are removed.
 
 ### It doesn't end with one message
@@ -34,11 +35,11 @@ The AI's answer is a guess, so its card says "I may have read this wrong".
 | | When | What the companion may say |
 |---|---|---|
 | **now** | The latest message | Fixed words |
-| **near** | The next message always, and later ones that could be about it ("ok", "should I still go in?", "he's home now") | Approved sentences, with where to turn |
-| **open** | They said it is in hand ("the ambulance is here") or was a game, or the subject has clearly changed | Its own words, but anything near danger is replaced |
+| **near** | Everything after it, unless it is clearly about something else twice in a row. Unclear messages count for two hours | Approved sentences, with where to turn |
+| **open** | It is in hand ("the ambulance is here"), was never real, or the subject has clearly changed. Goes back to **near** if it comes up again. "Just joking" doesn't ease talk of suicide | Its own words, but anything near danger is replaced |
 | over | Six hours without another sign | Normal |
 
-A "none" from the AI never ends it. It is worked out from the person's own messages in that chat and never reaches another one. What only the AI noticed is held in memory by message id until the app closes, and is never saved, synced or logged.
+A "none" from the AI never ends it. It is worked out from the person's own messages in that chat and never reaches another one. What only the AI noticed is held in memory by message id until the app closes, and is never saved, synced or logged. After a restart, the fixed words in the chat itself show that something was serious.
 
 ## The fixed words are a draft
 
@@ -58,7 +59,7 @@ Spending limit, provider down, no internet, guest, hung request (12 seconds in a
 
 ## What is kept
 
-Nothing about risk. Cards exist only on the open screen, and older saved ones are dropped at the next sync. The kind and the line are never stored, logged or used in memory. Messages about danger, and the replies to them, are never sent to be learned from. If the AI writes such a memory anyway, the device drops it (`riskNote()`), without asking about it or exporting it. What the person writes in Memories themselves is theirs to keep. Whether to hold back small talk is worked out from the person's own recent messages each time.
+Nothing about risk. Cards exist only on the open screen, and older saved ones are dropped at the next sync. The kind and the line are never stored, logged or used in memory. Nothing said in that chat for six hours is sent to be learned from, and no mood is logged from a message about danger. If the AI writes such a memory anyway, the device drops it (`riskNote()`), without asking about it or exporting it. What the person writes in Memories themselves is theirs to keep. Whether to hold back small talk is worked out from the person's own recent messages each time.
 
 ## Places and numbers
 

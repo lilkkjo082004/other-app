@@ -141,7 +141,7 @@ export default function Plan({ work, goals = [], comps: all, events = [], habits
         </>}
         {view === 'goals' && <>
           <form onSubmit={(e) => { e.preventDefault(); if (goal.trim()) { setGoals(addGoal(goals, newGoal(goal))); setGoal(''); } }} style={{ display: 'flex', gap: 8, marginBottom: 14 }}><input aria-label="New goal" value={goal} maxLength={160} onChange={(e) => setGoal(e.target.value)} placeholder="Something you’re working toward" style={input} /><button disabled={!goal.trim()} style={btn(C.glow1, true)}>Add</button></form>
-          <p style={{ fontSize: 12.5, color: C.textSoft, margin: '-6px 0 12px' }}>All your companions know your goals.</p>
+          <p style={{ fontSize: 12.5, color: C.textSoft, margin: '-6px 0 12px' }}>Your companions know the goals you set while they were here.</p>
           {!goals.length && <p style={{ fontSize: 14, color: C.textSoft, lineHeight: 1.6 }}>A goal is where you want to get to. Break it into milestones when that helps.</p>}
           <ul style={{ margin: 0, padding: 0 }}>{[...goals].sort((x, y) => x.done - y.done).map((g) => <Goal key={g.id} g={g} onChange={saveGoal} onRemove={() => { setGoals(goals.filter((x) => x.id !== g.id)); remove([g.id]); }} />)}</ul>
         </>}

@@ -30,6 +30,7 @@ export default function PushSection({ authed, pushSchedule, onPushSchedule, onAm
     quietStart: pushSchedule?.quietStart || '', quietEnd: pushSchedule?.quietEnd || '',
     tone: pushSchedule?.tone || 'standard',
     types: pushSchedule?.types || {},
+    titles: pushSchedule?.titles === true,
     ...patch,
   });
   // Notification-type switches (default on). Event/task reminders and check-ins
@@ -84,6 +85,10 @@ export default function PushSection({ authed, pushSchedule, onPushSchedule, onAm
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 12, paddingTop: 12, borderTop: `1px solid ${C.border}` }}>
                 <div style={{ flex: 1 }}><div style={{ fontSize: 13 }}>Habit reminders</div><div style={{ fontSize: 11, color: C.textDim, lineHeight: 1.5 }}>For habits with the 🔔 turned on, a companion nudges you at the habit's time — even when the app is closed. (Daily &amp; specific-weekday habits.)</div></div>
                 <Toggle on={typeOn('habits')} onClick={() => saveType('habits', !typeOn('habits'))} label="Habit reminders" />
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 12, paddingTop: 12, borderTop: `1px solid ${C.border}` }}>
+                <div style={{ flex: 1 }}><div style={{ fontSize: 13 }}>Show what a reminder is about</div><div style={{ fontSize: 11, color: C.textDim, lineHeight: 1.5 }}>Off: notifications only say you have a reminder. On: they show its title, so anyone who sees your lock screen can read it. Private and personal ones stay hidden as far as the app can tell.</div></div>
+                <Toggle on={pushSchedule?.titles === true} onClick={() => savePush({ titles: pushSchedule?.titles !== true })} label="Show what a reminder is about" />
               </div>
             </div>
           )}

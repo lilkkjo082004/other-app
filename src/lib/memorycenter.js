@@ -45,9 +45,9 @@ export function filterMemories(groups, { who = 'all', what = 'all', query = '' }
   return groups.filter((g) => (who === 'all' || (who === 'group' ? g.scope === 'group' : g.holders.includes(who))) && (what === 'all' || categoryOf(g, now) === what) && (!q || g.text.toLowerCase().includes(q)));
 }
 
-const editCopies = (s, g, fn) => {
+const editCopies = (s, g, fn, chose = false) => {
   const memories = { ...s.memories };
-  for (const { comp, id } of g.copies) memories[comp] = (memories[comp] || []).map((m) => { if (m.id !== id) return m; const x = fn(m); return { ...x, mineAt: x.editedAt || Date.now(), auto: undefined }; });      // the person did this
+  for (const { comp, id } of g.copies) memories[comp] = (memories[comp] || []).map((m) => { if (m.id !== id) return m; const x = fn(m); return { ...x, mineAt: x.editedAt || Date.now(), auto: undefined, ...(x.text !== m.text || (x.verified && !m.verified) ? { textAt: Math.max(x.editedAt || Date.now(), (m.textAt || 0) + 1) } : {}), ...(chose ? { scopeAt: Math.max(x.editedAt || Date.now(), (m.scopeAt || 0) + 1) } : {}) }; });      // the person did this
   return { ...s, memories };
 };
 const without = (s, copies) => {
@@ -90,8 +90,8 @@ export function setAudience(s, g, who, living, now = Date.now()) {
   const scope = who === 'everyone' ? 'group' : 'private';
   const src = (s.memories[g.copies[0].comp] || []).find((m) => m.id === g.copies[0].id);
   out = without(out, g.copies.filter((c) => !ids.includes(c.comp)));
-  out = editCopies(out, { copies: g.copies.filter((c) => ids.includes(c.comp)) }, (m) => ({ ...m, scope, ...(m.done && scope === 'group' ? { doneScope: 'group' } : {}), editedAt: now + 1 }));
-  for (const id of ids) if (!g.holders.includes(id)) out.memories = { ...out.memories, [id]: [{ ...src, id: makeMemory({ text: 'x' }).id, scope, source: undefined, from: undefined, history: undefined, doneScope: undefined, editedAt: now + 1, mineAt: now + 1, auto: undefined }, ...(out.memories[id] || [])] };
+  out = editCopies(out, { copies: g.copies.filter((c) => ids.includes(c.comp)) }, (m) => ({ ...m, scope, ...(m.done && scope === 'group' ? { doneScope: 'group' } : {}), editedAt: now + 1 }), true);
+  for (const id of ids) if (!g.holders.includes(id)) out.memories = { ...out.memories, [id]: [{ ...src, id: makeMemory({ text: 'x' }).id, scope, scopeAt: now + 1, source: undefined, from: undefined, history: undefined, doneScope: undefined, editedAt: now + 1, mineAt: now + 1, auto: undefined }, ...(out.memories[id] || [])] };
   return who === 'everyone' ? out : { ...out, memoryRules: addBlock(out.memoryRules, g.text, ids, now) };
 }
 
@@ -156,4 +156,4 @@ export function answerConflict(s, id, choice, now = Date.now()) {
   for (const c of p.for) if (!(memories[c] || []).some((m) => m.text === p.text)) memories[c] = [{ ...makeMemory({ ...p, ts: now }), verified: true, confidence: 'said', editedAt: now + 1 }, ...(memories[c] || [])];
   return { ...out, memories, memoryRules: addBlock(out.memoryRules, p.vs.text, [], now, true, p.text) };
 }
-export const clearHistory = (s, g, now = Date.now()) => editCopies(s, g, (m) => ({ ...m, history: undefined, editedAt: now + 1 }));
+export const clearHistory = (s, g, now = Date.now()) => editCopies(s, g, (m) => ({ ...m, history: undefined, histAt: now + 1, editedAt: now + 1 }));

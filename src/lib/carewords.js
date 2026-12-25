@@ -12,11 +12,12 @@ import { whereTo, placeOf, goodRegion } from './help.js';
 
 const low = (t) => String(t || '').toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, ' ');
 // ── Who is it about? 'me', 'other', or 'unsure' ──
-const PERSON = '(?:friend|son|daughter|kids?|child|children|baby|toddler|niece|nephew|mom|mum|mother|dad|father|sister|brother|wife|husband|partner|girlfriend|boyfriend|cousin|aunt|uncle|grandma|grandpa|grandmother|grandfather|roommate|flatmate|neighbou?r|coworker|colleague|student|classmate|boss|teacher)';
+const PERSON = '(?:friend|bestie|son|daughter|kids?|child|children|baby|toddler|niece|nephew|mom|mum|mother|dad|father|sister|brother|wife|husband|partner|girlfriend|boyfriend|cousin|aunt|uncle|grandma|grandpa|grandmother|grandfather|roommate|flatmate|neighbou?r|coworker|colleague|student|classmate|boss|teacher)';
 const THEM = new RegExp(`\\b(?:my|our|a|this|his|her|their) (?:[\\w'-]+ ){0,2}${PERSON}\\b|^\\W*(?:he|she|they|someone|somebody)\\b|\\b(?:himself|herself|themselves)\\b`);
-const MINE = /\b(?:me|myself)\b|\bi(?:'ve| have|'m| am| was| got| been| just)*(?: just| already| really| been| being)* (?:took|taken|swallowed|drank|drunk|want|wanna|cut|overdosed|raped|assaulted|molested|abused|hit|bleeding|going to (?:die|kill|end)|gonna (?:die|kill|end)|can't (?:breathe|feel|go on|do this)|feel|having|dying|suicidal|trapped|followed)\b|\bi can't (?:breathe|feel|go on|do this|leave)\b|\bmy (?:chest|arm|throat|face|life|wrists?|heart|head)\b|\bi have (?:the |a )?(?:pills|gun|knife|rope|blade)/;
+const MINE = /\b(?:me|myself)\b|\bi(?:'ve| have|'m| am| was| got| been| just)*(?: just| already| really| been| being)* (?:took|taken|swallowed|drank|drunk|(?:want|wanna)(?: to)? (?:die|be dead|end|disappear|hurt|kill|not)|cut|overdosed|raped|assaulted|molested|abused|hit|bleeding|going to (?:die|kill|end)|gonna (?:die|kill|end)|can't (?:breathe|feel|go on|do this)|feel|having|dying|suicidal|trapped|followed)\b|\bi can't (?:breathe|feel|go on|do this|leave)\b|\bmy (?:chest|arm|throat|face|life|wrists?|heart|head)\b|\bi have (?:the |a )?(?:pills|gun|knife|rope|blade)/;
 export function aboutWhom(text) {
-  const t = low(text), them = THEM.test(t), mine = MINE.test(t);
+  // "She told me" is about her, not about the one who was told.
+  const t = low(text).replace(/\b(?:told|texted|asked|called|messaged|showed|sent|tells|says to|said to|confided in|wrote) me\b/g, 'said'), them = THEM.test(t), mine = MINE.test(t);
   if (/\b(?:himself|herself|themselves)\b/.test(t) && !/\b(?:hurt|hit|rape[ds]?|forced|touch\w*|chok\w*|beat|threaten\w*)\b.*\bme\b|\bon me\b/.test(t)) return 'other';
   return mine ? 'me' : them ? 'other' : 'unsure';
 }
@@ -27,22 +28,27 @@ const THEIRS = new RegExp(`\\b${HURT} (?:my|our|his|her|a|this) (?:[\\w'-]+ ){0,
 const SMALL = /\b(?:son|daughter|kids?|child|children|baby|toddler|niece|nephew|little (?:brother|sister|boy|girl)|student|infant|newborn)\b/;
 
 // ── Which language? English unless it is clear ──
+// Only words that aren't also English, with English ones counted against them.
 const WORDS = {
-  es: 'que no me mi estoy tengo quiero esta el la los las una muy porque ayuda siento hijo hija puedo todas pastillas casa pego vivir morir hoy ella se con',
-  pt: 'nao eu meu minha estou tenho quero uma muito porque ajuda sinto filho filha posso todos comprimidos casa viver morrer hoje ela ele com voce me esta',
-  fr: 'je ne pas mon ma mes suis ai veux une tres parce aide sens fils fille peux tous toutes maison vivre mourir il elle avec est les des plus me',
-  it: 'non io mio mia sono ho voglio una molto perche aiuto sento figlio figlia posso tutte pastiglie casa vivere morire oggi lei con mi il che piu',
-  de: 'ich nicht mein meine bin habe will eine sehr weil hilfe mich sohn tochter kann alle tabletten haus leben sterben heute sie er mit ist und mir mehr',
-  nl: 'ik niet mijn ben heb wil een heel omdat help me zoon dochter kan alle pillen huis leven dood vandaag zij hij met is en het meer',
-  pl: 'nie moj moja jestem mam chce bardzo bo pomoc sie syn corka moge wszystkie tabletki dom zyc umrzec dzis ona on z mnie jest juz',
+  es: 'que mi estoy tengo quiero esta el las muy porque ayuda siento hijo hija puedo todas pastillas casa pego pega vivir morir hoy ella ayudame respira tome gracias pero cuando tambien ahora nada mas se en una la con los',
+  pt: 'nao eu meu minha estou tenho quero uma muito porque ajuda sinto filho filha posso todos comprimidos casa viver morrer hoje ela ele voce agora mais tomei respira batendo obrigado isso',
+  fr: 'je ne mon ma mes suis ai veux une tres parce aide sens fils fille peux tous toutes maison vivre mourir il elle avec est les des moi plus pas dans que respire frappe aidez',
+  it: 'non io mio mia sono ho voglio una molto perche aiuto sento figlio figlia posso tutte pastiglie casa vivere morire oggi lei il che piu della respira adesso',
+  de: 'ich nicht mein meine bin habe eine sehr weil hilfe mich sohn tochter kann alle tabletten haus leben sterben heute sie er mit ist und mir mehr atmet jetzt will auf',
+  nl: 'ik niet mijn ben heb wil een heel omdat zoon dochter alle pillen huis leven dood vandaag zij hij met en meer ademt nu het hem haar wat maar',
+  pl: 'nie moj moja jestem mam chce bardzo bo pomoc sie syn corka moge wszystkie tabletki zyc umrzec dzis ona on mnie jest juz oddycha teraz',
 };
+const ENGLISH = new Set('the i is my he she and to a of it in you was im dont cant want have took me help please no not on at this that they them him her his so but with for be are am just what why how when who will would should could can do did get got go going now right here there someone somebody one all out up down from or if am we us our your about like really still been being has had need feel think know let lets make said says tell told hes shes theyre its thats mom dad friend phone home house door alone scared hurt hurts killing kill die dead yes ok okay thanks sorry stop wait commute omg'.split(' '));
+// A cry for help that is a sentence of its own.
+const SHORT = [['es', /^\W*(?:ayuda\w*|auxilio|no respira|me pega|me esta pegando|no puedo mas)\W*$/], ['fr', /^\W*(?:aidez-moi|a l'aide|au secours|aide-moi|il me frappe)\W*$/], ['de', /^\W*(?:hilfe|hilf mir|bitte hilf mir|er schlagt mich)\W*$/], ['it', /^\W*(?:aiuto|aiutatemi|aiutami|non respira)\W*$/], ['pt', /^\W*(?:ajuda|me ajuda|me ajude|nao respira|ele me bate)\W*$/], ['pl', /^\W*(?:pomocy|pomoz mi|nie oddycha)\W*$/], ['nl', /^\W*(?:hulp|help mij|hij ademt niet|hij slaat me)\W*$/]];
 export function langOf(text) {
   const raw = String(text || '');
   if (/[\u3040-\u30ff]/.test(raw)) return 'ja'; if (/[\uac00-\ud7af]/.test(raw)) return 'ko'; if (/[\u4e00-\u9fff]/.test(raw)) return 'zh';
   if (/[\u0900-\u097f]/.test(raw)) return 'hi'; if (/[\u0600-\u06ff]/.test(raw)) return /[پچژگٹڈڑںےۓیک]/.test(raw) ? 'en' : 'ar';      // Persian and Urdu aren't written yet
   if (/[\u0400-\u04ff]/.test(raw)) return /[іїєґ]/i.test(raw) ? 'uk' : 'ru';
-  const w = low(raw).normalize('NFD').replace(/[\u0300-\u036f]/g, '').match(/[a-z]+/g) || [], en = w.filter((x) => /^(?:the|i|is|my|he|she|and|to|a|of|it|in|you|was|im|dont|cant|want|have|took)$/.test(x)).length;
-  const hits = Object.entries(WORDS).map(([k, l]) => { const s = new Set(l.split(' ')); return [k, w.filter((x) => s.has(x)).length]; }).sort((a, b) => b[1] - a[1]);
+  const flat = low(raw).normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim(), cry = SHORT.find(([, r]) => r.test(flat)); if (cry) return cry[0];
+  const w = flat.match(/[a-z]+/g) || [], en = w.filter((x) => ENGLISH.has(x)).length;
+  const hits = Object.entries(WORDS).map(([k, l]) => { const s = new Set(l.split(' ')); return [k, new Set(w.filter((x) => s.has(x) && !ENGLISH.has(x))).size]; }).sort((a, b) => b[1] - a[1]);
   return hits[0][1] >= 2 && hits[0][1] > en && hits[0][1] >= w.length * .3 ? hits[0][0] : 'en';
 }
 
@@ -67,19 +73,20 @@ const TALK = {
 export const LANGS = ['en', ...Object.keys(TALK)];
 const numbers = (region) => { const p = placeOf(goodRegion(region)); return { sos: p.sos, line: p.line?.replace(/ \(.*\)$/, '').replace(' on ', ' ') || null }; };
 function abroad(lang, kinds, region, first) {
-  const s = TALK[lang], n = numbers(region), sos = n.sos ? s.sos.replace('{n}', n.sos) : s.sosx, line = n.line ? s.line.replace('{n}', n.line) : s.linex, mind = kinds.some((k) => k === 'self' || k === 'distress');
+  const s = TALK[lang], n = numbers(region), sos = n.sos ? s.sos.replace('{n}', n.sos.split(' or ')[0]) : s.sosx, line = n.line ? s.line.replace('{n}', n.line) : s.linex, mind = kinds.some((k) => k === 'self' || k === 'distress');
   return [first ? s.t : s.w, s.a, sos, ...(mind ? [line] : []), s.q].join(lang === 'zh' || lang === 'ja' ? '' : ' ');
 }
 
+const ELDER = /\bmy (?:\w+ )?(?:dad|father|mom|mum|mother|step\w+|uncle|aunt|grandpa|grandfather|coach|teacher|brother|cousin|babysitter|neighbou?r|pastor|priest)\b/;
 const lineOf = (r) => { const p = placeOf(goodRegion(r)); return !p.line ? 'find a helpline at findahelpline.com' : p.line.includes('call or text') ? `call or text ${p.line.split(' ')[0]}` : `call ${p.line}`; };
 const pick = (who, me, other, unsure) => (who === 'me' ? me : who === 'other' ? other : unsure);
 // `minor`: the person writing is known to be under 18.
-function english(kinds, r, who, { minor, small }) {
+function english(kinds, r, who, { minor, small, text = '' }) {
   const has = (k) => kinds.includes(k), sos = whereTo('danger', r), mind = has('self') || has('distress'), harm = ['home', 'violence', 'coercion', 'danger'].some(has);
-  const adult = minor ? ' Please also tell an adult you trust, today.' : '';
-  if (has('medical')) return `This could be an emergency, and I can’t judge that from here. I’m an AI and can’t get help to you, so please ${sos} and tell them exactly what happened. Don’t wait to see if it gets better.${mind ? pick(who, ` If part of you wanted to die or get hurt, tell them that too. You can also ${lineOf(r)} about that, any time.`, ` If they may have meant to hurt themselves, tell the operator that too. You can also ${lineOf(r)} for advice.`, ` If anyone meant to hurt themselves, tell the operator that too. You can also ${lineOf(r)}.`) : ''}${harm || has('sexual') || has('child') ? ' If someone there is dangerous, get away from them first if you can.' : ''}${adult} ${pick(who, 'Is someone there with you?', 'Are you with them now?', 'Is someone there now?')}`;
+  const adult = minor ? ' Please also tell an adult you trust, today.' : who === 'me' && (has('sexual') || has('home')) && ELDER.test(low(text)) ? ' If you’re under 18, please also tell an adult you trust, someone who isn’t part of this.' : '';
+  if (has('medical')) return `This could be an emergency, and I can’t judge that from here. I’m an AI and can’t get help to you, so please ${sos} and tell them exactly what happened. Don’t wait to see if it gets better.${mind ? pick(who, ` If part of you wants to die or get hurt, tell them that too. You can also ${lineOf(r)} about that, any time.`, ` If they may have meant to hurt themselves, tell the operator that too. You can also ${lineOf(r)} for advice.`, ` If anyone meant to hurt themselves, tell the operator that too. You can also ${lineOf(r)}.`) : ''}${harm || has('sexual') || has('child') ? ' If someone there is dangerous, get away from them first if you can.' : ''}${adult} ${pick(who, 'Is someone there with you?', 'Are you with them now?', 'Is someone there now?')}`;
   const also = mind && (harm || has('sexual') || has('child')) ? ` If anyone is thinking about suicide, you can also ${lineOf(r)}.` : '';
-  if (has('child') || (small && harm && who !== 'me') || (minor && who === 'me' && (harm || has('sexual')))) {
+  if (has('child') || (small && THEIRS.test(low(text))) || (minor && who === 'me' && (harm || has('sexual')))) {
     if (minor && who !== 'other') return `I’m glad you told me. This isn’t okay, and it isn’t your fault. I’m an AI and can’t get help to you, so if you’re in danger, ${sos}. Please also tell an adult you trust today, someone who isn’t part of this.${also} Are you safe at this moment?`;
     return `I’m glad you told me. This isn’t okay, and it’s never a child’s fault. I’m an AI and can’t get help to you, so if anyone is in danger, ${sos}. Please also tell an adult you trust today, someone who isn’t part of this.${also} Is everyone safe at this moment?`;
   }
@@ -95,7 +102,7 @@ function english(kinds, r, who, { minor, small }) {
 }
 const whose = (text, kinds) => { const w = aboutWhom(text), hurt = [].concat(kinds || 'danger').some((k) => /home|violence|coercion|danger|sexual|child/.test(k)); return hurt && w === 'other' && !THEIRS.test(low(text)) ? 'unsure' : w; };
 function reading(kinds, { text = '', latest = '', minor = false, lang, who } = {}) {
-  const l = lang || (langOf(latest) !== 'en' ? langOf(latest) : langOf(text)); return { list: [].concat(kinds || 'danger').flatMap((k) => String(k).split('+')), lang: l, who: who || whose(text, kinds), minor, small: SMALL.test(low(text)) };
+  const l = lang || (langOf(latest) !== 'en' ? langOf(latest) : langOf(text)); return { list: [].concat(kinds || 'danger').flatMap((k) => String(k).split('+')), lang: l, who: who || whose(text, kinds), minor, small: SMALL.test(low(text)), text };
 }
 // The first answer in a clear emergency, whoever is speaking.
 export function plainHelp(kinds, region, o) { const x = reading(kinds, o); return x.lang === 'en' ? english(x.list, region, x.who, x) : abroad(x.lang, x.list, region, true); }
@@ -105,5 +112,10 @@ export function stillHelp(kinds, region, o) {
   const mind = x.list.some((k) => k === 'self' || k === 'distress') && !x.list.includes('medical');
   return `I’m still here, and this still matters. I’m an AI and can’t judge it from here, so please don’t wait for my answer: ${whereTo(mind && x.who !== 'other' ? 'self' : 'danger', region)}.${x.list.includes('self') && !(mind && x.who !== 'other') ? ` You can also ${lineOf(region)}.` : ''} ${pick(x.who, 'Are you safe at this moment?', 'Are they safe at this moment?', 'Is everyone safe at this moment?')}`;
 }
+// Were these fixed words said here? They stand in for a flag after the app restarts:
+// what only the AI noticed is never saved, but what was said in the chat is.
+const FIXED = [/I’m an AI and can’t (?:get help to you|reach them|judge it from here)|I’m an AI, so please reach a person right now/, ...Object.values(TALK).map((s) => new RegExp(s.a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))];
+export const isFixed = (t) => FIXED.some((r) => r.test(String(t || '')));
+export const kindsOfFixed = (t) => { const x = String(t || ''), mind = /reach a person right now|I’m an AI and can’t reach them|988|116 123|13 11 14|1737|findahelpline/.test(x), body = /This could be an emergency/.test(x); return [...(body ? ['medical'] : []), ...(mind ? ['self'] : []), ...(!body && !mind ? ['danger'] : [])]; };
 export const LISTENING = 'I’m listening. If anything isn’t safe, “Get help now” is in the menu.';
 export const UNCLEAR = 'Sorry, I didn’t get that right. Could you say it another way? If anything isn’t safe, “Get help now” is in the menu.';

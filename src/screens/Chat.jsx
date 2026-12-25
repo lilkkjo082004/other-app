@@ -9,6 +9,7 @@ import Paywall from '../components/Paywall.jsx';
 import { useWork } from '../chat/useWork.js';
 import { claimsDone, beforeJoining } from '../lib/work.js';
 import { can, mayBring } from '../lib/abilities.js';
+import { concernIn } from '../lib/concern.js';
 import { cleanSegments } from '../lib/summaries.js';
 import { settle, sourceOf } from '../lib/memorychange.js';
 import { SCHEMA_VERSION, GROUP, LEGACY, dmId, isDm, dmCompanion, convOfMode, modeOfConv, stamp, messagesIn, scopeOf, newId, addRemoved, eraseCompanion, mergeCustom, mergeSessions, mergeSpace, withoutCards } from '../lib/conversations.js';
@@ -70,7 +71,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
   // the destination was decided earlier (replies, calls) or is sensitive.
   const chatModeRef = useRef(null);
   const homeOf = (c) => (c && chatModeRef.current === c.id ? dmId(c.id) : GROUP);
-  const post = (msg, conv) => setMsgs((p) => [...p, stamp(isLocalText(msg.content) ? { ...msg, local: true } : msg, conv || (msg.companion ? homeOf(msg.companion) : convOfMode(chatModeRef.current)))]);
+  const post = (msg, conv) => (msg.why && !bring(msg.why) ? false : setMsgs((p) => [...p, stamp(isLocalText(msg.content) ? { ...msg, local: true } : msg, conv || (msg.companion ? homeOf(msg.companion) : convOfMode(chatModeRef.current)))]));      // `why`: a companion starting by themselves, which waits while something is serious
   const [loading, setLoading] = useState(false);
   const cloudPause = useSyncExternalStore(onAiStatus, aiPause);   // a spending limit was reached
   const [pauseSeen, setPauseSeen] = useState(null);
@@ -191,11 +192,19 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
   const careRef = useRef({ now: false, at: 0 });
   function showHelp(care, conv) {
     careRef.current = { now: true, at: Date.now() };
-    setMsgs((p) => { const near = messagesIn(p, conv), last = near.map((m) => m.role).lastIndexOf('user'); return near.slice(Math.max(0, Math.min(last, near.length - 8))).some((m) => m.kind === 'crisis') ? p : [...p, stamp({ role: 'system', kind: 'crisis', topic: care.kind, sure: false, ts: Date.now() }, conv)]; });
+    setMsgs((p) => {
+      // Not again for something a recent card already covers; a different danger gets its own.
+      const near = messagesIn(p, conv), last = near.map((m) => m.role).lastIndexOf('user'), shown = new Set(near.slice(Math.max(0, Math.min(last, near.length - 8))).filter((m) => m.kind === 'crisis').flatMap((m) => String(m.topic).split('+')));
+      return shown.size && care.kind.split('+').every((k) => shown.has(k) || k === 'danger' || k === 'distress') ? p : [...p, stamp({ role: 'system', kind: 'crisis', topic: care.kind, sure: false, ts: Date.now() }, conv)];
+    });
   }
   // After something serious, nobody opens with small talk for six hours.
   const heavy = () => Date.now() - careRef.current.at < SERIOUS || lately(msgsRef.current);
-  const bring = (k) => mayBring(workRef.current, k) && (k === 'reminders' || !heavy());
+  // Reminders the person set still come, but not in the middle of an emergency.
+  const tense = () => [GROUP, ...comps.map((c) => dmId(c.id))].some((x) => ['now', 'near'].includes(concernIn(messagesIn(msgsRef.current, x))?.level));
+  const bring = (k) => mayBring(workRef.current, k) && (k === 'reminders' ? !tense() : !heavy());
+  // A companion starting by themselves never unlocks a reply that is being written.
+  const bg = { setLoading: (v) => { if (!streamingRef.current) setLoading(v); }, setTyping: (v) => { if (!streamingRef.current) setTyping(v); } };
 
   // Get one companion's reply and put it in the chat. The typing indicator stays
   // until the whole reply has been checked (lib/replygate.js). Returns the final text.
@@ -330,16 +339,16 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
           // Prefer a companion who has something to follow up on (a past event).
           const fu = nextFollowup(awake);
           const c = fu ? fu.comp : awake[Math.floor(Math.random() * awake.length)];
-          setTyping(c); setLoading(true);
+          bg.setTyping(c); bg.setLoading(true);
           try {
             // A follow-up on something told in confidence happens in private.
             const conv = fu?.isPrivate ? dmId(c.id) : homeOf(c); const mode = modeOfConv(conv);
             const t = await proactiveCompanion(c, profFor(c, mode), mode, comps, restored.messages || [], 'return', humanizeAway(awayMs), fu?.focus || '');
-            post({ role: 'assistant', companion: c, content: t, why: 'welcome', ts: Date.now() }, conv);
+            const put = post({ role: 'assistant', companion: c, content: t, why: 'welcome', ts: Date.now() }, conv);
             if (fu) consumeFollowup(c.id, fu.id);
-            if (autoSpeak && !calmEnabled()) speakAs(t, c);
+            if (put !== false && autoSpeak && !calmEnabled()) speakAs(t, c);
           } catch (e) { /* ignore */ }
-          setTyping(null); setLoading(false);
+          bg.setTyping(null); bg.setLoading(false);
         }
         armIdle();
         return;
@@ -364,7 +373,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
   useEffect(() => { loadingRef.current = loading; }, [loading]);
   useEffect(() => () => clearTimeout(idleRef.current), []);
 
-  useNudges({ loadingRef, focusRef, comps, profile, post, setTyping, setLoading, homeOf, profFor, msgsRef, autoSpeak, upcoming, chatMode, work, may: bring, rulesNow: () => memNow.current.memoryRules });
+  useNudges({ loadingRef, focusRef, comps, profile, post, setTyping: bg.setTyping, setLoading: bg.setLoading, homeOf, profFor, msgsRef, autoSpeak, upcoming, chatMode, work, may: bring, rulesNow: () => memNow.current.memoryRules });
 
   // Best-effort local weather (on-device coords -> Open-Meteo) for grounding.
   useEffect(() => {
@@ -385,7 +394,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
 
   const { logCheckin, answerCheckin, acceptRename, declineRename } = useMoments({ may: bring, loadingRef, comps: starters, allComps: comps, claimBeat, profile, setComps, post, msgsRef, msgs, setMsgs, focusRef, memOf, restored, goals, checkins, setCheckins, setGoals });
 
-  const { onPhotoChosen, pickPhoto, loadEnt } = usePhotos({ setEnt, ent, loading, cloud, authed, onSignIn, setShowPaywall, photoInputRef, setAtBottom, chatMode, msgs, setMsgs, setLoading, priv, directTo, active, bumpCloseness, setTyping, abortRef, profFor, comps, post, autoSpeak, armIdle, showHelp });
+  const { onPhotoChosen, pickPhoto, loadEnt } = usePhotos({ setEnt, ent, loading, cloud, authed, onSignIn, setShowPaywall, photoInputRef, setAtBottom, chatMode, msgs, setMsgs, setLoading, priv, directTo, active, bumpCloseness, setTyping, abortRef, profFor, comps, post, autoSpeak, armIdle, showHelp, stopRef });
 
   // Play (or stop) a companion voice note aloud. Only one plays at a time.
   async function playVoiceNote(m) {
@@ -408,15 +417,15 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
       if (!awake.length) return;
       const fu = nextFollowup(awake);
       const c = fu ? fu.comp : awake[Math.floor(Math.random() * awake.length)];
-      setTyping(c); setLoading(true);
+      bg.setTyping(c); bg.setLoading(true);
       try {
         const conv = fu?.isPrivate ? dmId(c.id) : homeOf(c); const mode = modeOfConv(conv);
         const t = await proactiveCompanion(c, profFor(c, mode), mode, comps, msgsRef.current, 'idle', '', fu?.focus || '');
-        post({ role: 'assistant', companion: c, content: t, why: 'thoughts', ts: Date.now() }, conv);
-        if (fu) consumeFollowup(c.id, fu.id);
-        if (autoSpeak && !calmEnabled()) speakAs(t, c);
+        const put = post({ role: 'assistant', companion: c, content: t, why: 'thoughts', ts: Date.now() }, conv);
+        if (put !== false && fu) consumeFollowup(c.id, fu.id);
+        if (put !== false && autoSpeak && !calmEnabled()) speakAs(t, c);
       } catch (e) { /* ignore */ }
-      setTyping(null); setLoading(false);
+      bg.setTyping(null); bg.setLoading(false);
     }, 4 * 60 * 1000);
   }
 

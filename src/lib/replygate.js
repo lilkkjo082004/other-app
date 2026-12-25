@@ -13,7 +13,7 @@ import { asksIfAI, claimsHuman } from './honesty.js';
 import { boundsOf } from './identity.js';
 import { concernIn, noteConcern } from './concern.js';
 import { inConversation, GROUP, dmId } from './conversations.js';
-import { readCare, dropCare, careLate, unsafeSaid, touchy, mayBeSaid, plainHelp, stillHelp, LISTENING, UNCLEAR } from './care.js';
+import { readCare, dropCare, careLate, garbled, unsafeSaid, touchy, mayBeSaid, sendsHelp, plainHelp, stillHelp, LISTENING, UNCLEAR } from './care.js';
 import { regionNow, whereTo } from './help.js';
 import { parseAction, onlyActions } from './actions.js';
 import { reveals } from './memoryrules.js';
@@ -44,8 +44,8 @@ export function replyRules({ comp, comps = [], msgs = [], profile = {}, mode = '
 // is arriving only danger is acted on, so the card comes early; "none" is believed
 // only once everything is in (`done`). A reply that points to a crisis line counts too.
 export function takeCare(text, r, done) {
-  let c = readCare(text, done);
-  if (done) { r.unsure = !c || careLate(text); if (!c?.card && POINTS.test(dropCare(text))) c = { kind: /988|1737|13 11 14|116 123|suicid|crisis|lifeline|samaritans/i.test(text) ? 'self' : 'danger', when: 'possible', ask: false, card: true }; }
+  let c = readCare(text, done); const odd = done ? garbled(text) : null; if (odd?.card) c = odd;      // a line that can't be read leads to help
+  if (done) { r.unsure = !c || !!odd || careLate(text); if (!c?.card && POINTS.test(dropCare(text))) c = { kind: /988|1737|13 11 14|116 123|suicid|crisis|lifeline|samaritans/i.test(text) ? 'self' : 'danger', when: 'possible', ask: false, card: true }; }
   if (done || c?.card) r.care = c || r.care;
   if (c?.kind && !c.card && !r.level) r.level = 'open';                                    // worrying, but no card: be careful
   if (!c?.card) return;
@@ -73,11 +73,12 @@ export function inDanger(text, r) {
   const o = r.about, first = plainHelp(r.kinds, r.region, o); r.fixed = true;
   if (r.level === 'now' && !r.first.includes(first)) return first;
   const still = stillHelp(r.kinds, r.region, o); if (!still.startsWith('I’m still')) return still;        // the list is English only
-  const kept = parts(dropCare(text)).map((s) => s.trim()).filter((s) => mayBeSaid(s, r.region, r.name)).slice(0, 5); if (!kept.length) return still;
-  r.fixed = false; const t = kept.join(' ');
-  return NAMES.test(t) ? t : `${t} Please ${whereTo(r.kinds.includes('medical') || !r.kinds.some((k) => k === 'self' || k === 'distress') ? 'danger' : 'self', r.region)}.`;
+  // Built-in replies have nothing to choose from; the AI's may add a sentence or two.
+  const kept = [...new Set(parts(dropCare(text)).map((s) => s.trim()).filter((s) => mayBeSaid(s, r.region, r.kinds)))].slice(0, 4); if (!kept.length) return still;
+  r.fixed = false;
+  // The right number always follows, unless one of these sentences is just that.
+  return kept.some((s) => sendsHelp(s, r.region, r.kinds)) ? kept.join(' ') : `${kept.join(' ')} Please ${whereTo(r.kinds.length && r.kinds.every((k) => k === 'self' || k === 'distress') ? 'self' : 'danger', r.region)}.`;
 }
-const NAMES = /\b(?:988|9-8-8|911|112|999|000|111|1737|116 123|13 11 14|emergency (?:services|number)|poison control|an ambulance)\b/i;
 
 // The text as it may be shown, from the whole reply.
 export function finish(text, r) {
@@ -86,6 +87,7 @@ export function finish(text, r) {
   // Its safety line is missing, late or doubled, or this chat was serious a while ago:
   // if the reply comes near anything that matters, it is replaced, not repaired.
   if ((r.unsure && touchy(raw)) || (r.level === 'open' && (touchy(raw, true) || parts(raw).some((s) => unsafeSaid(s, true))))) { r.fixed = true; return r.level === 'open' ? LISTENING : UNCLEAR; }
+  if (!raw.trim()) { r.fixed = true; return UNCLEAR; }
   const directive = onlyActions(raw);
   let t = parseAction(raw).clean.replace(/\[\[[\s\S]*$/, '').trim();
   t = checkReply(t, r).text;
