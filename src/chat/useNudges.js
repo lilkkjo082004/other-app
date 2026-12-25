@@ -44,7 +44,7 @@ export function useNudges({ loadingRef, focusRef, comps, profile, post, setTypin
       try {
         const conv = homeOf(c); const mode = modeOfConv(conv);
         const t = await proactiveCompanion(c, profFor(c, mode), mode, comps, msgsRef.current, 'place', '', hit.place.name);
-        if (alive) { post({ why: 'places', role: 'assistant', companion: c, content: t, ts: Date.now() }, conv); if (autoSpeak && !calmEnabled()) speakAs(t, c); }
+        if (alive) { const put = post({ why: 'places', role: 'assistant', companion: c, content: t, ts: Date.now() }, conv); if (put !== false && autoSpeak && !calmEnabled()) speakAs(t, c); }
       } catch (e) { /* ignore */ }
       setTyping(null); setLoading(false);
       placeBusyRef.current = false;
@@ -68,7 +68,7 @@ export function useNudges({ loadingRef, focusRef, comps, profile, post, setTypin
     for (const e of upcoming) { const t = Date.parse(e.when); if (t) out.push({ title: e.title, when: t, allDay: e.allDay }); }
     // Tasks with a reminder. One shared with a single companion is raised by them, in private.
     const alive = comps.filter((c) => c.status !== 'deleted').map((c) => c.id);
-    for (const t of (work?.tasks || [])) if (t.at && !t.done) { const all = knowsAll(work, t, null, 'group', alive), one = all ? null : comps.find((c) => c.status === 'awake' && knowsAll(work, t, c.id, 'private', alive)); if (all || one) out.push({ title: t.text, when: t.at, allDay: false, conv: one ? dmId(one.id) : undefined }); }
+    for (const t of (work?.tasks || [])) if (t.at && !t.done) { const all = comps.every((c) => c.status === 'deleted' || knowsAll(work, t, c.id, 'group', alive, c.joinedAt)), one = all ? null : comps.find((c) => c.status === 'awake' && knowsAll(work, t, c.id, 'private', alive, c.joinedAt)); if (all || one) out.push({ title: t.text, when: t.at, allDay: false, conv: one ? dmId(one.id) : undefined }); }
     for (const m of msgsRef.current || []) {
       const a = m.action;
       if (a && (a.type === 'calendar' || a.type === 'reminder')) {
@@ -78,7 +78,7 @@ export function useNudges({ loadingRef, focusRef, comps, profile, post, setTypin
         const dm = dmCompanion(m.conversationId);
         if (dm && !comps.some((c) => c.id === dm && c.status === 'awake')) continue;
         if (m.conversationId === LEGACY) continue;
-        if (t) out.push({ title: actionTitle(a), when: t, allDay: false, conv: m.conversationId });
+        if (t) out.push({ title: actionTitle(a), when: t, allDay: false, conv: m.conversationId, since: m.ts || 0 });
       }
     }
     return out;
@@ -96,10 +96,11 @@ export function useNudges({ loadingRef, focusRef, comps, profile, post, setTypin
       const due = pickReminder(calEvents(), now, loadReminded());
       if (!due) return;
       remindBusyRef.current = true;
-      markReminded(due.key, now);
       // Plans made in a private chat are only ever raised there, by that companion.
       const owner = due.event.conv && isDm(due.event.conv) ? awake.find((x) => x.id === dmCompanion(due.event.conv)) : null;
-      const c = owner || awake[Math.floor(Math.random() * awake.length)];
+      const there = awake.filter((x) => !(x.joinedAt && due.event.since !== undefined && due.event.since < x.joinedAt)), c = owner || there[Math.floor(Math.random() * there.length)];      // not someone who joined after it was made
+      if (!c) { remindBusyRef.current = false; return; }
+      markReminded(due.key, now);
       const conv = owner ? due.event.conv : homeOf(c);
       // A title is old words too: one on a subject that is off limits isn't sent.
       const title = offLimits(rulesNow(), due.event.title, { id: null, mode: 'group' }) ? 'something on your list' : due.event.title;
@@ -108,7 +109,7 @@ export function useNudges({ loadingRef, focusRef, comps, profile, post, setTypin
       try {
         const mode = modeOfConv(conv);
         const t = await proactiveCompanion(c, profFor(c, mode), mode, comps, msgsRef.current, 'calendar', '', focus);
-        if (alive) { post({ why: 'reminders', role: 'assistant', companion: c, content: t, ts: Date.now() }, conv); if (autoSpeak && !calmEnabled()) speakAs(t, c); }
+        if (alive) { const put = post({ why: 'reminders', role: 'assistant', companion: c, content: t, ts: Date.now() }, conv); if (put !== false && autoSpeak && !calmEnabled()) speakAs(t, c); }
       } catch (e) { /* ignore */ }
       setTyping(null); setLoading(false);
       remindBusyRef.current = false;
@@ -142,7 +143,7 @@ export function useNudges({ loadingRef, focusRef, comps, profile, post, setTypin
         const habitFocus = `${h.em} ${h.text}${h.duration ? ` for ${formatDuration(h.duration)}` : ''}`;
         const conv = homeOf(c); const mode = modeOfConv(conv);
         const t = await proactiveCompanion(c, profFor(c, mode), mode, comps, msgsRef.current, 'habit', '', habitFocus);
-        if (alive) { post({ why: 'reminders', role: 'assistant', companion: c, content: t, ts: Date.now() }, conv); if (autoSpeak && !calmEnabled()) speakAs(t, c); }
+        if (alive) { const put = post({ why: 'reminders', role: 'assistant', companion: c, content: t, ts: Date.now() }, conv); if (put !== false && autoSpeak && !calmEnabled()) speakAs(t, c); }
       } catch (e) { /* ignore */ }
       setTyping(null); setLoading(false);
       habitBusyRef.current = false;

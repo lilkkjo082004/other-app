@@ -4,8 +4,9 @@
 //   done      a goal was reached
 // Local rules, no AI. Something the person confirmed is never replaced here: it
 // becomes a question for them (Memory Center). When in doubt, it asks.
-import { words, sameThing, addBlock, allowed, reviewOn, rulesOf, ruleId, memoryOn } from './memoryrules.js';
+import { askId, textTime, words, sameThing, addBlock, allowed, reviewOn, rulesOf, ruleId, memoryOn, isGone } from './memoryrules.js';
 import { neverKeep, sensitive } from './subjects.js';
+import { riskNote } from './crisis.js';
 
 const low = (t) => String(t || '').toLowerCase().replace(/[’]/g, "'").trim().replace(/[.!]+$/, '');
 const CUE = /\b(?:now|no longer|not anymore|any ?more|used to|moved|moving|switched|changed|started|starting|new|quit|left|became|recently|just|since|these days|stopped|became|got (?:a|into|married|engaged|divorced))\b/;
@@ -62,7 +63,7 @@ export const mayBeOld = (m, now = Date.now()) => !m.done && m.kind !== 'event' &
 // A new version of a memory. What it said before stays with it, for the person:
 // 'changed' was true once, 'corrected' never was.
 export const KEEP_VERSIONS = 20;
-export const revise = (m, next, why, now = Date.now()) => ({ ...m, ...next, text: next.text, history: [{ text: m.text, until: now, why, scope: m.scope }, ...(m.history || [])].slice(0, KEEP_VERSIONS), editedAt: now + 1 });
+export const revise = (m, next, why, now = Date.now()) => ({ ...m, ...next, text: next.text, history: [{ text: m.text, until: now, why, scope: m.scope }, ...(m.history || [])].slice(0, KEEP_VERSIONS), textAt: now + 1, editedAt: now + 1 });
 
 // Sort new findings against what these companions already hold.
 // `s`: { memories, memoryRules }. Returns the new s and what is left to add.
@@ -71,14 +72,14 @@ export function settle(s, found, ids, now = Date.now()) {
   if (!memoryOn(rules)) return { ...s, keep };
   for (const one of found) {
     const f = { ...one };
-    if (neverKeep(f.text)) continue;
+    if (neverKeep(f.text) || riskNote(f.text)) continue;                        // secrets, and anything about someone being in danger
     // Life can change back ("works nights again"): news outranks the note of what used to be true.
     if (!ids.some((id) => allowed(rules, f, id))) { const back = { ...f, auto: true, editedAt: now + 1 }; if (!(f.change || CUE.test(low(f.text)) || /\bagain\b/.test(low(f.text))) || f.confidence === 'guess' || !ids.some((id) => allowed(rules, back, id))) continue; f.auto = true; f.editedAt = now + 1; }
     if (sensitive(f.text) && ids.every((id) => (memories[id] || []).some((m) => m.verified && sameThing(m.text, f.text)))) continue;      // already approved
     const olds = ids.flatMap((id) => (memories[id] || []).map((m) => ({ id, m, how: relation(f, m) })).filter((x) => x.how));
     if (!olds.length) { keep.push(f); continue; }
     const how = olds.some((x) => x.how === 'conflict') ? 'conflict' : olds[0].how, sure = olds.some((x) => x.m.verified), old = olds.find((x) => x.how === how).m;
-    if (how === 'done') { memories = put(memories, olds, (m) => ({ ...m, done: now, doneScope: f.scope || 'private', ts: now, auto: true, mineAt: 0, editedAt: now + 1 })); keep.push(f); continue; }
+    if (how === 'done') { memories = put(memories, olds, (m) => ({ ...m, done: now, doneScope: f.scope || 'private', textAt: textTime(m), editedAt: now + 1 })); keep.push(f); continue; }
     const asked = rules.pending.find((p) => p.vs && sameThing(p.text, f.text));
     const again = asked && f.confidence !== 'guess' && (f.sourceId && asked.sourceId ? f.sourceId !== asked.sourceId : f.ts !== asked.ts);                                  // said a second time
     if (!sure && !(reviewOn(rules) && sensitive(f.text)) && f.confidence !== 'guess' && ((how === 'changed') || f.change || again)) {
@@ -86,9 +87,26 @@ export function settle(s, found, ids, now = Date.now()) {
       rules = addBlock(rules, old.text, [], now, true, f.text, { was: true, only: f.scope === 'private' ? ids : null });
       keep.push(f);                                                                                          // for anyone who heard it and had no earlier version
       if (asked) rules = { ...rules, pending: rules.pending.filter((p) => p !== asked) };
-    } else if (!asked) rules = { ...rules, pending: [...rules.pending, { ...f, id: ruleId(), at: f.at || null, ts: f.ts || now, askedAt: now, about: 'conflict', for: ids, vs: { text: old.text, sure, ts: old.ts, ids: olds.map((x) => x.m.id), by: Object.fromEntries(olds.map((x) => [x.id, { text: x.m.text, scope: x.m.scope }])) } }] };
+    } else if (!asked) rules = { ...rules, pending: [...rules.pending, { ...f, id: askId(old.text, f), at: f.at || null, ts: f.ts || now, askedAt: now, about: 'conflict', for: ids, vs: { text: old.text, sure, ts: old.ts, ids: olds.map((x) => x.m.id), by: Object.fromEntries(olds.map((x) => [x.id, { text: x.m.text, scope: x.m.scope }])) } }] };
   }
   return { ...s, memories, memoryRules: rules, keep };
+}
+// Another device learned it afresh, as a memory of its own, not knowing the person had
+// confirmed something it doesn't fit with. Theirs stays; the new one becomes a question.
+export function relearned(memories, rules, removed, sides) {
+  const held = sides.map((s) => new Map(Object.entries(s || {}).map(([c, l]) => [c, new Set((l || []).map((m) => m?.id))]))), said = (m) => m.mineAt || m.editedAt || m.ts || 0, asks = new Map(), drop = new Map(), answered = isGone(removed);
+  for (const [c, list] of Object.entries(memories)) {
+    const sure = (list || []).filter((m) => m.verified); if (!sure.length) continue;
+    for (const m of list) {
+      if (m.verified || m.mineAt || held.every((h) => h.get(c)?.has(m.id))) continue;
+      const mine = sure.find((o) => (m.ts || 0) > said(o) && /^(?:changed|conflict)$/.test(relation(m, o) || '')); if (!mine) continue;
+      drop.set(m.id, c); const id = `q_${mine.id}_${m.id}`, k = `${mine.text}|${m.text}`.toLowerCase(), q = asks.get(k) || { ids: [], for: [], vs: [], by: {}, m, mine };
+      asks.set(k, { ...q, ids: [...q.ids, id], for: [...q.for, c].sort(), vs: [...q.vs, mine.id].sort(), by: { ...q.by, [c]: { text: mine.text, scope: mine.scope } } });
+    }
+  }
+  if (!drop.size) return { memories, memoryRules: rules, removed };
+  const r = rulesOf(rules), more = [...asks.values()].filter((q) => !q.ids.some((x) => answered.has(x)) && !r.pending.some((p) => p.vs && sameThing(p.text, q.m.text))).map((q) => ({ text: q.m.text, kind: q.m.kind, at: q.m.at || null, scope: q.m.scope || 'private', conversationId: q.m.conversationId, sourceId: q.m.sourceId, sourceTs: q.m.sourceTs, confidence: q.m.confidence || 'said', ts: q.m.ts, id: q.ids.sort()[0], askedAt: q.m.ts, about: 'conflict', for: q.for, vs: { text: q.mine.text, sure: true, ts: q.mine.ts, ids: q.vs, by: q.by } }));
+  return { memories: Object.fromEntries(Object.entries(memories).map(([c, l]) => [c, (l || []).filter((m) => !(drop.has(m.id) && drop.get(m.id) === c))])), memoryRules: more.length ? { ...r, pending: [...r.pending, ...more] } : rules, removed };      // its id isn't listed as removed: the person may have edited it elsewhere since
 }
 function put(memories, olds, fn) { const out = { ...memories }; for (const { id, m } of olds) out[id] = (out[id] || []).map((x) => (x.id === m.id ? fn(x) : x)); return out; }
 

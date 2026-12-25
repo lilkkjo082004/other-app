@@ -38,6 +38,7 @@ Decided on the device, by rules (`src/lib/memorychange.js`).
 |---|---|---|
 | **Changed** | "Works nights", then "I work mornings now" | Taken over. The old version is kept as the past, and companions may mention it |
 | **Goal reached** | "Training for a marathon", then "Finished the marathon" | The goal is marked done |
+| **Two devices** | Confirmed on the phone, changed automatically on a laptop that hadn't synced | The confirmed one stays. The change becomes a question on the device that picked it up. Answering it anywhere settles it |
 | **Contradiction** | "Lives in Oslo", then "Lives in Leeds" | A question. Nothing changes until it is answered. Said plainly a second time, an unconfirmed fact gives way |
 | **Confirmed by the person** | Any of these | Always a question. Never overwritten |
 | **Sensitive** | A change about health, money and similar | Always a question, while asking is on |

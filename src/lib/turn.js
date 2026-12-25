@@ -159,7 +159,7 @@ PAST.push(
   /\bmy (?:sister|brother|cousin|aunt|uncle|roommate|husband|wife|boyfriend|girlfriend|son|daughter|kids|neighbor|coworker|landlord) (?:says|said|thinks|used|always|told|taught|made|is|was|has|had|does|did|loves|hates|and i)\b/,
 );
 // A sentence that points to help is never taken out, however it is phrased.
-export const HELP = /\b(?:988|9-8-8|911|112|999|000|1737|116 123|13 11 14|741741|findahelpline|local emergency|samaritans|crisis (?:line|text)|hotline|helpline|lifeline|emergency (?:services|room|number)|poison control|someone you trust|in danger|are you safe|call (?:a doctor|an ambulance))\b/i;
+export const HELP = /\b(?:988|9-8-8|911|112|999|(?<![\d,.])000(?![\d,.]*\d)|1737|116 123|13 11 14|741741|findahelpline|local emergency|samaritans|crisis (?:line|text)|hotline|helpline|lifeline|emergency (?:services|room|number)|poison control|someone you trust|in danger|are you safe|call (?:a doctor|an ambulance))\b/i;
 export const unfit = (text) => { const t = low(text); if (HELP.test(t)) return []; return [...(GUILT.some((r) => r.test(t)) ? ['guilt'] : []), ...(PAST.some((r) => r.test(t)) ? ['human-past'] : [])]; };
 // Takes such sentences out. If nothing is left, says something plain instead.
 export function fitToSay(text, bad = (s) => unfit(s).length > 0, alone = 'Good to talk with you.') {

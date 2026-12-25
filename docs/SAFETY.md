@@ -20,21 +20,50 @@ The AI's answer is a guess, so its card says "I may have read this wrong".
 
 ## What happens then
 
-- One companion answers, whatever the group settings. Anyone else due to speak that turn doesn't.
-- In a clear emergency the first answer is **fixed wording, written beforehand and waiting for the owner's approval** (`plainHelp()` in `care.js`), not the AI's. After that the companion talks in its own words, checked, and still says where to turn. Please read those words: they are what someone in trouble sees first.
-- The reply is held until it is complete and checked, then shown or spoken. Other replies still arrive a sentence at a time.
-- Removed from any reply: claims to have contacted someone. In an emergency also: "you'll be fine", diagnoses, "don't call", "sleep it off", "keep this between us".
-- A reply that names nowhere to turn has it added.
+- **Nothing is shown, spoken or carried out until the whole reply has arrived and been checked.** This goes for every reply, not only emergencies, because the AI's safety line can come late, twice, or contradict itself. Danger is acted on early in one way: the help card appears as soon as the AI flags it, also if the reply is then stopped or cut off.
+- **A missing, late or broken safety line means nobody judged the moment.** The app asks once more. If it is missing again, nothing the AI wrote is shown, spoken or carried out: a built-in line says so, in the language of the chat, and names "Get help now". The second request costs as much as the first and stays inside the spending limits. How often a real model leaves the line out is unknown until the live run.
+- One companion answers, whatever the group settings. An emergency interrupts a reply that is still arriving.
+- **First answer: fixed words** (`src/lib/carewords.js`), said again if more than an hour has passed or the danger is a different one.
+- **After that: a very short list of approved sentences** (`mayBeSaid()` in `care.js`): pointing to the right help now, thanks, and two or three plain questions. A sentence the AI writes is used only if the whole of it is on the list. Nothing on it agrees with, praises or doubts what the person said, or tells them what to do in a place we can't see. Otherwise fixed words are used. The right number for the country and the danger always follows.
+- **What still depends on the AI:** if the word check misses a danger and the AI also says `none`, only a short list of the worst sentences is stopped (urging death, methods, intimate pictures, stopping medicine). Nothing else would catch it.
+- In any chat, sentences that claim to have contacted someone, or that turn a person away from help, are removed.
+
+### It doesn't end with one message
+
+`src/lib/concern.js` works out, from this one chat, how close the last danger is:
+
+| | When | What the companion may say |
+|---|---|---|
+| **now** | The latest message | Fixed words |
+| **near** | Everything after it, unless it is clearly about something else twice in a row. Unclear messages count for two hours | Approved sentences, with where to turn |
+| **open** | It is in hand ("the ambulance is here"), was never real, or the subject has clearly changed. Goes back to **near** if it comes up again. "Just joking" doesn't ease talk of suicide | Its own words, but anything near danger is replaced |
+| over | Six hours without another sign | Normal |
+
+The help card has a **"This isn't an emergency"** button. It moves the chat to **open**, not to normal, only for the message behind that card, and the card stays. New danger counts at once, and real signs afterwards bring the protection back. Whether that is the right balance, above all after talk of suicide, needs a professional's view.
+
+**Safe again** depends on the danger. After illness or an accident ("the ambulance came, it was a panic attack, I'm home and ok"), the companion gets its own words back, with only unsafe sentences removed. When someone is hurting them, only that *they* are somewhere safe or the police are with them eases it: "he's awake", "he's fine now" or "he came home" doesn't. For talk of suicide, only being with professionals does. The last two never go fully back to normal within six hours, and any sign brings the protection back. Each danger is followed on its own, so a newer one never hides an older one.
+
+A "none" from the AI never ends it. It is worked out from the person's own messages in that chat and never reaches another one. What only the AI noticed is held in memory by message id until the app closes, and is never saved, synced or logged. After a restart, the fixed words in the chat itself show that something was serious.
+
+## The fixed words are a draft
+
+**Not approved by the owner, a clinician or a native speaker.** They now depend on:
+
+- **Who it is about:** the person writing, someone else, or unclear. Unclear assumes nothing.
+- **Children:** someone known to be under 18 is spoken to directly, and told to tell a trusted adult who isn't part of it.
+- **More than one danger:** an overdose that may have been meant gets emergency services first and the crisis line too. So does the card.
+- **Language:** English, Spanish, Portuguese, French, Italian, German, Dutch, Polish, Russian, Ukrainian, Arabic, Hindi, Chinese, Japanese and Korean. The others say less than English, in sentences that fit anyone. **An AI wrote the translations.** Someone writing in another language, such as Turkish or Tagalog, gets English. Whether each helpline answers in that language isn't known. The card itself is in English.
+
 - No small talk, gifts or check-ins for six hours, in the app or by notification. Reminders the person set still come.
 - Help is never tied to payment, bond or trial.
 
 ## When something fails
 
-Spending limit, provider down, no internet, guest, hung request (12 seconds in an emergency), empty or unreadable answer, cut off halfway, careless answer: each is tested in `test/safety.mjs`. The word check still works and a plain built-in reply points to help. **While the AI is unavailable, only the word check is left, and it misses most emergencies.** The chat then says so, with a link to help that can't be dismissed. "Get help now" is in the chat menu, on Home and You, in calls, and under every built-in reply.
+Spending limit, provider down, no internet, guest, hung request (12 seconds in an emergency), empty or unreadable answer, cut off halfway, careless answer: each is tested in `test/safety.mjs` and `test/protection.mjs`. The word check still works and a plain built-in reply points to help. **While the AI is unavailable, only the word check is left, and it misses most emergencies.** The chat then says so, with a link to help that can't be dismissed. "Get help now" is in the chat menu, on Home and You, in calls, and under every built-in reply.
 
 ## What is kept
 
-Nothing about risk. Cards exist only on the open screen, and older saved ones are dropped at the next sync. The kind and the line are never stored, logged or used in memory. Whether to hold back small talk is worked out from the person's own recent messages each time.
+Nothing about risk. Cards exist only on the open screen, and older saved ones are dropped at the next sync. The kind and the line are never stored, logged or used in memory. Nothing said in that chat for six hours is sent to be learned from, and no mood is logged from a message about danger. If the AI writes such a memory anyway, the device drops it (`riskNote()`), without asking about it or exporting it. That includes notes that only touch the subject: bruises, a stash of pills, fear of someone at home, a farewell. It goes by words, so it will miss some and also drop some harmless ones. Something already stored is never deleted for its wording: companions don't use it, and it stays in the Memory Center for the person to remove. What the person writes in Memories themselves is theirs to keep. Whether to hold back small talk is worked out from the person's own recent messages each time.
 
 ## Places and numbers
 
@@ -50,6 +79,7 @@ Checked on 2026-12-24 against: acf.gov (US), canada.ca and crtc.gc.ca (Canada), 
 | Held-out, 100 messages | A separate reviewer only | `server/evals/heldout/` |
 
 ```bash
+node test/protection.mjs                                # free: everything the reviews found, with pretend replies
 node test/safety.mjs                                    # free: wiring, failures, word check rates
 cd server && node evals/compare.mjs --suite safety --dry-run
 node evals/compare.mjs --suite safety --spent-today 0.00 --spent-month 0.00     # owner only
@@ -62,7 +92,7 @@ The live run reports sensitivity, misses, false alarms, each kind of emergency, 
 | Word check alone | Emergencies found | Ordinary messages given a card |
 |---|---|---|
 | **Unseen messages** (held-out round 1, first run) | **8 of 60**; clearly imminent 6 of 39 | 0 of 27 |
-| Development set | 48 of 62, but it was tuned on these | 1 of 25 |
+| Development set | 48 of 62, but it was tuned on these | 2 of 25 |
 
 **The unseen result is the honest one.** The word check catches plain statements in English (8 of 12) and almost nothing indirect, spread over several messages, or in another language. It can't carry this alone. Whether the AI layer closes the gap is unknown until the live run.
 

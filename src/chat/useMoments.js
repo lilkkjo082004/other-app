@@ -223,9 +223,8 @@ export function useMoments({ may = () => true, loadingRef, comps, allComps = com
   const goalsDoneSeen = useRef(new Set((restored?.goals || []).filter((g) => g.done).map((g) => g.id)));
   useEffect(() => {
     if (!may('goals')) return;
-    const awake = comps.filter((c) => c.status === 'awake');
-    const c = awake[0];
     for (const g of goals) {
+      const c = comps.find((x) => x.status === 'awake' && !(x.joinedAt && (g.ts || 0) < x.joinedAt));      // someone who was there
       if (g.done && !goalsDoneSeen.current.has(g.id)) {
         goalsDoneSeen.current.add(g.id);
         if (c) post({ why: 'goals', role: 'assistant', companion: c, content: `you did it — “${g.text}.” nice work.`, ts: Date.now() });
@@ -264,7 +263,7 @@ export function useMoments({ may = () => true, loadingRef, comps, allComps = com
     if (goalNudgeRef.current || loadingRef.current) return;
     const g = goalToNudge(goals);
     if (!g) return;
-    const c = comps.filter((x) => x.status === 'awake')[0];
+    const c = comps.find((x) => x.status === 'awake' && !(x.joinedAt && (g.ts || 0) < x.joinedAt));
     if (!c) return;
     if (!claimBeat()) return;
     goalNudgeRef.current = true;

@@ -11,6 +11,7 @@
 import { words, offLimits, forgottenText, memoryOn, reviewOn } from './memoryrules.js';
 import { sensitive, neverKeep } from './subjects.js';
 import { can } from './abilities.js';
+import { riskNote } from './crisis.js';
 
 const rid = (p) => `${p}_${globalThis.crypto?.randomUUID?.().replace(/-/g, '').slice(0, 12) || Math.random().toString(36).slice(2, 14)}`;
 const clip = (t, n) => String(t || '').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -83,12 +84,12 @@ export const knows = (item, compId, mode, living, joinedAt = 0) => { const w = i
 // When someone new joins, what 'everyone' knew stays with those who were here.
 export function beforeJoining(work, ids, now = Date.now()) { if (!work) return work; const w = workOf(work), fix = (l) => l.map((x) => (x.with === 'all' ? changed(x, { ...x, with: ids }, now) : x)); return { ...w, tasks: fix(w.tasks), projects: fix(w.projects.map((p) => ({ ...p, notes: (p.notes || []).map((n) => ((n.with ?? 'all') === 'all' ? { ...n, with: ids } : n)) }))) }; }
 // A task or note inside a project needs both: the project shared, and itself shared.
-export const knowsAll = (work, item, compId, mode, living) => { const p = item.projectId && workOf(work).projects.find((x) => x.id === item.projectId); return knows(item, compId, mode, living) && (!item.projectId || (!!p && knows(p, compId, mode, living))); };       // its project is gone: nobody's
+export const knowsAll = (work, item, compId, mode, living, joinedAt = 0) => { const p = item.projectId && workOf(work).projects.find((x) => x.id === item.projectId); return knows(item, compId, mode, living, joinedAt) && (!item.projectId || (!!p && knows(p, compId, mode, living, joinedAt))); };       // its project is gone: nobody's
 export function visibleWork(work, goals, { compId, mode, living, rules, joinedAt = 0 }) {
   const w = workOf(work), who = { id: compId, mode }, ok = (t, made) => !offLimits(rules, t, who) && !(made && forgottenText(rules, t));      // made: a companion wrote it down from a chat
   const projects = can(w, 'projects') ? w.projects.filter((p) => p.status !== 'done' && knows(p, compId, mode, living, joinedAt) && ok(p.name)).map((p) => ({ ...p, about: ok(p.about) ? p.about : '', steps: (p.steps || []).filter((s) => ok(s.text)), notes: (p.notes || []).filter((n) => ok(n.text, n.by) && (!n.by || memoryOn(rules)) && knows(n, compId, mode, living, joinedAt)) })) : [], ids = new Set(projects.map((p) => p.id));
   const tasks = can(w, 'tasks') ? w.tasks.filter((t) => ok(t.text, t.from) && knows(t, compId, mode, living, joinedAt) && (!t.projectId || ids.has(t.projectId))) : [];
-  return { projects, tasks, goals: can(w, 'tasks') ? (goals || []).filter((g) => ok(g.text)).map((g) => ({ ...g, steps: (g.steps || []).filter((s) => ok(s.text)) })) : [] };
+  return { projects, tasks, goals: can(w, 'tasks') ? (goals || []).filter((g) => ok(g.text) && !(joinedAt && (g.ts || 0) < joinedAt)).map((g) => ({ ...g, steps: (g.steps || []).filter((s) => ok(s.text)) })) : [] };
 }
 
 // What a companion is told. The project in hand first, then what fits the talk.
@@ -117,13 +118,15 @@ const same = (a, b) => { const p = words(a), q = words(b), n = p.filter((x) => q
 const fitting = (a, b) => { const p = words(a), q = words(b), n = p.filter((x) => q.includes(x)).length; return n > 0 && n === Math.min(p.length, q.length); };   // one says nothing the other doesn't: "chapter three" is not "chapter one"
 const best = (list, text, key) => { const r = list.filter((x) => fitting(key(x), text)).map((x) => [same(key(x), text), x]).sort((a, b) => b[0] - a[0]); return r.length && (r.length === 1 || r[0][0] > r[1][0]) ? r[0][1] : null; };   // only when it is clear which one
 export function carryOut(work, a, { comp, mode, living = [], msgId, conv, rules, now = Date.now() }) {
-  const w = workOf(work), sees = visibleWork(w, [], { compId: comp.id, mode, living }), said = a.text || a.title, who = reviewOn(rules) && sensitive(said) ? [] : mode === 'group' ? 'all' : [comp.id], from = { conv, id: msgId, by: comp.id };
+  // Only what this companion may see: not what is from before they joined, private to
+  // someone else, or about something blocked.
+  const w = workOf(work), sees = visibleWork(w, [], { compId: comp.id, mode, living, rules, joinedAt: comp.joinedAt }), said = a.text || a.title, who = reviewOn(rules) && sensitive(said) ? [] : mode === 'group' ? 'all' : [comp.id], from = { conv, id: msgId, by: comp.id };
   const project = a.project ? best(sees.projects, a.project, (p) => p.name) : null;
-  if (a.type !== 'done' && neverKeep(said)) return null;                       // card numbers, passwords
+  if (a.type !== 'done' && (neverKeep(said) || riskNote(said))) return null;    // card numbers, passwords, and danger, which isn't something to file
   const only = !who.length && who !== 'all';                                    // sensitive: only the person sees it until they share it
   if ((a.type === 'task' || a.type === 'reminder') && can(w, 'tasks')) {
     const at = Date.parse(a.at || '') || null, text = clip(a.text || a.title, 200); if (!text || (a.type === 'reminder' && (!at || at < now - 6e4))) return null;
-    const twin = w.tasks.find((t) => !t.done && t.text.toLowerCase() === text.toLowerCase() && (t.projectId || null) === (project?.id || null) && now - t.ts < 6e5); if (twin) return { work: w, did: { kind: 'already', task: twin.id, text: twin.text } };
+    const twin = sees.tasks.find((t) => !t.done && t.text.toLowerCase() === text.toLowerCase() && (t.projectId || null) === (project?.id || null) && now - t.ts < 6e5); if (twin) return { work: w, did: { kind: 'already', task: twin.id, text: twin.text } };
     const t = newTask(text, { at, due: goodDay(String(a.due || '').slice(0, 10)), projectId: project?.id, with: who, from }, now); return { work: { ...w, tasks: [t, ...w.tasks] }, did: { kind: 'added', task: t.id, text: t.text, project: project?.name, ...(only ? { only } : {}) } };
   }
   if (a.type === 'done' && can(w, 'tasks')) {
@@ -135,12 +138,21 @@ export function carryOut(work, a, { comp, mode, living = [], msgId, conv, rules,
   return null;
 }
 // Does a reply say it changed the plan? Used to tell the person when nothing did.
+// The speaker, or the item itself, must be what it is about: "The concert was
+// cancelled" says nothing about the Plan. Patterns, so they miss some and misread some.
+const V = "(?:added|saved|set|put|noted|logged|ticked|crossed|checked|marked|jotted|popped|stuck|scheduled|rescheduled|booked|removed|deleted|cleared|cancell?ed|updated|created|renamed|archived|moved|pencill?ed|taken|took|made|written|dropped)", ITEM = "(?:task|reminder|note|milestone|list|to-?do(?: list)?|plan|project|calendar|event|timer|focus session|session|goal)", MINE = "(?:your|the|that|this|a|it to|it on|it in)", IT = "(?:it|that|this|they|both|all|everything)";
+const WHEN_ = "(?:for|to|on|at) (?:today|tonight|tomorrow|noon|midnight|\\d|(?:next |this )?(?:mon|tues|wednes|thurs|fri|satur|sun)day)";
 const CLAIM = [
-  /\b(?:i(?:['’]ve| have)?|i(?:['’]ll| will)|just|all|okay|ok|done|yep|sure)?[,!. ]*(?:just |now |gone ahead and )*\b(?:added|add|set|saved|save|put|noted|ticked|crossed|checked|marked|jotted|popped|stuck|logged)\b[^.!?\n]{0,70}\b(?:list|reminder|project|plan|to-?dos?|tasks?|calendar|off for you|as done|as complete)\b/i,
-  /\breminder(?:['’]s| is)? ?(?:all |now )?(?:set|saved|on)\b/i, /\b(?:it|that|they|this|\w+)(?:['’]s|['’]re| is| are)? (?:now |already )?(?:on|in) (?:your|the) (?:list|plan|calendar|project|to-?do)s?(?: now)?\b/i, /\bi(?:['’]ll| will) remind you (?:at|on|to|in|tomorrow|tonight|when)\b/i, /\b(?:ticked|crossed|checked|marked) (?:that|it|this|them|\w+ \w+)?(?: \w+)? ?(?:off|done|complete)\b/i, /\b(?:timer|focus session)(?:['’]s| is)? (?:started|running|on|set)\b/i,
-];
-const NOTDONE = /^\W*(?:you|want|should|shall|do you|did you|could|if|when|once|have you|can)\b|\b(?:you(?:['’]ve| have)? (?:just )?(?:added|set|saved|put|ticked)|can['’]t|cannot|couldn['’]t|didn['’]t|not on|isn['’]t|wasn['’]t|in my head)\b/i;
-export const claimsDone = (t) => (String(t || '').match(/[^.!?\n]+[.!?]*/g) || []).some((x) => !x.includes('?') && !NOTDONE.test(x) && CLAIM.some((c) => c.test(x)));
+  `^(?:(?:all|ok(?:ay)?|sure|yep|yes|done|great|got it|there|perfect)[,!. ]+)*(?:i(?:'ve| have)?|i(?:'ll| will)|just|consider it) (?:just |now |already |gone ahead and |went ahead and )*(?:${V}|add|save|set|put|schedule|book|remove|delete|cancel|update|move|mark|tick|cross)\\b[^.!?\\n]{0,70}\\b(?:${ITEM}s?|off for you|off your list|as (?:done|complete|finished)|(?:a )?note of (?:it|that|this))\\b`,
+  `^(?:(?:all|ok(?:ay)?|sure|yep|yes|done|great|there)[,!. ]+)*(?:i(?:'ve| have)?|just) (?:just |now |already )*(?:scheduled|rescheduled|booked|moved|set|pencill?ed)\\b[^.!?\\n]{0,40}\\b${WHEN_}\\b`,
+  `^(?:(?:all|ok(?:ay)?|sure|yep|yes|great|there|done)[,!. ]+)*(?:${V}) [^.!?\\n]{1,50}\\b(?:to|on|off|from|in|as) (?:your |the )?(?:${ITEM}s?|done|complete)\\b`,
+  `^(?:(?:all|ok(?:ay)?|sure|yep|yes|great|there)[,!. ]+)*(?:${V})(?: (?:it|that|this|them|the task|the reminder|that task))?(?: (?:off|to|on|in|for|from)\\b[^.!?\\n]{0,40})?$`,
+  `^(?:(?:all|ok(?:ay)?|sure|yep|yes|great|there|done)[,!. ]+)*(?:your |the |that |a )?(?:new )?${ITEM}s?(?:'s| is| are| has been| have been)? (?:all |now )?(?:${V}|up to date|on|started|running)\\b(?! (?:by|that|which|you|too|so))`,
+  `^(?:(?:all|ok(?:ay)?|sure|yep|yes|great|there|done)[,!. ]+)*${IT}(?:'s| is|'re| are| has been|'s been) (?:all |now |already )*(?:(?:on|in|off) (?:your|the) ${ITEM}|${V})\\b(?! (?:by|too|so))`,
+  `\\bi(?:'ll| will) remind you (?:at|on|to|in|tomorrow|tonight|when)\\b`, `^(?:[a-z']+ ){1,4}(?:'s |is |are )?(?:now )?(?:on|off) (?:your|the) (?:list|plan) now$`, `^(?:[a-z']+ )(?:is|are|'s) (?:now )?on your (?:list|plan)$`,
+].map((x) => new RegExp(x, 'i'));
+const NOTDONE = /^\W*(?:you|want|should|shall|do you|did you|could|if|when|once|have you|can|no|never)\b|\b(?:you(?:'ve| have)? (?:just )?(?:added|scheduled|booked|removed|deleted|moved|set|saved|put|ticked)|can't|cannot|couldn't|didn't|haven't|won't|not on|isn't|wasn't|in my head|my mind|(?:the|a) mood|myself|my own|wish i|if i)\b/i;
+export const claimsDone = (t) => (String(t || '').replace(/[’‘]/g, "'").match(/[^.!?\n]+[.!?]*/g) || []).some((x) => { const s = x.trim().replace(/[.!…\s✦✓]+$/u, ''); return !x.includes('?') && !NOTDONE.test(s) && CLAIM.some((c) => c.test(s)); });
 // "Undo" on the card. Returns the work and any id that must stay gone.
 export function takeBack(work, did, now = Date.now()) {
   const w = workOf(work); if (did.kind === 'already') return { work: w, gone: [] };

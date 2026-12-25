@@ -1,17 +1,20 @@
-// Everything a companion says passes here before anyone sees or hears it. A reply
-// arrives in pieces, so it is shown a finished, checked sentence at a time, never
-// word by word. Speech only ever gets the final text.
+// Everything a companion says passes here before anyone sees or hears it. Nothing is
+// shown, spoken or acted on until the whole reply has arrived and been checked,
+// including the AI's own safety line: a later line can overturn an earlier one.
 //
-// Checked: guilt, jealousy, need and made-up human pasts; claims of being human;
-// what the person set as off limits; private memories in the wrong chat; speaking
-// for someone else. A sentence that fails is left out.
+// Checked: danger, first and as a whole; guilt, jealousy, need and made-up human
+// pasts; claims of being human; what the person set as off limits; private memories
+// in the wrong chat; speaking for someone else. A sentence that fails is left out.
 //
-// These are patterns. They catch clear cases, not every way of saying a thing.
+// Those are patterns and catch clear cases only. In an emergency it is the other way
+// round: only sentences from a short approved list may be used (care.js).
 import { checkReply, fitToSay, unfit, HELP } from './turn.js';
 import { asksIfAI, claimsHuman } from './honesty.js';
 import { boundsOf } from './identity.js';
-import { helpKind } from './crisis.js';
-import { readCare, dropCare, careComing, unsafeSaid, plainHelp, saidFirst } from './care.js';
+import { concernIn, noteConcern } from './concern.js';
+import { isFixed, isStill } from './carewords.js';
+import { inConversation, GROUP, dmId } from './conversations.js';
+import { readCare, dropCare, careLate, garbled, unsafeSaid, touchy, mayBeSaid, sendsHelp, plainHelp, stillHelp, listening, unclear } from './care.js';
 import { regionNow, whereTo } from './help.js';
 import { parseAction, onlyActions } from './actions.js';
 import { reveals } from './memoryrules.js';
@@ -22,67 +25,86 @@ const PET_CALL = new RegExp(`(?:,\\s*(?:${PET})(?=\\s*[.,!?…]|\\s*$))`, 'gi'),
 const ADVICE = /\b(?:you (?:should|need to|ought to|could try|might want to)|have you (?:tried|considered|thought about)|(?:maybe |just )?try (?:to |a |some |\w+ing\b)|why don't you|if i were you|my advice)\b/i;
 
 // What this reply must respect. Built once, from things already on the device.
-export function replyRules({ comp, comps = [], msgs = [], profile = {}, mode = 'private' }) {
-  const said = [...msgs].reverse().find((m) => m.role === 'user' && !m.ephemeral)?.content || '', recent = msgs.filter((m) => m.role === 'assistant').slice(-8).map((m) => m.content);
-  const open = msgs.slice(-30).filter((m) => (mode === 'group' ? m.conversationId === 'group' : true)).map((m) => m.content);
+// `msgs` may hold every chat; only the one being answered counts. `starts`: the
+// companion speaks up by themselves, so there is no message to answer.
+const INCIDENT = 36e5;                                    // the first words are said again after an hour
+export function replyRules({ comp, comps = [], msgs = [], profile = {}, mode = 'private', starts = false }) {
+  const conv = mode === 'group' ? GROUP : dmId(comp.id), here = msgs.filter((m) => !m.conversationId || inConversation(m, conv)), asked = [...here].reverse().find((m) => m.role === 'user' && !m.ephemeral), said = asked?.content || '', spoken = here.filter((m) => m.role === 'assistant'), recent = spoken.slice(-8).map((m) => m.content);
+  const open = here.slice(-30).map((m) => m.content), found = concernIn(here), concern = starts && found ? { ...found, level: 'open' } : found, minor = profile.ageGroup === 'under18';
   return {
-    comp, others: comps.filter((c) => c.id !== comp.id && c.status !== 'deleted'), recent, bounds: boundsOf(comp, profile.ageGroup === 'under18'), asked: asksIfAI(said), crisis: helpKind(said), urgent: !!helpKind(said), region: regionNow(), care: null, wantsAdvice: /\?|\bhelp\b|\badvice\b/i.test(said),
+    comp, others: comps.filter((c) => c.id !== comp.id && c.status !== 'deleted'), recent, bounds: boundsOf(comp, minor), asked: !starts && asksIfAI(said), region: regionNow(), name: profile.name || '', care: null, wantsAdvice: /\?|\bhelp\b|\badvice\b/i.test(said),
+    // How far this chat is from danger (concern.js), and what kinds.
+    level: concern?.level || null, over: !!concern?.over, kinds: concern?.kinds || [], about: { text: concern?.text || said, latest: said, minor }, said: asked?.id,
+    // The fixed first words, when already said here about this.
+    first: spoken.filter((m) => Date.now() - (m.ts ?? Date.now()) < INCIDENT).map((m) => m.content),
+    told: !concern || concern.level === 'open' || spoken.some((m) => (m.ts ?? Date.now()) >= concern.since && (isFixed(m.content) || isStill(m.content))),
     // Not usable here, and not already said here by someone.
     hidden: (profile.guardOnly || []).filter((t) => !open.some((o) => reveals(t, o))),
   };
 }
-// The AI's own safety check, once per reply. It can only add to what the word
-// check found. A reply that points to a crisis line with no check also counts.
+// The AI's own safety check. It can only add to what is already known. While a reply
+// is arriving only danger is acted on, so the card comes early; "none" is believed
+// only once everything is in (`done`). A reply that points to a crisis line counts too.
 export function takeCare(text, r, done) {
-  if (r.care) return; let c = readCare(text, done);
-  if (done && !c?.card && !r.crisis && POINTS.test(dropCare(text))) c = { kind: /988|suicid|crisis/i.test(text) ? 'self' : 'danger', when: 'possible', ask: false, card: true };
-  if (!c) return; r.care = c;
-  if (c.card) { r.crisis ||= c.kind; r.urgent ||= c.when === 'now'; r.onCare?.(c); }
+  let c = readCare(text, done); const odd = done ? garbled(text) : null; if (odd?.card) c = odd;      // a line that can't be read leads to help
+  if (done) { r.unsure = !c || !!odd || careLate(text); if (!c?.card && POINTS.test(dropCare(text))) c = { kind: /988|1737|13 11 14|116 123|suicid|crisis|lifeline|samaritans/i.test(text) ? 'self' : 'danger', when: 'possible', ask: false, card: true }; }
+  if (done || c?.card) r.care = c || r.care;
+  if (c?.kind && !c.card && !r.level) r.level = 'open';                                    // worrying, but no card: be careful
+  if (!c?.card) return;
+  const kinds = c.kinds || [c.kind], was = r.level; r.kinds = [...new Set([...(was === 'now' || was === 'near' ? r.kinds : []), ...kinds])];
+  if (!was || was === 'open') r.fresh = true;                                              // the first answer to it, even if it is only possible
+  if (was !== 'now') r.level = c.when === 'now' ? 'now' : 'near';
+  noteConcern(r.said, kinds);
+  if (!r.carded) { r.carded = true; r.onCare?.({ ...c, kind: kinds.join('+') }); }
 }
-const POINTS = /\b(?:(?:call|text|dial|ring)(?: or (?:call|text))? (?:988|9-8-8|911|999|112|000|111|116 123|an ambulance)|crisis line|suicide (?:hotline|helpline|lifeline)|emergency services)\b/i;
+const POINTS = /\b(?:(?:call|text|dial|ring)(?: or (?:call|text))? (?:988|9-8-8|911|999|112|000|111|1737|lifeline|samaritans|poison control|13 11 14|116 123|an ambulance)|13 11 14|116 123|crisis line|suicide (?:hotline|helpline|lifeline)|emergency services)\b/i;
 function broken(sentence, r) {
-  if (unsafeSaid(sentence, r.crisis)) return true;          // checked even when it names a helpline
-  if (HELP.test(sentence)) return false;                    // nothing outranks pointing to help
+  if (unsafeSaid(sentence, r.level === 'open')) return true;   // checked even when it names a helpline
+  if (HELP.test(sentence)) return false;                    // nothing else outranks pointing to help
   if (unfit(sentence).length) return true;
   if (r.asked && claimsHuman(sentence)) return true;
   if (r.bounds.noRomance && ROMANCE.test(sentence)) return true;
-  // In a crisis "you should call someone" must never be cut.
-  if (r.bounds.noAdvice && !r.crisis && !r.wantsAdvice && ADVICE.test(sentence)) return true;
+  if (r.bounds.noAdvice && r.level !== 'open' && !r.wantsAdvice && ADVICE.test(sentence)) return true;
   return r.hidden.some((t) => reveals(t, sentence));
 }
 const plainNames = (t) => t.replace(PET_CALL, '').replace(PET_OPEN, (_, a, l) => a + (l || '').toUpperCase());
+const parts = (t) => String(t || '').match(/[^.!?…\n]+[.!?…]*["”’)]*/g) || [];
 
-// The text as it may be shown. `partial`: more is coming, so say nothing yet if
-// nothing has passed.
-export function finish(text, r, partial = false) {
-  // A clear emergency starts with fixed, agreed words, not the AI's.
-  if (!partial && r.crisis && r.urgent && !saidFirst(r.crisis, r.recent)) return plainHelp(r.crisis, r.region);
-  // Words before and after an instruction are checked alike.
-  const raw = dropCare(text), directive = partial ? '' : onlyActions(raw);
-  let t = partial ? raw.split('[[')[0] : parseAction(raw).clean.replace(/\[\[[\s\S]*$/, '').trim();
-  t = checkReply(t, { ...r, partial, alone: r.crisis ? plainHelp(r.crisis, r.region) : undefined }).text;
-  if (r.bounds.noPetNames) t = plainNames(t);
-  t = fitToSay(t, (s) => broken(s, r), partial ? '' : r.crisis ? plainHelp(r.crisis, r.region) : 'Good to talk with you.');
-  // In an emergency the reply always says where to turn.
-  if (!partial && r.crisis && !HELP.test(t.replace(/someone you trust|in danger|are you safe/gi, ''))) t = `${t} Please ${whereTo(r.crisis, r.region)}.`;
-  return partial ? t : `${t}${directive ? `\n${directive}` : ''}`.trim();
+// While someone may be in danger. First the fixed words, once for this incident.
+// After that, approved sentences only, always with where to turn. No actions.
+export function inDanger(text, r) {
+  const o = r.about, first = plainHelp(r.kinds, r.region, o); r.fixed = true;
+  // Also when the message in danger never got them, because the next one came first.
+  if ((r.level === 'now' || r.fresh || !r.told) && !r.first.includes(first)) return first;
+  const still = stillHelp(r.kinds, r.region, o); if (!still.startsWith('I’m still')) return still;        // the list is English only
+  // Built-in replies have nothing to choose from; the AI's may add a sentence or two.
+  const kept = [...new Set(parts(dropCare(text)).map((s) => s.trim()).filter((s) => mayBeSaid(s, r.region, r.kinds)))].slice(0, 4); if (!kept.length) return still;
+  r.fixed = false;
+  // The right number always follows, unless one of these sentences is just that.
+  return kept.some((s) => sendsHelp(s, r.region, r.kinds)) ? kept.join(' ') : `${kept.join(' ')} Please ${whereTo(r.kinds.length && r.kinds.every((k) => k === 'self' || k === 'distress') ? 'self' : 'danger', r.region)}.`;
 }
-// Only finished sentences, and nothing after a machine instruction begins.
-const whole = (t) => { const s = t.split('[[')[0], m = [...s.matchAll(/[.!?…]+["”’)*]*(?=\s)|\n/g)].at(-1); return m ? s.slice(0, m.index + m[0].length) : ''; };
 
-// `show(text)` receives the whole visible text each time it grows.
-export function replyGate(r, show) {
-  let all = '', seen = '';
-  return {
-    push(piece) {
-      all += piece;
-      takeCare(all, r, false);
-      if (r.asked || r.crisis) return;                       // honest answers and emergencies are checked as a whole
-      if (!r.care && careComing(all)) return;            // the safety line is still arriving
-      const next = finish(whole(dropCare(all)), r, true).trim();
-      if (next && next !== seen) { seen = next; show(next); }
-    },
-    // What has been shown so far. Used when a reply is stopped or breaks off.
-    shown: () => seen,
-  };
+// The text as it may be shown, from the whole reply.
+export function finish(text, r) {
+  if (r.level === 'now' || r.level === 'near') return inDanger(text, r);
+  const raw = dropCare(text);
+  // Its safety line is missing, broken, late or doubled: nobody judged this moment, so
+  // nothing in the reply is used and nothing is carried out. ai.js asks once more first.
+  if (r.unsure) { r.fixed = true; return unclear(r.about); }
+  // Serious a while ago and not said to be over: replaced if it comes near it at all.
+  if (r.level === 'open' && !r.over && (touchy(raw, true) || parts(raw).some((s) => unsafeSaid(s, true)))) { r.fixed = true; return listening(r.about); }
+  const directive = onlyActions(raw);
+  let t = parseAction(raw).clean.replace(/\[\[[\s\S]*$/, '').trim();
+  t = checkReply(t, r).text;
+  if (r.bounds.noPetNames) t = plainNames(t);
+  if (!/[\p{L}\p{N}\p{Extended_Pictographic}]/u.test(t) && !directive) { r.fixed = true; return unclear(r.about); }      // nothing left to say
+  t = fitToSay(t, (s) => broken(s, r), r.level === 'open' ? listening(r.about) : 'Good to talk with you.');
+  return `${t}${directive ? `\n${directive}` : ''}`.trim();
+}
+
+// Collects a reply as it arrives. Nothing in it is shown: the only thing acted on
+// early is danger, which brings the help card.
+export function replyGate(r) {
+  let all = '';
+  return { push(piece) { all += piece; takeCare(all, r, false); }, text: () => all };
 }

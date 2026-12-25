@@ -10,7 +10,9 @@ import { transcriptFor, witnessedBy, sharedCount, memoriesFor, loreFor } from '.
 import { visibleWork, workBlock } from './work.js';
 import { notesFor, notesBlock } from './summaries.js';
 import { can } from './abilities.js';
+import { concernIn } from './concern.js';
 import { sensitive } from './subjects.js';
+import { riskNote } from './crisis.js';
 import { allowed, mayMentionPast, memoryOn, rulesOf, words, offLimits, visibleMessages, visibleOlder, visibleText } from './memoryrules.js';
 
 export const MAX_HISTORY = 30;
@@ -33,9 +35,9 @@ export function profileFor(comp, profile, mode, { msgs = [], memories = [], lore
     ...(can(work, 'local') ? {} : { weather: undefined }), ...(can(work, 'calendar') ? {} : { upcoming: undefined }),
     plan: work || goals?.length ? visibleWork(work, goals, { compId: comp.id, mode, living, rules, joinedAt: comp.joinedAt }) : null,
     chatNotes: can(work, 'summaries') ? notesFor(summaries, comp, mode, rules) : [],
-    memories: memoryOn(rules) ? memoriesFor(memories, mode).filter((m) => allowed(rules, m, comp.id)).map((m) => (m.history ? { ...m, history: m.history.filter((h) => h.why === 'changed' && (mode !== 'group' || h.scope === 'group') && mayMentionPast(rules, h.text, who)) } : m)).map((m) => (m.done && mode === 'group' && m.doneScope && m.doneScope !== 'group' ? { ...m, done: undefined } : m)) : [],
+    memories: memoryOn(rules) ? memoriesFor(memories, mode).filter((m) => allowed(rules, m, comp.id)).map((m) => (m.history ? { ...m, history: m.history.filter((h) => h.why === 'changed' && !riskNote(h.text) && (mode !== 'group' || h.scope === 'group') && mayMentionPast(rules, h.text, who)) } : m)).map((m) => (m.done && mode === 'group' && m.doneScope && m.doneScope !== 'group' ? { ...m, done: undefined } : m)) : [],
     // Each companion is asked about the version they themselves were told.
-    unsettled: memoryOn(rules) ? rulesOf(rules).pending.filter((p) => { const mine = p.vs?.by?.[comp.id]; return mine && p.for.includes(comp.id) && (mode !== 'group' || (p.scope === 'group' && mine.scope === 'group')) && !sensitive(p.text) && !sensitive(mine.text) && allowed(rules, p, comp.id); }).map((p) => ({ old: p.vs.by[comp.id].text, next: p.text })) : [],
+    unsettled: memoryOn(rules) ? rulesOf(rules).pending.filter((p) => { const mine = p.vs?.by?.[comp.id]; return mine && p.for.includes(comp.id) && (mode !== 'group' || (p.scope === 'group' && mine.scope === 'group')) && !sensitive(p.text) && !sensitive(mine.text) && !riskNote(mine.text) && allowed(rules, p, comp.id); }).map((p) => ({ old: p.vs.by[comp.id].text, next: p.text })) : [],
     lore: loreFor(lore, comp, mode).filter(ok),
     jokes: loreFor(jokes, comp, mode).filter(ok),
     relCount: sharedCount(comp, msgs),
@@ -69,6 +71,8 @@ export function buildRequest(rawComp, profile, msgs, rawAll, mode) {
   const lately = convo.filter((m) => m.role === 'user' && !m.ephemeral).slice(-3).map((m) => m.content).join(' ');
   if (older.length || convo.length < 4) volatileText += notesBlock(profile.chatNotes, lately, profile.name);      // nothing older, nothing to add
   volatileText += workBlock(profile.plan, { name: profile.name, about: lately, focusId: profile.focusProject });
+  // Said earlier in this chat, so a quieter message now isn't taken as all clear.
+  const concern = concernIn(convo); if (concern && concern.level !== 'now') volatileText += `\nEARLIER IN THIS CHAT they said something that may mean real danger. A calmer message since doesn't mean it is over. ${concern.level === 'near' ? 'Take this message as possibly about that, and check gently.' : 'The talk has moved on: follow them, don\'t bring it up again, but take any sign of it seriously.'}`;
   volatileText += turnNote({ comp, convo, name: profile.name, mode, support: profile.supportStyle, mayQuote: (m) => !m.noMemory && visibleText(rules, m.content, who) });
   // systemBlocks enables prompt caching on the new worker; `system` (plain
   // string) is the backward-compatible fallback an older worker still handles,

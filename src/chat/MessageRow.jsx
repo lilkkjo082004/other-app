@@ -12,7 +12,7 @@ import { makeCardBlob, shareOrDownloadCard } from '../lib/card.js';
 import { actionTitle, formatWhen, downloadICS, googleCalUrl } from '../lib/actions.js';
 import { googleConnected, insertEvent } from '../lib/gcal.js';
 
-export default function MessageRow({ ambientHead, ambientArriving, dayLabel, m, playingVN, playVoiceNote, setMsgs, checkins, profile, answerCheckin, idx, acceptRename, declineRename, msgRefs, flashIdx, chatMode, searching, jumpTo, searchAll, openConv, comps, q, living, copyMsg, i, copiedIdx, cloud, setReporting, removeOne, gcalAdded, setGcalAdded, lastAssistant, loading, regenerateLast, skipMemory, withheld, undoAct, openPlan, openHelp, turnOff }) {
+export default function MessageRow({ ambientHead, ambientArriving, dayLabel, m, playingVN, playVoiceNote, setMsgs, checkins, profile, answerCheckin, idx, acceptRename, declineRename, msgRefs, flashIdx, chatMode, searching, jumpTo, searchAll, openConv, comps, q, living, copyMsg, i, copiedIdx, cloud, setReporting, removeOne, gcalAdded, setGcalAdded, lastAssistant, unanswered, loading, notEmergency, regenerateLast, skipMemory, withheld, undoAct, openPlan, openHelp, turnOff }) {
   return (
     <>
       {ambientHead && (
@@ -99,7 +99,7 @@ export default function MessageRow({ ambientHead, ambientArriving, dayLabel, m, 
           </div>
         </div>
       ) : m.role === 'system' ? (
-        m.kind === 'crisis' ? <CrisisCard topic={m.topic} sure={m.sure !== false} /> : <DisclosureNote text={m.content} />
+        m.kind === 'crisis' ? <CrisisCard topic={m.topic} sure={m.sure !== false} onFalseAlarm={notEmergency ? () => notEmergency(m) : undefined} /> : <DisclosureNote text={m.content} />
       ) : (
       <div ref={(el) => { if (idx != null && idx >= 0) { if (el) msgRefs.current.set(idx, el); else msgRefs.current.delete(idx); } }} style={{ display: 'flex', justifyContent: m.role === 'user' ? 'flex-end' : 'flex-start', marginBottom: 7, animation: 'fadeUp 0.3s both', borderRadius: 14, boxShadow: flashIdx === idx ? `0 0 0 2px ${C.glow1}aa` : 'none', transition: 'box-shadow 0.6s ease' }}>
         {m.role === 'assistant' && <div style={{ marginRight: 7, flexShrink: 0, marginTop: chatMode === 'group' ? 14 : 0, lineHeight: 0 }}><Avatar comp={m.companion} size={24} glow={false} /></div>}
@@ -153,6 +153,9 @@ export default function MessageRow({ ambientHead, ambientArriving, dayLabel, m, 
             </div>
           )}
           {m.ts && <span style={{ fontSize: 11.5, color: C.textDim, display: 'block', marginTop: 2, textAlign: m.role === 'user' ? 'right' : 'left' }}>{fmtTime(m.ts)}{m.role === 'user' && !searching && !m.kind && m.conversationId !== LEGACY && (withheld ? <span title="You asked companions to forget this. They no longer see this message." style={{ fontSize: 11, color: C.textSoft, marginLeft: 8 }}>forgotten</span> : m.noMemory ? <span style={{ fontSize: 11, color: C.textSoft, marginLeft: 8 }}>not remembered</span> : <button onClick={() => skipMemory(m)} style={{ background: 'none', border: 'none', color: C.textDim, fontSize: 11, cursor: 'pointer', padding: '4px 0 4px 8px', fontFamily: "'DM Sans',sans-serif" }}>don’t remember</button>)}{m.role === 'user' && !searching && <button aria-label="Delete your message" title="Delete" onClick={() => removeOne(m)} style={{ background: 'none', border: 'none', color: C.textDim, fontSize: 11, cursor: 'pointer', padding: '2px 0 2px 8px' }}>🗑</button>}</span>}
+          {m === unanswered && !loading && !searching && (
+            <button onClick={regenerateLast} aria-label="Get a reply to this message" style={{ background: 'none', border: 'none', color: C.textSoft, fontSize: 11.5, cursor: 'pointer', padding: '4px 0', display: 'block', marginLeft: 'auto', fontFamily: "'DM Sans',sans-serif" }}>↻ Get a reply</button>
+          )}
           {m === lastAssistant && !loading && !searching && (
             <button onClick={regenerateLast} aria-label="Regenerate this reply" style={{ background: 'none', border: 'none', color: C.textDim, fontSize: 11.5, cursor: 'pointer', padding: '2px 0', fontFamily: "'DM Sans',sans-serif" }}>↻ Regenerate</button>
           )}

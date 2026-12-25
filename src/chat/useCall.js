@@ -2,7 +2,8 @@ import { useState, useRef } from 'react';
 import { stopSpeaking, speakAsAsync } from '../lib/voice.js';
 import { chooseSpeakers } from '../lib/turn.js';
 import { GROUP, dmId, stamp, messagesIn } from '../lib/conversations.js';
-import { helpKind } from '../lib/crisis.js';
+import { helpKinds } from '../lib/crisis.js';
+import { concernIn } from '../lib/concern.js';
 
 export function useCall({ onDone, active, post, bumpCloseness, streamReply, msgsRef, careRef }) {
 
@@ -43,15 +44,16 @@ export function useCall({ onDone, active, post, bumpCloseness, streamReply, msgs
     const next = !callRef.current.muted;
     callRef.current.muted = next; setCallMuted(next);
     if (next) { try { callRef.current.rec && callRef.current.rec.stop(); } catch (e) { /* ignore */ } }
-    else if (callRef.current.active) listenTurn();
+    else if (callRef.current.active && !callRef.current.busy) listenTurn();      // a reply is on its way: listening starts after it
   }
   function listenTurn() {
+    callRef.current.busy = false;
     if (!callRef.current.active || callRef.current.muted) return;
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) { setCallState('error'); return; }
     let r;
     try { r = new SR(); } catch (e) { setCallState('error'); return; }
-    r.continuous = false; r.interimResults = false; r.lang = 'en-US';
+    r.continuous = false; r.interimResults = false; r.lang = navigator.language || 'en-US';
     setCallState('listening'); setCallSpeakingId(null);
     r.onresult = (e) => { const t = e.results[0]?.[0]?.transcript || ''; if (t.trim()) handleCallUtterance(t.trim()); };
     r.onerror = () => { if (callRef.current.active && !callRef.current.muted) setTimeout(listenTurn, 700); };
@@ -62,16 +64,17 @@ export function useCall({ onDone, active, post, bumpCloseness, streamReply, msgs
   async function handleCallUtterance(text) {
     if (!callRef.current.active) return;
     const { comps, group } = callRef.current;
-    if (!comps.length) return;
+    if (!comps.length || callRef.current.busy) return;
+    callRef.current.busy = true;
     setCallTranscript(text);
     setCallState('thinking');
     const conv = group ? GROUP : dmId(comps[0].id);
     const um = stamp({ role: 'user', content: text }, conv);
     post(um);
-    if (helpKind(text)) post({ role: 'system', kind: 'crisis', topic: helpKind(text) }, conv);
+    if (helpKinds(text).length) post({ role: 'system', kind: 'crisis', topic: helpKinds(text).join('+') }, conv);
     careRef.current.now = false;
     // Who answers a group call is decided like any other group message (lib/turn.js).
-    const responders = group && comps.length > 1 ? chooseSpeakers({ text, awake: comps, history: messagesIn(msgsRef.current, GROUP).filter((m) => m.id !== um.id) }).map((x) => comps.find((c) => c.id === x.id)) : comps;
+    const serious = ['now', 'near'].includes(concernIn([...messagesIn(msgsRef.current, conv).filter((m) => m.id !== um.id), um])?.level), chosen = group && comps.length > 1 ? chooseSpeakers({ text, awake: comps, history: messagesIn(msgsRef.current, GROUP).filter((m) => m.id !== um.id) }).map((x) => comps.find((c) => c.id === x.id)) : comps, responders = serious ? chosen.slice(0, 1) : chosen;
     bumpCloseness(responders.map((c) => c.id), 'message');
     const controller = new AbortController();
     callRef.current.abort = controller;

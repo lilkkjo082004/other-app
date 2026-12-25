@@ -33,8 +33,10 @@ export async function startServer(dist) {
       const body = JSON.parse(raw); mock.ai.push(body); mock.auth.push(req.headers.authorization || '');
       if (mock.budgetUntil) return send({ error: 'ai_budget', scope: mock.budgetScope || 'day', resets_at: mock.budgetUntil }, 429);
       // A real stream: pieces with pauses, and a dropped line if `cut` is set.
-      if (body.stream && mock.stream) { const { pieces, wait = 120, cut } = mock.stream(body); res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' }); for (const x of pieces) { if (res.destroyed) return; res.write(x); await new Promise((r) => setTimeout(r, wait)); } return cut ? res.destroy() : res.end(); }
-      return send({ text: typeof mock.reply === 'function' ? mock.reply(body) : mock.reply });
+      // A working model always writes its safety line first; `mock.bare` leaves it out.
+      const line = (t) => (body.care && !mock.bare && !/CARE/.test(t) ? '[[CARE:none]]\n' : '');
+      if (body.stream && mock.stream) { const made = mock.stream(body), { wait = 120, cut } = made, pre = line(made.pieces.join('')), pieces = pre ? [pre, ...made.pieces] : made.pieces; res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' }); for (const x of pieces) { if (res.destroyed) return; res.write(x); await new Promise((r) => setTimeout(r, wait)); } return cut ? res.destroy() : res.end(); }
+      const text = typeof mock.reply === 'function' ? mock.reply(body) : mock.reply; return send({ text: line(text) + text });
     }
     // The real backend's sync rules, on an in-memory store.
     if (url.pathname === '/api/report') { mock.reports.push(JSON.parse(raw)); return send({ ok: true }); }

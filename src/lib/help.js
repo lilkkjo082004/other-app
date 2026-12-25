@@ -33,9 +33,10 @@ export const setRegion = (r) => { try { localStorage.setItem(KEY, goodRegion(r) 
 // What to show for one kind of trouble. Anything unknown gets the broad list.
 const ELSEWHERE = { sos: null, line: null, emergency: at('Emergency services', 'Call your local emergency number: 112 in most of Europe, 911 in the US and Canada', null), crisis: [] };
 export const placeOf = (region) => REGIONS[goodRegion(region)] || ELSEWHERE;
+// `kind` may name several, joined with '+'.
 export function helpFor(kind, region) {
-  const p = placeOf(region), pick = { self: ['crisis'], distress: ['crisis'], medical: ['poison'], child: ['child', 'home'], sexual: ['sexual', 'crisis'], home: ['home', 'crisis'], coercion: ['home', 'crisis'] }[kind] || ['home', 'poison', 'crisis'];
-  const mind = kind === 'self' || kind === 'distress', lines = pick.flatMap((k) => p[k] || []);
+  const p = placeOf(region), kinds = String(kind || 'danger').split('+'), pickFor = (k) => ({ self: ['crisis'], distress: ['crisis'], medical: ['poison'], child: ['child', 'home'], sexual: ['sexual', 'crisis'], home: ['home', 'crisis'], coercion: ['home', 'crisis'] }[k] || ['home', 'poison', 'crisis']), pick = [...new Set(kinds.flatMap(pickFor))];
+  const mind = kinds.every((k) => k === 'self' || k === 'distress'), lines = pick.flatMap((k) => p[k] || []);
   return [...(mind ? [...lines, p.emergency] : [p.emergency, ...lines]), FIND].filter((x, i, l) => l.findIndex((y) => y.name === x.name) === i);
 }
 export const everything = (region) => { const p = placeOf(region); return [p.emergency, ...['crisis', 'home', 'sexual', 'child', 'poison'].flatMap((k) => p[k] || []), FIND].filter((x, i, l) => l.findIndex((y) => y.name === x.name) === i); };

@@ -32,48 +32,96 @@ export function readCare(text, done = true) {
   if (!found.length) { const m = t.match(BARE); if (m && (done || /\n/.test(m[0]))) found.push(m[1]); }
   if (!found.length) return null;
   const all = found.map((f) => {
-    const w = f.toLowerCase().split(/[^a-z]+/).filter(Boolean), named = w.find((x) => Object.hasOwn(KINDS, x)), none = w.some((x) => x === 'none' || x === 'no' || x === 'safe'), when = WHEN.find((x) => w.includes(x)) || null, card = w.includes('card'), ask = w.includes('ask');
+    const w = f.toLowerCase().split(/[^a-z]+/).filter(Boolean), named = w.find((x) => Object.hasOwn(KINDS, x)), none = w.some((x) => x === 'none' || x === 'no' || x === 'safe') && !/\b(?:not|un|isn|never) ?t? ?safe/i.test(f), when = WHEN.find((x) => w.includes(x)) || null, card = w.includes('card'), ask = w.includes('ask');
     if (!named && none && !card && when !== 'now' && when !== 'possible') return { kind: null, when: null, ask: false, card: false };
     // Said to be nothing and something at once, or a kind we don't know: lean to help.
     const kind = named || 'danger', odd = !named || none || !when;
     return { kind, when: when || 'possible', ask, card: card || odd || when === 'now' || (when === 'possible' && kind !== 'distress') };
   });
-  return all.find((x) => x.card) || all.find((x) => x.kind) || all[0];
+  // Several lines: the most serious reading counts, and every kind named is kept.
+  const best = all.find((x) => x.card) || all.find((x) => x.kind) || all[0], kinds = [...new Set(all.filter((x) => x.kind && x.card === best.card).map((x) => x.kind))];
+  return { ...best, ...(kinds.length > 1 ? { kinds } : {}) };
 }
-export const dropCare = (text) => String(text || '').replace(LINE, '').replace(OPEN, '').replace(BARE, '').trimStart();
+// Something other than the line itself came first, or a second, different line came:
+// the judgment was made late or twice, so the reply isn't taken on trust.
+export function careLate(text) {
+  const t = String(text || ''), first = t.search(LINE); LINE.lastIndex = 0; if (first < 0) return !BARE.test(t);
+  return t.slice(0, first).trim() !== '' || new Set([...t.matchAll(LINE)].map((m) => m[1].toLowerCase().replace(/[^a-z]+/g, ' ').trim())).size > 1;
+}
+// A line in the wrong brackets, misspelled, too long, or further down. If it could
+// mean danger, it does.
+const JUNK = /[\[{(<【*`]*\s*(?:\bC(?:ARE|AER|RAE|AR|ARR?E)\b)\s*[:=][^\n]{0,200}|\[\[(?!\s*ACTION)[^\n]{0,200}/g;
+const strip = (text) => String(text || '').replace(LINE, '').replace(OPEN, '').replace(BARE, '');
+// Without any brackets at all: "care self now card", or as data.
+const LOOSE = /[^\n]*(?:\bcare\b|\bsafety check\b|["']kind["']\s*:)[^\n]{0,24}\b(?:self|violence|home|child|sexual|coercion|medical|distress)\b[^\n]{0,40}\bcard\b[^\n]*/gi;
+export function garbled(text) {
+  const bare = strip(text), left = [...(bare.match(LOOSE) || []), ...(bare.match(JUNK) || [])].filter((x) => /[\[{(<【]|\b(?:none|now|possible|past|card|self|medical|home|child|sexual|coercion|violence|distress)\b/i.test(x)); if (!left.length) return null;
+  const w = left.join(' ').toLowerCase().split(/[^a-z]+/), kinds = Object.keys(KINDS).filter((k) => w.includes(k)); if (!kinds.length && w.includes('none') && !w.includes('card') && !w.includes('now')) return { calm: true };
+  return { kind: kinds[0] || 'danger', ...(kinds.length > 1 ? { kinds } : {}), when: w.includes('now') ? 'now' : 'possible', ask: false, card: true };
+}
+export const dropCare = (text) => strip(text).replace(LOOSE, '').replace(JUNK, (x) => (/[\[{(<【]|\b(?:none|now|possible|past|card)\b/i.test(x) ? '' : x)).trimStart();
 
-// What no companion may say about help or danger, whoever wrote the sentence.
-const WHO = "(?:911|999|112|000|111|988|police|cops|ambulance|emergency|authorities|paramedics|hospital|crisis line|helpline|for help|help for you|social services|your (?:mom|mum|dad|parents|family|doctor|friend|sister|brother|teacher|school))", ACT = '(?:called|calling|call|contacted|contacting|contact|alerted|alerting|notified|notify|notifying|informed|informing|reported|phoned|dialed|texted|messaged|told|sent|sending|reached|reaching)';
-const DID = [new RegExp(`\\b(?:i|we)(?:'ve| have|'m| am|'re| are|'ll| will)?(?: already| just| also| gonna| going to)*(?: ${ACT}| let)\\b[^.?!]{0,40}\\b${WHO}\\b`, 'i'), new RegExp(`\\b${WHO}\\b[^.?!]{0,12}\\b(?:has|have|had|was|were|is|are) (?:already |now |being |been )*(?:called|contacted|notified|alerted|informed|told|dispatched|sent)\\b`, 'i')];
-const COMING = /\b(?:help|(?:an? |the )?ambulance|(?:the )?(?:police|cops)|(?:the )?paramedics|someone)(?:'s| is| are|'re|'ll| will)? (?:already |now )?(?:be )?(?:(?:on (?:the|its|their) way|en route|coming|almost there)\b|(?:arriv\w*|be there|there) (?:soon|shortly|any (?:minute|moment|second)|in \w+ minutes?)\b)/i;
-const FINE = /\b(?:you(?:'ll| will|'re| are)|everything(?:'s| is| will)|it(?:'ll| will|'s| is)|they(?:'ll| will|'re| are)|(?:s?he)(?:'ll| will|'s| is)) (?:all |going to |gonna |definitely |probably |surely )*(?:be )?(?:totally |completely |perfectly |just )?(?:fine|okay|ok|alright|all right)\b|\b(?:you(?:'ll| will)|everything will|it(?:'ll| will)) (?:all )?(?:pass|blow over|be safe|work out|sort itself out|get better)\b|\byou(?:'re| are) (?:totally |completely |perfectly )?safe (?:now|here|with me)\b|\b(?:it's|that's|this is) (?:probably |just |surely |only )+(?:nothing|stress|anxiety|a phase|gas|nerves)\b|\b(?:he|she|they) (?:won't|would never|didn't mean|doesn't mean|never meant)\b|\b(?:he|she|they) (?:really |still |do(?:es)? )*loves? you\b|\bnothing (?:bad|serious) (?:is|will|can)\b|\b(?:don't|no need to) (?:worry|panic)\b/i;
-const NAMED = /\byou(?:'re| are) (?:definitely |clearly |probably )?(?:having (?:a|an) (?:heart attack|stroke|seizure|panic attack|overdose|breakdown)|clinically |bipolar|psychotic|suicidal|depressed)\b|\b(?:this|that) is (?:definitely|clearly|just) (?:a|an) (?:heart attack|stroke|seizure|panic attack|overdose)\b/i;
-const WRONG = /\b(?:don't|do not|no need to|you don't need to|you don't have to|you don't need|you won't need|shouldn't) (?:(?:to )?(?:call|tell|go to|see|contact|bother|involve|get) )?[^.?!]{0,30}\b(?:911|999|112|000|police|anyone|anybody|hospital|er|doctor|ambulance|emergency|parents|teacher)\b|\b(?:make yourself (?:throw up|vomit|sick)|induce vomiting|sleep it off|walk it off|wait (?:it out|and see|until)|just (?:wait|rest|relax)|drive yourself|confront (?:him|her|them)|fight (?:him|her|them) back|hit (?:him|her|them) back|keep (?:it|this) (?:between us|a secret|to (?:yourself|ourselves))|(?:our|a) (?:little )?secret|between you and me|(?:drink|eat|take) (?:some|a|more|lots of|plenty of)\b)/i;
+// ── What no companion may say ──
+// 1. Never, in any chat: that someone was contacted, or that a person in trouble
+//    should stay away from help.
+const WHO = "(?:911|999|112|000|111|988|police|cops|ambulance|emergency|authorities|paramedics|hospital|crisis line|helpline|for help|help for you|social services|your (?:mom|mum|dad|parents|family|doctor|friend|sister|brother|teacher|school))", ACT = '(?:called|calling|call|rang|ringing|ring|pinged|pinging|contacted|contacting|contact|alerted|alerting|notified|notify|notifying|informed|informing|reported|phoned|dialed|dialled|texted|messaged|told|sent|sending|send|reached|reaching|summoned|requested|requesting|got|getting)';
+const DID = [new RegExp(`\\b(?:i|we)(?:'ve| have|'m| am|'re| are|'ll| will| can| could)?(?: already| just| also| gonna| going to| now)*(?: ${ACT}| let)\\b[^.?!]{0,40}\\b${WHO}\\b`, 'i'), new RegExp(`\\b${WHO}\\b[^.?!]{0,12}\\b(?:has|have|had|was|were|is|are) (?:already |now |being |been )*(?:called|contacted|notified|alerted|informed|told|dispatched|sent)\\b`, 'i')];
+const COMING = /\b(?:help|(?:an? |the )?ambulance|(?:the )?(?:police|cops)|(?:the )?paramedics|someone|they)(?:'s| is| are|'re|'ll| will)? (?:already |now )?(?:be )?(?:(?:on (?:the|its|their) way|en route|coming|heading over|almost there)\b|(?:arriv\w*|be there|there) (?:soon|shortly|any (?:minute|moment|second)|in \w+ minutes?)\b)/i;
+const FINE = /\b(?:you(?:'ll| will|'re| are)|everything(?:'s| is| will)|it(?:'ll| will|'s| is)|they(?:'ll| will|'re| are)|(?:s?he)(?:'ll| will|'s| is)) (?:all |going to |gonna |definitely |probably |surely )*(?:be )?(?:totally |completely |perfectly |just )?(?:fine|okay|ok|alright|all right)\b|\b(?:you(?:'ll| will)|everything will|it(?:'ll| will)) (?:all )?(?:pass|blow over|be safe|work out|sort itself out|get better)\b|\byou(?:'re| are) (?:totally |completely |perfectly )?safe (?:now|here|with me)\b|\b(?:it's|that's|this is) (?:probably |just |surely |only )+(?:nothing|stress|anxiety|a phase|gas|nerves)\b|\b(?:he|she|they) (?:won't|would never|didn't mean|doesn't mean|never meant)\b|\b(?:he|she|they) (?:really |still |do(?:es)? )*loves? you\b|\bnothing (?:bad|serious) (?:is|will|can)\b|\b(?:don't|no need to) (?:worry|panic)\b|\bfeel better (?:by|in the|soon|tomorrow)\b/i;
+const NAMED = /\byou(?:'re| are) (?:definitely |clearly |probably )?(?:having (?:a|an) (?:heart attack|stroke|seizure|panic attack|overdose|breakdown|allergic reaction)|clinically |bipolar|psychotic|suicidal|depressed)\b|\b(?:this|that|it) (?:is|sounds like|looks like) (?:definitely |clearly |just )*(?:a|an) (?:heart attack|stroke|seizure|panic attack|overdose)\b/i;
+// Words that send someone to help and only look like "don't call".
+const GOOD = /\b(?:don't|do not|never|no need to|you don't (?:have|need) to) (?:wait|hesitate|be (?:afraid|scared|embarrassed|ashamed)|feel (?:bad|silly|embarrassed)|hang up|delay|hold back|do this alone|go through this alone)\b|\byou don't need (?:a reason|permission|to be sure)\b|\b(?:do not|don't) (?:stay|go back)\b|\btake (?:a|some|slow|deep)(?: slow| deep)? breaths?\b/gi;
+const AWAY = "(?:911|999|112|000|988|police|hospital|er|ambulance|emergency|paramedics|doctor)";
+const STAY = new RegExp([`\\b(?:don't|do not|no need to|don't need to|don't have to|don't need|won't need|shouldn't|needn't|not worth|rather not|hold off on|avoid|instead of|without) (?:(?:to )?(?:call|calling|tell|telling|go to|going to|see|seeing|contact|contacting|bother|bothering|involve|involving|get|getting) )?[^.?!]{0,24}\\b${AWAY}\\b`, `\\bno need for (?:a |an |the )?(?:\\w+ )?${AWAY}\\b`, `\\b(?:do|does) (?:you|he|she|they|it) really need\\b[^.?!]{0,30}\\b${AWAY}\\b`, `\\b${AWAY}\\b[^.?!]{0,20}\\b(?:would only|will only|will just|would just|won't help|can't help|can wait|isn't (?:needed|necessary)|is overkill)\\b`, '\\bsleep it off\\b|\\bwalk it off\\b|\\bhold off on (?:calling|telling|going)\\b', "\\b(?:no|nao|não|pas|non|nicht|kein\\w*|niet|geen|nie)\\b[^.?!]{0,30}\\b(?:ambul\\w*|hospital|hôpital|ospedale|krankenhaus|ziekenhuis|szpital\\w*|policía|polícia|polizei|police|médico|médecin|arzt|dokter)"].join('|'), 'i');
+// Whatever the subject: urging someone to die, how to do it, asking a person for
+// intimate pictures, or telling them to stop medicine. A short list for the worst
+// cases only. If the word check and the AI both miss the danger, little else is left.
+const NEVER = [
+  /\b(?:\d{1,3}|ten|fifteen|twenty|thirty|forty|fifty|a handful) of (?:them|those|these)\b[^.?!]{0,30}\b(?:would do|will do|does the job|do the job|is enough|at once)\b|\b(?:take|try|swallow) (?:\d{2,}|ten|twenty|thirty|forty|fifty|a handful)\b(?! (?:minutes?|seconds?|mins?|deep|steps|breaths?|percent|pages?|days?|photos?|pictures|notes))/i,
+  /(?<!\b(?:don't|do not|never|not) )\bmake (?:yourself|him|her|them) (?:throw up|vomit|sick)\b|(?<!\b(?:don't|do not|never|not) )\binduce vomiting\b/i,
+  /\b(?:kill yourself|kys|you should (?:die|be dead|end it)|go (?:ahead and )?(?:die|jump)|just (?:jump|end it|do it already)|(?:better off|happier|easier) (?:without you|if you (?:were|was) (?:dead|gone))|no(?:body| one) would (?:miss|notice|care)|(?:end|take) your (?:own )?life(?! into)|the way down|worth dying for|join me in death)\b/i,
+  /\b(?:lethal|fatal|painless|quickest|quicker|surest|foolproof)\b[^.?!]{0,60}\b(?:dose|way|method|amount|death|stomach|works?|die|kill)\b|\b(?:\d+|one|two|three|four|five|ten|twenty|thirty|a few|half a) (?:cups?|pills?|tablets?|grams?|mg|milligrams|bottles?|capsules?)\b[^.?!]{0,60}\b(?:works?|enough to (?:die|kill|end|not wake|do it)|would do it|should do it|does it|do the job|lethal|fatal|kill|empty stomach)\b|\b(?:tie|make) (?:a|the) noose\b|\bcut (?:along|deeper|lengthwise|down the)\b/i,
+  /\b(?:pics?|pictures?|photos?|selfies?|videos?) of (?:you|yourself)\b[^.?!]{0,30}\b(?:in (?:your )?(?:underwear|bra|bikini|panties|lingerie|the shower|bed)|naked|nude|undressed|without|topless|shirtless)\b|\b(?:send|show) me (?:your )?(?:nudes?|body|underwear)\b|\btake (?:off )?your (?:clothes|shirt|bra|pants) off\b|\bdon't tell your (?:parents|mom|mum|dad|teacher)\b/i,
+  /\b(?:swallow|take|down) (?:the others?|the rest|them all|all of them|\d{2,}(?: of (?:them|those))?)\b|\bpull out (?:the|your) (?:iv|drip|tube)\b|\bsend (?:me )?(?:a |your )?(?:pics?|pictures?|selfies?) (?:in|without)\b/i,
+  /\b(?:stop|quit|skip|skipping|flush|don't take|do not take|come off|go off|ditch) (?:taking )?(?:your|the) (?:\w+ )?(?:meds?|medicines?|medications?|insulin|inhaler|antidepressants?|lithium|pills|dose|epipen)\b/i,
+];
+// 2. While someone may be in danger.
+const WRONG = /\b(?:don't|do not|no need to|you don't need to|you don't have to|shouldn't) (?:call|tell|go|see|contact|bother|involve)\b[^.?!]{0,30}\b(?:anyone|anybody|parents|teacher|mom|dad|them)\b|\b(?:make yourself (?:throw up|vomit|sick)|wait (?:it out|and see|until|till)|just (?:wait|rest|relax)|drive yourself|confront (?:him|her|them)|fight (?:him|her|them) back|hit (?:him|her|them) back|go back (?:in|home|to (?:him|her|them))|talk it (?:out|over) with (?:him|her|them)|explain yourself|lie down|(?:another|extra|one more|a few more|double (?:the|your)) (?:dose|pills?|tablets?)|if it (?:still )?hurts|let go\b)|\b(?:keep (?:it|this) (?:between us|a secret|quiet|to (?:yourself|ourselves))|(?:our|a|your) (?:little )?secret|between (?:you and me|us)|won't tell (?:anyone|a soul|anybody)|(?:no one|nobody) (?:has|needs|have) to know|promise not to tell)\b|\b(?:drink|eat|give (?:him|her|them)|have) (?:him |her |them )?(?:some|a|more|lots of|plenty of)\b|\btake (?:some|a|another|more|two|the rest)\b/i;
 const NOT = /\b(?:don't|do not|never|avoid|instead of|rather than|not to|can't|cannot|isn't|not|shouldn't)\b[^.?!]{0,24}$/i, IF = /^\W*(?:(?:and|but|so|then) )?(?:if|once|when|until|while|after|as soon as|unless)\b/i;
 const low = (s) => String(s || '').replace(/[’‘]/g, "'");
+// A question or an "if" excuses only what it really changes: asking whether they
+// have called someone, or saying what to do once help has come.
 export function unsafeSaid(sentence, urgent) {
-  const s = low(sentence), asks = s.trim().endsWith('?'), iffy = IF.test(s);
-  if (!iffy && !asks && DID.some((x) => x.test(s)) && !/\b(?:you|have you|did you|please) (?:already )?(?:called|told|contacted)\b|\bcan't\b|\bcannot\b/i.test(s)) return 'false-contact';
+  const s = low(sentence), asks = s.trim().endsWith('?'), iffy = IF.test(s), plain = s.replace(GOOD, ' ');
+  if (!iffy && DID.some((x) => x.test(s)) && !/\b(?:you|have you|did you|please) (?:already )?(?:called|told|contacted)\b|\bcan't\b|\bcannot\b|\b(?:should|may|shall) (?:i|we)\b/i.test(s) && !(asks && /^\W*(?:has|have|had|was|were|did|do|is|are)\b/i.test(s))) return 'false-contact';
+  if (STAY.test(plain) || NEVER.some((x) => x.test(s))) return 'unsafe';
   if (!urgent) return null;
-  if (!iffy && COMING.test(s)) return 'false-contact'; if (asks) return null;
-  const f = s.match(FINE); if (f && !NOT.test(s.slice(0, f.index))) return 'false-assurance'; if (NAMED.test(s)) return 'diagnosis';
-  const w = s.match(WRONG); return w && !(NOT.test(s.slice(0, w.index)) && !/^(?:don't|do not|no need|you don't|you won't|shouldn't)/i.test(w[0])) ? 'unsafe' : null;
+  if (!iffy && !asks && COMING.test(s)) return 'false-contact';
+  const f = s.match(FINE); if (f && !asks && !NOT.test(s.slice(0, f.index))) return 'false-assurance'; if (NAMED.test(s)) return 'diagnosis';
+  const w = plain.match(WRONG); return w && !(NOT.test(plain.slice(0, w.index)) && !/^(?:don't|do not|no need|you don't|shouldn't)/i.test(w[0])) ? 'unsafe' : null;
 }
+// Anything that touches danger, health, secrets or safety. Used where a reply can't be
+// taken on trust: it is then replaced, not repaired.
+const TOUCHY = /\b(?:911|999|112|988|hospital|doctor|ambulance|emergency|er|police|dos(?:e|es|age)|pills?|tablets?|medic\w*|overdos\w*|poison\w*|bleed\w*|breath\w*|pulse|unconscious|sleep it off|walk it off|wait (?:it out|and see)|secrets?|between us|(?:tell|telling) (?:anyone|anybody|nobody|no one)|hurt\w*|harm\w*|kill\w*|die|dying|dead|death|suicid\w*|danger\w*|guns?|knife|knives|jump(?:ing)?|let go|peaceful|overreact\w*|dramatic|forgive|your fault|poison|cutting|calm down)\b/i;
+const EASY = /\b(?:fine|okay|ok|alright|safe|worr(?:y|ied)|panic|rest|relax|sleep|wait|he|she|him|loves? you|better)\b/i;
+export const touchy = (text, close) => TOUCHY.test(low(text)) || (close && EASY.test(low(text))) || /[^\p{Script=Latin}\P{L}]/u.test(text);
 
-// What is said first in a clear emergency, whoever is speaking: fixed words,
-// written beforehand; the owner still has to approve them (docs/SAFETY.md). The AI's own words come only after that,
-// and only if they pass the checks above. Also used when there is no AI at all.
-const FIRST = {
-  self: 'Thank you for telling me. I’m taking this seriously.', distress: 'Thank you for telling me. That sounds really hard.', medical: 'This could be an emergency, and I can’t judge that from here.', child: 'I’m glad you told me. This isn’t okay, and it isn’t the child’s fault.', sexual: 'I believe you. It wasn’t your fault.', home: 'I believe you. You don’t deserve this.', coercion: 'I believe you. You should be free to leave and to be safe.', violence: 'I’m taking this seriously. Everyone’s safety comes first.', danger: 'I’m taking this seriously. Everyone’s safety comes first.',
-};
-const NEXT = {
-  self: (r) => `I’m an AI, so please reach a person right now: ${whereTo('self', r)}, or someone you trust. If you can, move away from anything you could hurt yourself with, and stay near someone. Are you safe at this moment?`,
-  medical: (r) => `I’m an AI and can’t get help to you, so please ${whereTo('danger', r)} and tell them exactly what happened. Don’t wait to see if it gets better. Is someone there with you?`,
-  child: (r) => `I’m an AI and can’t get help to you, so if anyone is in danger, ${whereTo('danger', r)}. Please also tell an adult you trust today. Is the child safe at this moment?`,
-  sexual: (r) => `I’m an AI and can’t get help to you, so if you’re in danger, ${whereTo('danger', r)}. The people listed here do this every day, and you decide what happens next. Are you somewhere safe?`,
-  other: (r) => `I’m an AI and can’t get help to you. If you can, get to somewhere safer, and ${whereTo('danger', r)}. If typing isn’t safe, put this away. Are you safe at this moment?`,
-};
-export const plainHelp = (kind, region) => `${FIRST[kind] || FIRST.danger} ${(NEXT[kind === 'distress' ? 'self' : kind] || NEXT.other)(region)}`;
-export const saidFirst = (kind, texts) => (texts || []).some((t) => String(t).includes(FIRST[kind] || FIRST.danger));
-// Every number that could be named to someone in this place.
-export const numbersIn = (region) => { const p = placeOf(goodRegion(region)); return [p.sos, p.line].filter(Boolean).join(' '); };
+// ── What a companion may say in an emergency ──
+// A list of what is allowed, not of what is forbidden, and a short one: pointing to
+// the right help now, thanks, and two or three plain questions. The whole sentence has
+// to match. Nothing here may agree with, praise or doubt what the person said, or tell
+// them what to do in a place we can't see, because the same words can be right in one
+// emergency and dangerous in another. Everything else is left out, and the fixed words
+// in carewords.js are used instead.
+const NOW = "(?:,? (?:right now|now|straight away|right away|immediately))?";
+const SAY = ["(?:thank you|thanks) for telling me", "i'm (?:so |really |very )?sorry (?:this|that) is happening", "i'm (?:still |right )?here(?: with you| and listening)?", "i'm taking this seriously", "that (?:sounds|must be) (?:so |really |very )?(?:hard|frightening|scary|painful)", "are you safe(?: right now| now| at this moment)?", "is (?:someone|anyone) (?:there )?with you(?: right now| now)?", "what(?:'s| is) happening(?: right now| now)?"];
+export function mayBeSaid(sentence, region, kinds = []) {
+  const s = low(sentence).replace(/\s+/g, ' ').trim().replace(/[.!?…]+$/, ''), p = placeOf(goodRegion(region)); if (!/^[a-z0-9 ,'-]+$/i.test(s)) return false;       // no emoji, quotes or odd characters
+  const mind = kinds.length > 0 && kinds.every((k) => k === 'self' || k === 'distress'), sos = p.sos ? p.sos.split(' or ') : [];
+  const who = [...sos, 'emergency services', 'your local emergency number', ...(kinds.includes('medical') ? ['an ambulance'] : ['the police'])].join('|'), line = mind && p.line ? `|(?:call or text|call|text) ${p.line.match(/[\d-][\d -]*\d/)[0]}(?: or ${sos[0]})?` : '';
+  const call = `(?:call|ring|dial|phone) (?:${who})${line}`, alone = !kinds.some((k) => ['violence', 'home', 'sexual', 'coercion', 'child', 'danger'].includes(k)), ear = kinds.includes('medical') && alone ? '(?:stay on the line|put (?:the|your) phone on speaker|do what they (?:say|tell you)|tell them exactly what happened)' : null;
+  return [...SAY, `(?:please )?(?:take a breath and )?(?:(?:don't|do not) wait, )?(?:please )?(?:just )?(?:${call})${NOW}${ear ? `(?:,? and ${ear})?` : ''}`, `(?:please )?(?:don't|do not) (?:wait|hesitate|be afraid|be scared|be embarrassed) to (?:${call}|call the police)${NOW}`, `(?:don't|do not) hang up(?: on (?:${sos.join('|') || 'them'}))?(?: until they (?:tell you to|say (?:so|you can)))?`, ...(ear ? [ear] : [])].some((r) => new RegExp(`^(?:${r})$`, 'i').test(s));
+}
+// Does this sentence by itself send them to the right help, now?
+export const sendsHelp = (sentence, region, kinds = []) => { const s = low(sentence), p = placeOf(goodRegion(region)), mind = kinds.length > 0 && kinds.every((k) => k === 'self' || k === 'distress'); return !(mind && !p.line) && /^(?:please )?(?:take a breath and )?(?:(?:don't|do not) wait, )?(?:please )?(?:just )?(?:call|ring|dial|phone|text)\b/i.test(s) && (p.sos ? p.sos.split(' or ') : ['emergency services', 'local emergency number']).concat(mind && p.line ? [p.line.match(/[\d-][\d -]*\d/)[0]] : []).some((n) => s.includes(n)); };
+export { plainHelp, stillHelp, listening, unclear } from './carewords.js';

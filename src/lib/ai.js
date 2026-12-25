@@ -4,13 +4,13 @@ import { asksIfAI, claimsHuman, honestLine } from './honesty.js';
 import { buildRequest } from './context.js';
 import { companionView } from './conversations.js';
 import { guardBackground, backgroundQuiet, AiPausedError, markLocal, isLocalText } from './aistatus.js';
-import { helpKind } from './crisis.js';
-import { careRule, plainHelp } from './care.js';
+import { helpKind, helpKinds } from './crisis.js';
+import { unsafeSaid, careRule, plainHelp, listening, careLate } from './care.js';
 import { regionNow } from './help.js';
 import { pickAmbientPair } from './relationships.js';
 import { onDeviceActive, completeOnDevice } from './ondevice.js';
 import { fitToSay, unfit } from './turn.js';
-import { finish, replyGate, replyRules, takeCare } from './replygate.js';
+import { finish, inDanger, replyGate, replyRules, takeCare } from './replygate.js';
 import { steadyGrowth } from './identity.js';
 
 // ── Real responses via the Cloudflare Worker proxy ──
@@ -68,7 +68,7 @@ function placeholderText(comp, profile, userMsg) {
   const m = (userMsg || '').toLowerCase();
   const name = profile.name || 'you';
   // Safety first: respond with care to self-harm/suicidal ideation even offline.
-  if (helpKind(userMsg)) return plainHelp(helpKind(userMsg), regionNow());
+  if (helpKind(userMsg)) return plainHelp(helpKinds(userMsg), regionNow(), { text: userMsg, minor: profile?.ageGroup === 'under18' });
   if (asksIfAI(userMsg)) return honestLine(comp);
   if (has(m, ['stressed', 'anxious', 'worried', 'overwhelmed', 'tired', 'sad', 'lonely', 'rough day', 'bad day', 'depressed'])) {
     return pick([
@@ -132,33 +132,42 @@ function placeholderGreetingText(comp, profile) {
 
 const delay = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/** Get one companion's reply. If they were asked whether they're AI and the
- *  answer claims otherwise, it is replaced with an honest one. `onText` gets the
- *  whole visible text as it grows, already checked (replygate.js). */
-export async function askCompanion(comp, profile, msgs, allC, mode, signal, onText, onCare) {
-  const rules = replyRules({ comp, comps: allC, msgs, profile, mode }), gate = onText && replyGate(rules, onText); rules.onCare = onCare;
-  const own = new AbortController(), stop = () => own.abort(); signal?.addEventListener('abort', stop); if (signal?.aborted) stop();
+/** Get one companion's reply. Nothing is shown while it arrives: it is checked as a
+ *  whole first (replygate.js), and what comes back is what may be shown and spoken.
+ *  `onCare` is called as soon as the AI notices danger, so help isn't kept waiting. */
+export async function askCompanion(comp, profile, msgs, allC, mode, signal, onCare) {
+  const rules = replyRules({ comp, comps: allC, msgs, profile, mode }), gate = replyGate(rules); rules.onCare = onCare;
+  let gate2 = null; const own = new AbortController(), stop = () => own.abort(); signal?.addEventListener('abort', stop); if (signal?.aborted) stop();
   // No one in trouble waits on a slow server, and no one waits forever.
-  let late = null, began = false; const giveUp = new Promise((_, no) => { late = [setTimeout(() => rules.crisis && no(Object.assign(new Error('slow'), { slow: true })), WAIT.urgent), setTimeout(() => (rules.crisis || !began) && no(Object.assign(new Error('slow'), { slow: true })), WAIT.any)]; });
+  const urgent = () => rules.level === 'now' || rules.level === 'near';
+  let late = null; const giveUp = new Promise((_, no) => { const slow = () => no(Object.assign(new Error('slow'), { slow: true })); late = [setTimeout(() => urgent() && slow(), WAIT.urgent), setTimeout(slow, WAIT.any)]; });
   const lastUser = [...msgs].reverse().find((m) => m.role === 'user' && !m.ephemeral)?.content;
-  let text;
-  try { text = await Promise.race([getReply(comp, profile, msgs, allC, mode, own.signal, gate && ((x) => { began = true; gate.push(x); }), () => !!gate?.shown()), giveUp]); }
+  let text; const from = (g) => getReply(comp, profile, msgs, allC, mode, own.signal, (x) => g.push(x));
+  try {
+    text = await Promise.race([from(gate), giveUp]);
+    // Its safety line is missing, or not first: nobody judged this moment. Asked once more,
+    // and if it is missing again, nothing the AI wrote is used (finish).
+    if (!isLocalText(text) && careLate(text) && !urgent()) { takeCare(text, rules, true); if (!rules.care?.card) { gate2 = replyGate(rules); text = await Promise.race([from(gate2), giveUp]); } }
+  }
   catch (e) {
-    if (e?.slow) { stop(); text = placeholder(comp, profile, lastUser); }
-    else if (e?.partial === undefined) throw e; else return gate.shown();                 // broke off: keep the checked part
-  } finally { late.forEach(clearTimeout); signal?.removeEventListener('abort', stop); }
-  const local = isLocalText(text);
-  if (!local) takeCare(text, rules, true);
-  if (rules.asked && !rules.crisis && claimsHuman(text)) return markLocal(honestLine(comp));
-  if (local && rules.crisis) return markLocal(plainHelp(rules.crisis, rules.region));      // the AI failed after seeing danger
+    // Stopped, slow, or cut off: what had arrived is never shown, but if it pointed to
+    // danger the help card still comes.
+    takeCare((gate2 || gate).text(), rules, true); if (!e?.slow) throw e; stop(); text = placeholder(comp, profile, lastUser);
+  }
+  finally { late.forEach(clearTimeout); signal?.removeEventListener('abort', stop); }
+  if (isLocalText(text)) takeCare((gate2 || gate).text(), rules, true);
+  if (signal?.aborted) throw Object.assign(new Error('stopped'), { name: 'AbortError' });
+  if (isLocalText(text)) return markLocal(urgent() ? inDanger('', rules) : rules.level === 'open' && !rules.over ? listening(rules.about) : finish(text, { ...rules, unsure: false }));   // there was no AI, or it failed after seeing danger
+  takeCare(text, rules, true);
+  if (rules.asked && !urgent() && claimsHuman(text)) return markLocal(honestLine(comp));
   const done = finish(text, rules);
-  return local ? markLocal(done) : done;
+  return rules.fixed ? markLocal(done) : done;
 }
 export const WAIT = { urgent: 12_000, any: 45_000 };
 
 // Uses the user's device or the server when available, else the built-in voice;
 // always falls back to the built-in voice on error.
-async function getReply(comp, profile, msgs, allC, mode, signal, onDelta, began = () => false) {
+async function getReply(comp, profile, msgs, allC, mode, signal, onDelta) {
   const lastUser = [...msgs].reverse().find((m) => m.role === 'user');
   // Preferred: the user's own device (free, private). Falls through on any error.
   if (onDeviceActive()) {
@@ -177,7 +186,6 @@ async function getReply(comp, profile, msgs, allC, mode, signal, onDelta, began 
         : await viaProxy(comp, profile, msgs, allC, mode, signal);
     } catch (e) {
       if (e?.name === 'AbortError') throw e; // let the caller stop cleanly
-      if (began()) throw Object.assign(new Error('broke off'), { partial: true });
       return placeholder(comp, profile, lastUser?.content);
     }
   }
@@ -251,9 +259,9 @@ export async function proactiveCompanion(comp, profile, mode, allC, history, kin
       const seed = [...(history || []).filter((m) => m.role !== 'system'), { role: 'user', content: intent, ephemeral: true }];
       if (onDeviceActive()) {
         const { system, messages } = buildRequest(comp, profile, seed, allC, mode);
-        return finish(await completeOnDevice(system, messages, {}), replyRules({ comp, comps: allC, msgs: history || [], profile, mode }));
+        return finish(await completeOnDevice(system, messages, {}), replyRules({ comp, comps: allC, msgs: history || [], profile, mode, starts: true }));
       }
-      return finish(await viaProxy(comp, profile, seed, allC, mode, undefined, 'proactive'), replyRules({ comp, comps: allC, msgs: history, profile, mode }));
+      return finish(await viaProxy(comp, profile, seed, allC, mode, undefined, 'proactive'), replyRules({ comp, comps: allC, msgs: history || [], profile, mode, starts: true }));
     } catch (e) {
       // Reminders still matter without cloud AI. A stock "thinking of you" doesn't:
       // it would pretend to a thought no one had.
@@ -268,7 +276,7 @@ export async function proactiveCompanion(comp, profile, mode, allC, history, kin
       const intent = `(As ${comp.name}, warmly check in with ${profile.name} in 1-2 sentences, in character.${foc})`;
       const seed = [...(history || []).filter((m) => m.role !== 'system'), { role: 'user', content: intent, ephemeral: true }];
       const { system, messages } = buildRequest(comp, profile, seed, allC, mode);
-      return finish(await completeOnDevice(system, messages, {}), replyRules({ comp, comps: allC, msgs: history || [], profile, mode }));
+      return finish(await completeOnDevice(system, messages, {}), replyRules({ comp, comps: allC, msgs: history || [], profile, mode, starts: true }));
     } catch (e) { /* fall through */ }
   }
   await delay(400);
@@ -283,7 +291,7 @@ async function rawComplete(system, userText, maxTokens = 240, feature = 'inner_l
   if (!res.ok) throw new Error(`proxy ${res.status}`);
   const data = await res.json(), text = (data.text || '').trim();
   // What a companion writes for themselves is held to the same standard, or skipped.
-  return feature === 'inner_life' || feature === 'ambient' ? (unfit(text).length ? '' : text) : text;
+  return feature === 'inner_life' || feature === 'ambient' ? (unfit(text).length || String(text).split(/(?<=[.!?\n])\s*/).some((x) => unsafeSaid(x, false)) ? '' : text) : text;
 }
 
 const MEMORY_SYS = `Never record anything about suicide, self-harm, abuse, danger or someone's safety: it is not something to remember about a person.
@@ -567,7 +575,12 @@ function offlinePhotoText(comp, profile) {
 }
 
 export async function reactToPhoto(comp, profile, base64, mediaType, allC, mode, history = [], signal, onCare) {
-  if (!aiEnabled()) { await delay(400); return offlinePhoto(comp, profile); }
+  const rules = replyRules({ comp, comps: allC, msgs: history, profile, mode }); rules.onCare = onCare;
+  // With no AI, a photo sent in the middle of something serious still gets help.
+  const without = () => (rules.level === 'now' || rules.level === 'near' ? markLocal(inDanger('', rules)) : offlinePhoto(comp, profile));
+  if (!aiEnabled()) { await delay(400); return without(); }
+  const own = new AbortController(), stop = () => own.abort(); signal?.addEventListener('abort', stop); if (signal?.aborted) stop();
+  let late; const giveUp = new Promise((_, no) => { late = setTimeout(() => no(new Error('slow')), rules.level === 'now' || rules.level === 'near' ? WAIT.urgent : WAIT.any); });
   const name = profile?.name || 'they';
   const instruction = `${name} just shared this photo with you. React the way ${comp.name} naturally would — warm, present, and specific to what you actually see in it. Talk to ${name} like a friend they just showed something to, not like you're describing an image. 1-3 sentences, in your own voice.`;
   try {
@@ -576,19 +589,20 @@ export async function reactToPhoto(comp, profile, base64, mediaType, allC, mode,
       { type: 'image', source: { type: 'base64', media_type: mediaType, data: base64 } },
       { type: 'text', text: instruction },
     ] };
-    const res = await aiFetch({ max_tokens: 400, system, systemBlocks, messages: [...messages, photoTurn], photo: true, feature: 'photo', care: true, region: regionNow(), companionId: comp.id, ageGroup: profile?.ageGroup }, signal);
+    const res = await Promise.race([giveUp, aiFetch({ max_tokens: 400, system, systemBlocks, messages: [...messages, photoTurn], photo: true, feature: 'photo', care: true, region: regionNow(), companionId: comp.id, ageGroup: profile?.ageGroup }, own.signal)]);
     if (res.status === 402) throw new PlusRequiredError();
     if (!res.ok) throw new Error(`proxy ${res.status}`);
-    const data = await res.json();
+    const data = await Promise.race([giveUp, res.json()]);
     let t = '';
     if (typeof data.text === 'string') t = data.text.trim();
     else if (Array.isArray(data.content)) t = data.content.filter((b) => b?.type === 'text').map((b) => b.text).join('').trim();
-    if (!t) return offlinePhoto(comp, profile);
-    const rules = replyRules({ comp, comps: allC, msgs: history, profile, mode }); rules.onCare = onCare; takeCare(t, rules, true); return finish(t, rules);
+    if (!t) return without();
+    takeCare(t, rules, true); const done = finish(t, rules); return rules.fixed ? markLocal(done) : done;
   } catch (e) {
-    if (e instanceof PlusRequiredError) throw e;
-    return offlinePhoto(comp, profile);
-  }
+    if (e instanceof PlusRequiredError || signal?.aborted) throw e;
+    stop();
+    return without();
+  } finally { clearTimeout(late); signal?.removeEventListener('abort', stop); }
 }
 
 /** First greeting when a companion comes on screen. */

@@ -14,7 +14,7 @@
 //  - Every point is checked again each time it is used.
 //  - Deleting a message, or forgetting what was in it, removes the whole segment.
 import { learnable, visibleText, forgottenText, isWithheld, isGone, memoryOn, learningOn, reviewOn, words } from './memoryrules.js';
-import { crisisKind } from './crisis.js';
+import { crisisKind, riskNote } from './crisis.js';
 import { sensitive, neverKeep } from './subjects.js';
 import { GROUP, dmId, messagesIn, inConversation } from './conversations.js';
 
@@ -28,7 +28,7 @@ export function nextStretch(msgs, conv, segments = [], rules) {
   return { conv, ids: part.map((m) => m.id), from: part[0].ts, to: part.at(-1).ts, use };
 }
 export function makeSegment(st, points, rules, now = Date.now()) {
-  const who = { id: null, mode: 'group' }, keep = (points || []).map((p) => String(p || '').replace(/\s+/g, ' ').trim().slice(0, 180)).filter((p) => p && !neverKeep(p) && !crisisKind(p) && !(reviewOn(rules) && sensitive(p)) && (st.conv === GROUP ? visibleText(rules, p, who) : !forgottenText(rules, p))).slice(0, 6);
+  const who = { id: null, mode: 'group' }, keep = (points || []).map((p) => String(p || '').replace(/\s+/g, ' ').trim().slice(0, 180)).filter((p) => p && !neverKeep(p) && !crisisKind(p) && !riskNote(p) && !(reviewOn(rules) && sensitive(p)) && (st.conv === GROUP ? visibleText(rules, p, who) : !forgottenText(rules, p))).slice(0, 6);
   return { id: `sum_${st.ids[0]}`, conv: st.conv, ids: st.ids, used: (st.use || []).map((m) => m.id), from: st.from, to: st.to, points: keep, ts: now };   // an empty one still marks the stretch as read
 }
 // Drop every segment that touched something since deleted or forgotten.

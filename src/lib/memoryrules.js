@@ -19,12 +19,15 @@
 // passes visibleMessages() or visibleText() (context.js), and everything learned
 // or written from chats starts from learnable(). Nothing else may read old words.
 //
-// Pure, and imports nothing but the subject lists, so storage, sync and prompts
-// can all use it.
+// Pure, and imports only the word lists, so storage, sync and prompts can all use it.
 import { SUBJECTS, subjectOf, sensitive, neverKeep } from './subjects.js';
+import { crisisKind, riskNote, forgetJudged, SERIOUS } from './crisis.js';
+import { isFixed } from './carewords.js';
+import { wasFlagged, clearConcerns } from './concern.js';
 
 export const EMPTY_RULES = { blocks: [], topics: [], learn: {}, pending: [], since: 0 };
-export const rulesOf = (r) => ({ ...EMPTY_RULES, ...(r || {}) });
+// A note about danger never waits here as a question either.
+export const rulesOf = (r) => { const x = { ...EMPTY_RULES, ...(r || {}) }; const bad = (p) => riskNote(p.text) || (p.vs && riskNote(p.vs.text)); return x.pending.some(bad) ? { ...x, pending: x.pending.filter((p) => !bad(p)) } : x; };
 export const ruleId = () => 'r_' + (globalThis.crypto?.randomUUID?.().replace(/-/g, '').slice(0, 16) || Math.random().toString(36).slice(2, 12) + Date.now().toString(36));
 
 // ── Comparing what two sentences are about ──
@@ -76,12 +79,15 @@ export function aboutTopic(topic, text) {
 
 // May this companion hold this memory? Something the person wrote, confirmed or
 // corrected after the rule was made wins over the rule.
-export function allowed(rules, m, compId) {
+export function allowed(rules, m, compId, { kept = false } = {}) {
   const r = rulesOf(rules);
   if (!m?.text) return false;
+  // A note about danger isn't used, unless the person wrote it. One already stored isn't
+  // deleted for its wording either (`kept`): it stays in the Memory Center for them.
+  if (!kept && !m.verified && !m.mineAt && riskNote(m.text)) return false;
   // Only the person's own edits outrank a rule. What the app picked up by itself
   // (`auto`) outranks nothing but the note of what used to be true (`was`).
-  const own = m.mineAt ?? (m.auto ? 0 : m.editedAt || 0), newer = (at) => own > (at || 0), past = (b) => b.was && (m.editedAt || 0) > (b.at || 0);
+  const own = m.mineAt || (m.auto || m.mineAt === 0 ? 0 : m.editedAt || 0), newer = (at) => own > (at || 0), past = (b) => b.was && (m.verified || (m.editedAt || 0) > (b.at || 0));      // an automatic note never outranks what they confirmed
   if (r.topics.some((t) => !newer(t.at) && aboutTopic(t.text, m.text))) return false;
   return !r.blocks.some((b) => !newer(b.at) && !past(b) && (!b.only || b.only.includes(compId)) && !(b.allow || []).includes(compId) && hits(b, m.text));
 }
@@ -94,6 +100,8 @@ export const admit = (rules, found, compId) => (memoryOn(rules) ? found || [] : 
 export const memoryOn = (rules) => rulesOf(rules).learn['*']?.on !== false;
 export const learningOn = (rules, conv) => memoryOn(rules) && rulesOf(rules).learn[conv]?.on !== false;
 export const reviewOn = (rules) => rulesOf(rules).review?.on !== false;
+// Words looked at while the app is open. Dropped when someone signs out or starts over.
+export const clearHeard = () => { heard.clear(); seen.clear(); forgetJudged(); clearConcerns(); };
 export const setReview = (rules, on, now = Date.now()) => ({ ...rulesOf(rules), review: { on, at: now } });
 export const setLearning = (rules, conv, on, now = Date.now()) => ({ ...rulesOf(rules), learn: { ...rulesOf(rules).learn, [conv]: { on, at: now } } });
 // Turning a switch back on doesn't reach back to what was said while it was off.
@@ -134,13 +142,18 @@ export const visibleOlder = (rules, msgs, who) => (memoryOn(rules) ? (msgs || []
 // What may be learned from, or written about. A message on a blocked subject is
 // left out together with the replies to it, so its name never reaches the AI.
 // `writing` is for journals and the like: with review on, sensitive talk stays out.
+// Someone in danger is helped, not studied: nothing said in that chat is learned from
+// for six hours, whether the words, the AI or the fixed reply showed it.
+const heard = new Map();
+const danger = (() => { const seen = heard; return (m) => { if (m.role === 'assistant') return isFixed(m.content); if (m.role !== 'user') return false; if (wasFlagged(m.id)) return true; const t = String(m.content || ''); let v = seen.get(t); if (v === undefined) { v = crisisKind(t) !== null; if (seen.size > 4000) seen.clear(); seen.set(t, v); } return v; }; })();
+const tense = (msgs) => { const at = new Map(); for (const m of msgs || []) if (danger(m)) at.set(m.conversationId, [...(at.get(m.conversationId) || []), m.ts || 0]); return (m) => (at.get(m.conversationId) || []).some((t) => (m.ts || 0) >= t - 6e5 && (m.ts || 0) - t < SERIOUS); };
 export function learnable(rules, msgs, { writing = false } = {}) {
   const r = rulesOf(rules); if (!memoryOn(r)) return [];
-  const skip = new Set();                                  // per chat: chats overlap in time
+  const hush = tense(msgs), skip = new Set();              // per chat: chats overlap in time
   return (msgs || []).filter((m) => {
     const c = m.conversationId;
     if (m.role === 'user') skip.delete(c);
-    const no = m.noMemory || !learningOn(r, c) || (m.ts || 0) <= from(r, c) || (writing && reviewOn(r) && !!sensitive(m.content)) || r.topics.some((t) => aboutTopic(t.text, m.content)) || r.blocks.some((b) => !(b.allow || []).length && !b.only && some(b, print(saltOf(b), m.content)));
+    const no = m.noMemory || hush(m) || !learningOn(r, c) || (m.ts || 0) <= from(r, c) || (writing && reviewOn(r) && !!sensitive(m.content)) || r.topics.some((t) => aboutTopic(t.text, m.content)) || r.blocks.some((b) => !(b.allow || []).length && !b.only && some(b, print(saltOf(b), m.content)));
     if (no && m.role === 'user') skip.add(c);
     return !no && !(skip.has(c) && m.role !== 'user');
   });
@@ -198,6 +211,53 @@ export function forgetCompanion(rules, id) {
   return { ...r, learn, pending: r.pending.map(waits).filter((p) => !p.for || p.for.length), blocks: r.blocks.map((b) => ((b.allow || []).includes(id) ? { ...b, allow: b.allow.filter((x) => x !== id) } : b)) };
 }
 
+// Two versions of one memory. What it says, who may hear it, its earlier versions and
+// whether it was reached are settled apart, each by its own time, so narrowing who
+// knows something never brings back wording the person corrected on another device.
+//  - What the person confirmed or wrote beats what the app picked up, whenever that was.
+//  - An audience the person chose beats one that came with an automatic change.
+// Each part is the highest of a fixed order, so any number of copies, in any order,
+// settle the same way.
+const SAYS = ['text', 'kind', 'at', 'ts', 'verified', 'confidence', 'auto', 'sourceId', 'sourceTs', 'conversationId', 'source', 'from', 'textAt'];
+const only = (m, keys) => Object.fromEntries(keys.filter((k) => m[k] !== undefined).map((k) => [k, m[k]]));
+const higher = (p, q) => { for (let i = 0; i < p.length; i++) if (p[i] !== q[i]) return p[i] > q[i]; return true; };
+// When its wording was set. Older copies don't say, so it is worked out from what only
+// a change of wording leaves behind, never from an edit to something else.
+export const textTime = (m) => m.textAt ?? (m.history?.[0]?.until ? m.history[0].until + 1 : m.scopeAt || m.histAt || m.done || m.mineAt !== undefined ? m.createdAt ?? m.ts ?? 0 : m.editedAt ?? m.createdAt ?? 0);
+const says = (m) => [m.verified ? 1 : 0, textTime(m), m.ts || 0, JSON.stringify(only(m, SAYS.slice(0, -1)))], hears = (m) => [m.scopeAt || 0, m.scope === 'private' ? 1 : 0], past = (m) => [m.histAt || 0, ...says(m)];
+export function laterOf(m, o) {
+  const t = higher(says(m), says(o)) ? m : o, w = m.scopeAt || o.scopeAt ? (higher(hears(m), hears(o)) ? m : o) : t, h = higher(past(m), past(o)) ? m : o, out = { ...t, scope: w.scope, textAt: textTime(t) };
+  for (const [k, from] of [['scopeAt', w], ['history', h], ['histAt', h]]) if (from[k] !== undefined) out[k] = from[k]; else delete out[k];
+  const done = [m, o].filter((x) => x.done).sort((p, q) => q.done - p.done || (JSON.stringify(p.doneScope) > JSON.stringify(q.doneScope) ? -1 : 1))[0]; if (done) { out.done = done.done; if (done.doneScope !== undefined) out.doneScope = done.doneScope; }
+  const most = (k) => Math.max(m[k] || 0, o[k] || 0); if (most('editedAt')) out.editedAt = most('editedAt'); if (m.mineAt !== undefined || o.mineAt !== undefined) out.mineAt = most('mineAt'); if (m.followed || o.followed) out.followed = true;
+  return out;
+}
+const byApp = (m) => !!m.auto && !m.verified;
+// Automatic changes that lost to something the person confirmed. They become a
+// question, the same one on every device, instead of disappearing or taking over.
+// The same contradiction, from the same message, is the same question everywhere.
+export const askId = (old, f) => `r_c${mix(`${old}|${f.text}|${f.sourceId || ''}`.toLowerCase())}`;
+// A question is dropped once it no longer fits: answered elsewhere, or off limits now.
+export const liveAsks = (rules, memories) => { const r = rulesOf(rules), all = Object.values(memories || {}).flat(); return r.pending.filter((p) => !r.topics.some((t) => aboutTopic(t.text, p.text)) && !riskNote(p.text) && !(p.vs && (p.for.every((c) => (memories?.[c] || []).some((m) => m?.text === p.text) || !(memories?.[c] || []).some((m) => m && p.vs.ids.includes(m.id))) || r.blocks.some((b) => (b.fix && b.at > (p.askedAt || 0) && hits(b, p.text)) || (!b.fix && !(b.allow || []).length && b.at > (p.askedAt || 0) && (hits(b, p.vs.text) || hits(b, p.text)))))) && (!p.vs || all.some((m) => p.vs.ids.includes(m?.id) && Object.values(p.vs.by || {}).concat(p.vs).some((v) => v.text === m.text)))).filter((p, i, l) => !p.vs || l.findIndex((q) => q.vs && q.vs.text === p.vs.text && q.text === p.text) === i); };      // the same pair is asked about once
+export function overruled(x = {}, y = {}, { gone = isGone(), rules } = {}) {
+  const asks = new Map();
+  for (const c of new Set([...Object.keys(x), ...Object.keys(y)])) {
+    const mine = new Map((x[c] || []).filter(Boolean).map((m) => [m.id, m]));
+    for (const o of y[c] || []) {
+      const m = o && mine.get(o.id); if (!m || gone.has(o.id) || byApp(m) === byApp(o) || !(m.verified || o.verified)) continue;
+      const kept = m.verified ? m : o, app = kept === m ? o : m; if (app.text === kept.text || (kept.history || []).some((h) => h.text === app.text) || riskNote(app.text) || !allowed(rules, app, c)) continue;
+      const id = askId(kept.text, app); if (gone.has(id)) continue;
+      const q = asks.get(id) || { text: app.text, kind: app.kind, scope: app.scope, conversationId: app.conversationId, sourceId: app.sourceId, sourceTs: app.sourceTs, confidence: app.confidence || 'said', id, at: app.at || null, ts: app.ts, askedAt: app.editedAt || app.ts, about: 'conflict', for: [], vs: { text: kept.text, sure: true, ts: kept.ts, ids: [], by: {} } };
+      if (app.scope !== 'group') q.scope = 'private';
+      q.for = [...new Set([...q.for, c])].sort(); q.vs.ids = [...new Set([...q.vs.ids, kept.id])].sort(); q.vs.by[c] = { text: kept.text, scope: kept.scope }; asks.set(id, q);
+    }
+  }
+  return [...asks.values()];
+}
+// The note "this used to be true" that such a change left behind goes too, so what
+// the person confirmed isn't hidden by it.
+export const staleNotes = (rules, memories) => { const sure = Object.values(memories || {}).flat().filter((m) => m?.verified); return rulesOf(rules).blocks.filter((b) => b.was && sure.some((m) => hits(b, m.text))).map((b) => b.id); };
+
 // One companion's memories from two devices. The latest edit of a memory wins;
 // a memory both learned separately is kept once.
 export function mergeLists(newer, older, { gone = isGone(), rules, compId } = {}) {
@@ -206,15 +266,16 @@ export function mergeLists(newer, older, { gone = isGone(), rules, compId } = {}
     if (!m || gone.has(m.id)) continue;
     const had = byId.get(m.id);
     if (!had) byId.set(m.id, m);
-    else { const a = m.editedAt || 0, z = had.editedAt || 0, pick = a !== z ? (a > z ? m : had) : (m.ts || 0) !== (had.ts || 0) ? ((m.ts || 0) > (had.ts || 0) ? m : had) : JSON.stringify(m) > JSON.stringify(had) ? m : had; byId.set(m.id, had.followed || m.followed ? { ...pick, followed: true } : pick); }
+    else byId.set(m.id, laterOf(m, had));
   }
   const seen = new Map();
   for (const m of byId.values()) {
-    if (!allowed(rules, m, compId)) continue;
+    if (!allowed(rules, m, compId, { kept: true })) continue;
     const k = `${m.kind}:${(m.text || '').toLowerCase().trim()}`, first = seen.get(k);
     if (!first) seen.set(k, m);
-    else if (first.editedAt || m.editedAt) seen.set(k, (m.editedAt || 0) > (first.editedAt || 0) ? m : first);
-    else if (m.scope === 'group' && first.scope !== 'group') seen.set(k, { ...first, scope: 'group' });
+    // The same words learned twice: one memory, confirmed if either was, and as private
+    // as the person made it.
+    else { const one = laterOf(m, first), chosen = m.scopeAt || first.scopeAt; seen.set(k, { ...one, id: m.id < first.id ? m.id : first.id, scope: chosen ? one.scope : m.scope === 'group' || first.scope === 'group' ? 'group' : one.scope }); }
   }
   return [...seen.values()].sort((a, b) => (b.ts || 0) - (a.ts || 0));
 }
@@ -222,7 +283,7 @@ export function mergeLists(newer, older, { gone = isGone(), rules, compId } = {}
 // ── Asking first ──
 // Sensitive things a companion picked up wait here until the person decides.
 export function holdSensitive(rules, found, ids) {
-  const r = rulesOf(rules); if (!reviewOn(r)) return { keep: found, rules: r };
+  const r = rulesOf(rules); found = found.filter((m) => !riskNote(m.text)); if (!reviewOn(r)) return { keep: found, rules: r };      // never kept, and never asked about
   const keep = [], hold = [];
   for (const m of found) (sensitive(m.text) && !r.pending.some((p) => sameThing(p.text, m.text)) ? hold : sensitive(m.text) ? [] : keep).push(m);
   const ok = hold.filter((m) => !neverKeep(m.text) && ids.some((id) => allowed(r, m, id)));
