@@ -126,11 +126,11 @@ function ToCheck({ pending: all, comps, act }) {
     {pending.length > 0 &&
     <section aria-label="Waiting for your answer" style={{ ...box, borderColor: C.glow2, marginBottom: 16 }}>
       <h2 style={{ fontSize: 15, fontWeight: 700, margin: '0 0 4px' }}>Should companions remember this?</h2>
-      <p style={{ fontSize: 13, color: C.textSoft, lineHeight: 1.5, margin: '0 0 6px' }}>It sounds personal, so nobody keeps it unless you say so. Until then it stays on this device.</p>
+      <p style={{ fontSize: 13, color: C.textSoft, lineHeight: 1.5, margin: '0 0 6px' }}>Nobody keeps these unless you say so. Until then they stay on this device.</p>
       {pending.map((p) => { const who = names(p.for.map((id) => comps.find((c) => c.id === id)?.name).filter(Boolean)); return (
         <div key={p.id} style={{ borderTop: `1px solid ${C.border}`, padding: '10px 0' }}>
           <div style={{ fontSize: 15, lineHeight: 1.45, overflowWrap: 'anywhere' }}>{p.text}</div>
-          <div style={{ fontSize: 12.5, color: C.textSoft, margin: '3px 0 9px' }}>{p.scope === 'group' ? `${who} would know` : `Only ${who} would know, in private`}</div>
+          <div style={{ fontSize: 12.5, color: C.textSoft, margin: '3px 0 9px' }}>{p.about === 'forgotten' ? 'You wrote this on another device after asking them to forget it. ' : ''}{p.scope === 'group' ? `${who} would know` : `Only ${who} would know, in private`}</div>
           <div style={{ display: 'flex', gap: 8 }}><button onClick={() => act((s) => answerPending(s, p.id, true), 'Remembered.')} style={btn(C.glow3)}>Remember</button><button onClick={() => act((s) => answerPending(s, p.id, false), 'Not remembered, and won’t be asked again.')} style={btn()}>Don’t remember</button></div>
         </div>); })}
     </section>}

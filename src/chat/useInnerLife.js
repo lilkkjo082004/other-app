@@ -3,7 +3,7 @@ import { aiEnabled } from '../config.js';
 import { messagesIn, GROUP, witnessedBy, scopeOf, modeOfConv } from '../lib/conversations.js';
 import { generateSelf, generateJournalEntry, generateDream, generateWant, generateShift, generatePeerViews, generateSharedMoment, generateInsideJoke, generateLetter, generateGift, proactiveCompanion, generateGrowth } from '../lib/ai.js';
 import { journalDue, addJournal, dreamDue, makeDream, wantDue, makeStamped, shiftDue, peerViewsDue, loreDue, addLore, jokesDue, addJoke, letterDue, knownDuration, addLetter, giftDue, giftKindFor, addGift, growthDue, closenessStage, addGrowth } from '../lib/innerlife.js';
-import { learnable, visibleText } from '../lib/memoryrules.js';
+import { learnable, mayUseWriting } from '../lib/memoryrules.js';
 import { withRules } from '../lib/context.js';
 import { mayStart } from '../lib/identity.js';
 import { voiceNoteDue, markVoiceNote } from '../lib/voicenote.js';
@@ -33,7 +33,7 @@ export function useInnerLife({ may = () => true, comps, restored, setComps, prof
       const hist = () => messagesIn(all(), GROUP);
       const own = (c) => witnessedBy(c, all());
       const seen = (c, mode) => withRules(c, rulesNow(), { id: c.id, mode });
-      const fine = (c, text, mode) => alive && text && visibleText(rulesNow(), text, { id: c?.id, mode });
+      const fine = (c, text, mode) => alive && text && mayUseWriting(rulesNow(), text, { id: c?.id, mode });
       // Safeguard: cap inner-life AI generations per open (priority order below);
       // anything skipped is still "due" and runs on a later open.
       let gens = 0; const MAX_GENS = 3;
@@ -86,7 +86,7 @@ export function useInnerLife({ may = () => true, comps, restored, setComps, prof
       for (const c of living) { // 7c) keepsake letters (every few weeks)
         if (!mayStart(c) || !may('gifts') || !letterDue(c) || !budget()) continue;
         gens++; const letter = await generateLetter(seen(c, 'private'), profile, knownDuration(c));
-        if (alive && letter) {
+        if (fine(c, letter, 'private')) {
           setComps((p) => p.map((x) => (x.id === c.id ? { ...x, letters: addLetter(x, letter) } : x)));
           post({ why: 'gifts', role: 'assistant', companion: c, content: 'I wrote you something — it\'s on my profile. ✉️', ts: Date.now() });
         }
@@ -95,7 +95,7 @@ export function useInnerLife({ may = () => true, comps, restored, setComps, prof
         if (!mayStart(c) || !may('gifts') || !giftDue(c) || !budget()) continue;
         const kind = giftKindFor(c);
         gens++; const gift = await generateGift(c, profile, kind);
-        if (alive && gift) {
+        if (fine(c, gift, 'private')) {
           setComps((p) => p.map((x) => (x.id === c.id ? { ...x, gifts: addGift(x, { kind, text: gift }) } : x)));
           didTogether?.(c.id, 'gift');
           const icon = kind === 'playlist' ? '🎵' : kind === 'art' ? '🎨' : '✦';
@@ -108,7 +108,7 @@ export function useInnerLife({ may = () => true, comps, restored, setComps, prof
           gens++;
           const conv = homeOf(c); const mode = modeOfConv(conv);
           const t = await proactiveCompanion(c, profFor(c, mode), mode, comps, restored?.messages || [], 'voicenote').catch(() => null);   // cloud AI paused
-          if (alive && t) {
+          if (fine(c, t, mode)) {
             markVoiceNote();
             post({ why: 'gifts', role: 'assistant', companion: c, kind: 'voicenote', content: t.trim(), ts: Date.now() }, conv);
             if (autoSpeak && !calmEnabled()) speakAs(t.trim(), c);

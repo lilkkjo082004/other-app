@@ -8,7 +8,7 @@
 // `with` says which companions know: 'all', or a list of ids, which may be empty.
 // Something shared with only some companions comes up in private with them, and in
 // the group only if everyone there knows it. Same rule as private memories.
-import { words, offLimits, forgottenText, memoryOn, reviewOn } from './memoryrules.js';
+import { fineToKeep, words, offLimits, forgottenText, memoryOn, reviewOn } from './memoryrules.js';
 import { sensitive, neverKeep } from './subjects.js';
 import { can } from './abilities.js';
 import { riskNote } from './crisis.js';
@@ -86,10 +86,10 @@ export function beforeJoining(work, ids, now = Date.now()) { if (!work) return w
 // A task or note inside a project needs both: the project shared, and itself shared.
 export const knowsAll = (work, item, compId, mode, living, joinedAt = 0) => { const p = item.projectId && workOf(work).projects.find((x) => x.id === item.projectId); return knows(item, compId, mode, living, joinedAt) && (!item.projectId || (!!p && knows(p, compId, mode, living, joinedAt))); };       // its project is gone: nobody's
 export function visibleWork(work, goals, { compId, mode, living, rules, joinedAt = 0 }) {
-  const w = workOf(work), who = { id: compId, mode }, ok = (t, made) => !offLimits(rules, t, who) && !(made && forgottenText(rules, t));      // made: a companion wrote it down from a chat
+  const w = workOf(work), who = { id: compId, mode }, ok = (t, made) => !offLimits(rules, t, who) && !(made && (forgottenText(rules, t) || !fineToKeep(t)));      // made: a companion wrote it down from a chat
   const projects = can(w, 'projects') ? w.projects.filter((p) => p.status !== 'done' && knows(p, compId, mode, living, joinedAt) && ok(p.name)).map((p) => ({ ...p, about: ok(p.about) ? p.about : '', steps: (p.steps || []).filter((s) => ok(s.text)), notes: (p.notes || []).filter((n) => ok(n.text, n.by) && (!n.by || memoryOn(rules)) && knows(n, compId, mode, living, joinedAt)) })) : [], ids = new Set(projects.map((p) => p.id));
   const tasks = can(w, 'tasks') ? w.tasks.filter((t) => ok(t.text, t.from) && knows(t, compId, mode, living, joinedAt) && (!t.projectId || ids.has(t.projectId))) : [];
-  return { projects, tasks, goals: can(w, 'tasks') ? (goals || []).filter((g) => ok(g.text) && !(joinedAt && (g.ts || 0) < joinedAt)).map((g) => ({ ...g, steps: (g.steps || []).filter((s) => ok(s.text)) })) : [] };
+  return { projects, tasks, goals: can(w, 'tasks') ? (goals || []).filter((g) => ok(g.text) && !(mode === 'group' && !fineToKeep(g.text)) && !(joinedAt && (g.ts || 0) < joinedAt)).map((g) => ({ ...g, steps: (g.steps || []).filter((s) => ok(s.text)) })) : [] };
 }
 
 // What a companion is told. The project in hand first, then what fits the talk.

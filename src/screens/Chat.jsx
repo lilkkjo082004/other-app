@@ -19,7 +19,7 @@ import { SERIOUS, lately } from '../lib/crisis.js';
 import { profileFor } from '../lib/context.js';
 import { subscribe as onAiStatus, aiPause, isLocalText } from '../lib/aistatus.js';
 import { withInteraction } from '../lib/innerlife.js';
-import { admit, allowed, learningOn, readable, rulesOf, memoryOn, holdSensitive, forgottenText, isWithheld, isGone } from '../lib/memoryrules.js';
+import { admit, allowed, learningOn, readable, rulesOf, memoryOn, holdSensitive, forgottenText, fineToKeep, isWithheld, isGone } from '../lib/memoryrules.js';
 import { forgetMemory, learnedFrom } from '../lib/memorycenter.js';
 import { mergeMemories, pendingFollowups, markFollowed, gossipPick, absorbOverheard, rememberDoing } from '../lib/memory.js';
 import { isLimited } from '../lib/entitlements.js';
@@ -222,7 +222,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
     try { raw = await askCompanion(c, profFor(c, mode), history, comps, mode, signal, (care) => showHelp(care, conv)); }
     catch (e) { setTyping(null); throw e; }            // stopped: nothing was shown, nothing was done
     const asked = parseAction(raw), finalText = asked.clean || raw, w = workRef.current;
-    const focus = asked.actions.find((a) => a.type === 'focus'), cal = asked.actions.find((a) => a.type === 'calendar'), mayFocus = focus && can(w, 'focus'), mayCal = cal && can(w, 'calendar');
+    const focus = asked.actions.find((a) => a.type === 'focus'), cal = asked.actions.find((a) => a.type === 'calendar'), mayFocus = focus && can(w, 'focus'), mayCal = cal && can(w, 'calendar') && fineToKeep([cal.title, cal.notes, cal.location].filter(Boolean).join(' '));
     if (mayFocus) startFocus(focus.minutes, c);
     const { did, short } = actAll(asked, c, conv, sid);                        // only what really changed
     const nothing = short || (focus && !mayFocus) || (cal && !mayCal) || (!asked.actions.length && claimsDone(finalText));
@@ -270,11 +270,10 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
     const n = fn(memNow.current); memNow.current = n;
     setMemStore(n.memories); setMemRules(n.memoryRules); setRemoved(n.removed || []);
   };
-  // What companions wrote about something forgotten goes too, here and whenever
-  // another device brings a copy back.
+  // What companions wrote about something forgotten, or about danger, goes too, here
+  // and whenever another device brings a copy back. The person's own words never do.
   useEffect(() => {
-    const r = memRules; if (!r?.blocks?.length && !r?.topics?.length) return;
-    const ok = (x) => !forgottenText(r, x?.text), bad = (l) => (l || []).some((x) => !ok(x));
+    const r = memRules, ok = (x) => !forgottenText(r, x?.text) && fineToKeep(x?.text), bad = (l) => (l || []).some((x) => !ok(x));
     if (comps.some((c) => bad(c.journal) || bad(c.growth) || (c.shift && !ok(c.shift)))) setComps((p) => p.map((c) => (bad(c.journal) || bad(c.growth) || (c.shift && !ok(c.shift)) ? { ...c, journal: (c.journal || []).filter(ok), growth: (c.growth || []).filter(ok), shift: c.shift && ok(c.shift) ? c.shift : undefined } : c)));
     if (bad(lore)) setLore((l) => l.filter(ok));
     if (bad(jokes)) setJokes((l) => l.filter(ok));

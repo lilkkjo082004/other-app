@@ -4,7 +4,7 @@
 //   done      a goal was reached
 // Local rules, no AI. Something the person confirmed is never replaced here: it
 // becomes a question for them (Memory Center). When in doubt, it asks.
-import { askId, textTime, words, sameThing, addBlock, allowed, reviewOn, rulesOf, ruleId, memoryOn, isGone } from './memoryrules.js';
+import { aboutTopic, blocksFor, askId, textTime, words, sameThing, addBlock, allowed, reviewOn, rulesOf, ruleId, memoryOn, isGone } from './memoryrules.js';
 import { neverKeep, sensitive } from './subjects.js';
 import { riskNote } from './crisis.js';
 
@@ -83,7 +83,7 @@ export function settle(s, found, ids, now = Date.now()) {
     const asked = rules.pending.find((p) => p.vs && sameThing(p.text, f.text));
     const again = asked && f.confidence !== 'guess' && (f.sourceId && asked.sourceId ? f.sourceId !== asked.sourceId : f.ts !== asked.ts);                                  // said a second time
     if (!sure && !(reviewOn(rules) && sensitive(f.text)) && f.confidence !== 'guess' && ((how === 'changed') || f.change || again)) {
-      memories = put(memories, olds, (m) => ({ ...revise(m, { text: f.text, kind: f.kind || m.kind, at: f.at ?? m.at, scope: f.scope || m.scope, conversationId: f.conversationId, sourceId: f.sourceId, sourceTs: f.sourceTs, confidence: f.confidence || 'said', ts: now }, 'changed', now), auto: true, mineAt: 0 }));
+      memories = put(memories, olds, (m) => ({ ...revise(m, { text: f.text, kind: f.kind || m.kind, at: f.at ?? m.at, scope: m.scopeAt ? m.scope : f.scope || m.scope, conversationId: f.conversationId, sourceId: f.sourceId, sourceTs: f.sourceTs, confidence: f.confidence || 'said', ts: now }, 'changed', now), auto: true, mineAt: 0 }));
       rules = addBlock(rules, old.text, [], now, true, f.text, { was: true, only: f.scope === 'private' ? ids : null });
       keep.push(f);                                                                                          // for anyone who heard it and had no earlier version
       if (asked) rules = { ...rules, pending: rules.pending.filter((p) => p !== asked) };
@@ -107,6 +107,20 @@ export function relearned(memories, rules, removed, sides) {
   if (!drop.size) return { memories, memoryRules: rules, removed };
   const r = rulesOf(rules), more = [...asks.values()].filter((q) => !q.ids.some((x) => answered.has(x)) && !r.pending.some((p) => p.vs && sameThing(p.text, q.m.text))).map((q) => ({ text: q.m.text, kind: q.m.kind, at: q.m.at || null, scope: q.m.scope || 'private', conversationId: q.m.conversationId, sourceId: q.m.sourceId, sourceTs: q.m.sourceTs, confidence: q.m.confidence || 'said', ts: q.m.ts, id: q.ids.sort()[0], askedAt: q.m.ts, about: 'conflict', for: q.for, vs: { text: q.mine.text, sure: true, ts: q.mine.ts, ids: q.vs, by: q.by } }));
   return { memories: Object.fromEntries(Object.entries(memories).map(([c, l]) => [c, (l || []).filter((m) => !(drop.has(m.id) && drop.get(m.id) === c))])), memoryRules: more.length ? { ...r, pending: [...r.pending, ...more] } : rules, removed };      // its id isn't listed as removed: the person may have edited it elsewhere since
+}
+// Corrected on one device after it was forgotten on another, which that device hadn't
+// heard yet. The forgetting stands, and nothing comes back by itself; but the person's
+// own later words aren't thrown away either. They are asked, once, on their devices only.
+export function lostEdits(rules, removed, sides) {
+  const r = rulesOf(rules), gone = isGone(removed), asks = new Map();
+  for (const side of sides) for (const [c, list] of Object.entries(side || {})) for (const m of list || []) {
+    if (!m?.verified || !gone.has(m.id) || !m.history?.length) continue;
+    const at = textTime(m), forgot = r.blocks.some((b) => !b.fix && !(b.allow || []).length && b.at < at && [m.text, ...m.history.map((h) => h.text)].some((t) => blocksFor({ blocks: [b] }, t).length)); if (!forgot || at !== (m.mineAt || 0)) continue;
+    const id = `q_f${m.text.length}_${at}`; if (gone.has(id) || r.pending.some((p) => p.id === id) || r.topics.some((t) => aboutTopic(t.text, m.text))) continue;
+    const q = asks.get(id) || { id, text: m.text, kind: m.kind, at: m.at || null, scope: 'group', ts: m.ts, confidence: 'said', askedAt: at, about: 'forgotten', for: [] };
+    asks.set(id, { ...q, scope: m.scope === 'group' && q.scope === 'group' ? 'group' : 'private', for: [...new Set([...q.for, c])].sort() });
+  }
+  return [...asks.values()].filter((q) => !neverKeep(q.text) && !riskNote(q.text));
 }
 function put(memories, olds, fn) { const out = { ...memories }; for (const { id, m } of olds) out[id] = (out[id] || []).map((x) => (x.id === m.id ? fn(x) : x)); return out; }
 

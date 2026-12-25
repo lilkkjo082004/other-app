@@ -32,7 +32,7 @@ export const clearConcerns = () => { flagged.clear(); cleared.clear(); };
 export const NOT_EMERGENCY = 'This isn’t an emergency.';
 const pressedIt = (t) => String(t || '').trim() === NOT_EMERGENCY;
 const cleared = new Map();
-export const notAnEmergency = (msgs, cardTs = Infinity, now = Date.now()) => { const said = (msgs || []).filter((x) => x.role === 'user' && !x.ephemeral && (x.ts || 0) <= cardTs), m = said.findLast((x) => helpKinds(x.content).length || flagged.has(x.id)) || said.at(-1); if (m?.id) cleared.set(m.id, now); return !!m && !said.slice(said.indexOf(m) + 1).some((x) => helpKinds(x.content).length || flagged.has(x.id)); };      // is it about the newest danger here?
+export const notAnEmergency = (msgs, cardTs = Infinity, now = Date.now()) => { const said = (msgs || []).filter((x) => x.role === 'user' && !x.ephemeral && (x.ts || 0) <= cardTs), m = said.findLast((x) => helpKinds(x.content).length || flagged.has(x.id)) || said.at(-1); if (m?.id) cleared.set(m.id, now); return !!m && !msgs.slice(msgs.indexOf(m) + 1).some((x) => x.role === 'user' && !x.ephemeral && (helpKinds(x.content).length || flagged.has(x.id))); };      // is it about the newest danger here?
 
 // Typed without apostrophes counts the same.
 const low = (t) => String(t || '').toLowerCase().replace(/[’‘]/g, "'").replace(/\bim\b/g, "i'm").replace(/\b(he|she)s\b/g, "$1's").replace(/\btheyre\b/g, "they're").replace(/\b(don|doesn|didn|won|can|isn|aren|wasn|couldn)t\b/g, "$1't");

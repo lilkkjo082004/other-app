@@ -82,9 +82,10 @@ export function aboutTopic(topic, text) {
 export function allowed(rules, m, compId, { kept = false } = {}) {
   const r = rulesOf(rules);
   if (!m?.text) return false;
-  // A note about danger isn't used, unless the person wrote it. One already stored isn't
+  // A note about danger isn't used, unless the person wrote or confirmed it. Changing who
+  // may know something isn't confirming it. One already stored isn't
   // deleted for its wording either (`kept`): it stays in the Memory Center for them.
-  if (!kept && !m.verified && !m.mineAt && riskNote(m.text)) return false;
+  if (!kept && !m.verified && riskNote(m.text)) return false;
   // Only the person's own edits outrank a rule. What the app picked up by itself
   // (`auto`) outranks nothing but the note of what used to be true (`was`).
   const own = m.mineAt || (m.auto || m.mineAt === 0 ? 0 : m.editedAt || 0), newer = (at) => own > (at || 0), past = (b) => b.was && (m.verified || (m.editedAt || 0) > (b.at || 0));      // an automatic note never outranks what they confirmed
@@ -127,6 +128,11 @@ export function offLimits(rules, text, who) {
   return r.topics.some((t) => aboutTopic(t.text, text)) || r.blocks.some((b) => barred(b, who) && touches(b, text));
 }
 export const visibleText = (rules, text, who) => !!text && memoryOn(rules) && !offLimits(rules, text, who);
+// Anything a companion wrote about their time with the person: journals, letters, shared
+// history, jokes, notes. Checked when it is written, when it comes back from another
+// device, and before it is used. Danger isn't kept there either, under any name.
+export const fineToKeep = (text) => !!text && !neverKeep(text) && !riskNote(text) && crisisKind(text) === null;
+export const mayUseWriting = (rules, text, who) => visibleText(rules, text, who) && fineToKeep(text);
 // What used to be true may be mentioned as the past, unless it was forgotten.
 export const mayMentionPast = (rules, text, who) => { const r = rulesOf(rules); return !offLimits({ ...r, blocks: r.blocks.filter((b) => !b.fix) }, text, who); };
 // Does this sentence give away that memory? Stricter than forgetting, because a
@@ -225,7 +231,11 @@ const higher = (p, q) => { for (let i = 0; i < p.length; i++) if (p[i] !== q[i])
 // a change of wording leaves behind, never from an edit to something else.
 export const textTime = (m) => m.textAt ?? (m.history?.[0]?.until ? m.history[0].until + 1 : m.scopeAt || m.histAt || m.done || m.mineAt !== undefined ? m.createdAt ?? m.ts ?? 0 : m.editedAt ?? m.createdAt ?? 0);
 const says = (m) => [m.verified ? 1 : 0, textTime(m), m.ts || 0, JSON.stringify(only(m, SAYS.slice(0, -1)))], hears = (m) => [m.scopeAt || 0, m.scope === 'private' ? 1 : 0], past = (m) => [m.histAt || 0, ...says(m)];
-export function laterOf(m, o) {
+// An automatic change can't open up what the person kept to someone. Older versions of the
+// app let it, so copies saved by them are read as they were chosen.
+const asChosen = (m) => (m.auto && m.scopeAt && m.scope === 'group' && m.history?.[0]?.scope === 'private' ? { ...m, scope: 'private' } : m);
+export function laterOf(m0, o0) {
+  const m = asChosen(m0), o = asChosen(o0);
   const t = higher(says(m), says(o)) ? m : o, w = m.scopeAt || o.scopeAt ? (higher(hears(m), hears(o)) ? m : o) : t, h = higher(past(m), past(o)) ? m : o, out = { ...t, scope: w.scope, textAt: textTime(t) };
   for (const [k, from] of [['scopeAt', w], ['history', h], ['histAt', h]]) if (from[k] !== undefined) out[k] = from[k]; else delete out[k];
   const done = [m, o].filter((x) => x.done).sort((p, q) => q.done - p.done || (JSON.stringify(p.doneScope) > JSON.stringify(q.doneScope) ? -1 : 1))[0]; if (done) { out.done = done.done; if (done.doneScope !== undefined) out.doneScope = done.doneScope; }
