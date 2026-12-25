@@ -162,7 +162,7 @@ export function dueEventReminders(blob, now) {
     const line = !known ? quietLine(mins) : a.type === 'reminder'
       ? `${name}: don't forget — ${title} (${soon}) ✦`
       : `${name}: heads up, ${title} is ${soon}.`;
-    out.push({ key: opaque('m', m.id || `${m.ts || 0}`, start), line, start, same: `${start}|${title}` });
+    out.push({ key: opaque('m', m.id || `${m.ts || 0}|${out.filter((x) => x.start === start).length}`, start), line, start, same: `${start}|${title}` });
   }
   // Soonest first, and de-dupe identical keys within one blob.
   out.sort((x, y) => x.start - y.start);
@@ -213,7 +213,7 @@ export function dueHabitReminders(blob, now, tz = 'UTC') {
     const dur = Math.max(0, Math.round(Number(h.duration) || 0));
     const durStr = dur ? (dur < 60 ? ` for ${dur} min` : ` for ${Math.floor(dur / 60)} hr${dur % 60 ? ` ${dur % 60} min` : ''}`) : '';
     const title = `${h.em ? h.em + ' ' : ''}${h.text}`.trim();
-    out.push({ key: `hb-${L.dayKey}-${h.id}`, line: blob.pushSchedule?.titles === true && plainOnLockScreen(h.text) ? `${name}: gentle nudge — ${title}${durStr} ✦` : 'You have a habit to do today. Open Other to see it.' });
+    out.push({ key: `hb-${L.dayKey}-${h.id}`, line: blob.pushSchedule?.titles === true && plainOnLockScreen(h.text) && !offLimits(blob.memoryRules, h.text, { id: null, mode: 'group' }) ? `${name}: gentle nudge — ${title}${durStr} ✦` : 'You have a habit to do today. Open Other to see it.' });
   }
   return out;
 }
@@ -227,8 +227,8 @@ export const CHECKINS = [
 
 // Never put something said in a private chat on a lock screen. Anything without
 // an explicit 'group' scope (older data included) is treated as private.
-export function checkinLine(kind, name, item) {
-  if (item?.scope !== 'group' || sensitive(item.text) || /\b(?:chemo\w*|clinic|hospital|surgery|doctor|therap\w*|biops\w*|scan|test results|court|custody|funeral|appointment|rehab|dialysis|ivf)\b/i.test(item.text)) return `${name} has a follow-up from one of your chats.`;
+export function checkinLine(kind, name, item, titles = false) {
+  if (!titles || riskNote(item?.text) || item?.scope !== 'group' || sensitive(item.text) || /\b(?:chemo\w*|clinic|hospital|surgery|doctor|therap\w*|biops\w*|scan|test results|court|custody|funeral|appointment|rehab|dialysis|ivf)\b/i.test(item.text)) return `${name} has a follow-up from one of your chats.`;
   return kind === 'followup' ? followupLine(name, item.text) : innerLine(name, item.text);
 }
 
@@ -393,7 +393,7 @@ export default {
       const comps = (blob.companions || []).filter((c) => c.status === 'awake' && !c.bounds?.noFirst);
       const ambientOn = blob.ambientAlerts !== false; // default on
       if (followup) {
-        line = checkinLine('followup', followup.comp.name, followup.mem);
+        line = checkinLine('followup', followup.comp.name, followup.mem, sched?.titles === true);
       } else if (ambientOn && comps.length >= 2 && Math.random() < 0.4) {
         // Ambient conversation alert: the companions were chatting with each other.
         const a = comps[Math.floor(Math.random() * comps.length)];
@@ -404,7 +404,7 @@ export default {
         const c = comps[Math.floor(Math.random() * comps.length)];
         // Wants come from personality alone, so they're safe to show.
         const inner = c.want?.text ? { text: c.want.text, scope: 'group' } : (c.journal || []).find((j) => visibleText(blob.memoryRules, j.text, { id: c.id, mode: 'group' }));
-        line = (inner?.text && Math.random() < 0.5) ? checkinLine('inner', c.name, inner) : pickOne(CHECKINS)(c.name);
+        line = (inner?.text && Math.random() < 0.5) ? checkinLine('inner', c.name, inner, !!c.want?.text || sched?.titles === true) : pickOne(CHECKINS)(c.name);
       }
       try {
         const code = await sendPush(

@@ -13,6 +13,7 @@
 // treated as protected. Pure module — no storage, no React.
 
 import { mergeRules, mergeLists, forgetCompanion, addRemoved, isGone, overruled, staleNotes, dropBlocks, liveAsks } from './memoryrules.js';
+import { relearned } from './memorychange.js';
 import { mergeItems, mergeWork, workWithout } from './work.js';
 import { mergeSegments } from './summaries.js';
 export { addRemoved };
@@ -262,7 +263,7 @@ export function mergeSessions(newer, older) {
   const messages = [...byId.values()].filter((m) => !gone.has(m.id) && m.kind !== 'crisis').map((m, i) => [m, i]).sort((a, b) => (a[0].ts || 0) - (b[0].ts || 0) || a[1] - b[1]).map(([m]) => m);
 
   let memoryRules = newer.memoryRules || older.memoryRules ? mergeRules(newer.memoryRules, older.memoryRules, removed) : undefined;
-  const memories = {};
+  let memories = {};
   for (const id of new Set([...Object.keys(newer.memories || {}), ...Object.keys(older.memories || {})])) {
     memories[id] = mergeLists(newer.memories?.[id], older.memories?.[id], { gone, rules: memoryRules, compId: id });
   }
@@ -270,6 +271,7 @@ export function mergeSessions(newer, older) {
   const stale = staleNotes(memoryRules, memories), asks = overruled(newer.memories, older.memories, { gone, rules: stale.length ? dropBlocks(memoryRules, stale) : memoryRules });
   if (stale.length) { memoryRules = dropBlocks(memoryRules, stale); removed = addRemoved(removed, stale); }
   if (asks.length) { const had = new Set((memoryRules?.pending || []).map((p) => p.id)), more = asks.filter((p) => !had.has(p.id)); if (more.length) memoryRules = { ...mergeRules(memoryRules), pending: [...(memoryRules?.pending || []), ...more].sort((p, q) => (p.askedAt || 0) - (q.askedAt || 0) || (p.id < q.id ? -1 : 1)) }; }
+  ({ memories, memoryRules } = relearned(memories, memoryRules, removed, [newer.memories, older.memories]));
   if (memoryRules?.pending?.length) memoryRules = { ...memoryRules, pending: liveAsks(memoryRules, memories) };
   // The plan: item by item, the later change to each wins. Nothing added on one
   // device is lost because the other saved last.

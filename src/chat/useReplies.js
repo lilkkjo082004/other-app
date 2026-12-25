@@ -5,7 +5,7 @@ import { concernIn } from '../lib/concern.js';
 import { detectMood } from '../lib/evolution.js';
 import { isAuthed as apiAuthed, logMood } from '../lib/api.js';
 import { calmEnabled } from '../lib/comfort.js';
-import { speakAs } from '../lib/voice.js';
+import { speakAs, stopSpeaking } from '../lib/voice.js';
 
 // Sending, asking the whole room, stopping, and trying a reply again.
 export function useReplies({ loading, active, setAtBottom, msgs, setMsgs, setLoading, post, bumpCloseness, stopRef, streamingRef, profile, abortRef, streamReply, autoSpeak, setTyping, inputRef, armIdle, maybeExtractMemories, chatMode, priv, directTo, comps, setRemoved, undoAct, careRef }) {
@@ -36,7 +36,7 @@ export function useReplies({ loading, active, setAtBottom, msgs, setMsgs, setLoa
       try { finalText = await streamReply(c, run, GROUP, controller.signal); }
       catch (e) { break; }
       run = [...run, stamp({ role: 'assistant', companion: c, content: finalText }, GROUP)];
-      if (autoSpeak && !calmEnabled()) speakAs(finalText, c);
+      if (autoSpeak && !calmEnabled() && !over()) speakAs(finalText, c);
       if (over() || stopRef.current || careRef.current.now) break;   // danger seen: no chorus
     }
     if (over()) return;                                  // interrupted: the newer turn carries on
@@ -50,8 +50,8 @@ export function useReplies({ loading, active, setAtBottom, msgs, setMsgs, setLoa
   }
 
   async function send(u) {
-    if (!u || (loading && !helpKinds(u).length)) return;
-    if (loading) stopGenerating();                      // someone in danger interrupts whatever was being written
+    if (!u) return;
+    if (loading) stopGenerating();                      // a new message comes first: it may matter more than what was being written
     const mine = stopRef.turn = (stopRef.turn || 0) + 1, over = () => stopRef.turn !== mine;
     setAtBottom(true);
     // Pinned now, so switching chats mid-reply can't redirect the answer.
@@ -88,7 +88,7 @@ export function useReplies({ loading, active, setAtBottom, msgs, setMsgs, setLoa
         finalText = await streamReply(c, run, conv, controller.signal);
       } catch (e) { break; } // generation stopped
       run = [...run, stamp({ role: 'assistant', companion: c, content: finalText }, conv)];
-      if (autoSpeak && !calmEnabled()) speakAs(finalText, c);
+      if (autoSpeak && !calmEnabled() && !over()) speakAs(finalText, c);
       if (over() || stopRef.current || careRef.current.now) break;   // danger seen: no chorus
     }
     if (over()) return;                                  // interrupted: the newer turn carries on
@@ -102,7 +102,7 @@ export function useReplies({ loading, active, setAtBottom, msgs, setMsgs, setLoa
   }
 
   function stopGenerating() {
-    stopRef.current = true;
+    stopRef.current = true; stopSpeaking();
     try { abortRef.current?.abort(); } catch (e) { /* ignore */ }
     setTyping(null);
     setLoading(false);
@@ -127,7 +127,7 @@ export function useReplies({ loading, active, setAtBottom, msgs, setMsgs, setLoa
     const controller = new AbortController(); abortRef.current = controller;
     try {
       const t = await streamReply(comp, history, conv, controller.signal);
-      if (autoSpeak && !calmEnabled()) speakAs(t, comp);
+      if (autoSpeak && !calmEnabled() && stopRef.turn === mine) speakAs(t, comp);
     } catch (e) { /* stopped */ }
     if (stopRef.turn !== mine) return;
     streamingRef.current = false; setMsgs((p) => [...p]);   /* saves, also after a stop */ abortRef.current = null; setTyping(null); setLoading(false);

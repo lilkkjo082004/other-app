@@ -1,3 +1,4 @@
+import { clearHeard } from './lib/memoryrules.js';
 import React, { useState, useEffect, useRef } from 'react';
 import { getUserAstro, pickSigns } from './lib/zodiac.js';
 import { genComp } from './lib/companions.js';
@@ -144,6 +145,7 @@ export default function App() {
   // Erase everything. With an account, the cloud copy goes first: if that fails
   // we stop and say so, because otherwise it would all come back at next sign-in.
   async function reset({ accountDeleted = false } = {}) {
+    clearHeard();
     engine.current?.stop();
     wiping.current = true;                       // no save may recreate the data
     try {
@@ -187,6 +189,7 @@ export default function App() {
   }
 
   function signOut() {
+    clearHeard();
     engine.current?.stop(); engine.current = null;
     try { localStorage.removeItem('other_sync_rev'); } catch (e) { /* no-op */ }
     api.logout();

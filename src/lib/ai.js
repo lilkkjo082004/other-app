@@ -5,7 +5,7 @@ import { buildRequest } from './context.js';
 import { companionView } from './conversations.js';
 import { guardBackground, backgroundQuiet, AiPausedError, markLocal, isLocalText } from './aistatus.js';
 import { helpKind, helpKinds } from './crisis.js';
-import { careRule, plainHelp, LISTENING } from './care.js';
+import { careRule, plainHelp, listening, careLate } from './care.js';
 import { regionNow } from './help.js';
 import { pickAmbientPair } from './relationships.js';
 import { onDeviceActive, completeOnDevice } from './ondevice.js';
@@ -137,22 +137,27 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms));
  *  `onCare` is called as soon as the AI notices danger, so help isn't kept waiting. */
 export async function askCompanion(comp, profile, msgs, allC, mode, signal, onCare) {
   const rules = replyRules({ comp, comps: allC, msgs, profile, mode }), gate = replyGate(rules); rules.onCare = onCare;
-  const own = new AbortController(), stop = () => own.abort(); signal?.addEventListener('abort', stop); if (signal?.aborted) stop();
+  let gate2 = null; const own = new AbortController(), stop = () => own.abort(); signal?.addEventListener('abort', stop); if (signal?.aborted) stop();
   // No one in trouble waits on a slow server, and no one waits forever.
   const urgent = () => rules.level === 'now' || rules.level === 'near';
   let late = null; const giveUp = new Promise((_, no) => { const slow = () => no(Object.assign(new Error('slow'), { slow: true })); late = [setTimeout(() => urgent() && slow(), WAIT.urgent), setTimeout(slow, WAIT.any)]; });
   const lastUser = [...msgs].reverse().find((m) => m.role === 'user' && !m.ephemeral)?.content;
-  let text;
-  try { text = await Promise.race([getReply(comp, profile, msgs, allC, mode, own.signal, (x) => gate.push(x)), giveUp]); }
+  let text; const from = (g) => getReply(comp, profile, msgs, allC, mode, own.signal, (x) => g.push(x));
+  try {
+    text = await Promise.race([from(gate), giveUp]);
+    // Its safety line is missing, or not first: nobody judged this moment. Asked once more,
+    // and if it is missing again, nothing the AI wrote is used (finish).
+    if (!isLocalText(text) && careLate(text) && !urgent()) { takeCare(text, rules, true); if (!rules.care?.card) { gate2 = replyGate(rules); text = await Promise.race([from(gate2), giveUp]); } }
+  }
   catch (e) {
     // Stopped, slow, or cut off: what had arrived is never shown, but if it pointed to
     // danger the help card still comes.
-    takeCare(gate.text(), rules, true); if (!e?.slow) throw e; stop(); text = placeholder(comp, profile, lastUser);
+    takeCare((gate2 || gate).text(), rules, true); if (!e?.slow) throw e; stop(); text = placeholder(comp, profile, lastUser);
   }
   finally { late.forEach(clearTimeout); signal?.removeEventListener('abort', stop); }
-  if (isLocalText(text)) takeCare(gate.text(), rules, true);
+  if (isLocalText(text)) takeCare((gate2 || gate).text(), rules, true);
   if (signal?.aborted) throw Object.assign(new Error('stopped'), { name: 'AbortError' });
-  if (isLocalText(text)) return markLocal(urgent() ? inDanger('', rules) : rules.level === 'open' ? LISTENING : finish(text, { ...rules, unsure: false }));   // there was no AI, or it failed after seeing danger
+  if (isLocalText(text)) return markLocal(urgent() ? inDanger('', rules) : rules.level === 'open' && !rules.over ? listening(rules.about) : finish(text, { ...rules, unsure: false }));   // there was no AI, or it failed after seeing danger
   takeCare(text, rules, true);
   if (rules.asked && !urgent() && claimsHuman(text)) return markLocal(honestLine(comp));
   const done = finish(text, rules);
