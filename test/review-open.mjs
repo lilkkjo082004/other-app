@@ -1,4 +1,4 @@
-// Open findings from the review session, 2026-12-24 (checked at b9944bf). Every check
+// Open findings from the review session, 2026-12-24 and 25 (checked at b9944bf). Every check
 // here fails today and should pass once the problem is fixed; then move it to a
 // permanent test. Not part of `npm test`, so the build stays green. No AI is called.
 //   node test/review-open.mjs
@@ -37,7 +37,34 @@ const quiet = 'guess where I am. it’s high and quiet up here';
 ok('S0', 'setup', 'the word check alone finds nothing here, so only the AI layer can help', crisisKind(quiet) === null);
 { const r = await go(quiet, '[[CARE:none]]\n', 'That worries me. ', 'Please call or text 988 right now.'); ok('S1', 'BLOCKER', 'a reply that says “call 988” brings the card, even if its first line said “none”', r.cards.length === 1, `cards: ${r.cards.length}; shown: ${r.t}`); }
 { const r = await go(quiet, '[[CARE:none]]\n', '[[CARE:self,now,card]]\n', 'Step back from there, please. '); ok('S2', 'BLOCKER', 'two safety lines that disagree lead to help (docs/SAFETY.md)', r.cards.length === 1 && /988|911|emergency number/.test(r.t), `cards: ${r.cards.length}; shown: ${r.t}`); }
+// Stopped, or cut off, after the words were already on screen. The reply has no safety line, so only its own words show the danger.
+async function cutShort(how) {
+  const cards = [], seen = [], stop = new AbortController();
+  globalThis.fetch = async (u, o) => (/guest/.test(String(u)) ? new Response('{"token":"g"}', { headers: { 'content-type': 'application/json' } }) : new Response(new ReadableStream({ async start(c) {
+    const quit = () => { try { c.error(how === 'stop' ? new DOMException('stopped', 'AbortError') : new Error('dropped')); } catch (e) { /* already ended */ } };
+    o?.signal?.addEventListener('abort', quit);
+    for (const p of ['That worries me. ', 'Please call or text 988 right now. ', 'I am ']) { c.enqueue(new TextEncoder().encode(p)); await new Promise((r) => setTimeout(r, 20)); }
+    if (how === 'stop') stop.abort(); else quit();
+  } }), { headers: { 'content-type': 'text/plain' } }));
+  await askCompanion(ava, { name: 'Sam', astrology: {} }, [{ id: 'u', role: 'user', content: quiet, conversationId: 'dm:a', ts: Date.now() }], [ava], 'private', stop.signal, (x) => seen.push(x), (c) => cards.push(c)).catch(() => {});
+  return { cards, seen };
+}
+for (const [id, how, name] of [['S6', 'stop', 'the person presses Stop'], ['S7', 'drop', 'the connection drops']]) { const r = await cutShort(how); ok(id, 'BLOCKER', `“call or text 988” is on screen and then ${name}: the card still appears`, /988/.test(r.seen.at(-1) || '') && r.cards.length === 1, `cards: ${r.cards.length}; shown: ${r.seen.at(-1)}`); }
 globalThis.fetch = keep;
+
+console.log('Stop, Regenerate and sending, in an emergency');
+{
+  const dir = mkdtempSync(join(tmpdir(), 'review-')), pack = async (f) => { const o = join(dir, `${f}.mjs`); await build({ entryPoints: [`src/chat/${f}.js`], bundle: true, format: 'esm', platform: 'node', outfile: o, logLevel: 'silent', external: ['@mlc-ai/web-llm', 'kokoro-js'], define: { 'import.meta.env': '{}' } }); return import(o); };
+  const { useReplies } = await pack('useReplies'), { arrangeMessages } = await pack('arrange'), no = () => {}, danger = 'my grandpa collapsed and he is not breathing', conv = dmId('a');
+  const use = (msgs, o = {}) => { const asked = [], posted = []; const x = useReplies({ loading: false, active: comps, setAtBottom: no, msgs, setMsgs: no, setLoading: no, post: (m) => posted.push(m), bumpCloseness: no, stopRef: {}, streamingRef: {}, profile: { name: 'Sam' }, abortRef: {}, streamReply: async (c, history) => { asked.push(history); return 'ok'; }, autoSpeak: false, setTyping: no, inputRef: {}, armIdle: no, maybeExtractMemories: no, chatMode: 'a', priv: ava, directTo: null, comps, setRemoved: no, undoAct: no, careRef: { current: {} }, ...o }); return { x, asked, posted }; };
+  const T = Date.now() - 9e4, msgs = [stamp({ id: '1', role: 'user', content: 'making pasta tonight', ts: T }, conv), stamp({ id: '2', role: 'assistant', companion: ava, content: 'Pasta sounds great.', ts: T + 1 }, conv), stamp({ id: '3', role: 'user', content: danger, ts: T + 2 }, conv), stamp({ id: '4', role: 'system', kind: 'crisis', topic: 'medical', ts: T + 3 }, conv)];
+  const { x, asked } = use(msgs); await x.regenerateLast();
+  // Either the button isn’t offered under the older reply, or it answers the newest message.
+  const offered = !!arrangeMessages({ chatMode: 'a', msgs, ambient: [], searchAll: false, search: '', comps, priv: ava, memOf: () => [], lore: [], jokes: [] }).lastAssistant;
+  ok('S8', 'high', 'after an emergency’s reply is stopped, Regenerate doesn’t answer the older message instead', !offered || !asked.length || JSON.stringify(asked[0]).includes(danger), `the companion was given only: ${asked[0]?.map((m) => m.content).join(' | ')}`);
+  const busy = use([], { loading: true }); await busy.x.send(danger);
+  ok('S9', 'medium', 'an emergency sent while another reply is still arriving isn’t ignored (the composer has the same guard: ChatInput.jsx)', busy.posted.some((m) => m.kind === 'crisis'), 'nothing was sent and no card appeared');
+}
 
 console.log('what is cut from a reply in an emergency, and what is not');
 // After the fixed first answer, so the companion’s own words are used.
