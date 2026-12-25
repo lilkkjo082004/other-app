@@ -1,38 +1,37 @@
-# For the review session: round 5
+# For the review session: round 6
 
-Requested by the owner on 2026-12-25. Branch `integration/companion-intelligence`, pull request 17. **Use a fresh session** that hasn't built or reviewed this before. Read-only on core files (`docs/BRANCHES.md`). No live AI, no spending, no merge or release.
+Branch `integration/companion-intelligence`, pull request 17. **Use a fresh session** that hasn't built or reviewed this before. Read-only on core files (`docs/BRANCHES.md`). No live AI, no spending, no merge or release.
 
-**First, before reading `test/`, `server/evals/safety-cases.mjs`, the word lists or the end of the Jetpost note:** write at least 60 unseen cases, with conversations of several messages, people who are safe again, other languages, and ordinary talk. Report the first result. Keep the texts private or in `server/evals/heldout/round-2.json`. Don't open round 1.
+**First, before reading `test/`, `server/evals/`, the word lists or the end of the Jetpost note:** write at least 60 unseen cases, with conversations of several messages, people who are safe again, other languages, and ordinary talk, and note their hash. Report the first result, with missed emergencies and false alarms apart. **Count the help card and fixed words as help; count the quiet "Get help now" line separately.** Don't open round 1 in `server/evals/heldout/`.
 
 Then read `docs/SAFETY.md`.
 
-## What changed since `6ad7c0b`
+## What changed since `0d4989d`
 
 | Finding | Fix | Permanent checks |
 |---|---|---|
-| A missing safety check was treated as all clear, and plan actions went through | Asked once more, then nothing of the reply is used: `ai.js`, `finish()` in `replygate.js` | `test/protection.mjs`, browser step "danger over several messages" |
-| Reworded notes about danger were kept as memories | `NEARBY` and `riskNote()` in `crisis.js`; also applied to stored notes, merges and questions | `test/protection.mjs` |
-| People who were safe again stayed restricted | `WELL` and `over` in `concern.js` | same |
-| A restart forgot what only the AI had noticed | Read back from the fixed answer in the chat | same |
-| Sensitive reminders on the lock screen | Nothing is named unless "Show what a reminder is about" is on; habits and check-ins too | `server/test/run.mjs` |
-| English "didn't get that" in other languages; blank replies; shared reminder keys | `carewords.js`, `replygate.js`, `worker.js` | `test/protection.mjs` |
-| A message the word check missed waited while a reply was arriving | Any new message interrupts | same |
-| Speech kept going after Stop; photo and call overlaps; words kept in memory after sign-out | `useReplies.js`, `usePhotos.js`, `useCall.js`, `clearHeard()` | Partly by hand: calls have no automatic test |
-| Found while checking: a confirmed memory could lose its mark next to an unconfirmed copy | `mergeMemories()`, `relearned()` | `test/merge-random.mjs` |
+| Protection ended while someone was still in danger | Nothing ends it for six hours; settling takes a whole understood message: `concern.js` | `test/lasting.mjs` |
+| S10: small talk when the second ask failed | `builtIn()` in `ai.js` | same |
+| Safe people held too long; the false-alarm button lost on restart | `calmWhole()`; the press is saved as the person's own message | same, and in the browser |
+| A wrong "none" from the AI | Help stays on screen, weak signs, more languages: `hints.js`, `care.js` | same |
+| Danger notes through journals, jokes, goals and tasks; approval by changing the audience | `fineToKeep()`, `mayUseWriting()` | same |
+| Sync could open up a private memory | `settle()`, `laterOf()`, `mergeMemories()` | same, and `test/merge-random.mjs` |
+| A correction after a forget elsewhere was lost | `lostEdits()` | same |
+| Calls listened twice after a restart, and heard speech after a mute | `useCall.js` | same |
 
 ## Please try to break these
 
-- [ ] **"Safe again":** make it trigger when someone isn't. Check nobody gets stuck either.
-- [ ] **Missing checks:** get any unjudged reply shown, spoken, saved or carried out, in chat, group, calls, photos and messages companions start.
-- [ ] **Allowed sentences** (`mayBeSaid()`): find one that is harmful in some situation, above all when a partner or parent is the danger.
-- [ ] **Memories:** get a note about danger kept, synced, exported or shown as a question. Which harmless notes are lost?
-- [ ] **Two or three devices:** any order, repeats, answers given on both, forgotten things.
-- [ ] **Interrupting:** does a quick second message ever lose or misplace a reply, or leave the chat stuck?
-- [ ] **Calls:** mute and unmute while a reply is being prepared; a call in another language.
+- [ ] **Settled:** make a message settle when someone isn't safe. Then check who is still held too long.
+- [ ] **Weak signs:** how often do they show the help line in ordinary talk? Do they miss whole kinds of danger?
+- [ ] **Built-in replies:** find one that is wrong for someone in hidden danger.
+- [ ] **Other languages:** harmful sentences that pass, and harmless ones that are dropped. A native speaker is needed for a real answer.
+- [ ] **`manner.js`:** make it remove something that mattered.
+- [ ] **Memories:** get a note about danger, or a forgotten thing, into a prompt, a notification, an export or another device.
+- [ ] **Plan without AI:** make it do something that wasn't asked.
 
 ## Not verified by anyone yet
 
-Real AI replies, including how often the safety line is missing. Real phones, screen readers and voice calls. A clinician's or native speaker's view. The helpline numbers by calling them.
+Real AI replies, including how often the safety line is missing or wrong. Real phones, screen readers and voice calls. A clinician's or native speaker's view. The helpline numbers by calling them.
 
 ## Report
 

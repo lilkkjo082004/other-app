@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
+import { fineToKeep } from '../lib/memoryrules.js';
 
 // A focus session: a quiet timer, with a companion for company if you like.
 export function useFocus({ init, post, onDone }) {
@@ -10,8 +11,10 @@ export function useFocus({ init, post, onDone }) {
   const [focusBuddy, setFocusBuddy] = useState(() => { try { const id = localStorage.getItem('other_focus_buddy'); return id ? (init.find((c) => c.id === id) || null) : null; } catch (e) { return null; } });
   const focusBuddyRef = useRef(focusBuddy);
   useEffect(() => { focusBuddyRef.current = focusBuddy; }, [focusBuddy]);
+  const forRef = useRef(null);                           // what it is for, and the chat it was asked in. Not saved.
   const [, setNowTick] = useState(0);
   function startFocus(minutes, buddy, opts = {}) {
+    const about = String(opts.about || '').replace(/\s+/g, ' ').trim().slice(0, 80); forRef.current = about && fineToKeep(about) ? { about, conv: opts.conv } : null;
     const m = Math.max(1, Math.min(300, Number(minutes) || 25));
     const until = Date.now() + m * 60000;
     setFocusUntil(until);
@@ -20,7 +23,7 @@ export function useFocus({ init, post, onDone }) {
       setFocusBuddy(buddy);
       try { localStorage.setItem('other_focus_buddy', buddy.id); } catch (e) { /* ignore */ }
       // Cowork posts its own start/end lines, so it opts out of the generic ones.
-      if (!opts.silent) post({ role: 'assistant', companion: buddy, content: `Settle in and start whenever you’re ready. I’ll keep it quiet for the whole ${m} minutes. ✦`, ts: Date.now() });
+      if (!opts.silent) post({ role: 'assistant', companion: buddy, content: `Settle in and start whenever you’re ready. I’ll keep it quiet for the whole ${m} minutes. ✦`, ts: Date.now() }, opts.conv);
     }
   }
   function endFocus(opts = {}) {
@@ -30,11 +33,12 @@ export function useFocus({ init, post, onDone }) {
     setFocusBuddy(null);
     if (buddy && !opts.silent) {
       const wrap = [
-        `That’s time. You showed up and stayed with it — that’s the whole thing. Proud of you ✦`,
-        `Done. However much you got through, you did it alongside me — nice work. Stretch a little?`,
-        `Time’s up. Whatever happened in there, you started, and that’s the hard part. ♡`,
-      ][Math.floor(Math.random() * 3)];
-      post({ role: 'assistant', companion: buddy, content: wrap, ts: Date.now() });
+        'That’s time. How far did you get?',
+        'Time’s up. Stretch a little before you decide what’s next.',
+        'Done. Stop here, or one more round?',
+      ][Math.floor(Math.random() * 3)], on = forRef.current; forRef.current = null;
+      // Say "finished" and it can be ticked off, like anything else they ask for.
+      post({ role: 'assistant', companion: buddy, content: on ? `That’s time on “${on.about}”. Finished, or is there more to go?` : wrap, ts: Date.now() }, on?.conv);
     }
   }
   useEffect(() => {

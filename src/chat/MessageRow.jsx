@@ -123,10 +123,11 @@ export default function MessageRow({ ambientHead, ambientArriving, dayLabel, m, 
               <button aria-label="Delete this message" title="Delete" onClick={() => removeOne(m)} style={{ background: 'none', border: 'none', color: C.textDim, fontSize: 12, cursor: 'pointer', padding: '2px 0', minWidth: 28, minHeight: 28 }}>🗑</button>
             </div>
           )}
-          {[].concat(m.did || []).map((d, k) => { const head = { already: 'Already on your list', added: d.project ? `Added to ${d.project}` : 'Added to your list', done: 'Ticked off', note: `Saved to ${d.project}` }[d.kind]; return (
+          {[].concat(m.did || []).map((d, k) => { const head = { already: 'Already on your list', added: d.project ? `Added to ${d.project}` : 'Added to your list', done: 'Ticked off', note: `Saved to ${d.project}`, moved: 'Moved', step: `Milestone added to ${d.project}` }[d.kind]; return (
             <div key={k} role="group" aria-label={head} style={{ marginTop: 6, background: C.surface, border: `1px solid ${d.undone ? C.border : m.companion?.color?.primary || C.border}`, borderRadius: 12, padding: '10px 12px', maxWidth: 300 }}>
               <div style={{ fontSize: 12.5, color: C.textSoft }}>{d.undone ? 'Undone' : head}</div>
               <div style={{ fontSize: 14, fontWeight: 600, color: d.undone ? C.textSoft : C.text, overflowWrap: 'anywhere', textDecoration: d.undone ? 'line-through' : 'none' }}>{d.text}</div>
+              {d.kind === 'moved' && !d.undone && <div style={{ fontSize: 13, color: C.textSoft, marginTop: 2 }}>{new Date(d.at || `${d.due}T12:00:00`).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', ...(d.at ? { hour: 'numeric', minute: '2-digit' } : {}) })}</div>}
               {d.only && !d.undone && <div style={{ fontSize: 12.5, color: C.textSoft, marginTop: 3 }}>🔒 This looks sensitive, so only you can see it. Share it from your Plan if you like.</div>}
               {!d.undone && <div style={{ display: 'flex', gap: 16, marginTop: 6 }}><button onClick={openPlan} style={{ background: 'none', border: 'none', padding: 0, minHeight: 32, color: C.text, fontSize: 13, textDecoration: 'underline', cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>Open plan</button>{d.kind !== 'already' && <button onClick={() => undoAct(m, k)} style={{ background: 'none', border: 'none', padding: 0, minHeight: 32, color: C.textSoft, fontSize: 13, textDecoration: 'underline', cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>Undo</button>}</div>}
             </div>); })}

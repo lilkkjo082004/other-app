@@ -46,26 +46,29 @@ export function useCall({ onDone, active, post, bumpCloseness, streamReply, msgs
     if (next) { try { callRef.current.rec && callRef.current.rec.stop(); } catch (e) { /* ignore */ } }
     else if (callRef.current.active && !callRef.current.busy) listenTurn();      // a reply is on its way: listening starts after it
   }
-  function listenTurn() {
-    callRef.current.busy = false;
-    if (!callRef.current.active || callRef.current.muted) return;
+  // `me` is the call this belongs to. Anything late from a call that ended, or from
+  // before a mute, is ignored: a timer, a last bit of speech, a reply.
+  const live = (me) => callRef.current === me && me.active;
+  function listenTurn(me = callRef.current) {
+    if (!live(me)) return;
+    me.busy = false; if (me.muted) return;
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) { setCallState('error'); return; }
     let r;
     try { r = new SR(); } catch (e) { setCallState('error'); return; }
     r.continuous = false; r.interimResults = false; r.lang = navigator.language || 'en-US';
     setCallState('listening'); setCallSpeakingId(null);
-    r.onresult = (e) => { const t = e.results[0]?.[0]?.transcript || ''; if (t.trim()) handleCallUtterance(t.trim()); };
-    r.onerror = () => { if (callRef.current.active && !callRef.current.muted) setTimeout(listenTurn, 700); };
+    r.onresult = (e) => { if (!live(me) || me.muted || me.rec !== r) return; const t = e.results[0]?.[0]?.transcript || ''; if (t.trim()) handleCallUtterance(t.trim()); };
+    r.onerror = () => { if (live(me) && !me.muted && me.rec === r) setTimeout(() => { if (me.rec === r && !me.busy) listenTurn(me); }, 700); };
     r.onend = () => { /* next turn is started explicitly after replies */ };
-    callRef.current.rec = r;
+    me.rec = r;
     try { r.start(); } catch (e) { /* already running */ }
   }
   async function handleCallUtterance(text) {
-    if (!callRef.current.active) return;
-    const { comps, group } = callRef.current;
-    if (!comps.length || callRef.current.busy) return;
-    callRef.current.busy = true;
+    const me = callRef.current; if (!me.active) return;
+    const { comps, group } = me;
+    if (!comps.length || me.busy) return;
+    me.busy = true;
     setCallTranscript(text);
     setCallState('thinking');
     const conv = group ? GROUP : dmId(comps[0].id);
@@ -77,24 +80,24 @@ export function useCall({ onDone, active, post, bumpCloseness, streamReply, msgs
     const serious = ['now', 'near'].includes(concernIn([...messagesIn(msgsRef.current, conv).filter((m) => m.id !== um.id), um])?.level), chosen = group && comps.length > 1 ? chooseSpeakers({ text, awake: comps, history: messagesIn(msgsRef.current, GROUP).filter((m) => m.id !== um.id) }).map((x) => comps.find((c) => c.id === x.id)) : comps, responders = serious ? chosen.slice(0, 1) : chosen;
     bumpCloseness(responders.map((c) => c.id), 'message');
     const controller = new AbortController();
-    callRef.current.abort = controller;
+    me.abort = controller;
     for (const c of responders) {
-      if (!callRef.current.active) return;
+      if (!live(me)) return;
       setCallSpeakingId(c.id); setCallState('thinking');
       let reply = '';
       try {
         reply = await streamReply(c, msgsRef.current.some((m) => m.id === um.id) ? [...msgsRef.current] : [...msgsRef.current, um], conv, controller.signal);
       } catch (e) {
-        if (callRef.current.active) setTimeout(listenTurn, 500);
+        if (live(me)) setTimeout(() => listenTurn(me), 500);
         return;
       }
-      if (!callRef.current.active) return;
-      (callRef.current.spoke ||= new Set()).add(c.id);
+      if (!live(me)) return;
+      (me.spoke ||= new Set()).add(c.id);
       setCallState('speaking');
       try { await speakAsAsync(reply, c); } catch (e) { /* ignore */ }
       if (careRef.current.now) break;
     }
-    if (callRef.current.active) listenTurn();
+    if (live(me)) listenTurn(me);
   }
   return { startCall, startGroupCall, callParty, callState, callTranscript, callMuted, callSpeakingId, toggleCallMute, endCall };
 }

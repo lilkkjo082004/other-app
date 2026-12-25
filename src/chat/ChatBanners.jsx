@@ -4,7 +4,7 @@ import { pauseText } from '../lib/aistatus.js';
 import { onDeviceSupported, onDeviceActive } from '../lib/ondevice.js';
 
 // Things worth knowing right now: focus, offline, AI paused, sync, storage.
-export default function ChatBanners({ focusUntil, focusBuddy, endFocus, online, cloudPause, pauseSeen, cloud, authed, onSignIn, setPauseSeen, sync, onSyncAgain, storageWarn, openPanel, onDismissStorageWarn, listening, blind }) {
+export default function ChatBanners({ focusUntil, focusBuddy, endFocus, online, cloudPause, pauseSeen, cloud, authed, onSignIn, setPauseSeen, sync, onSyncAgain, storageWarn, openPanel, onDismissStorageWarn, listening, blind, watch, sos, onNotEmergency }) {
   return (
     <>
       {focusUntil && Date.now() < focusUntil && (() => {
@@ -22,7 +22,15 @@ export default function ChatBanners({ focusUntil, focusBuddy, endFocus, online, 
 
       {/* Without the AI only the word check is left, and it misses most emergencies
           (docs/SAFETY.md). Say so, and keep help in reach. Can't be dismissed. */}
-      {blind && <div role="status" style={{ borderBottom: `1px solid ${C.border}`, padding: '6px 14px', display: 'flex', gap: 10, alignItems: 'center', fontSize: 13, lineHeight: 1.45, color: C.textSoft }}>
+      {/* While something serious may be going on, and for hours after, help stays here. It
+          doesn't wait for a companion to notice, and can't be dismissed. */}
+      {watch && !(blind && watch.tone === 'quiet') && <div role="group" aria-label="Help" style={{ borderBottom: `1px solid ${C.border}`, padding: '4px 14px', display: 'flex', flexWrap: 'wrap', gap: '0 14px', alignItems: 'center', fontSize: 13.5, lineHeight: 1.45, color: C.textSoft }}>
+        <span style={{ flex: watch.tone === 'close' ? '1 1 100%' : '1 1 150px', padding: '6px 0 0' }}>{watch.tone === 'close' ? `If anyone isn’t safe, don’t wait for a reply.${blind ? ' Built-in replies only right now. They’ll probably miss it if something is wrong.' : ''}` : 'Real people are here any time.'}</span>
+        {watch.tone === 'close' && sos && <a href={`tel:${sos}`} style={{ minHeight: 40, display: 'inline-flex', alignItems: 'center', color: C.text, fontWeight: 700 }}>Call {sos}</a>}
+        <button onClick={() => openPanel('help')} style={{ minHeight: 40, background: 'none', border: 'none', padding: 0, color: C.text, fontSize: 13.5, textDecoration: 'underline', cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>Get help now</button>
+        {watch.canEnd && onNotEmergency && <button onClick={onNotEmergency} style={{ minHeight: 40, background: 'none', border: 'none', padding: 0, color: C.textSoft, fontSize: 13.5, textDecoration: 'underline', cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>This isn’t an emergency</button>}
+      </div>}
+      {blind && watch?.tone !== 'close' && <div role="status" style={{ borderBottom: `1px solid ${C.border}`, padding: '6px 14px', display: 'flex', gap: 10, alignItems: 'center', fontSize: 13, lineHeight: 1.45, color: C.textSoft }}>
         <span style={{ flex: 1 }}>Built-in replies only right now. They’ll probably miss it if something is wrong.</span>
         <button onClick={() => openPanel('help')} style={{ flexShrink: 0, minHeight: 40, background: 'none', border: 'none', color: C.text, fontSize: 13, textDecoration: 'underline', cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>Get help now</button>
       </div>}

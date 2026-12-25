@@ -51,6 +51,8 @@ owner decisions in `docs/MASTER_ROADMAP.md`.
 - **Change plan items and goals only with `put()` or `changed()`** (`lib/work.js`), so two devices both keep their changes. **Automatic changes are never dated as the person's:** set `auto`, and `mineAt` only for what they did themselves.
 - **In an emergency only fixed or approved sentences are used** (`lib/carewords.js`, `mayBeSaid()`). Danger is judged for the chat, not the last message (`lib/concern.js`). The wording is a draft until the owner and a professional approve it.
 - **Whatever a companion was told in private stays with them**, including earlier versions and open questions. Lists merge by id, never "whoever saved last".
+- **Protection only eases, never ends, within six hours** (`lib/concern.js`). Don't add phrases that end it, or that must be excluded one by one: a message settles only if all of it is understood. Weak signs (`lib/hints.js`) are not detection and never counted as such. Built-in replies (`lib/builtin.js`) must fit someone hiding that something is wrong.
+- **What a companion writes** is kept or used only through `fineToKeep()`/`mayUseWriting()`. Only confirming a note approves it.
 - **Old words reach the AI only through the gate** (`visibleMessages`, `visibleText`, `learnable` in `lib/memoryrules.js`). Never cap or expire a rule, and never send a blocked subject's name.
 - **Nothing a companion says is shown, spoken or carried out before `lib/replygate.js` has checked the whole of it.** Don't bring back showing replies as they arrive. New ways of getting a reply go through `finish()` or `replyGate()`. **A reply with no safety line is never used.**
 - **New facts go through `settle()`** (`lib/memorychange.js`). Never overwrite something the person confirmed.

@@ -9,7 +9,10 @@ import Paywall from '../components/Paywall.jsx';
 import { useWork } from '../chat/useWork.js';
 import { claimsDone, beforeJoining } from '../lib/work.js';
 import { can, mayBring } from '../lib/abilities.js';
-import { concernIn, notAnEmergency } from '../lib/concern.js';
+import { concernIn, notAnEmergency, NOT_EMERGENCY } from '../lib/concern.js';
+import { isFixed, isStill } from '../lib/carewords.js';
+import { helpInView } from '../lib/hints.js';
+import { placeOf, regionNow } from '../lib/help.js';
 import { cleanSegments } from '../lib/summaries.js';
 import { settle, sourceOf } from '../lib/memorychange.js';
 import { SCHEMA_VERSION, GROUP, LEGACY, dmId, isDm, dmCompanion, convOfMode, modeOfConv, stamp, messagesIn, scopeOf, newId, addRemoved, eraseCompanion, mergeCustom, mergeSessions, mergeSpace, withoutCards } from '../lib/conversations.js';
@@ -17,7 +20,7 @@ import { SERIOUS, lately } from '../lib/crisis.js';
 import { profileFor } from '../lib/context.js';
 import { subscribe as onAiStatus, aiPause, isLocalText } from '../lib/aistatus.js';
 import { withInteraction } from '../lib/innerlife.js';
-import { admit, allowed, learningOn, readable, rulesOf, memoryOn, holdSensitive, forgottenText, isWithheld, isGone } from '../lib/memoryrules.js';
+import { admit, allowed, learningOn, readable, rulesOf, memoryOn, holdSensitive, forgottenText, fineToKeep, isWithheld, isGone } from '../lib/memoryrules.js';
 import { forgetMemory, learnedFrom } from '../lib/memorycenter.js';
 import { mergeMemories, pendingFollowups, markFollowed, gossipPick, absorbOverheard, rememberDoing } from '../lib/memory.js';
 import { isLimited } from '../lib/entitlements.js';
@@ -58,6 +61,9 @@ import { useStickToBottom } from '../chat/useStickToBottom.js';
 import { useReplies } from '../chat/useReplies.js';
 import { chatPanel } from '../chat/chatPanel.jsx';
 import { arrangeMessages } from '../chat/arrange.js';
+
+// The fixed words in an emergency are built in too, but the AI may be working fine.
+const onlyBuiltIn = (m) => !!m?.local && !isFixed(m.content) && !isStill(m.content);
 
 export default function Chat({ companions: init, profile, trialStart, restored, onPersist, onReset, onUpdateProfile, storageWarn, onDismissStorageWarn, cloud, authed, email, onEmail, sync, onSyncAgain, onEraseCopies, incoming, onSignIn, onSignOut, onSignOutAll, onEraseCloud }) {
   const [comps, setComps] = useState(init.map((c) => ensureIdentity({ ...c, status: c.status || 'awake' })));
@@ -198,6 +204,11 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
       return shown.size && care.kind.split('+').every((k) => shown.has(k) || k === 'danger' || k === 'distress') ? p : [...p, stamp({ role: 'system', kind: 'crisis', topic: care.kind, sure: false, ts: Date.now() }, conv)];
     });
   }
+  // Their own words go into the chat, so it still counts after the app was closed.
+  function notEmergency(card) {
+    const newest = notAnEmergency(messagesIn(msgsRef.current, card.conversationId), card.ts);
+    if (newest) post({ role: 'user', content: NOT_EMERGENCY }, card.conversationId); else setMsgs((p) => [...p]);
+  }
   // After something serious, nobody opens with small talk for six hours.
   const heavy = () => Date.now() - careRef.current.at < SERIOUS || lately(msgsRef.current);
   // Reminders the person set still come, but not in the middle of an emergency.
@@ -215,8 +226,8 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
     try { raw = await askCompanion(c, profFor(c, mode), history, comps, mode, signal, (care) => showHelp(care, conv)); }
     catch (e) { setTyping(null); throw e; }            // stopped: nothing was shown, nothing was done
     const asked = parseAction(raw), finalText = asked.clean || raw, w = workRef.current;
-    const focus = asked.actions.find((a) => a.type === 'focus'), cal = asked.actions.find((a) => a.type === 'calendar'), mayFocus = focus && can(w, 'focus'), mayCal = cal && can(w, 'calendar');
-    if (mayFocus) startFocus(focus.minutes, c);
+    const focus = asked.actions.find((a) => a.type === 'focus'), cal = asked.actions.find((a) => a.type === 'calendar'), mayFocus = focus && can(w, 'focus'), mayCal = cal && can(w, 'calendar') && fineToKeep([cal.title, cal.notes, cal.location].filter(Boolean).join(' '));
+    if (mayFocus) startFocus(focus.minutes, c, { about: focus.text, conv });
     const { did, short } = actAll(asked, c, conv, sid);                        // only what really changed
     const nothing = short || (focus && !mayFocus) || (cal && !mayCal) || (!asked.actions.length && claimsDone(finalText));
     const extra = { ...(did.length ? { did } : {}), ...(nothing ? { nothing: did.length ? 'some' : true } : {}), ...(mayCal ? { action: cal } : {}) };
@@ -263,11 +274,10 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
     const n = fn(memNow.current); memNow.current = n;
     setMemStore(n.memories); setMemRules(n.memoryRules); setRemoved(n.removed || []);
   };
-  // What companions wrote about something forgotten goes too, here and whenever
-  // another device brings a copy back.
+  // What companions wrote about something forgotten, or about danger, goes too, here
+  // and whenever another device brings a copy back. The person's own words never do.
   useEffect(() => {
-    const r = memRules; if (!r?.blocks?.length && !r?.topics?.length) return;
-    const ok = (x) => !forgottenText(r, x?.text), bad = (l) => (l || []).some((x) => !ok(x));
+    const r = memRules, ok = (x) => !forgottenText(r, x?.text) && fineToKeep(x?.text), bad = (l) => (l || []).some((x) => !ok(x));
     if (comps.some((c) => bad(c.journal) || bad(c.growth) || (c.shift && !ok(c.shift)))) setComps((p) => p.map((c) => (bad(c.journal) || bad(c.growth) || (c.shift && !ok(c.shift)) ? { ...c, journal: (c.journal || []).filter(ok), growth: (c.growth || []).filter(ok), shift: c.shift && ok(c.shift) ? c.shift : undefined } : c)));
     if (bad(lore)) setLore((l) => l.filter(ok));
     if (bad(jokes)) setJokes((l) => l.filter(ok));
@@ -668,7 +678,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
       {needsAck && <DisclosureGate onAck={ackDisclosure} />}
       <ChatHeader {...{ chatMode, active, trialStart, priv, msgs, cloudPause, autoSpeak, setAutoSpeak, voiceCall, listening, startListening, startCall, setPanel, setSearch, search, showMenu, setShowMenu, living, unread }} />
 
-      <ChatBanners {...{ focusUntil, focusBuddy, endFocus, online, cloudPause, pauseSeen, cloud, authed, onSignIn, setPauseSeen, sync, onSyncAgain, storageWarn, openPanel, onDismissStorageWarn, listening, blind: !online || !!cloudPause || !!messagesIn(msgs, convOfMode(chatMode)).filter((m) => m.role === 'assistant').at(-1)?.local }} />
+      <ChatBanners {...{ focusUntil, focusBuddy, endFocus, online, cloudPause, pauseSeen, cloud, authed, onSignIn, setPauseSeen, sync, onSyncAgain, storageWarn, openPanel, onDismissStorageWarn, listening, blind: !online || !!cloudPause || onlyBuiltIn(messagesIn(msgs, convOfMode(chatMode)).filter((m) => m.role === 'assistant').at(-1)), watch: helpInView(messagesIn(msgs, convOfMode(chatMode))), sos: placeOf(regionNow()).sos?.split(' or ')[0], onNotEmergency: messagesIn(msgs, convOfMode(chatMode)).some((m) => m.kind === 'crisis') ? null : () => notEmergency({ conversationId: convOfMode(chatMode) }) }} />
 
       {focusProject && work?.projects.some((p) => p.id === focusProject) && <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 14px', fontSize: 13, background: `${C.glow1}18`, borderBottom: `1px solid ${C.glow1}44` }}><span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Working on: {work.projects.find((p) => p.id === focusProject).name}</span><button onClick={() => openPanel({ project: focusProject })} style={{ background: 'none', border: 'none', color: C.text, fontSize: 13, textDecoration: 'underline', cursor: 'pointer', minHeight: 32 }}>Open</button><button aria-label="Stop working on this" onClick={() => setFocusProject(null)} style={{ background: 'none', border: 'none', color: C.textSoft, fontSize: 17, cursor: 'pointer', minWidth: 32, minHeight: 32 }}>×</button></div>}
 
@@ -685,7 +695,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
         <HistoryHits {...{ searching, histHits, q, decorated }} />
         {decorated.map(({ m, idx, dayLabel, ambientHead }, i) => (
           <React.Fragment key={i}>
-            <MessageRow {...{ ambientHead, ambientArriving, dayLabel, m, playingVN, playVoiceNote, setMsgs, checkins, profile, answerCheckin, idx, acceptRename, declineRename, msgRefs, flashIdx, chatMode, searching, jumpTo, searchAll, openConv, comps, q, living, copyMsg, i, copiedIdx, cloud, setReporting, removeOne, gcalAdded, setGcalAdded, lastAssistant, unanswered, loading, notEmergency: (card) => notAnEmergency(messagesIn(msgsRef.current, card.conversationId), card.ts), regenerateLast, skipMemory, undoAct, openPlan: () => openPanel('plan'), openHelp: () => openPanel('help'), turnOff: (k) => setAbility(`start:${k}`, false), withheld: isWithheld(memRules, m) }} />
+            <MessageRow {...{ ambientHead, ambientArriving, dayLabel, m, playingVN, playVoiceNote, setMsgs, checkins, profile, answerCheckin, idx, acceptRename, declineRename, msgRefs, flashIdx, chatMode, searching, jumpTo, searchAll, openConv, comps, q, living, copyMsg, i, copiedIdx, cloud, setReporting, removeOne, gcalAdded, setGcalAdded, lastAssistant, unanswered, loading, notEmergency, regenerateLast, skipMemory, undoAct, openPlan: () => openPanel('plan'), openHelp: () => openPanel('help'), turnOff: (k) => setAbility(`start:${k}`, false), withheld: isWithheld(memRules, m) }} />
           </React.Fragment>
         ))}
         {searching && totalResults === 0 && (

@@ -3,7 +3,7 @@
 // every companion's system prompt so they remember and follow up naturally —
 // like a friend who actually remembers your life, not a chatbot with amnesia.
 
-import { sameThing, words, namesIn } from './memoryrules.js';
+import { sameThing, words, namesIn, reveals } from './memoryrules.js';
 import { mayBeOld } from './memorychange.js';
 import { sensitive } from './subjects.js';
 import { fieldOf } from './identity.js';
@@ -97,7 +97,7 @@ export function mergeMemories(existing = [], incoming = []) {
       const prev = byKey.get(k);
       prev.ts = m.ts;
       if (m.at && !prev.at) prev.at = m.at;
-      if (m.scope === 'group') prev.scope = 'group';   // since said in front of everyone
+      if (m.scope === 'group' && !prev.scopeAt) prev.scope = 'group';   // since said in front of everyone, unless they chose who may know
     } else {
       byKey.set(k, m);
     }
@@ -161,10 +161,13 @@ export function pickMemories(memories = [], about = '', now = nowMs(), max = { c
 // System-prompt block, in two sections: concrete recall + a personality read.
 // Concise; flags past-dated events for follow-up. Never tells the model to
 // recite it — companions should just *know* these and relate accordingly.
-export function memoryBlock(memories = [], name = 'them', now = nowMs(), about = '') {
+export function memoryBlock(memories = [], name = 'them', now = nowMs(), about = '', lately = []) {
   const { core, persona, together } = splitMemories(pickMemories(memories, about, now));
   if (!core.length && !persona.length && !together.length) return '';
   const fmtDate = (t) => { try { return new Date(t).toLocaleDateString(); } catch (e) { return ''; } };
+  // `lately`: this companion's own last replies. Knowing something shouldn't turn into
+  // repeating it. They still have it, for when they are asked.
+  const again = (m) => (lately.some((t) => reveals(m.text, t)) ? ' (you brought this up a moment ago; not again unless they do)' : '');
   const coreLine = (m) => {
     let line = `- ${m.text}`;
     if (m.kind === 'event' && m.at) {
@@ -180,9 +183,9 @@ export function memoryBlock(memories = [], name = 'them', now = nowMs(), about =
     else if (mayBeOld(m, now)) line += ' (heard long ago, it may have changed; don\'t state it as current)';
     if (m.confidence === 'guess' && !m.verified) line += ' (you\'re not certain of this)';
     if (m.source === 'overheard' && m.from) line += ` (you actually heard this from ${m.from}, not ${name} directly)`;
-    return line;
+    return line + again(m);
   };
-  const personaLine = (m) => `- ${m.text}${m.source === 'overheard' && m.from ? ` (${m.from} mentioned this about ${name})` : ''}`;
+  const personaLine = (m) => `- ${m.text}${m.source === 'overheard' && m.from ? ` (${m.from} mentioned this about ${name})` : ''}${again(m)}`;
   let out = '';
   if (core.length) {
     out += `\nWHAT YOU REMEMBER ABOUT ${name}: things they've shared before. Weave them in naturally when relevant, like a close friend would — never recite this list or say "my notes say"; just know it.\n${core.map(coreLine).join('\n')}`;

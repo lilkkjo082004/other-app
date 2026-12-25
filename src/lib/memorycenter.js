@@ -125,6 +125,7 @@ export function answerPending(s, id, keep, now = Date.now()) {
   const r = rulesOf(s.memoryRules), p = r.pending.find((x) => x.id === id && !x.vs); if (!p) return s;
   const out = { ...s, removed: forgetIds(s.removed, [id]), memoryRules: { ...r, pending: r.pending.filter((x) => x.id !== id) } };
   if (!keep) return { ...out, memoryRules: addBlock(out.memoryRules, p.text, [], now) };
+  if (p.about === 'forgotten') return addMemory(out, p, p.scope === 'group' ? 'everyone' : p.for, p.for, now);      // their own words: the rule they made is taken back for them
   const { for: ids, about, askedAt, id: _, ...m } = p, memories = { ...out.memories };
   for (const c of ids) { const [mine] = admit(r, [m], c); if (mine) memories[c] = [{ ...makeMemory({ ...mine, ts: now }), verified: true, confidence: 'said', editedAt: now + 1 }, ...(memories[c] || [])]; }
   return { ...out, memories };
@@ -152,7 +153,7 @@ export function answerConflict(s, id, choice, now = Date.now()) {
     for (const c of ids) memories[c] = [{ ...makeMemory({ ...m, ts: now }), verified: true, confidence: 'said', editedAt: now + 1 }, ...(memories[c] || [])];
     return { ...out, memories };
   }
-  out = each((m) => ({ ...revise(m, { text: p.text, kind: p.kind || m.kind, at: p.at ?? m.at, sourceId: p.sourceId, sourceTs: p.sourceTs, scope: p.scope || m.scope }, choice === 'wrong' ? 'corrected' : 'changed', now), verified: true, confidence: 'said', mineAt: now + 1, auto: undefined }));
+  out = each((m) => ({ ...revise(m, { text: p.text, kind: p.kind || m.kind, at: p.at ?? m.at, sourceId: p.sourceId, sourceTs: p.sourceTs, scope: m.scopeAt ? m.scope : p.scope || m.scope }, choice === 'wrong' ? 'corrected' : 'changed', now), verified: true, confidence: 'said', mineAt: now + 1, auto: undefined }));
   const memories = { ...out.memories };                                    // whoever else heard it learns it too
   for (const c of p.for) if (!(memories[c] || []).some((m) => m.text === p.text)) memories[c] = [{ ...makeMemory({ ...p, ts: now }), verified: true, confidence: 'said', editedAt: now + 1 }, ...(memories[c] || [])];
   return { ...out, memories, memoryRules: addBlock(out.memoryRules, p.vs.text, [], now, true, p.text) };

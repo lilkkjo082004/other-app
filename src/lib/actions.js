@@ -5,7 +5,7 @@
 // link, or an in-app focus timer. No OAuth, no third-party account, no server.
 
 const RE = /\[\[\s*ACTION\s*:\s*(\{[\s\S]*?\})\s*\]\]/g, LEFT = /\[\[\s*ACTION[\s\S]*?(?:\]\]|$)/g;
-const TYPES = new Set(['calendar', 'reminder', 'focus', 'task', 'done', 'note']), MOST = 6;
+const TYPES = new Set(['calendar', 'reminder', 'focus', 'task', 'done', 'note', 'move', 'step']), MOST = 6;
 
 // Split a reply into its visible text and what it asks the app to do. Whatever
 // can't be read is taken out of the text and counted in `failed`, so the person

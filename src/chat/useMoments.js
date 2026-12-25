@@ -8,7 +8,7 @@ import { dmId } from '../lib/conversations.js';
 import { seasonalDue, seasonalTheme, seasonalLine } from '../lib/seasonal.js';
 import { checkinDue, recordCheckin } from '../lib/checkin.js';
 import { isAuthed as apiAuthed, logMood } from '../lib/api.js';
-import { goalToNudge, markNudged } from '../lib/goals.js';
+import { goalToNudge, markNudged, quiet } from '../lib/goals.js';
 
 // Occasional things a companion starts: milestones, birthdays, check-ins, goals.
 export function useMoments({ may = () => true, loadingRef, comps, allComps = comps, claimBeat, profile, setComps, post, msgsRef, msgs, setMsgs, focusRef, memOf, restored, goals, checkins, setCheckins, setGoals }) {
@@ -227,7 +227,7 @@ export function useMoments({ may = () => true, loadingRef, comps, allComps = com
       const c = comps.find((x) => x.status === 'awake' && !(x.joinedAt && (g.ts || 0) < x.joinedAt));      // someone who was there
       if (g.done && !goalsDoneSeen.current.has(g.id)) {
         goalsDoneSeen.current.add(g.id);
-        if (c) post({ why: 'goals', role: 'assistant', companion: c, content: `you did it — “${g.text}.” nice work.`, ts: Date.now() });
+        if (c && quiet(g.text)) post({ why: 'goals', role: 'assistant', companion: c, content: `you did it — “${g.text}.” nice work.`, ts: Date.now() });
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -6,7 +6,7 @@ import { nextStretch, makeSegment } from '../lib/summaries.js';
 import { addRemoved } from '../lib/memoryrules.js';
 import { summarize } from '../lib/ai.js';
 
-const PLAN = new Set(['task', 'reminder', 'done', 'note']);
+const PLAN = new Set(['task', 'reminder', 'done', 'note', 'move', 'step']);
 // The person's plan, what companions may do, and notes of long chats.
 export function useWork({ restored, setMsgs, setRemoved, comps, rulesNow, msgsRef, profile }) {
   const [work, setWork] = useState(() => (restored?.work ? workOf(restored.work) : undefined));

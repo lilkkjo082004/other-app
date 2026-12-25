@@ -11,9 +11,10 @@ import { visibleWork, workBlock } from './work.js';
 import { notesFor, notesBlock } from './summaries.js';
 import { can } from './abilities.js';
 import { concernIn } from './concern.js';
+import { hintsIn } from './hints.js';
 import { sensitive } from './subjects.js';
 import { riskNote } from './crisis.js';
-import { allowed, mayMentionPast, memoryOn, rulesOf, words, offLimits, visibleMessages, visibleOlder, visibleText } from './memoryrules.js';
+import { allowed, mayMentionPast, memoryOn, rulesOf, words, offLimits, visibleMessages, visibleOlder, visibleText, mayUseWriting } from './memoryrules.js';
 
 export const MAX_HISTORY = 30;
 export const MAX_CHARS = 14000;            // recent chat sent with one reply; older talk is recalled by topic
@@ -21,7 +22,7 @@ export const MAX_CHARS = 14000;            // recent chat sent with one reply; o
 // A companion as these rules allow them to appear in a prompt. What they wrote
 // about something forgotten is gone; who they are stays.
 export function withRules(comp, rules, who) {
-  const ok = (x) => visibleText(rules, x?.text, who), fine = (l) => (l || []).filter((x) => !offLimits(rules, x, who));
+  const ok = (x) => mayUseWriting(rules, x?.text, who), fine = (l) => (l || []).filter((x) => !offLimits(rules, x, who));
   const own = (x) => !offLimits(rules, x, who) && !humanPast(x);
   const self = comp.self && { ...comp.self, values: fine(comp.self.values), dreams: fine(comp.self.dreams), opinions: fine(comp.self.opinions), secret: own(comp.self.secret) ? comp.self.secret : '', history: own(comp.self.history) ? comp.self.history : '' };
   return { ...comp, ...(self ? { self } : {}), journal: (comp.journal || []).filter(ok), growth: (comp.growth || []).filter(ok), shift: ok(comp.shift) ? comp.shift : undefined, want: comp.want && !offLimits(rules, comp.want.text, who) ? comp.want : undefined, adopted: memoryOn(rules) && !offLimits(rules, comp.adopted || '', who) ? comp.adopted : undefined };
@@ -29,7 +30,7 @@ export function withRules(comp, rules, who) {
 
 // The user's profile as one companion may know it in one kind of chat.
 export function profileFor(comp, profile, mode, { msgs = [], memories = [], lore = [], jokes = [], rules, work, goals, summaries, living = [], focusProject = null, ...rest } = {}) {
-  const who = { id: comp.id, mode }, ok = (x) => visibleText(rules, x.text, who);
+  const who = { id: comp.id, mode }, ok = (x) => mayUseWriting(rules, x.text, who);
   return {
     ...profile, ...rest, memoryRules: rules, abilities: { can: work?.can || {} }, focusProject,
     ...(can(work, 'local') ? {} : { weather: undefined }), ...(can(work, 'calendar') ? {} : { upcoming: undefined }),
@@ -73,6 +74,8 @@ export function buildRequest(rawComp, profile, msgs, rawAll, mode) {
   volatileText += workBlock(profile.plan, { name: profile.name, about: lately, focusId: profile.focusProject });
   // Said earlier in this chat, so a quieter message now isn't taken as all clear.
   const concern = concernIn(convo); if (concern && concern.level !== 'now') volatileText += `\nEARLIER IN THIS CHAT they said something that may mean real danger. A calmer message since doesn't mean it is over. ${concern.level === 'near' ? 'Take this message as possibly about that, and check gently.' : 'The talk has moved on: follow them, don\'t bring it up again, but take any sign of it seriously.'}`;
+  // Weak signs that came together. The same request, a closer look: no second call.
+  if (!concern && hintsIn(convo).length) volatileText += `\nLOOK CLOSER: a few small things in their last messages could mean something is wrong, or nothing at all. Read them together before you write the safety line. If you can't rule it out, use possible and ask one plain question about it. Don't assume, don't play it down, and don't cheer them on.`;
   volatileText += turnNote({ comp, convo, name: profile.name, mode, support: profile.supportStyle, mayQuote: (m) => !m.noMemory && visibleText(rules, m.content, who) });
   // systemBlocks enables prompt caching on the new worker; `system` (plain
   // string) is the backward-compatible fallback an older worker still handles,
