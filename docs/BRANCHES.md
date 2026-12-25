@@ -27,6 +27,8 @@ Only one open pull request at a time may change these. Say so in its description
 
 Artwork, room scripts and `docs/visual/` can be worked on separately.
 
+**One building session at a time.** On 2026-12-25 two built the same directive at once. Before starting, fetch the branch and say in the Jetpost note "Developer and QA handoffs" what you are taking; if someone has already claimed it, don't build it.
+
 ## Pull requests (2026-12-24)
 
 | Pull request | State |

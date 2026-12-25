@@ -21,12 +21,13 @@
 //
 // Pure, and imports only the word lists, so storage, sync and prompts can all use it.
 import { SUBJECTS, subjectOf, sensitive, neverKeep } from './subjects.js';
-import { crisisKind, riskNote, SERIOUS } from './crisis.js';
+import { crisisKind, riskNote, forgetJudged, SERIOUS } from './crisis.js';
 import { isFixed } from './carewords.js';
-import { wasFlagged } from './concern.js';
+import { wasFlagged, clearConcerns } from './concern.js';
 
 export const EMPTY_RULES = { blocks: [], topics: [], learn: {}, pending: [], since: 0 };
-export const rulesOf = (r) => ({ ...EMPTY_RULES, ...(r || {}) });
+// A note about danger never waits here as a question either.
+export const rulesOf = (r) => { const x = { ...EMPTY_RULES, ...(r || {}) }; return x.pending.some((p) => riskNote(p.text)) ? { ...x, pending: x.pending.filter((p) => !riskNote(p.text)) } : x; };
 export const ruleId = () => 'r_' + (globalThis.crypto?.randomUUID?.().replace(/-/g, '').slice(0, 16) || Math.random().toString(36).slice(2, 12) + Date.now().toString(36));
 
 // ── Comparing what two sentences are about ──
@@ -81,6 +82,7 @@ export function aboutTopic(topic, text) {
 export function allowed(rules, m, compId) {
   const r = rulesOf(rules);
   if (!m?.text) return false;
+  if (!m.verified && !m.mineAt && riskNote(m.text)) return false;               // whoever wrote it down, unless it was the person
   // Only the person's own edits outrank a rule. What the app picked up by itself
   // (`auto`) outranks nothing but the note of what used to be true (`was`).
   const own = m.mineAt || (m.auto || m.mineAt === 0 ? 0 : m.editedAt || 0), newer = (at) => own > (at || 0), past = (b) => b.was && (m.verified || (m.editedAt || 0) > (b.at || 0));      // an automatic note never outranks what they confirmed
@@ -96,6 +98,8 @@ export const admit = (rules, found, compId) => (memoryOn(rules) ? found || [] : 
 export const memoryOn = (rules) => rulesOf(rules).learn['*']?.on !== false;
 export const learningOn = (rules, conv) => memoryOn(rules) && rulesOf(rules).learn[conv]?.on !== false;
 export const reviewOn = (rules) => rulesOf(rules).review?.on !== false;
+// Words looked at while the app is open. Dropped when someone signs out or starts over.
+export const clearHeard = () => { heard.clear(); seen.clear(); forgetJudged(); clearConcerns(); };
 export const setReview = (rules, on, now = Date.now()) => ({ ...rulesOf(rules), review: { on, at: now } });
 export const setLearning = (rules, conv, on, now = Date.now()) => ({ ...rulesOf(rules), learn: { ...rulesOf(rules).learn, [conv]: { on, at: now } } });
 // Turning a switch back on doesn't reach back to what was said while it was off.
@@ -138,7 +142,8 @@ export const visibleOlder = (rules, msgs, who) => (memoryOn(rules) ? (msgs || []
 // `writing` is for journals and the like: with review on, sensitive talk stays out.
 // Someone in danger is helped, not studied: nothing said in that chat is learned from
 // for six hours, whether the words, the AI or the fixed reply showed it.
-const danger = (() => { const seen = new Map(); return (m) => { if (m.role === 'assistant') return isFixed(m.content); if (m.role !== 'user') return false; if (wasFlagged(m.id)) return true; const t = String(m.content || ''); let v = seen.get(t); if (v === undefined) { v = crisisKind(t) !== null; if (seen.size > 4000) seen.clear(); seen.set(t, v); } return v; }; })();
+const heard = new Map();
+const danger = (() => { const seen = heard; return (m) => { if (m.role === 'assistant') return isFixed(m.content); if (m.role !== 'user') return false; if (wasFlagged(m.id)) return true; const t = String(m.content || ''); let v = seen.get(t); if (v === undefined) { v = crisisKind(t) !== null; if (seen.size > 4000) seen.clear(); seen.set(t, v); } return v; }; })();
 const tense = (msgs) => { const at = new Map(); for (const m of msgs || []) if (danger(m)) at.set(m.conversationId, [...(at.get(m.conversationId) || []), m.ts || 0]); return (m) => (at.get(m.conversationId) || []).some((t) => (m.ts || 0) >= t - 6e5 && (m.ts || 0) - t < SERIOUS); };
 export function learnable(rules, msgs, { writing = false } = {}) {
   const r = rulesOf(rules); if (!memoryOn(r)) return [];

@@ -122,4 +122,4 @@ export function mayBeSaid(sentence, region, kinds = []) {
 }
 // Does this sentence by itself send them to the right help, now?
 export const sendsHelp = (sentence, region, kinds = []) => { const s = low(sentence), p = placeOf(goodRegion(region)), mind = kinds.length > 0 && kinds.every((k) => k === 'self' || k === 'distress'); return !(mind && !p.line) && /^(?:please )?(?:take a breath and )?(?:(?:don't|do not) wait, )?(?:please )?(?:just )?(?:call|ring|dial|phone|text)\b/i.test(s) && (p.sos ? p.sos.split(' or ') : ['emergency services', 'local emergency number']).concat(mind && p.line ? [p.line.match(/[\d-][\d -]*\d/)[0]] : []).some((n) => s.includes(n)); };
-export { plainHelp, stillHelp, LISTENING, UNCLEAR } from './carewords.js';
+export { plainHelp, stillHelp, listening, unclear } from './carewords.js';

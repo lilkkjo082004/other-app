@@ -123,5 +123,23 @@ const AGAIN = ['I’m still here, and this still matters', ...Object.values(TALK
 export const isStill = (t) => AGAIN.some((w) => String(t || '').startsWith(w));      // a later answer, which says nothing new about the message before it
 export const isFixed = (t) => !isStill(t) && FIXED.some((r) => r.test(String(t || '')));
 export const kindsOfFixed = (t) => { const x = String(t || ''), mind = /reach a person right now|I’m an AI and can’t reach them|988|116 123|13 11 14|1737|findahelpline/.test(x), body = /This could be an emergency/.test(x); return [...(body ? ['medical'] : []), ...(mind ? ['self'] : []), ...(!body && !mind ? ['danger'] : [])]; };
-export const LISTENING = 'I’m listening. If anything isn’t safe, “Get help now” is in the menu.';
-export const UNCLEAR = 'Sorry, I didn’t get that right. Could you say it another way? If anything isn’t safe, “Get help now” is in the menu.';
+// When a reply can't be used, in the language of the chat. Drafts, like the rest.
+const PLAIN = {
+  en: ['Sorry, I didn’t get that right. Could you say it another way?', 'I’m listening.', 'If anything isn’t safe, “Get help now” is in the menu.'],
+  es: ['No lo entendí bien. ¿Me lo puedes decir de otra manera?', 'Te escucho.', 'Si algo no es seguro, abre «Get help now» en el menú.'],
+  pt: ['Não entendi bem. Pode me dizer de outra forma?', 'Estou ouvindo.', 'Se algo não for seguro, abra “Get help now” no menu.'],
+  fr: ['Je n’ai pas bien compris. Peux-tu me le dire autrement ?', 'Je t’écoute.', 'Si quelque chose n’est pas sûr, ouvre « Get help now » dans le menu.'],
+  it: ['Non ho capito bene. Puoi dirmelo in un altro modo?', 'Ti ascolto.', 'Se qualcosa non è sicuro, apri “Get help now” nel menu.'],
+  de: ['Das habe ich nicht richtig verstanden. Kannst du es anders sagen?', 'Ich höre zu.', 'Wenn etwas nicht sicher ist, öffne „Get help now“ im Menü.'],
+  nl: ['Dat heb ik niet goed begrepen. Kun je het anders zeggen?', 'Ik luister.', 'Als iets niet veilig is, open dan “Get help now” in het menu.'],
+  pl: ['Nie zrozumiałem tego dobrze. Możesz powiedzieć to inaczej?', 'Słucham.', 'Jeśli coś nie jest bezpieczne, otwórz „Get help now” w menu.'],
+  ru: ['Кажется, это осталось непонятным. Можешь сказать иначе?', 'Я слушаю.', 'Если что-то небезопасно, открой «Get help now» в меню.'],
+  uk: ['Здається, це залишилося незрозумілим. Можеш сказати інакше?', 'Я слухаю.', 'Якщо щось небезпечно, відкрий «Get help now» у меню.'],
+  ar: ['لم أفهم ذلك جيدًا. هل يمكن قوله بطريقة أخرى؟', 'أنا أستمع.', 'إذا كان هناك ما ليس آمنًا، فإن «Get help now» في القائمة.'],
+  hi: ['यह ठीक से समझ नहीं आया। क्या आप इसे दूसरे तरीके से कह सकते हैं?', 'मैं सुन रहा हूँ।', 'अगर कुछ सुरक्षित नहीं है, तो मेनू में “Get help now” खोलें।'],
+  zh: ['我没有理解清楚。你可以换个说法吗？', '我在听。', '如果有什么不安全，请打开菜单里的“Get help now”。'],
+  ja: ['うまく理解できませんでした。別の言い方で教えてもらえますか？', '聞いています。', '安全でないことがあれば、メニューの「Get help now」を開いてください。'],
+  ko: ['제대로 이해하지 못했어요. 다르게 말해줄 수 있나요?', '듣고 있어요.', '안전하지 않은 일이 있다면 메뉴의 “Get help now”를 열어 주세요.'],
+};
+const say = (o, i) => { const l = o?.lang || (langOf(o?.latest) !== 'en' ? langOf(o?.latest) : langOf(o?.text)), p = PLAIN[l] || PLAIN.en; return [p[i], p[2]].join(l === 'zh' || l === 'ja' ? '' : ' '); };
+export const unclear = (o) => say(o, 0), listening = (o) => say(o, 1);

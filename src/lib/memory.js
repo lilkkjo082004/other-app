@@ -83,7 +83,8 @@ function nowMs() { try { return Date.now(); } catch (e) { return 0; } }
 // refresh the timestamp (and any newly-known date) on repeats, newest-first, cap.
 export function mergeMemories(existing = [], incoming = []) {
   const byKey = new Map();
-  for (const m of existing) if (m && m.text) byKey.set(keyOf(m), { ...m });
+  // Held twice: the one the person confirmed stays.
+  for (const m of existing) if (m && m.text && !(byKey.get(keyOf(m))?.verified && !m.verified)) byKey.set(keyOf(m), { ...m });
   for (const raw of incoming) {
     if (!raw || !raw.text) continue;
     const m = makeMemory(raw);

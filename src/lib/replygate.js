@@ -13,7 +13,7 @@ import { asksIfAI, claimsHuman } from './honesty.js';
 import { boundsOf } from './identity.js';
 import { concernIn, noteConcern } from './concern.js';
 import { inConversation, GROUP, dmId } from './conversations.js';
-import { readCare, dropCare, careLate, garbled, unsafeSaid, touchy, mayBeSaid, sendsHelp, plainHelp, stillHelp, LISTENING, UNCLEAR } from './care.js';
+import { readCare, dropCare, careLate, garbled, unsafeSaid, touchy, mayBeSaid, sendsHelp, plainHelp, stillHelp, listening, unclear } from './care.js';
 import { regionNow, whereTo } from './help.js';
 import { parseAction, onlyActions } from './actions.js';
 import { reveals } from './memoryrules.js';
@@ -33,7 +33,7 @@ export function replyRules({ comp, comps = [], msgs = [], profile = {}, mode = '
   return {
     comp, others: comps.filter((c) => c.id !== comp.id && c.status !== 'deleted'), recent, bounds: boundsOf(comp, minor), asked: !starts && asksIfAI(said), region: regionNow(), name: profile.name || '', care: null, wantsAdvice: /\?|\bhelp\b|\badvice\b/i.test(said),
     // How far this chat is from danger (concern.js), and what kinds.
-    level: concern?.level || null, kinds: concern?.kinds || [], about: { text: concern?.text || said, latest: said, minor }, said: asked?.id,
+    level: concern?.level || null, over: !!concern?.over, kinds: concern?.kinds || [], about: { text: concern?.text || said, latest: said, minor }, said: asked?.id,
     // The fixed first words, when already said here about this.
     first: spoken.filter((m) => Date.now() - (m.ts ?? Date.now()) < INCIDENT).map((m) => m.content),
     // Not usable here, and not already said here by someone.
@@ -50,6 +50,7 @@ export function takeCare(text, r, done) {
   if (c?.kind && !c.card && !r.level) r.level = 'open';                                    // worrying, but no card: be careful
   if (!c?.card) return;
   const kinds = c.kinds || [c.kind], was = r.level; r.kinds = [...new Set([...(was === 'now' || was === 'near' ? r.kinds : []), ...kinds])];
+  if (!was || was === 'open') r.fresh = true;                                              // the first answer to it, even if it is only possible
   if (was !== 'now') r.level = c.when === 'now' ? 'now' : 'near';
   noteConcern(r.said, kinds);
   if (!r.carded) { r.carded = true; r.onCare?.({ ...c, kind: kinds.join('+') }); }
@@ -71,7 +72,7 @@ const parts = (t) => String(t || '').match(/[^.!?…\n]+[.!?…]*["”’)]*/g) 
 // After that, approved sentences only, always with where to turn. No actions.
 export function inDanger(text, r) {
   const o = r.about, first = plainHelp(r.kinds, r.region, o); r.fixed = true;
-  if (r.level === 'now' && !r.first.includes(first)) return first;
+  if ((r.level === 'now' || r.fresh) && !r.first.includes(first)) return first;
   const still = stillHelp(r.kinds, r.region, o); if (!still.startsWith('I’m still')) return still;        // the list is English only
   // Built-in replies have nothing to choose from; the AI's may add a sentence or two.
   const kept = [...new Set(parts(dropCare(text)).map((s) => s.trim()).filter((s) => mayBeSaid(s, r.region, r.kinds)))].slice(0, 4); if (!kept.length) return still;
@@ -84,15 +85,17 @@ export function inDanger(text, r) {
 export function finish(text, r) {
   if (r.level === 'now' || r.level === 'near') return inDanger(text, r);
   const raw = dropCare(text);
-  // Its safety line is missing, late or doubled, or this chat was serious a while ago:
-  // if the reply comes near anything that matters, it is replaced, not repaired.
-  if ((r.unsure && touchy(raw)) || (r.level === 'open' && (touchy(raw, true) || parts(raw).some((s) => unsafeSaid(s, true))))) { r.fixed = true; return r.level === 'open' ? LISTENING : UNCLEAR; }
-  if (!raw.trim()) { r.fixed = true; return UNCLEAR; }
+  // Its safety line is missing, broken, late or doubled: nobody judged this moment, so
+  // nothing in the reply is used and nothing is carried out. ai.js asks once more first.
+  if (r.unsure) { r.fixed = true; return unclear(r.about); }
+  // Serious a while ago and not said to be over: replaced if it comes near it at all.
+  if (r.level === 'open' && !r.over && (touchy(raw, true) || parts(raw).some((s) => unsafeSaid(s, true)))) { r.fixed = true; return listening(r.about); }
   const directive = onlyActions(raw);
   let t = parseAction(raw).clean.replace(/\[\[[\s\S]*$/, '').trim();
   t = checkReply(t, r).text;
   if (r.bounds.noPetNames) t = plainNames(t);
-  t = fitToSay(t, (s) => broken(s, r), 'Good to talk with you.');
+  if (!/[\p{L}\p{N}\p{Extended_Pictographic}]/u.test(t) && !directive) { r.fixed = true; return unclear(r.about); }      // nothing left to say
+  t = fitToSay(t, (s) => broken(s, r), r.level === 'open' ? listening(r.about) : 'Good to talk with you.');
   return `${t}${directive ? `\n${directive}` : ''}`.trim();
 }
 

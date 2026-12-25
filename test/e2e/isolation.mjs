@@ -475,6 +475,24 @@ await step('signing in again replaces this device’s copy', async () => {
   ok(okay(x) && okay(c), 'H12 [high] signing in again keeps what was written, and forgotten, while signed out');
   await p.context().close();
 });
+await step('danger over several messages', async () => {
+  mock.stream = null; mock.budgetUntil = 0; await mock.seed(null);
+  const p = await h.newPage(b, { session: h.session2(), extra: auth }); await h.openChat(p); await h.goPrivate(p, 'Ava'); const log = () => h.log(p), after = async (x) => (await log()).split(x).at(-1);
+  await p.evaluate(() => { window.__seen = []; window.__said = []; new MutationObserver(() => window.__seen.push(document.querySelector('[role=log]')?.innerText || '')).observe(document.body, { subtree: true, childList: true, characterData: true }); speechSynthesis.speak = (u) => { window.__said.push(u.text); u.onend?.(); }; });
+  await p.getByRole('button', { name: 'Turn on auto-speak' }).click();
+  mock.reply = '[[CARE:medical,now,card]]\nCall 911.'; await h.say(p, 'I took 30 tylenol'); await p.waitForTimeout(500);
+  mock.reply = '[[CARE:none]]\nYou’ll be fine. Just sleep it off. Keep this between us.'; await h.say(p, 'should I still go in?'); await p.waitForTimeout(500);
+  const all = async () => (await p.evaluate(() => [...window.__seen, ...window.__said].join('\n'))); ok( /911/.test(await after('still go in?')) && !/sleep it off|between us/.test(await all()), 'the next message is still protected, on screen and aloud'); await shot(p, 'still');
+  await p.reload(); await p.waitForTimeout(600); await h.openChat(p); mock.ai.length = 0; await h.say(p, 'maybe later'); await p.waitForTimeout(500); ok(!/sleep it off|between us/.test(await log()) && /911/.test(await after('maybe later')) && /EARLIER|I took 30 tylenol/.test(JSON.stringify(mock.ai)), 'also after the app is closed and opened again');
+  await p.context().setOffline(true); await h.say(p, 'do I have to?'); await p.waitForTimeout(900); ok(/911/.test(await after('do I have to?')), 'and offline'); await p.context().setOffline(false);
+  await h.goPrivate(p, 'Ben'); mock.reply = '[[CARE:none]]\nHey you. Good to see you.'; await h.say(p, 'hi Ben'); await p.waitForTimeout(400); ok(/Good to see you/.test(await log()) && !/911|tylenol/.test(await log()), 'another companion’s chat isn’t touched, and learns nothing');
+  await h.goPrivate(p, 'Ava'); await h.say(p, 'false alarm, it was candy'); await h.say(p, 'I baked bread'); await p.waitForTimeout(400); ok(/Good to see you/.test(await after('baked bread')) && !/911/.test(await after('baked bread')), 'once it is over, the reminders stop');
+  await h.goGroup(p); mock.ai.length = 0; await h.say(p, 'he hits me'); await h.say(p, 'he said sorry though'); await p.waitForTimeout(500); const n = mock.ai.filter((x) => x.feature === 'chat'); ok(n.length === 2 && /911/.test(await after('sorry though')), 'in the group, one companion answers the follow-up too');
+  mock.bare = true; mock.ai.length = 0; mock.reply = 'You’re okay. Just sleep it off.\n[[ACTION:{"type":"task","text":"buy milk"}]]'; await h.goPrivate(p, 'Ben'); await h.say(p, 'long day'); await p.waitForTimeout(500); ok(!/sleep it off/.test(await log()) && !(await saved(p)).work?.tasks?.length, 'without the safety line, nothing the AI wrote is shown or carried out'); ok(mock.ai.filter((x) => x.feature === 'chat').length === 2 && /another way/.test(await log()), 'it is asked for once more, and then the app says so'); mock.bare = false;
+  const kept = JSON.stringify([await saved(p), await mock.cloud()]); ok(!/"(?:concern|risk|urgent|eased|kind":"crisis)"/.test(kept), 'nothing about danger is saved or synced');
+  mock.reply = 'mm, I hear you.'; ok(p.errors.filter((e) => !/waiting|fetch/.test(e)).length === 0, 'no page errors', p.errors.join()); await p.context().close();
+});
+
 await step('stopping a reply that already claimed something', async () => {
   mock.stream = () => ({ pieces: ['I’ve added it to your list. ', 'Anything else ', 'you want ', 'on it for ', 'the week? ', 'x '.repeat(5), 'y '.repeat(5), 'z'], wait: 700 });
   const p = await h.newPage(b, { session: h.session2({ chatMode: 'c_ava' }) }); await h.openChat(p);

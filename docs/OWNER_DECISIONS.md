@@ -184,6 +184,13 @@ How it works and how to set it up: `AI_BUDGET.md`.
 - Generic shapes are never quietly substituted for production art. Missing art is listed with prompts.
 - Specification: `VISUAL_ARCHITECTURE.md`.
 
+## 2026-12-25: Emergencies, live tests and new companions
+
+- **Fixed emergency wording:** accepted for development only. It may change, and a qualified clinician must review it before release.
+- **Live AI tests:** not yet. They wait until the review findings are fixed and checked again.
+- **New companions** can't see or change projects and tasks from before they joined, unless the person shares them again.
+- **Pull requests 14, 15 and 16** can be closed. Their branches stay.
+
 ## Still open
 
 - Which domain sends account emails, and whether the owner controls `other-app.com`. **Release blocker** (`release-blockers.json`).

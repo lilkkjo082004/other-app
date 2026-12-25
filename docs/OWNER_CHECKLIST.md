@@ -30,7 +30,7 @@ Never share these in chat or put them in the repository.
 
 - [ ] Whether existing users must be told about past private-chat exposure
 - [ ] How long backups are kept, and any legal holds (`BACKUP_INVENTORY.md`, `LEGAL_HOLDS.md`)
-- [ ] **Read and approve the first words in an emergency** (`plainHelp()` in `src/lib/care.js`)
+- [ ] **Release blocker:** a clinician reviews the fixed words in an emergency, and a native speaker each of the 14 translations (`src/lib/carewords.js`). Accepted for development only on 2026-12-25
 - [ ] The in-app safety page, reworded for the second check, and the helpline numbers (`SAFETY.md`)
 - [ ] Terms and Privacy Policy wording (`TECHNICAL_AUDIT.md`), including forgetting versus deleting (`MEMORY_CENTER.md`)
 

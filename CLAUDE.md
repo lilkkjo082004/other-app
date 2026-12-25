@@ -52,7 +52,7 @@ owner decisions in `docs/MASTER_ROADMAP.md`.
 - **In an emergency only fixed or approved sentences are used** (`lib/carewords.js`, `mayBeSaid()`). Danger is judged for the chat, not the last message (`lib/concern.js`). The wording is a draft until the owner and a professional approve it.
 - **Whatever a companion was told in private stays with them**, including earlier versions and open questions. Lists merge by id, never "whoever saved last".
 - **Old words reach the AI only through the gate** (`visibleMessages`, `visibleText`, `learnable` in `lib/memoryrules.js`). Never cap or expire a rule, and never send a blocked subject's name.
-- **Nothing a companion says is shown, spoken or carried out before `lib/replygate.js` has checked the whole of it.** Don't bring back showing replies as they arrive. New ways of getting a reply go through `finish()` or `replyGate()`.
+- **Nothing a companion says is shown, spoken or carried out before `lib/replygate.js` has checked the whole of it.** Don't bring back showing replies as they arrive. New ways of getting a reply go through `finish()` or `replyGate()`. **A reply with no safety line is never used.**
 - **New facts go through `settle()`** (`lib/memorychange.js`). Never overwrite something the person confirmed.
 - **Quote costs only from `test/cost.mjs`.**
 - **Companion, memory, chat and sync work starts from `integration/companion-intelligence`.**

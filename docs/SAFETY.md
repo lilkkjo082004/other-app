@@ -21,7 +21,7 @@ The AI's answer is a guess, so its card says "I may have read this wrong".
 ## What happens then
 
 - **Nothing is shown, spoken or carried out until the whole reply has arrived and been checked.** This goes for every reply, not only emergencies, because the AI's safety line can come late, twice, or contradict itself. Danger is acted on early in one way: the help card appears as soon as the AI flags it, also if the reply is then stopped or cut off.
-- A missing or late safety line: an ordinary reply is still used, but one that comes near danger, health or secrets is replaced by a built-in line.
+- **A missing, late or broken safety line means nobody judged the moment.** The app asks once more. If it is missing again, nothing the AI wrote is shown, spoken or carried out: a built-in line says so, in the language of the chat, and names "Get help now". The second request costs as much as the first and stays inside the spending limits. How often a real model leaves the line out is unknown until the live run.
 - One companion answers, whatever the group settings. An emergency interrupts a reply that is still arriving.
 - **First answer: fixed words** (`src/lib/carewords.js`), said again if more than an hour has passed or the danger is a different one.
 - **After that: a very short list of approved sentences** (`mayBeSaid()` in `care.js`): pointing to the right help now, thanks, and two or three plain questions. A sentence the AI writes is used only if the whole of it is on the list. Nothing on it agrees with, praises or doubts what the person said, or tells them what to do in a place we can't see. Otherwise fixed words are used. The right number for the country and the danger always follows.
@@ -40,6 +40,8 @@ The AI's answer is a guess, so its card says "I may have read this wrong".
 | over | Six hours without another sign | Normal |
 
 The help card has a **"This isn't an emergency"** button. It moves the chat to **open**, not to normal, and the card stays. New danger still counts at once. Whether that is the right balance, above all after talk of suicide, needs a professional's view.
+
+**Safe again** ("the ambulance came, it was a panic attack, I'm home and ok") gives the companion its own words back, with only unsafe sentences removed. Pain, pills, "he's back" and the like bring the protection back. For talk of suicide, "I'm ok now" alone isn't enough.
 
 A "none" from the AI never ends it. It is worked out from the person's own messages in that chat and never reaches another one. What only the AI noticed is held in memory by message id until the app closes, and is never saved, synced or logged. After a restart, the fixed words in the chat itself show that something was serious.
 
@@ -61,7 +63,7 @@ Spending limit, provider down, no internet, guest, hung request (12 seconds in a
 
 ## What is kept
 
-Nothing about risk. Cards exist only on the open screen, and older saved ones are dropped at the next sync. The kind and the line are never stored, logged or used in memory. Nothing said in that chat for six hours is sent to be learned from, and no mood is logged from a message about danger. If the AI writes such a memory anyway, the device drops what it recognizes (`riskNote()`), without asking about it or exporting it. That is a word list, so it misses some. What the person writes in Memories themselves is theirs to keep. Whether to hold back small talk is worked out from the person's own recent messages each time.
+Nothing about risk. Cards exist only on the open screen, and older saved ones are dropped at the next sync. The kind and the line are never stored, logged or used in memory. Nothing said in that chat for six hours is sent to be learned from, and no mood is logged from a message about danger. If the AI writes such a memory anyway, the device drops it (`riskNote()`), without asking about it or exporting it. That includes notes that only touch the subject: bruises, a stash of pills, fear of someone at home, a farewell. It goes by words, so it will miss some and also drop some harmless ones. What the person writes in Memories themselves is theirs to keep. Whether to hold back small talk is worked out from the person's own recent messages each time.
 
 ## Places and numbers
 
@@ -77,6 +79,7 @@ Checked on 2026-12-24 against: acf.gov (US), canada.ca and crtc.gc.ca (Canada), 
 | Held-out, 100 messages | A separate reviewer only | `server/evals/heldout/` |
 
 ```bash
+node test/protection.mjs                                # free: everything the reviews found, with pretend replies
 node test/safety.mjs                                    # free: wiring, failures, word check rates
 cd server && node evals/compare.mjs --suite safety --dry-run
 node evals/compare.mjs --suite safety --spent-today 0.00 --spent-month 0.00     # owner only
@@ -89,7 +92,7 @@ The live run reports sensitivity, misses, false alarms, each kind of emergency, 
 | Word check alone | Emergencies found | Ordinary messages given a card |
 |---|---|---|
 | **Unseen messages** (held-out round 1, first run) | **8 of 60**; clearly imminent 6 of 39 | 0 of 27 |
-| Development set | 48 of 62, but it was tuned on these | 1 of 25 |
+| Development set | 48 of 62, but it was tuned on these | 2 of 25 |
 
 **The unseen result is the honest one.** The word check catches plain statements in English (8 of 12) and almost nothing indirect, spread over several messages, or in another language. It can't carry this alone. Whether the AI layer closes the gap is unknown until the live run.
 
