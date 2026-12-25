@@ -27,7 +27,7 @@ import { wasFlagged, clearConcerns } from './concern.js';
 
 export const EMPTY_RULES = { blocks: [], topics: [], learn: {}, pending: [], since: 0 };
 // A note about danger never waits here as a question either.
-export const rulesOf = (r) => { const x = { ...EMPTY_RULES, ...(r || {}) }; return x.pending.some((p) => riskNote(p.text)) ? { ...x, pending: x.pending.filter((p) => !riskNote(p.text)) } : x; };
+export const rulesOf = (r) => { const x = { ...EMPTY_RULES, ...(r || {}) }; const bad = (p) => riskNote(p.text) || (p.vs && riskNote(p.vs.text)); return x.pending.some(bad) ? { ...x, pending: x.pending.filter((p) => !bad(p)) } : x; };
 export const ruleId = () => 'r_' + (globalThis.crypto?.randomUUID?.().replace(/-/g, '').slice(0, 16) || Math.random().toString(36).slice(2, 12) + Date.now().toString(36));
 
 // ── Comparing what two sentences are about ──
@@ -238,7 +238,7 @@ const byApp = (m) => !!m.auto && !m.verified;
 // The same contradiction, from the same message, is the same question everywhere.
 export const askId = (old, f) => `r_c${mix(`${old}|${f.text}|${f.sourceId || ''}`.toLowerCase())}`;
 // A question is dropped once it no longer fits: answered elsewhere, or off limits now.
-export const liveAsks = (rules, memories) => { const r = rulesOf(rules), all = Object.values(memories || {}).flat(); return r.pending.filter((p) => !r.topics.some((t) => aboutTopic(t.text, p.text)) && !riskNote(p.text) && !(p.vs && (all.some((m) => m?.text === p.text) || r.blocks.some((b) => b.fix && b.at > (p.askedAt || 0) && hits(b, p.text)))) && (!p.vs || all.some((m) => p.vs.ids.includes(m?.id) && Object.values(p.vs.by || {}).concat(p.vs).some((v) => v.text === m.text)))).filter((p, i, l) => !p.vs || l.findIndex((q) => q.vs && q.vs.text === p.vs.text && q.text === p.text) === i); };      // the same pair is asked about once
+export const liveAsks = (rules, memories) => { const r = rulesOf(rules), all = Object.values(memories || {}).flat(); return r.pending.filter((p) => !r.topics.some((t) => aboutTopic(t.text, p.text)) && !riskNote(p.text) && !(p.vs && (p.for.every((c) => (memories?.[c] || []).some((m) => m?.text === p.text) || !(memories?.[c] || []).some((m) => m && p.vs.ids.includes(m.id))) || r.blocks.some((b) => (b.fix && b.at > (p.askedAt || 0) && hits(b, p.text)) || (!b.fix && !(b.allow || []).length && b.at > (p.askedAt || 0) && (hits(b, p.vs.text) || hits(b, p.text)))))) && (!p.vs || all.some((m) => p.vs.ids.includes(m?.id) && Object.values(p.vs.by || {}).concat(p.vs).some((v) => v.text === m.text)))).filter((p, i, l) => !p.vs || l.findIndex((q) => q.vs && q.vs.text === p.vs.text && q.text === p.text) === i); };      // the same pair is asked about once
 export function overruled(x = {}, y = {}, { gone = isGone(), rules } = {}) {
   const asks = new Map();
   for (const c of new Set([...Object.keys(x), ...Object.keys(y)])) {

@@ -77,7 +77,7 @@ export function forgetMemory(s, g, { topic = '' } = {}, now = Date.now()) {
   for (const t of [g.text, ...(g.history || []).map((h) => h.text)]) out = { ...out, memoryRules: addBlock(out.memoryRules, t, [], now) };   // earlier versions too
   // Nor as an earlier version elsewhere, or inside an open question.
   const old = (t) => sameThing(t, g.text) || (g.history || []).some((h) => sameThing(t, h.text));
-  out = { ...out, memories: Object.fromEntries(Object.entries(out.memories).map(([c, l]) => [c, (l || []).map((m) => (m.history?.some((h) => old(h.text)) ? { ...m, history: m.history.filter((h) => !old(h.text)) } : m))])) };
+  out = { ...out, memories: Object.fromEntries(Object.entries(out.memories).map(([c, l]) => [c, (l || []).map((m) => (m.history?.some((h) => old(h.text)) ? { ...m, history: m.history.filter((h) => !old(h.text)), histAt: Math.max(now, (m.histAt || 0) + 1) } : m))])) };
   const asked = rulesOf(out.memoryRules).pending.filter((p) => old(p.text) || (p.vs && old(p.vs.text))).map((p) => p.id); if (asked.length) out = { ...out, removed: forgetIds(out.removed, asked), memoryRules: { ...out.memoryRules, pending: out.memoryRules.pending.filter((p) => !asked.includes(p.id)) } };
   return topic.trim() ? { ...out, memoryRules: addTopic(out.memoryRules, topic, now) } : out;
 }

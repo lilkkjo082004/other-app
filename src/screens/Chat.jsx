@@ -110,7 +110,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
   const memNow = useRef(null);
   const { work, workRef, change: changeWork, actAll, undo: undoAct, tickTask, remove: forgetIdsOf, summaries, setSummaries, noteOlder, focusProject, setFocusProject, setAbility, setWork } = useWork({ restored, setMsgs, setRemoved, comps, rulesNow: () => memNow.current.memoryRules, msgsRef: liveMsgs, profile });
   memNow.current = { memories: memStore, memoryRules: memRules, removed };
-  const memOf = (id) => (memoryOn(memRules) ? memStore[id] || [] : []);   // nothing is used while memory is off
+  const memOf = (id) => (memoryOn(memRules) ? (memStore[id] || []).filter((m) => allowed(memRules, m, id)) : []);   // nothing is used while memory is off
   const starters = useMemo(() => comps.filter(mayStart), [comps]);     // who may speak up on their own
   const active = comps.filter((c) => c.status === 'awake');
   const priv = chatMode !== 'group' ? comps.find((c) => c.id === chatMode) : null;

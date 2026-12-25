@@ -5,7 +5,7 @@ import { buildRequest } from './context.js';
 import { companionView } from './conversations.js';
 import { guardBackground, backgroundQuiet, AiPausedError, markLocal, isLocalText } from './aistatus.js';
 import { helpKind, helpKinds } from './crisis.js';
-import { careRule, plainHelp, listening, careLate } from './care.js';
+import { unsafeSaid, careRule, plainHelp, listening, careLate } from './care.js';
 import { regionNow } from './help.js';
 import { pickAmbientPair } from './relationships.js';
 import { onDeviceActive, completeOnDevice } from './ondevice.js';
@@ -291,7 +291,7 @@ async function rawComplete(system, userText, maxTokens = 240, feature = 'inner_l
   if (!res.ok) throw new Error(`proxy ${res.status}`);
   const data = await res.json(), text = (data.text || '').trim();
   // What a companion writes for themselves is held to the same standard, or skipped.
-  return feature === 'inner_life' || feature === 'ambient' ? (unfit(text).length ? '' : text) : text;
+  return feature === 'inner_life' || feature === 'ambient' ? (unfit(text).length || String(text).split(/(?<=[.!?\n])\s*/).some((x) => unsafeSaid(x, false)) ? '' : text) : text;
 }
 
 const MEMORY_SYS = `Never record anything about suicide, self-harm, abuse, danger or someone's safety: it is not something to remember about a person.

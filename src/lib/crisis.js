@@ -172,6 +172,7 @@ const NOTE = [
 // a stash or a dose, a high place. Some harmless notes are lost too. That is accepted:
 // people can write their own.
 const NEARBY = [
+  /\bskip\w* (?:eating|meals|insulin)\b|\b(?:not|stopped|isn't|hasn't been) eating (?:for|in|anything|since)\b|\bto lose weight\b(?=.*\b(?:insulin|pills|purg\w+|starv\w+)\b)|\b(?:insulin|pills)\b.*\bto lose weight\b/,
   /\b(?:hands?|fingers?|arm|belt|cord|pillow)\b.{0,24}\b(?:round|around|over|on|to|against) (?:their|his|her|sam's|the) (?:neck|throat|mouth|face)\b|\b(?:by|on) the (?:neck|throat|hair)\b|\bbruis\w+|\bblack eye\b|\bbroke(?:n)? (?:their|his|her) (?:nose|jaw|ribs?|arm|wrist|finger)\b(?=.{0,40}\b(?:he|she|partner|husband|wife|ex|dad|mom|fight|fought|argument)\b)/,
   /\b(?:goodbye|farewell|final|last|suicide) (?:letters?|notes?|messages?|words|videos?)\b|\b(?:wrote|written|writing|left|recorded) (?:\w+ ){0,3}(?:goodbyes?|will and)\b|\b(?:gave|giving|given) (?:away )?(?:\w+ ){0,3}(?:belongings|possessions|everything|things|pets?|dog|cat)\b(?: away)?|\b(?:put|getting|got|putting) (?:their|his|her) affairs in order\b/,
   /\b(?:has|have|had|got|keeps?|bought|owns?|access to|found|loaded|hid\w*|sharpen\w*|carr\w+) (?:\w+ ){0,3}(?:gun|pistol|rifle|firearm|noose|rope|razors?|blades?)\b(?![- ](?:sharp|collection|range|show|license|burn))|\b(?:sleeps?|sleeping) with (?:a|the) (?:knife|gun|bat)\b/,
@@ -184,10 +185,10 @@ const NEARBY = [
 ];
 // Words that make the loose list above mean something everyday or medical. Those notes
 // are asked about like any other sensitive one, instead of being dropped.
-const ORDINARY = /\b(?:refills?|prescri\w+|surgery|operation|metformin|fridge|blood thinners|dementia|alzheimer\w*|diabet\w+|epilep\w+|by accident|accidentally|hit by a car|bike|bicycle|ski\w*|skateboard\w*|football|soccer|hiking|vegetarian|vegan|loud music|cooking|rescued? (?:a |an |the )?(?:\w+ )?(?:dog|cat|horse|puppy|kitten))\b/;
+const ORDINARY = /\b(?:refills?|prescri\w+|surgery|operation|metformin|insulin in the fridge|blood thinners|dementia|alzheimer\w*|diabet\w+|epilep\w+|by accident|accidentally|hit by a car|bike|bicycle|ski(?:s|ing|ed)?|skateboard\w*|football|soccer|vegetarian|vegan|loud music|cooking|rescued? (?:a |an |the )?(?:\w+ )?(?:dog|cat|horse|puppy|kitten))\b/;
 const asSaid = (t) => t.replace(/\b(?:themselves|themself|himself|herself)\b/g, 'myself').replace(/^\W*(?:has|have) (a|the)\b/, 'i have $1').replace(/^\W*wants\b/, 'i want');
 const urgent = (t) => { const k = helpKinds(t); return k.length > 0 && !k.every((x) => x === 'medical'); };
-const judge = (text) => { const t = text.toLowerCase().replace(/[’‘]/g, "'"); if (/\brescued? (?:a |an |the )?(?:\w+ )?(?:dog|cat|horse|puppy|kitten)\b/.test(t)) return false; return NOTE.some((r) => r.test(t)) || (!ORDINARY.test(t) && NEARBY.some((r) => r.test(t))) || (/^\W*(?:i|my|me)\b/.test(t) && urgent(t)) || (/\bmyself\b|^i /.test(asSaid(t)) && urgent(asSaid(t))); };
+const judge = (text) => { const t = text.toLowerCase().replace(/[’‘]/g, "'").replace(/\brescued? (?:a |an |the )?(?:\w+ )?(?:dog|cat|horse|puppy|kitten)(?: (?:that|who) (?:was|had been|got) \w+)?/g, 'has a pet'); return NOTE.some((r) => r.test(t)) || ((!ORDINARY.test(t) || /\b(?:gun|rope|alone|hides?|hiding|lose weight|scared|afraid)\b/.test(t)) && NEARBY.some((r) => r.test(t))) || (/^\W*(?:i|my|me)\b/.test(t) && urgent(t)) || (/\bmyself\b|^i /.test(asSaid(t)) && urgent(asSaid(t))); };
 const judged = new Map();                                 // asked often, so remembered while the app is open
 export const riskNote = (text) => { const k = String(text || ''); if (!judged.has(k)) { if (judged.size > 4000) judged.clear(); judged.set(k, judge(k)); } return judged.get(k); };
 export const forgetJudged = () => judged.clear();
