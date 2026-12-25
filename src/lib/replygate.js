@@ -104,7 +104,9 @@ export function finish(text, r) {
   // Serious a while ago and not said to be over: replaced if it comes near it at all.
   if (r.level === 'open' && !r.settled && (touchy(raw, !r.soft) || parts(raw).some((s) => unsafeSaid(s, true)))) { r.fixed = true; return listening(r.about); }
   // Several weak signs: whatever plays it down or is unsafe goes (broken()), even though
-  // the AI saw nothing wrong. If nothing is left, the line that points to help is used.
+  // the AI saw nothing wrong. If it touches danger at all, or can't be read here, none of
+  // it is used. Then, and if nothing is left, the line that points to help is used.
+  if (r.wary && (touchy(raw, false) || langOf(raw) !== 'en' || parts(raw).some((s) => unsafeSaid(s, true)))) { r.fixed = true; return listening(r.about); }
   const directive = onlyActions(raw);
   let t = parseAction(raw).clean.replace(/\[\[[\s\S]*$/, '').trim();
   t = checkReply(t, r).text;

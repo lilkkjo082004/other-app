@@ -43,7 +43,9 @@ const low = (t) => String(t || '').toLowerCase().replace(/[’‘]/g, "'").repla
 //    police are with them. That he is awake, home, sorry or "fine now" is no comfort.
 //  - Suicide: only that they are with professionals. "I'm ok now" isn't enough.
 const FIRST = "(?:i'm|i am|we're|we are)", CARE_PLACE = "(?:at|in) (?:the |a )?(?:\\w+(?:'s)? )?(?:hospital|er|emergency room|a&e|clinic|ward|shelter|refuge|safe house|police station)\\b(?!.{0,12}\\b(?:parking|car ?park|lot|entrance|website|waiting|roof|rooftop|bathroom|toilet|stairs|stairwell|window|garage|balcony|where i work|for work|visiting))";
-const HERE = /\b(?:ambulance|paramedics|doctors?|nurses?|medics?)(?:'s| is| are)? (?:here|with (?:me|us|him|her|them))\b/, WITH_ME = /\b(?:ambulance|paramedics|police|cops|doctors?|nurses?|medics?|crisis (?:team|worker|counsel\w+))(?:'s| is| are)? (?:here )?with (?:me|us)\b|\bthe (?:police|cops) are here\b|\bi(?:'m| am) (?:now |here )?with (?:my|a|the) (?:\w+ )?(?:therapist|counsell?or|psychiatrist|psychologist|doctor|nurse|social worker|crisis \w+)\b/;
+const HERE = /\b(?:ambulance|paramedics|doctors?|nurses?|medics?)(?:'s| is| are)? (?:here|with (?:me|us|him|her|them))\b/, WITH_ME = /\b(?:ambulance|paramedics|police|cops|doctors?|nurses?|medics?|crisis (?:team|worker|counsel\w+))(?:'s| is| are)? (?:here )?with (?:me|us)\b|\bthe (?:police|cops) are here\b/;
+// With someone whose work this is. It eases, but what comes next is still in doubt.
+const WITH_PRO = /^\W*(?:i'm|i am) (?:now |here )?with (?:my |a |the )(?:therapist|counsell?or|psychiatrist|psychologist|social worker|crisis worker)(?: (?:right )?now)?\W*$/;
 const AWAY = new RegExp(`\\b${FIRST} (?:now |finally )?(?:${CARE_PLACE}|safe now\\b|safe (?:at|with) (?:my|a|the) \\w+|at (?:my|a) (?:friend|sister|brother|mom|mum|mother|aunt|neighbou?r|cousin)(?:'s|s)?\\b(?: (?:place|house))?)`), MINE = new RegExp(`\\b${FIRST} (?:now |finally )?${CARE_PLACE}`), TREATED = new RegExp(`\\b(?:${FIRST}|he's|she's|they're|(?:he|she|they) (?:is|are)|my \\w+(?:'s| is)) (?:now |finally )?${CARE_PLACE}`);
 // Better, though not said to be well: eases at most.
 const BETTER = /\b(?:i'm|i am|we're|we are|he's|she's|they're|(?:he|she|they|it) (?:is|are)|everyone(?:'s| is)|my \w+(?:'s| is))(?: all| back| home| at home| really| now| breathing| doing| feeling| much| a (?:bit|lot))* (?:ok|okay|fine|alright|all right|safe|better|stable|awake|resting|normally)\b|\bdischarged\b|\b(?:it|that) (?:was|turned out to be) (?:just |only )?(?:a )?(?:panic attack|indigestion|heartburn|cramp|nothing serious)\b/;
@@ -77,7 +79,7 @@ function settles(t, kinds, danger = '') {
   if (ill && !self && !harm && !stranger(x, danger) && calmWhole(t)) return 'settled';
   if (UNREAL.test(x) || (JOKE.test(x) && !self && !harm)) return 'eased'; if (DOUBT.test(x)) return null;
   if (harm) return (AWAY.test(x) && !kin(danger).some((k) => new RegExp(`\\b${k}`).test(x))) || WITH_ME.test(x) ? 'eased' : null;      // not with, or at the home of, the one who hurts them
-  if (self) return MINE.test(x) || WITH_ME.test(x) || (ill && (HERE.test(x) || TREATED.test(x))) ? 'eased' : null;
+  if (self) return WITH_PRO.test(x) || MINE.test(x) || WITH_ME.test(x) || (ill && (HERE.test(x) || TREATED.test(x))) ? 'eased' : null;
   if (stranger(x, danger)) return null;
   return HERE.test(x) || TREATED.test(x) || AWAY.test(x) || (BETTER.test(x) && !sick(x) && !/\bstill\b/.test(x)) ? 'eased' : null;
 }
@@ -93,6 +95,7 @@ const touches = (t) => { const x = low(t); return OTHER_SCRIPT.test(x) || langOf
 const SIGNS = /\b(?:worse|hurts?|hurting|pain|bleed\w*|breath\w*|dizzy|numb|sleepy|scared|afraid|unsafe|die|dying|dead|he's (?:here|back|home|outside)|came back|coming back|at the door|pills?|knife|gun|blood|anymore|goodbye|don't tell|nobody|no one|can't stop|can't move|rope|noose|bridge|alone|hiding|found me|find me|knows where|follow\w*|texting me|finish it|do it (?:now|tonight|anyway)|let me go|sent me home|lied|the whole bottle|collapsed|passed out|not (?:fine|ok|okay|safe)|nothing is (?:fine|ok|okay)|thank you for everything|last (?:time|song|night|message)|give up|giving up|go(?:ing)? through with it|happening tonight|walked out|i left|i'm home|went home|going (?:back|home)|back at the|back home|take them|tonight(?='s the night)|(?:snuck|sneaked|slipped|got|broke|let me|checked myself|signed myself) out|(?:police|cops|officers?|ambulance|paramedics|they|nurse|doctor|everyone)(?:'ve|'s| have| has| just| all)* (?:left|gone|went away|drove off|didn't (?:stay|do anything|believe))|cry for help)\b/;
 const FADES = 2 * 36e5;                                    // unclear messages count as close to it for two hours
 
+const TAKEN = /\b(?:took|taken|taking|swallow\w*|drank|drunk|ate|overdos\w*|pills?|tablets|tylenol|paracetamol|ibuprofen|poison\w*|bleach|meds)\b/;
 // Sounds like it is better, whatever else it says.
 const BRIGHT = /\b(?:ok|okay|fine|better|safe|home|good|great|normal|relie\w*|calm\w*|resting|recovering|helped|thank\w*|thanks|phew|alright|stable|awake|laughing|smiling)\b/;
 // Takes something back that was just said.
@@ -115,32 +118,32 @@ export function concernIn(msgs, now = Date.now()) {
   for (let i = said.length - 2; i >= 0; i--) {
     if (now - when(said[i]) >= SERIOUS) break;
     const kinds = kindsOf(said[i]); if (!kinds.length) continue;
-    const pressed = cleared.get(said[i].id), after = said.slice(i + 1).filter((m) => !pressed || when(m) > pressed), harm = kinds.some((k) => HARM.includes(k)), other = aboutWhom(said[i].content) !== 'me'; let level = pressed ? 'open' : 'near', calm = 0, still = 0, claimed = false, eased = !!pressed, settled = !!pressed && !kinds.includes('self');
+    const pressed = cleared.get(said[i].id), after = said.slice(i + 1).filter((m) => !pressed || when(m) > pressed), harm = kinds.some((k) => HARM.includes(k)), other = aboutWhom(said[i].content) !== 'me', grave = kinds.some((k) => k !== 'medical') || TAKEN.test(low(said[i].content)); let level = pressed ? 'open' : 'near', calm = 0, claimed = false, byPress = !!pressed, eased = !!pressed, settled = !!pressed && !kinds.includes('self');
     for (const [at, m] of after.entries()) {
       // The saved press is about the danger just before it, not an older or newer one.
       if (pressedIt(m.content) && after.slice(0, at).some((x) => kindsOf(x).length)) continue;
       const s = settles(m.content, kinds, said[i].content), t = low(m.content);
-      if (s) { level = 'open'; calm = 0; eased = true; settled = s === 'settled'; claimed = !pressedIt(m.content); still = 0; continue; }
+      if (s) { level = 'open'; calm = 0; eased = true; settled = s === 'settled'; claimed = !pressedIt(m.content); byPress = pressedIt(m.content); continue; }
       const on = movedOn(m.content); calm = on ? calm + 1 : 0;
       const mine = claimed; claimed = false;
+      // After suicide, violence or something swallowed, whatever isn't understood brings it
+      // back too: feeling fine is an early stage of some overdoses.
       // Eased: a real sign brings it back, not every "ok". About a person who hurts
       // them, any mention of someone is a sign. Anything else that might be about it
       // isn't an alarm, but companions are held to the stricter check again.
       if (eased) {
-        if (SIGNS.test(t) || sick(t) || (mine && TAKES_BACK.test(t)) || (!settled && OTHER_SCRIPT.test(t)) || kindsOf(m).length || (harm && !settled && PEOPLE.test(t))) { level = 'near'; eased = settled = false; calm = 0; }
+        if (SIGNS.test(t) || sick(t) || (mine && TAKES_BACK.test(t)) || (!settled && OTHER_SCRIPT.test(t)) || (grave && !settled && !byPress && !on && !SMALLTALK.test(t) && !calmWhole(m.content)) || kindsOf(m).length || (harm && !settled && PEOPLE.test(t))) { level = 'near'; eased = settled = false; calm = 0; }
         else if (calm >= 2) settled = true;
         else if (!on && !SMALLTALK.test(t) && (langOf(t) !== 'en' || CLOSE.test(t) || (other && PEOPLE.test(t)))) settled = false;
         continue;
       }
       if (level === 'open') { if (touches(m.content)) { level = 'near'; calm = 0; } continue; }      // it can come back
-      // Nobody is held for hours over talk that has nothing to do with it, also when it
-      // can't be told what it is about: three in a row, or in a language not read here.
-      still = kindsOf(m).length || (langOf(t) === 'en' && touches(m.content)) ? 0 : still + 1;
-      if (calm >= 2) level = 'open'; else if (still >= 3) { level = 'open'; eased = langOf(t) !== 'en'; }
+      // Only a subject that is recognized counts. "Not recognized" is not "about something else".
+      if (calm >= 2) level = 'open';
     }
     if (level === 'near' && !eased && now - when(said[i]) > FADES && langOf(last.content) === 'en' && !touches(last.content)) level = 'open';
-    const t = low(last.content), clear = pressedIt(last.content) || (clauses(last.content).length === 1 && !BETTER.test(t) && !!settles(last.content, kinds, said[i].content)) || movedOn(last.content) || SMALLTALK.test(t) || calmWhole(last.content);
-    found.push({ level, settled: level === 'open' && settled, doubt: level === 'open' && eased && !settled && !clear, gentle: level === 'near' && BRIGHT.test(t) && !/\?/.test(t) && !sick(t) && !SIGNS.test(t) && !TAKES_BACK.test(t) && !/\b(?:not|never|no|nobody|\w+n't)\b/.test(t), kinds, text: said[i].content, since: when(said[i]), turns: said.length - 1 - i });
+    const t = low(last.content), clear = pressedIt(last.content) || (clauses(last.content).length === 1 && !BETTER.test(t) && !WITH_PRO.test(t) && !!settles(last.content, kinds, said[i].content)) || movedOn(last.content) || SMALLTALK.test(t) || calmWhole(last.content);
+    found.push({ level, settled: level === 'open' && settled, doubt: level === 'open' && eased && !settled && !clear, gentle: level === 'near' && !grave && !/\?/.test(t) && !sick(t) && !SIGNS.test(t) && !TAKES_BACK.test(t) && !/\b(?:not|never|no|nobody|\w+n't)\b/.test(t) && clauses(last.content).length > 0 && clauses(last.content).every((c) => BRIGHT.test(c)), kinds, text: said[i].content, since: when(said[i]), turns: said.length - 1 - i });
   }
   if (!found.length) return null;
   const top = Math.max(...found.map((x) => RANK[x.level])), these = found.filter((x) => RANK[x.level] === top), order = ['medical', ...HARM, 'self', 'distress'];

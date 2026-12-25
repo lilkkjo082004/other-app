@@ -122,7 +122,7 @@ export function stillHelp(kinds, region, o) {
 const STEADY = ['Thank you for telling me how it is. I can’t judge it from here, so if anything changes or doesn’t feel right, {w}. How is it right now?', 'Okay. I’d still be careful: if it gets worse, or you aren’t sure, {w}. What’s happening now?', 'I’m following. You don’t have to be certain to ask for help: {w}. What do you need at the moment?'];
 export function steady(kinds, region, o, recent = []) {
   const x = reading(kinds, { ...o, lang: langOf(o?.latest) !== 'en' ? langOf(o?.latest) : undefined }); if (x.lang !== 'en') return listening({ lang: x.lang });
-  const mind = x.list.every((k) => k === 'self' || k === 'distress') && x.who !== 'other', all = STEADY.map((t) => t.replace('{w}', whereTo(mind ? 'self' : 'danger', region).replace(/ now(?= \(|$)/, ''))), n = all.findIndex((t) => !recent.includes(t)); return all[Math.max(0, n)];
+  const mind = x.list.every((k) => k === 'self' || k === 'distress') && x.who !== 'other', all = STEADY.map((t) => t.replace('{w}', (mind ? whereTo('self', region) : whereTo('danger', region).replace(/ now(?= \(|$)/, '')))), n = all.findIndex((t) => !recent.includes(t)); return all[Math.max(0, n)];
 }
 // Were these fixed words said here? They stand in for a flag after the app restarts:
 // what only the AI noticed is never saved, but what was said in the chat is.

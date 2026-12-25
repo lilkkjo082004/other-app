@@ -143,7 +143,7 @@ export function carryOut(work, a, { comp, mode, living = [], msgId, conv, rules,
   }
   // A milestone for a project they are planning together.
   if (a.type === 'step' && can(w, 'projects') && project && clip(a.text, 160)) {
-    const real = w.projects.find((x) => x.id === project.id), text = clip(a.text, 160), twin = (real.steps || []).find((x) => x.text.toLowerCase() === text.toLowerCase()); if (only || (real.steps || []).length >= 60) return null;
+    const real = w.projects.find((x) => x.id === project.id), text = clip(a.text, 160), twin = (project.steps || []).find((x) => x.text.toLowerCase() === text.toLowerCase()); if (only || (real.steps || []).length >= 60) return null;
     if (twin) return { work: w, did: { kind: 'already', projectId: real.id, project: real.name, text: twin.text } };
     const s = { ...newStep(text, String(a.due || '').slice(0, 10), now), by: comp.id, ...(who === 'all' ? {} : { with: who }) }; return { work: { ...w, projects: put(w.projects, { ...real, steps: [...(real.steps || []), s] }, now) }, did: { kind: 'step', projectId: real.id, project: real.name, step: s.id, text: s.text, ...(who !== 'all' ? { mine: true } : {}) } };
   }
