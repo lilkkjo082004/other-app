@@ -26,5 +26,5 @@ export function subjectOf(topic) {
 export const sensitive = (text) => Object.keys(SUBJECTS).find((k) => SUBJECTS[k].test(String(text || ''))) || null;
 
 // Never kept, whatever the settings: numbers and secrets that unlock something.
-const DIGITS = /(?<!\d)(?:\d[ -]?){12,19}(?!\d)/, SSN = /(?<!\d)\d{3}[- ]\d{2}[- ]\d{4}(?!\d)/, SECRET = /\b(?:password|passcode|pin(?: code| number)?|passphrase|security code|cvv|routing number|account number|social security|ssn|passport number|licen[cs]e number)\b/i;
-export const neverKeep = (text) => { const t = String(text || ''); return DIGITS.test(t) || SSN.test(t) || (SECRET.test(t) && /\b(?:is|are|:|=)\b|\d{3,}/.test(t)); };
+const DIGITS = /(?<!\d)(?:\d[ -]?){12,19}(?!\d)/, SSN = /(?<!\d)\d{3}[- ]\d{2}[- ]\d{4}(?!\d)/, SECRET = /\b(?:(?:door|gate|alarm|locker|access|entry|safe) code|password|passcode|pin(?: code| number)?|passphrase|security code|cvv|routing number|account number|social security|ssn|passport number|licen[cs]e number)\b/i;
+export const neverKeep = (text) => { const t = String(text || ''); return DIGITS.test(t) || SSN.test(t) || (SECRET.test(t) && (/\b(?:is|are)\b|[:=]|\d{3,}/.test(t) || /\b(?:password|passcode|passphrase|pin)\s+(?=\S*\d)\S{4,}/i.test(t))); };

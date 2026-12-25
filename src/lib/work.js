@@ -117,13 +117,15 @@ const same = (a, b) => { const p = words(a), q = words(b), n = p.filter((x) => q
 const fitting = (a, b) => { const p = words(a), q = words(b), n = p.filter((x) => q.includes(x)).length; return n > 0 && n === Math.min(p.length, q.length); };   // one says nothing the other doesn't: "chapter three" is not "chapter one"
 const best = (list, text, key) => { const r = list.filter((x) => fitting(key(x), text)).map((x) => [same(key(x), text), x]).sort((a, b) => b[0] - a[0]); return r.length && (r.length === 1 || r[0][0] > r[1][0]) ? r[0][1] : null; };   // only when it is clear which one
 export function carryOut(work, a, { comp, mode, living = [], msgId, conv, rules, now = Date.now() }) {
-  const w = workOf(work), sees = visibleWork(w, [], { compId: comp.id, mode, living }), said = a.text || a.title, who = reviewOn(rules) && sensitive(said) ? [] : mode === 'group' ? 'all' : [comp.id], from = { conv, id: msgId, by: comp.id };
+  // Only what this companion may see: not what is from before they joined, private to
+  // someone else, or about something blocked.
+  const w = workOf(work), sees = visibleWork(w, [], { compId: comp.id, mode, living, rules, joinedAt: comp.joinedAt }), said = a.text || a.title, who = reviewOn(rules) && sensitive(said) ? [] : mode === 'group' ? 'all' : [comp.id], from = { conv, id: msgId, by: comp.id };
   const project = a.project ? best(sees.projects, a.project, (p) => p.name) : null;
   if (a.type !== 'done' && neverKeep(said)) return null;                       // card numbers, passwords
   const only = !who.length && who !== 'all';                                    // sensitive: only the person sees it until they share it
   if ((a.type === 'task' || a.type === 'reminder') && can(w, 'tasks')) {
     const at = Date.parse(a.at || '') || null, text = clip(a.text || a.title, 200); if (!text || (a.type === 'reminder' && (!at || at < now - 6e4))) return null;
-    const twin = w.tasks.find((t) => !t.done && t.text.toLowerCase() === text.toLowerCase() && (t.projectId || null) === (project?.id || null) && now - t.ts < 6e5); if (twin) return { work: w, did: { kind: 'already', task: twin.id, text: twin.text } };
+    const twin = sees.tasks.find((t) => !t.done && t.text.toLowerCase() === text.toLowerCase() && (t.projectId || null) === (project?.id || null) && now - t.ts < 6e5); if (twin) return { work: w, did: { kind: 'already', task: twin.id, text: twin.text } };
     const t = newTask(text, { at, due: goodDay(String(a.due || '').slice(0, 10)), projectId: project?.id, with: who, from }, now); return { work: { ...w, tasks: [t, ...w.tasks] }, did: { kind: 'added', task: t.id, text: t.text, project: project?.name, ...(only ? { only } : {}) } };
   }
   if (a.type === 'done' && can(w, 'tasks')) {
@@ -136,10 +138,13 @@ export function carryOut(work, a, { comp, mode, living = [], msgId, conv, rules,
 }
 // Does a reply say it changed the plan? Used to tell the person when nothing did.
 const CLAIM = [
+  // Scheduling and removing: companions can't remove things, and a date needs an action.
+  /^\W*(?:(?:all |ok(?:ay)?|sure|yep|done|great)[,!. ]*)*(?:i(?:['’]ve| have)|i(?:['’]ll| will)|i|just|consider it|(?=(?:scheduled|booked|removed|deleted|cleared|cancel(?:l)?ed) (?:it|that|this|the|your)\b)) ?(?:just |now |already |gone ahead and |went ahead and )*(?:scheduled|schedule|booked|book|rescheduled|moved|pencil(?:l)?ed|blocked off|removed|remove|deleted|delete|cleared|cancel(?:l)?ed|cancel|dropped|updated|changed|renamed|archived|created|started(?! (?:a|an|my|the) (?:new )?(?:book|show|game|job)))\b[^.!?\n]{0,60}\b(?:list|reminder|project|plan|to-?dos?|tasks?|calendar|event|appointment|meeting|timer|session|milestone|(?:for|to|on|at) (?:today|tonight|tomorrow|noon|midnight|\d|(?:next |this )?(?:mon|tues|wednes|thurs|fri|satur|sun)day))\b/i,
+  /\b(?:it|that|this|\w+)(?:['’]s| is| has been|['’]s been| was) (?:now |already |all )?(?:scheduled|booked|removed|deleted|cancel(?:l)?ed|taken off|off your list)\b/i,
   /\b(?:i(?:['’]ve| have)?|i(?:['’]ll| will)|just|all|okay|ok|done|yep|sure)?[,!. ]*(?:just |now |gone ahead and )*\b(?:added|add|set|saved|save|put|noted|ticked|crossed|checked|marked|jotted|popped|stuck|logged)\b[^.!?\n]{0,70}\b(?:list|reminder|project|plan|to-?dos?|tasks?|calendar|off for you|as done|as complete)\b/i,
   /\breminder(?:['’]s| is)? ?(?:all |now )?(?:set|saved|on)\b/i, /\b(?:it|that|they|this|\w+)(?:['’]s|['’]re| is| are)? (?:now |already )?(?:on|in) (?:your|the) (?:list|plan|calendar|project|to-?do)s?(?: now)?\b/i, /\bi(?:['’]ll| will) remind you (?:at|on|to|in|tomorrow|tonight|when)\b/i, /\b(?:ticked|crossed|checked|marked) (?:that|it|this|them|\w+ \w+)?(?: \w+)? ?(?:off|done|complete)\b/i, /\b(?:timer|focus session)(?:['’]s| is)? (?:started|running|on|set)\b/i,
 ];
-const NOTDONE = /^\W*(?:you|want|should|shall|do you|did you|could|if|when|once|have you|can)\b|\b(?:you(?:['’]ve| have)? (?:just )?(?:added|set|saved|put|ticked)|can['’]t|cannot|couldn['’]t|didn['’]t|not on|isn['’]t|wasn['’]t|in my head)\b/i;
+const NOTDONE = /^\W*(?:you|want|should|shall|do you|did you|could|if|when|once|have you|can)\b|\b(?:you(?:['’]ve| have)? (?:just )?(?:added|scheduled|booked|removed|deleted|moved|set|saved|put|ticked)|can['’]t|cannot|couldn['’]t|didn['’]t|not on|isn['’]t|wasn['’]t|in my head)\b/i;
 export const claimsDone = (t) => (String(t || '').match(/[^.!?\n]+[.!?]*/g) || []).some((x) => !x.includes('?') && !NOTDONE.test(x) && CLAIM.some((c) => c.test(x)));
 // "Undo" on the card. Returns the work and any id that must stay gone.
 export function takeBack(work, did, now = Date.now()) {

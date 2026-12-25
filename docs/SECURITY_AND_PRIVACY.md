@@ -64,7 +64,7 @@ Rules are in `ARCHITECTURE.md`. Limits to be honest about:
 - Before this change, companions may have formed memories from each other's private chats. Those memories stay with the companion that already had them, are marked private to it, and can be removed on its profile. A companion's evolved personality may also carry earlier traces.
 - Old journal entries, opinion shifts, lore and jokes are left out of prompts. The user can still read them.
 - The user's own profile, goals, habits and shared Google Calendar are not tied to a conversation.
-- Lock-screen notifications don't quote private content. Reminders do show their title.
+- Lock-screen notifications don't quote private content. A reminder shows its title only if it was made in the group, every companion may know it, and nothing in it looks personal (word lists, so they miss things). Otherwise it says "You have a reminder in 10 min". What was sent is remembered by the item's random id, never its words.
 
 ## Backend review
 

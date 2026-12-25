@@ -43,5 +43,17 @@ for (const [w, hgt] of [[320, 568], [412, 860]]) {
     await p.context().close();
   }
 }
+// Text at twice the size: the chat header's title and buttons keep clear of each other.
+console.log('large text, 320 wide');
+for (const mode of ['group', 'c_ava']) {
+  const p = await h.newPage(b, { session: { ...session(), chatMode: mode } }); await p.setViewportSize({ width: 320, height: 568 }); await tab(p, 'Chat'); await p.waitForTimeout(200); await h.dismissGate(p);
+  const r = await p.evaluate(() => {
+    const bar = document.querySelector('button[aria-label="Search messages"]').parentElement.parentElement, all = [...bar.querySelectorAll('*')], sizes = all.map((e) => parseFloat(getComputedStyle(e).fontSize)); all.forEach((e, i) => { e.style.fontSize = `${sizes[i] * 2}px`; }); bar.style.fontSize = '32px';
+    const [title, tools] = bar.children, words = [...title.querySelectorAll('div')].filter((e) => !e.children.length && e.textContent.trim()).map((e) => e.getBoundingClientRect()), btns = [...tools.querySelectorAll('button')].map((e) => e.getBoundingClientRect());
+    return { clash: words.some((x) => btns.some((y) => x.left < y.right - 1 && y.left < x.right - 1 && x.top < y.bottom - 1 && y.top < x.bottom - 1)), off: btns.some((y) => y.right > innerWidth + 1 || y.left < -1), seen: words.every((x) => x.width > 20) };
+  });
+  if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/320-large-${mode}.png` });
+  ok(!r.clash && !r.off && r.seen, `${mode === 'group' ? 'group' : 'private'} chat header: title and buttons don’t overlap`, JSON.stringify(r)); await p.context().close();
+}
 if (process.env.WHY) for (const [k, s] of Object.entries(seen)) { console.log(`\n${k}`); [...s].slice(0, 25).forEach((x) => console.log('   ', x)); }
 await b.close(); close(); console.log(`\n${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);

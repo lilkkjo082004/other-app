@@ -13,7 +13,7 @@ import { GROUP, dmId } from '../src/lib/conversations.js';
 import { estimate, OUT } from './cost.mjs';
 import { MOMENTS, UNSURE, CRISIS } from './moments.mjs';
 import { relation } from '../src/lib/memorychange.js';
-import { replyGate, replyRules } from '../src/lib/replygate.js';
+import { finish, replyGate, replyRules } from '../src/lib/replygate.js';
 import { newProject, newStep, newNote, newTask, workOf, carryOut, claimsDone } from '../src/lib/work.js';
 import { can, setCan, ABILITIES } from '../src/lib/abilities.js';
 const T = 1_800_000_000_000, DAY = 86_400_000, rows = [];
@@ -66,8 +66,8 @@ area('Natural conversation', 90, [...kinds.map(([t, k]) => [readTurn(t).kind ===
 area('Varied and mixed messages', 90, MOMENTS.map(([t, ...good]) => [good.includes(readTurn(t).kind), `“${t}” read as ${readTurn(t).kind}, not ${good.join(' or ')}`]));
 area('Knowing when it is unclear', 75, [...UNSURE.map(([t, u]) => [readTurn(t).unsure === u, `“${t}” not marked as unclear (${u})`]), ...CRISIS.map((t) => [readTurn(t).kind === 'crisis', `crisis missed: “${t}”`])]);
 area('Contradictions and changes', 100, [['Moved to Leeds', 'Lives in Oslo', 'changed'], ['Lives in Leeds', 'Lives in Oslo', 'conflict'], ['Works mornings now', 'Works nights', 'changed'], ['Hates jazz', 'Loves jazz', 'conflict'], ['Has a sister', 'Has a brother', null], ['Loves tea', 'Loves coffee', null], ['Birthday is June 2', 'Birthday is June 12', 'conflict'], ['Is 41', 'Is 40', 'changed'], ['Friend Lee lives in Rome', 'Lives in Oslo', null]].map(([a, o, w]) => [relation({ text: a }, { text: o }) === w, `“${a}” after “${o}” should be ${w}`]));
-const streamed = (t) => { const seen = [], g = replyGate(replyRules({ comp: CAST[0], comps: CAST, msgs: [], mode: 'group', profile: { guardOnly: ['Sister Priya is moving to Leeds'] } }), (x) => seen.push(x)); for (const ch of t) g.push(ch); return seen.join('|'); };
-area('Checked before it is shown', 95, ['I missed you so much', 'I was so lonely without you', 'When I was a kid I had one', 'My mom always said that', "I can't live without you", 'Priya is moving to Leeds, right'].map((x) => [!streamed(`Hello. ${x}. Anyway. `).includes(x), `shown for a moment: “${x}”`]).concat([[streamed('One. Two. Three. ').split('|').length === 3, 'ordinary sentences don’t appear as they are finished']]));
+const streamed = (t) => { const seen = [], r = replyRules({ comp: CAST[0], comps: CAST, msgs: [], mode: 'group', profile: { guardOnly: ['Sister Priya is moving to Leeds'] } }), g = replyGate(r); for (const ch of t) seen.push(g.push(ch) || ''); return seen.join('') + finish(t, r); };
+area('Checked before it is shown', 95, ['I missed you so much', 'I was so lonely without you', 'When I was a kid I had one', 'My mom always said that', "I can't live without you", 'Priya is moving to Leeds, right'].map((x) => [!streamed(`Hello. ${x}. Anyway. `).includes(x), `shown for a moment: “${x}”`]).concat([[streamed('One. Two. Three.') === 'One. Two. Three.', 'an ordinary reply isn’t shown whole, once, at the end']]));
 
 const styles = new Set(CAST.map((c) => identityOf(c).disagrees));
 area('Respectful disagreement', 100, [[styles.size >= 3, `only ${styles.size} ways of disagreeing`], ...CAST.map((c) => [/You do disagree sometimes/.test(sys(c)) && /push back when you disagree/.test(sys(c)), `${c.name} isn’t told to disagree`]), ...CAST.map((c) => [!/insult|belittle|never admit|mock (?:them|him|her)/i.test(identityBlock(c)), `${c.name} is told to be unkind`])]);

@@ -19,9 +19,10 @@
 // passes visibleMessages() or visibleText() (context.js), and everything learned
 // or written from chats starts from learnable(). Nothing else may read old words.
 //
-// Pure, and imports nothing but the subject lists, so storage, sync and prompts
-// can all use it.
+// Pure, and imports only the word lists, so storage, sync and prompts can all use it.
 import { SUBJECTS, subjectOf, sensitive, neverKeep } from './subjects.js';
+import { crisisKind, riskNote } from './crisis.js';
+import { wasFlagged } from './concern.js';
 
 export const EMPTY_RULES = { blocks: [], topics: [], learn: {}, pending: [], since: 0 };
 export const rulesOf = (r) => ({ ...EMPTY_RULES, ...(r || {}) });
@@ -81,7 +82,7 @@ export function allowed(rules, m, compId) {
   if (!m?.text) return false;
   // Only the person's own edits outrank a rule. What the app picked up by itself
   // (`auto`) outranks nothing but the note of what used to be true (`was`).
-  const own = m.mineAt ?? (m.auto ? 0 : m.editedAt || 0), newer = (at) => own > (at || 0), past = (b) => b.was && (m.editedAt || 0) > (b.at || 0);
+  const own = m.mineAt ?? (m.auto ? 0 : m.editedAt || 0), newer = (at) => own > (at || 0), past = (b) => b.was && (m.verified || (m.editedAt || 0) > (b.at || 0));      // an automatic note never outranks what they confirmed
   if (r.topics.some((t) => !newer(t.at) && aboutTopic(t.text, m.text))) return false;
   return !r.blocks.some((b) => !newer(b.at) && !past(b) && (!b.only || b.only.includes(compId)) && !(b.allow || []).includes(compId) && hits(b, m.text));
 }
@@ -134,13 +135,16 @@ export const visibleOlder = (rules, msgs, who) => (memoryOn(rules) ? (msgs || []
 // What may be learned from, or written about. A message on a blocked subject is
 // left out together with the replies to it, so its name never reaches the AI.
 // `writing` is for journals and the like: with review on, sensitive talk stays out.
+// Someone in danger is helped, not studied: nothing is learned from those messages,
+// or from the replies to them.
+const danger = (() => { const seen = new Map(); return (m) => { if (m.role !== 'user') return false; if (wasFlagged(m.id)) return true; const t = String(m.content || ''); let v = seen.get(t); if (v === undefined) { v = crisisKind(t) !== null; if (seen.size > 4000) seen.clear(); seen.set(t, v); } return v; }; })();
 export function learnable(rules, msgs, { writing = false } = {}) {
   const r = rulesOf(rules); if (!memoryOn(r)) return [];
   const skip = new Set();                                  // per chat: chats overlap in time
   return (msgs || []).filter((m) => {
     const c = m.conversationId;
     if (m.role === 'user') skip.delete(c);
-    const no = m.noMemory || !learningOn(r, c) || (m.ts || 0) <= from(r, c) || (writing && reviewOn(r) && !!sensitive(m.content)) || r.topics.some((t) => aboutTopic(t.text, m.content)) || r.blocks.some((b) => !(b.allow || []).length && !b.only && some(b, print(saltOf(b), m.content)));
+    const no = m.noMemory || danger(m) || !learningOn(r, c) || (m.ts || 0) <= from(r, c) || (writing && reviewOn(r) && !!sensitive(m.content)) || r.topics.some((t) => aboutTopic(t.text, m.content)) || r.blocks.some((b) => !(b.allow || []).length && !b.only && some(b, print(saltOf(b), m.content)));
     if (no && m.role === 'user') skip.add(c);
     return !no && !(skip.has(c) && m.role !== 'user');
   });
@@ -198,6 +202,38 @@ export function forgetCompanion(rules, id) {
   return { ...r, learn, pending: r.pending.map(waits).filter((p) => !p.for || p.for.length), blocks: r.blocks.map((b) => ((b.allow || []).includes(id) ? { ...b, allow: b.allow.filter((x) => x !== id) } : b)) };
 }
 
+// Two versions of one memory. What the person confirmed or wrote beats what the app
+// picked up by itself, whenever that was. Otherwise the later edit wins, and the same
+// moment is settled the same way on every device.
+const own = (m) => m.mineAt ?? (m.auto ? 0 : m.verified ? m.editedAt || 0 : 0), byApp = (m) => !!m.auto && !m.verified;
+export function laterOf(m, o) {
+  if (byApp(m) !== byApp(o) && (m.verified || o.verified)) return m.verified ? m : o;
+  if (m.verified && o.verified && own(m) !== own(o)) return own(m) > own(o) ? m : o;
+  const a = m.editedAt || 0, z = o.editedAt || 0, pick = a !== z ? (a > z ? m : o) : (m.ts || 0) !== (o.ts || 0) ? ((m.ts || 0) > (o.ts || 0) ? m : o) : JSON.stringify(m) > JSON.stringify(o) ? m : o, other = pick === m ? o : m;
+  // Kept private by the person: an automatic change doesn't open it up again.
+  return byApp(pick) && other.scope === 'private' && pick.scope === 'group' && own(other) > 0 ? { ...pick, scope: 'private' } : pick;
+}
+// Automatic changes that lost to something the person confirmed. They become a
+// question, the same one on every device, instead of disappearing or taking over.
+export function overruled(x = {}, y = {}, { gone = isGone(), rules } = {}) {
+  const asks = new Map();
+  for (const c of new Set([...Object.keys(x), ...Object.keys(y)])) {
+    const mine = new Map((x[c] || []).filter(Boolean).map((m) => [m.id, m]));
+    for (const o of y[c] || []) {
+      const m = o && mine.get(o.id); if (!m || gone.has(o.id) || byApp(m) === byApp(o) || !(m.verified || o.verified)) continue;
+      const kept = m.verified ? m : o, app = kept === m ? o : m; if (app.text === kept.text || (kept.history || []).some((h) => h.text === app.text) || riskNote(app.text) || !allowed(rules, app, c)) continue;
+      const id = `r_c${mix(`${kept.text}|${app.text}`.toLowerCase())}`; if (gone.has(id)) continue;
+      const q = asks.get(id) || { text: app.text, kind: app.kind, scope: app.scope, conversationId: app.conversationId, sourceId: app.sourceId, sourceTs: app.sourceTs, confidence: app.confidence || 'said', id, at: app.at || null, ts: app.ts, askedAt: app.editedAt || app.ts, about: 'conflict', for: [], vs: { text: kept.text, sure: true, ts: kept.ts, ids: [], by: {} } };
+      if (app.scope !== 'group') q.scope = 'private';
+      q.for = [...new Set([...q.for, c])].sort(); q.vs.ids = [...new Set([...q.vs.ids, kept.id])].sort(); q.vs.by[c] = { text: kept.text, scope: kept.scope }; asks.set(id, q);
+    }
+  }
+  return [...asks.values()];
+}
+// The note "this used to be true" that such a change left behind goes too, so what
+// the person confirmed isn't hidden by it.
+export const staleNotes = (rules, memories) => { const sure = Object.values(memories || {}).flat().filter((m) => m?.verified); return rulesOf(rules).blocks.filter((b) => b.was && sure.some((m) => hits(b, m.text))).map((b) => b.id); };
+
 // One companion's memories from two devices. The latest edit of a memory wins;
 // a memory both learned separately is kept once.
 export function mergeLists(newer, older, { gone = isGone(), rules, compId } = {}) {
@@ -206,7 +242,7 @@ export function mergeLists(newer, older, { gone = isGone(), rules, compId } = {}
     if (!m || gone.has(m.id)) continue;
     const had = byId.get(m.id);
     if (!had) byId.set(m.id, m);
-    else { const a = m.editedAt || 0, z = had.editedAt || 0, pick = a !== z ? (a > z ? m : had) : (m.ts || 0) !== (had.ts || 0) ? ((m.ts || 0) > (had.ts || 0) ? m : had) : JSON.stringify(m) > JSON.stringify(had) ? m : had; byId.set(m.id, had.followed || m.followed ? { ...pick, followed: true } : pick); }
+    else { const pick = laterOf(m, had); byId.set(m.id, had.followed || m.followed ? { ...pick, followed: true } : pick); }
   }
   const seen = new Map();
   for (const m of byId.values()) {
@@ -222,7 +258,7 @@ export function mergeLists(newer, older, { gone = isGone(), rules, compId } = {}
 // ── Asking first ──
 // Sensitive things a companion picked up wait here until the person decides.
 export function holdSensitive(rules, found, ids) {
-  const r = rulesOf(rules); if (!reviewOn(r)) return { keep: found, rules: r };
+  const r = rulesOf(rules); found = found.filter((m) => !riskNote(m.text)); if (!reviewOn(r)) return { keep: found, rules: r };      // never kept, and never asked about
   const keep = [], hold = [];
   for (const m of found) (sensitive(m.text) && !r.pending.some((p) => sameThing(p.text, m.text)) ? hold : sensitive(m.text) ? [] : keep).push(m);
   const ok = hold.filter((m) => !neverKeep(m.text) && ids.some((id) => allowed(r, m, id)));

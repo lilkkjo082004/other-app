@@ -21,7 +21,7 @@ Only one open pull request at a time may change these. Say so in its description
 |---|---|
 | What companions are told | `src/lib/context.js`, `prompt.js`, `turn.js`, `identity.js`, `innerlife.js`, `ai.js` |
 | Memory and privacy | `src/lib/memoryrules.js`, `memorycenter.js`, `memory.js`, `memorychange.js`, `replygate.js`, `recall.js`, `conversations.js`, `summaries.js`, `work.js` |
-| Safety | `src/lib/crisis.js`, `care.js`, `help.js`, `server/src/safety.js`. Held-out cases in `server/evals/heldout/` belong to the review session |
+| Safety | `src/lib/crisis.js`, `concern.js`, `care.js`, `carewords.js`, `help.js`, `server/src/safety.js`. Held-out cases in `server/evals/heldout/` belong to the review session |
 | Saving and syncing | `src/lib/sync.js`, `storage.js`, `server/src/state.js` |
 | The chat screen | `src/screens/Chat.jsx`, `src/chat/` |
 
@@ -32,7 +32,9 @@ Artwork, room scripts and `docs/visual/` can be worked on separately.
 | Pull request | State |
 |---|---|
 | **17** integration | **The authoritative one.** Contains everything below |
-| 14 Memory Center, 15 visual approvals and sync, 16 companion foundations, 18 steady picture test | **Superseded.** Fully contained in 17. Can be closed; nothing is lost |
+| 14 Memory Center, 15 visual approvals and sync, 16 companion foundations | **Closed as superseded** on 2026-12-25 at the owner's request. Fully contained in 17. Their branches and discussions are kept |
+| 18 steady picture test | Merged into 17 |
+| 20 review checks | S1 to S9, M1 and M2 are fixed in 17 and run in every pull request (`test/protection.mjs`). Not merged |
 | 19 review round 2 | Merged into 17 |
 | 1 to 10, 12, 13 | Contained in 17 too. Still useful for reviewing one step at a time |
 | 11 | Closed duplicate of 10 |

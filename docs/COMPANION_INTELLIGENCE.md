@@ -67,7 +67,7 @@ Six dials (warmth, humor, directness, energy, depth, logic) come from the compan
 
 ### Checked before it is shown
 
-A reply arrives in pieces. It is shown one finished sentence at a time, and each sentence is checked first. Speech gets only the final text. Whole replies, photo reactions, greetings and messages companions start go through the same checks.
+Nothing is shown until the whole reply has arrived and been checked, so replies appear at once instead of a sentence at a time (`SAFETY.md` says why). Speech gets only the final text. Whole replies, photo reactions, greetings and messages companions start go through the same checks.
 
 | Left out | How |
 |---|---|

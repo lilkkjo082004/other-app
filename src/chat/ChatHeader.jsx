@@ -10,23 +10,23 @@ import { onDeviceActive } from '../lib/ondevice.js';
 
 export default function ChatHeader({ chatMode, active, trialStart, priv, msgs, cloudPause, autoSpeak, setAutoSpeak, voiceCall, listening, startListening, startCall, setSearch, search, showMenu, setShowMenu, living, unread }) {
   return (
-    <div style={{ padding: '9px 12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: `1px solid ${C.border}`, background: `${C.bg}dd`, backdropFilter: 'blur(12px)', position: 'relative', zIndex: 10 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+    <div style={{ padding: '9px 12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', rowGap: 6, columnGap: 8, borderBottom: `1px solid ${C.border}`, background: `${C.bg}dd`, backdropFilter: 'blur(12px)', position: 'relative', zIndex: 10 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 'min(100%, 6.5em)', flex: '1 1 0' }}>
         {chatMode === 'group' ? (
           <>
             <div style={{ display: 'flex' }}>{active.map((c, i) => <div key={c.id} style={{ borderRadius: '50%', border: `2px solid ${C.bg}`, marginLeft: i ? -7 : 0, zIndex: 3 - i, opacity: isLimited(c, trialStart) ? 0.4 : 1, lineHeight: 0 }}><Avatar comp={c} size={26} glow={false} /></div>)}</div>
-            <div style={{ minWidth: 0 }}><div style={{ fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap' }}>Group Chat</div><div style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontSize: 11.5, color: C.textSoft }}>{active.map((c) => c.name).join(', ') || 'Everyone resting'}</div></div>
+            <div style={{ minWidth: 0 }}><div style={{ fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>Group Chat</div><div style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontSize: 11.5, color: C.textSoft }}>{active.map((c) => c.name).join(', ') || 'Everyone resting'}</div></div>
           </>
         ) : (
           <>
             <div style={{ width: 38, height: 38, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', touchAction: 'none' }} title={`Poke ${priv.name}`}>
               <SquishyBlob comp={priv} size={38} interactive glow={false} softness={typeof priv.blob === 'number' ? priv.blob : null} mood={companionMood(priv, witnessedBy(priv, msgs))} />
             </div>
-            <div><div style={{ fontSize: 13, fontWeight: 600 }}>{priv.name}</div><div style={{ fontSize: 11.5, color: C.glow3 }}>Private</div></div>
+            <div style={{ minWidth: 0 }}><div style={{ fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis' }}>{priv.name}</div><div style={{ fontSize: 11.5, color: C.glow3 }}>Private</div></div>
           </>
         )}
       </div>
-      <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+      <div style={{ display: 'flex', gap: 4, alignItems: 'center', flexShrink: 0, marginLeft: 'auto' }}>
         {(() => { const live = (aiEnabled() && !cloudPause) || onDeviceActive(); return (
         <span role="img" title={onDeviceActive() ? 'AI running on your device' : (live ? 'Live AI responses' : 'Offline placeholder replies')} aria-label={onDeviceActive() ? 'On-device AI' : (live ? 'Live AI' : 'Offline')} style={{ display: 'flex', alignItems: 'center', marginRight: 2 }}>
           <span style={{ width: 7, height: 7, borderRadius: '50%', background: live ? C.glow3 : C.textDim }} />

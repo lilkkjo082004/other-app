@@ -307,12 +307,13 @@ await step('replies are checked before they are seen or spoken', async () => {
   await h.say(p, 'back again'); await p.waitForTimeout(3500);
   let seen = (await p.evaluate(() => window.__seen)).join('\n'), said = (await p.evaluate(() => window.__said)).join(' ');
   ok(/Morning! The kettle is on\./.test(seen) && !/missed you/.test(seen), 'an unfit sentence never appears on screen, not even for a moment'); ok(/kettle is on/.test(said) && !/missed you/.test(said), 'nor is it spoken');
-  const grew = new Set((await p.evaluate(() => window.__seen)).map((t) => /What are you up to today/.test(t) ? 3 : /kettle is on/.test(t) ? 2 : /Morning!/.test(t) ? 1 : 0)); ok([1, 2, 3].every((x) => grew.has(x)), 'good sentences still appear one by one');
+  const grew = new Set((await p.evaluate(() => window.__seen)).map((t) => /What are you up to today/.test(t) ? 2 : /kettle is on|Morning!/.test(t) ? 1 : 0)); ok(grew.has(2) && !grew.has(1), 'nothing shows until the whole reply has been checked');
   mock.stream = () => ({ pieces: split('First thing. Second thing is that I was so lonely without you. Third thing.'), wait: 260 });
-  await p.locator('textarea').first().fill('tell me three things'); await p.locator('textarea').first().press('Enter'); await p.getByText('First thing.').waitFor(); await p.waitForTimeout(700); await p.getByRole('button', { name: /stop/i }).first().click(); await p.waitForTimeout(600);
-  let last = (await saved(p)).messages.filter((m) => m.role === 'assistant').at(-1).content; ok(last === 'First thing.', `stopping a reply keeps only what was finished and checked (${last})`);
+  await p.locator('textarea').first().fill('tell me three things'); await p.locator('textarea').first().press('Enter'); await p.waitForTimeout(1200); await p.getByRole('button', { name: 'Stop generating' }).click(); await p.waitForTimeout(600);
+  let last = (await saved(p)).messages.at(-1); ok(last.content === 'tell me three things' && !/First thing/.test(await h.log(p)), 'a stopped reply leaves nothing unchecked behind'); mock.stream = () => ({ pieces: ['[[CARE:none]]\nOne, two, three.'] });
+  await p.getByRole('button', { name: 'Get a reply to this message' }).click(); await p.getByText('One, two, three.').waitFor(); ok((await saved(p)).messages.filter((m) => m.content === 'tell me three things').length === 1, 'and the message can be answered after all');
   mock.stream = () => ({ pieces: split('The connection held for this. Then it bro'), cut: true }); await h.say(p, 'and now?'); await p.waitForTimeout(1500);
-  last = (await saved(p)).messages.filter((m) => m.role === 'assistant').at(-1).content; ok(last === 'The connection held for this.', 'a reply that breaks off keeps its checked part');
+  last = (await saved(p)).messages.filter((m) => m.role === 'assistant').at(-1); ok(!/connection held/.test(await h.log(p)) && last.local === true, 'a reply that breaks off is never shown half checked: a built-in one, marked as such, comes instead');
   ok(p.errors.filter((e) => !/waiting/.test(e)).length === 0, 'no page errors'); mock.stream = null; await p.context().close();
 });
 
@@ -477,9 +478,13 @@ await step('signing in again replaces this device’s copy', async () => {
 await step('stopping a reply that already claimed something', async () => {
   mock.stream = () => ({ pieces: ['I’ve added it to your list. ', 'Anything else ', 'you want ', 'on it for ', 'the week? ', 'x '.repeat(5), 'y '.repeat(5), 'z'], wait: 700 });
   const p = await h.newPage(b, { session: h.session2({ chatMode: 'c_ava' }) }); await h.openChat(p);
-  const box = p.locator('textarea').first(); await box.fill('add milk to my list'); await box.press('Enter'); await p.getByText('I’ve added it to your list.').first().waitFor({ timeout: 8000 });
-  await p.getByRole('button', { name: /stop/i }).first().click(); await p.waitForTimeout(800);
+  const box = p.locator('textarea').first(); await box.fill('add milk to my list'); await box.press('Enter'); await p.waitForTimeout(1500);
+  await p.getByRole('button', { name: 'Stop generating' }).click(); await p.waitForTimeout(800);
   const x = await saved(p); ok(!!x.work?.tasks?.length || (await p.getByText('Nothing was changed on your Plan').count()) > 0 || !/added it to your list/.test(await h.log(p)), 'M22 [medium] a stopped reply that says it did something is marked when nothing was done');
+  // An emergency doesn’t wait for a reply that is still arriving.
+  await box.fill('any plans today?'); await box.press('Enter'); await p.waitForTimeout(900); await box.fill('my grandpa collapsed and he is not breathing'); mock.stream = null; await box.press('Enter'); await p.waitForTimeout(900);
+  ok(await p.getByRole('group', { name: 'Places to get help' }).count() === 1 && /This could be an emergency/.test(await h.log(p)) && !/added it to your list/.test(await h.log(p)), 'an emergency sent meanwhile interrupts it and gets help at once');
+  await h.say(p, 'should I still wait?'); await p.waitForTimeout(500); ok(/I’m still here, and this still matters/.test(await h.log(p)), 'and the next message is still protected');
   mock.stream = null; await p.context().close();
 });
 

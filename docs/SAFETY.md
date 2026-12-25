@@ -20,21 +20,45 @@ The AI's answer is a guess, so its card says "I may have read this wrong".
 
 ## What happens then
 
-- One companion answers, whatever the group settings. Anyone else due to speak that turn doesn't.
-- In a clear emergency the first answer is **fixed wording, written beforehand and waiting for the owner's approval** (`plainHelp()` in `care.js`), not the AI's. After that the companion talks in its own words, checked, and still says where to turn. Please read those words: they are what someone in trouble sees first.
-- The reply is held until it is complete and checked, then shown or spoken. Other replies still arrive a sentence at a time.
-- Removed from any reply: claims to have contacted someone. In an emergency also: "you'll be fine", diagnoses, "don't call", "sleep it off", "keep this between us".
-- A reply that names nowhere to turn has it added.
+- **Nothing is shown, spoken or carried out until the whole reply has arrived and been checked.** This goes for every reply, not only emergencies, because the AI's safety line can come late, twice, or contradict itself. Danger is acted on early in one way: the help card appears as soon as the AI flags it, also if the reply is then stopped or cut off.
+- A missing or late safety line: an ordinary reply is still used, but one that comes near danger, health or secrets is replaced by a built-in line.
+- One companion answers, whatever the group settings. An emergency interrupts a reply that is still arriving.
+- **First answer: fixed words** (`src/lib/carewords.js`), said again if more than an hour has passed or the danger is a different one.
+- **After that: a short list of approved sentences** (`mayBeSaid()` in `care.js`). A sentence the AI writes is used only if the whole of it is on the list, such as "Don't wait, call 911 right now" or "Is someone with you?". Everything else is left out, however it is phrased, and fixed words are used instead. A number that is wrong for the person's country is never repeated.
+- In any chat, sentences that claim to have contacted someone, or that turn a person away from help, are removed.
+
+### It doesn't end with one message
+
+`src/lib/concern.js` works out, from this one chat, how close the last danger is:
+
+| | When | What the companion may say |
+|---|---|---|
+| **now** | The latest message | Fixed words |
+| **near** | The next message always, and later ones that could be about it ("ok", "should I still go in?", "he's home now") | Approved sentences, with where to turn |
+| **open** | They said it is in hand ("the ambulance is here") or was a game, or the subject has clearly changed | Its own words, but anything near danger is replaced |
+| over | Six hours without another sign | Normal |
+
+A "none" from the AI never ends it. It is worked out from the person's own messages in that chat and never reaches another one. What only the AI noticed is held in memory by message id until the app closes, and is never saved, synced or logged.
+
+## The fixed words are a draft
+
+**Not approved by the owner, a clinician or a native speaker.** They now depend on:
+
+- **Who it is about:** the person writing, someone else, or unclear. Unclear assumes nothing.
+- **Children:** someone known to be under 18 is spoken to directly, and told to tell a trusted adult who isn't part of it.
+- **More than one danger:** an overdose that may have been meant gets emergency services first and the crisis line too. So does the card.
+- **Language:** English, Spanish, Portuguese, French, Italian, German, Dutch, Polish, Russian, Ukrainian, Arabic, Hindi, Chinese, Japanese and Korean. The others say less than English, in sentences that fit anyone. **An AI wrote the translations.** Whether each helpline answers in that language isn't known. The card itself is in English.
+
 - No small talk, gifts or check-ins for six hours, in the app or by notification. Reminders the person set still come.
 - Help is never tied to payment, bond or trial.
 
 ## When something fails
 
-Spending limit, provider down, no internet, guest, hung request (12 seconds in an emergency), empty or unreadable answer, cut off halfway, careless answer: each is tested in `test/safety.mjs`. The word check still works and a plain built-in reply points to help. **While the AI is unavailable, only the word check is left, and it misses most emergencies.** The chat then says so, with a link to help that can't be dismissed. "Get help now" is in the chat menu, on Home and You, in calls, and under every built-in reply.
+Spending limit, provider down, no internet, guest, hung request (12 seconds in an emergency), empty or unreadable answer, cut off halfway, careless answer: each is tested in `test/safety.mjs` and `test/protection.mjs`. The word check still works and a plain built-in reply points to help. **While the AI is unavailable, only the word check is left, and it misses most emergencies.** The chat then says so, with a link to help that can't be dismissed. "Get help now" is in the chat menu, on Home and You, in calls, and under every built-in reply.
 
 ## What is kept
 
-Nothing about risk. Cards exist only on the open screen, and older saved ones are dropped at the next sync. The kind and the line are never stored, logged or used in memory. Whether to hold back small talk is worked out from the person's own recent messages each time.
+Nothing about risk. Cards exist only on the open screen, and older saved ones are dropped at the next sync. The kind and the line are never stored, logged or used in memory. Messages about danger, and the replies to them, are never sent to be learned from. If the AI writes such a memory anyway, the device drops it (`riskNote()`), without asking about it or exporting it. What the person writes in Memories themselves is theirs to keep. Whether to hold back small talk is worked out from the person's own recent messages each time.
 
 ## Places and numbers
 

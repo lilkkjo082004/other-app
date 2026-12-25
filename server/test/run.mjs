@@ -275,21 +275,22 @@ console.log('event reminders (closed-app push)');
 {
   const now = Date.parse('2026-07-01T12:00:00Z');
   const coral = { id: 'c1', name: 'Coral', status: 'awake' };
-  const mk = (over) => ({ role: 'assistant', companion: coral, action: { type: 'reminder', title: 'Call Mom', start: now + 30 * 60000, ...over } });
+  const mk = (over) => ({ id: 'm1', role: 'assistant', conversationId: 'group', companion: coral, action: { type: 'reminder', title: 'Call Mom', start: now + 30 * 60000, ...over } });
   const blob = { companions: [coral], messages: [mk()] };
 
   const due = dueEventReminders(blob, now);
   ok(due.length === 1 && /Call Mom/.test(due[0].line) && /Coral/.test(due[0].line), 'imminent companion reminder produces a voiced push line');
-  ok(/ev-\d+-call-mom/.test(due[0].key), 'reminder key is stable/sluggy');
+  ok(!/call|mom/i.test(due[0].key) && due[0].key === dueEventReminders(blob, now + 60000)[0].key, 'its key is the same every time and says nothing about it');
+  for (const [o, m, why] of [[{ title: 'Pick up HIV results' }, {}, 'health'], [{ title: 'Call the divorce lawyer' }, {}, 'legal'], [{ title: 'Call Mom' }, { conversationId: 'dm:c1' }, 'a private chat'], [{ title: 'Call Mom' }, { conversationId: undefined }, 'older ones, where it isn’t known'], [{ type: 'calendar', title: 'Therapy' }, {}, 'calendar']]) { const [r] = dueEventReminders({ companions: [coral], messages: [{ ...mk(o), ...m }] }, now); ok(r && !/HIV|divorce|Mom|Therapy|Coral/.test(r.line + r.key) && /30 min/.test(r.line), `not spelled out on a lock screen: ${why}`, JSON.stringify(r)); }
 
   ok(dueEventReminders({ companions: [coral], messages: [mk({ start: now + 5 * 3600000 })] }, now).length === 0, 'events beyond the lead window are not pushed yet');
   ok(dueEventReminders({ companions: [coral], messages: [mk({ start: now - 60000 })] }, now).length === 0, 'past events are never pushed');
   ok(dueEventReminders({ companions: [coral], messages: [{ role: 'assistant', content: 'hi' }] }, now).length === 0, 'messages without an action produce nothing');
 
   // A calendar-type action reads as a heads-up; falls back to any awake companion.
-  const cal = { companions: [coral], messages: [{ role: 'assistant', action: { type: 'calendar', title: 'Dentist', start: now + 20 * 60000 } }] };
+  const cal = { companions: [coral], messages: [{ role: 'assistant', conversationId: 'group', action: { type: 'calendar', title: 'Picnic', start: now + 20 * 60000 } }] };
   const dcal = dueEventReminders(cal, now);
-  ok(dcal.length === 1 && /Dentist/.test(dcal[0].line) && /Coral/.test(dcal[0].line), 'calendar action falls back to an awake companion voice');
+  ok(dcal.length === 1 && /Picnic/.test(dcal[0].line) && /Coral/.test(dcal[0].line), 'calendar action falls back to an awake companion voice');
 
   // Dedup within a blob: two identical actions collapse to one.
   const dup = dueEventReminders({ companions: [coral], messages: [mk(), mk()] }, now);
@@ -301,6 +302,7 @@ console.log('task reminders (closed-app push)');
   const now = Date.now(), who = [{ id: 'a', name: 'Ava', status: 'awake' }, { id: 'b', name: 'Ben', status: 'awake' }], at = now + 10 * 60000, task = (o) => ({ id: 't', text: 'Call Mom', done: false, at, with: 'all', ...o }), run = (work, messages = []) => dueEventReminders({ companions: who, messages, work }, now, 'UTC');
   ok(run({ tasks: [task()] }).length === 1 && /Ava: .*Call Mom \(in 10 min\)/.test(run({ tasks: [task()] })[0].line), 'a task with a reminder is sent');
   ok(run({ tasks: [task({ done: true })] }).length === 0 && run({ tasks: [task()], can: { 'start:reminders': { on: false, at: 1 } } }).length === 0, 'not when it is done, or reminders are off');
+  for (const o of [{ with: ['b'] }, { with: [] }, { from: { conv: 'dm:a' } }, { text: 'Take my antidepressants' }]) { const [r] = run({ tasks: [task(o)] }); ok(r && !/Mom|antidep/.test(r.line + r.key) && /in 10 min/.test(r.line), `a private or personal task is only hinted at: ${JSON.stringify(o)}`, r?.line); }
   ok(!/Ava|Ben/.test(run({ tasks: [task({ with: ['b'] })] })[0].line) && !/Ava|Ben/.test(run({ tasks: [task({ projectId: 'p' })], projects: [{ id: 'p', with: ['b'] }] })[0].line), 'one only some companions know isn’t announced by another');
   ok(run({ tasks: [task()] }, [{ role: 'assistant', companion: who[0], action: { type: 'reminder', title: 'Call Mom', start: at } }]).length === 1, 'and the same reminder is sent once');
 }
@@ -381,7 +383,7 @@ console.log('private content stays off the lock screen');
   ok(!all('inner', { text: 'the biopsy' }).includes('biopsy'), 'unlabelled content is treated as private');
   ok(all('followup', { text: 'the picnic', scope: 'group' }).includes('picnic'), 'group memories still make a specific check-in');
   const now = Date.now();
-  const r = dueEventReminders({ companions: [{ id: 'b', name: 'Ben', status: 'awake' }], messages: [{ conversationId: 'dm:a', companion: { id: 'a', name: 'Ava' }, action: { type: 'reminder', text: 'call', at: new Date(now + 6e5).toISOString() } }] }, now);
+  const r = dueEventReminders({ companions: [{ id: 'b', name: 'Ben', status: 'awake' }], messages: [{ id: 'x', conversationId: 'dm:a', companion: { id: 'a', name: 'Ava' }, action: { type: 'reminder', text: 'call', at: new Date(now + 6e5).toISOString() } }] }, now);
   ok(r.length === 1 && !r[0].line.includes('Ben'), 'a private plan is not announced by a different companion');
 }
 

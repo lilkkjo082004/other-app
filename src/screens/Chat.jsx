@@ -197,38 +197,22 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
   const heavy = () => Date.now() - careRef.current.at < SERIOUS || lately(msgsRef.current);
   const bring = (k) => mayBring(workRef.current, k) && (k === 'reminders' || !heavy());
 
-  // Stream one companion's reply into the transcript: shows the typing indicator
-  // until the first token, then grows the message live. Returns the final text.
+  // Get one companion's reply and put it in the chat. The typing indicator stays
+  // until the whole reply has been checked (lib/replygate.js). Returns the final text.
   async function streamReply(c, history, conv, signal) {
-    const mode = modeOfConv(conv);
+    const mode = modeOfConv(conv), sid = newId();
     setTyping(c);
-    let sid = null, begun = false;
-    // Only checked sentences arrive here (lib/replygate.js).
-    const onText = (shown) => {
-      if (sid === null) {
-        sid = newId(); begun = true;
-        setTyping(null);
-        post({ id: sid, role: 'assistant', companion: c, content: shown, ts: Date.now() }, conv);
-      } else {
-        setMsgs((p) => p.map((m) => (m.id === sid ? { ...m, content: shown } : m)));
-      }
-    };
     let raw;
-    try { raw = await askCompanion(c, profFor(c, mode), history, comps, mode, signal, onText, (care) => showHelp(care, conv)); }
-    catch (e) { setTyping(null); if (sid) setMsgs((p) => p.map((m) => (m.id === sid && claimsDone(m.content) ? { ...m, nothing: true } : m))); throw e; }            // stopped: what was already shown stays, but nothing was done
+    try { raw = await askCompanion(c, profFor(c, mode), history, comps, mode, signal, (care) => showHelp(care, conv)); }
+    catch (e) { setTyping(null); throw e; }            // stopped: nothing was shown, nothing was done
     const asked = parseAction(raw), finalText = asked.clean || raw, w = workRef.current;
-    if (sid === null) sid = newId();
     const focus = asked.actions.find((a) => a.type === 'focus'), cal = asked.actions.find((a) => a.type === 'calendar'), mayFocus = focus && can(w, 'focus'), mayCal = cal && can(w, 'calendar');
     if (mayFocus) startFocus(focus.minutes, c);
     const { did, short } = actAll(asked, c, conv, sid);                        // only what really changed
     const nothing = short || (focus && !mayFocus) || (cal && !mayCal) || (!asked.actions.length && claimsDone(finalText));
     const extra = { ...(did.length ? { did } : {}), ...(nothing ? { nothing: did.length ? 'some' : true } : {}), ...(mayCal ? { action: cal } : {}) };
-    if (!liveMsgs.current.some((m) => m.id === sid) && !begun) {
-      setTyping(null);
-      post({ id: sid, role: 'assistant', companion: c, content: finalText, ts: Date.now(), ...extra }, conv);
-    } else {
-      setMsgs((p) => p.map((m) => (m.id === sid ? { ...m, content: finalText, ...extra, ...(isLocalText(raw) ? { local: true } : {}) } : m)));
-    }
+    setTyping(null);
+    post({ id: sid, role: 'assistant', companion: c, content: finalText, ts: Date.now(), ...extra, ...(isLocalText(raw) ? { local: true } : {}) }, conv);
     return finalText;
   }
   const { startCall, startGroupCall, callParty, callState, callTranscript, callMuted, callSpeakingId, toggleCallMute, endCall } = useCall({ onDone: (id) => didRef.current?.(id, 'call'), active, post, bumpCloseness, streamReply, msgsRef, careRef });
@@ -649,7 +633,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
   const panelView = panel ? chatPanel({ panel, msgs, comps, profile, checkins, setPanel, openPanel, onPersist, buildPersistState, goBack, lore, jokes, journal, setJournal, goals, setGoals, logCheckin, shareCosmicCard, setMsgs, setLore, setJokes, startFocus, endFocus, post, bonds, spacePos, setSpacePos, setBonds, bumpCloseness, autoSpeak, trialStart, cloud, authed, email, onEmail, sync, onSignIn, onSignOut, onSignOutAll, onEraseCloud, setAutoSpeak, onUpdateProfile, voiceCall, setVoiceCall, pushFreq, setPushFreq, pushSched, setPushSched, ambientAlerts, setAmbientAlerts, setComps, onReset, memOf, living, setMemStore, setRemoved, setChatMode, togSleep, delComp, setUnlock, markPurchased, memStore, memRules, changeMemories, removeOne, didTogether, work, changeWork, tickTask, forgetIdsOf, setAbility, summaries, setSummaries, upcoming, talkAbout }) : null;
   if (panelView) return panelView;
 
-  const { inConv, searching, totalResults, dayJump, protectedCount, visible, histHits, q, decorated, openConv, lastAssistant } = arrangeMessages({ chatMode, msgs, ambient, searchAll, search, comps, priv, memOf, lore, jokes });
+  const { inConv, searching, totalResults, dayJump, protectedCount, visible, histHits, q, decorated, openConv, lastAssistant, unanswered } = arrangeMessages({ chatMode, msgs, ambient, searchAll, search, comps, priv, memOf, lore, jokes });
 
   // Jump to a message by its index in `msgs`: close search, open the chat it
   // belongs to, scroll it into view, and flash it briefly.
@@ -692,7 +676,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
         <HistoryHits {...{ searching, histHits, q, decorated }} />
         {decorated.map(({ m, idx, dayLabel, ambientHead }, i) => (
           <React.Fragment key={i}>
-            <MessageRow {...{ ambientHead, ambientArriving, dayLabel, m, playingVN, playVoiceNote, setMsgs, checkins, profile, answerCheckin, idx, acceptRename, declineRename, msgRefs, flashIdx, chatMode, searching, jumpTo, searchAll, openConv, comps, q, living, copyMsg, i, copiedIdx, cloud, setReporting, removeOne, gcalAdded, setGcalAdded, lastAssistant, loading, regenerateLast, skipMemory, undoAct, openPlan: () => openPanel('plan'), openHelp: () => openPanel('help'), turnOff: (k) => setAbility(`start:${k}`, false), withheld: isWithheld(memRules, m) }} />
+            <MessageRow {...{ ambientHead, ambientArriving, dayLabel, m, playingVN, playVoiceNote, setMsgs, checkins, profile, answerCheckin, idx, acceptRename, declineRename, msgRefs, flashIdx, chatMode, searching, jumpTo, searchAll, openConv, comps, q, living, copyMsg, i, copiedIdx, cloud, setReporting, removeOne, gcalAdded, setGcalAdded, lastAssistant, unanswered, loading, regenerateLast, skipMemory, undoAct, openPlan: () => openPanel('plan'), openHelp: () => openPanel('help'), turnOff: (k) => setAbility(`start:${k}`, false), withheld: isWithheld(memRules, m) }} />
           </React.Fragment>
         ))}
         {searching && totalResults === 0 && (

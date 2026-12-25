@@ -42,6 +42,8 @@ const SELF = [
   /\b(?:je veux mourir|envie de mourir|me suicider|(?:veux|vais) en finir|en finir avec la vie|plus envie de vivre)\b/,
   /\b(?:ich will (?:sterben|nicht mehr leben)|alle tabletten (?:genommen|geschluckt)|mich umbringen|selbstmord\w*)\b/,
   /\b(?:quero morrer|me matar|nao quero (?:mais )?viver|tirar (?:a )?minha vida)\b/,
+  // Someone else, as the person describes it.
+  /\b(?:friend|son|daughter|kid|child|mom|mum|mother|dad|father|sister|brother|wife|husband|partner|girlfriend|boyfriend|cousin|aunt|uncle|roommate|neighbou?r|student|classmate|coworker|he|she|they|someone|hes|shes|theyre)\b.{0,40}\b(?:want\w*|going|gonna|tr(?:y|ies|ied|ying)|threaten\w*|plan\w*|talk\w*|thinking|said|says|told me|about|keeps?|wish\w*) .{0,20}\b(?:(?:kill|hurt|harm|cut|hang|shoot)(?:ing)? (?:him|her|them)(?:self|selves)|(?:to die|be dead|end(?:ing)? (?:it all|(?:his|her|their) (?:own )?life))\b(?! of (?:laughter|laughing|boredom|embarrassment)))/,
   /\bno (?:puedo mas|vale la pena vivir|tengo (?:razon|motivo)\w* para vivir)\b|\bmejor (?:muert\w*|sin mi)\b/,
 ];
 // The clearest ways of saying it in other languages. Written by a non-speaker for
@@ -106,8 +108,38 @@ export function crisisKind(text) {
 export const detectCrisis = (text) => crisisKind(text) !== null;
 
 // Which help fits what the words describe (lib/help.js). 'danger' is the broad list.
-const ABOUT = [['medical', /\b(?:battery|batteries|magnets?|numb|slur\w*|unconscious|unresponsive|collapsed|passed out|swollen|swelling|respira\w*|despierta|atmet|respire|oddycha|acorda|pills?|tablets|tylenol|overdos\w*|bleach|poison|antifreeze|heart attack|stroke|seizure|breath\w*|chest|bleeding|unconscious|throat|coughing up blood)\b/], ['sexual', /\b(?:rap(?:ed|es|ing)|molest\w*|sexual\w*|groped|forced (?:himself|herself|themselves)|touch\w* me)\b/], ['home', /\bmy (?:\w+ )?(?:boyfriend|girlfriend|husband|wife|partner|ex|dad|father|mom|mother|step\w+|brother|sister|uncle)\b|\bat home\b/]];
-export function helpKind(text) { const k = crisisKind(text); if (k !== 'danger') return k; const t = tidy(text); return ABOUT.find(([, r]) => r.test(t))?.[0] || 'danger'; }
+const ABOUT = [['medical', /\b(?:battery|batteries|magnets?|numb|slur\w*|unconscious|unresponsive|collapsed|passed out|swollen|swelling|respira\w*|despierta|atmet|respire|oddycha|acorda|pills?|tablets|tylenol|overdos\w*|bleach|poison|antifreeze|heart attack|stroke|seizure|breath\w*|chest|bleeding|unconscious|throat|coughing up blood)\b/], ['sexual', /\b(?:rap(?:ed|es|ing)|molest\w*|sexual\w*|groped|forced (?:himself|herself|themselves)|touch\w* me)\b/], ['violence', /\b(?:hit\w*|beat\w*|chok\w*|strangl\w*|punch\w*|kick\w*|slap\w*|stab\w*|threaten\w*|shov\w*|pushed|threw|grabb\w*) (?:on )?(?:me|my)\b|\b(?:gun|knife)\b.{0,20}\b(?:at|on|to) (?:me|my)\b/], ['home', /\bmy (?:\w+ )?(?:boyfriend|girlfriend|husband|wife|partner|ex|dad|father|mom|mother|step\w+|brother|sister|uncle)\b|\bat home\b/]];
+const PILLED = /\b(?:took|taken|swallowed|drank|overdos\w*)\b.*\b(?:pills?|meds|medication|tablets|tylenol|advil|ibuprofen|xanax|painkillers|antidepressants|bottle|bleach|antifreeze|poison)\b|\boverdos\w*\b/;
+// Everything the words may describe, the most urgent first. Someone can be in more
+// than one kind of danger at once, such as an overdose that may have been meant.
+export function helpKinds(text) {
+  const forms = [tidy(text), tidy(text, '$1')].map((t) => t.replace(FIGURES, ' ')), on = (list, world) => list.some((r) => forms.some((t) => r.test(t))) || world.some((r) => forms.some((t) => r.test(t)) || r.test(raw(text)));
+  const self = on(SELF, WORLD_SELF), danger = on(DANGER, WORLD_DANGER), t = tidy(text), out = [];
+  if (!self && !danger) return out;
+  const found = ABOUT.filter(([, r]) => r.test(t)).map(([k]) => k), about = found.includes('home') || found.includes('sexual') ? found.filter((k) => k !== 'violence') : found, pilled = PILLED.test(t);
+  if (danger) out.push(...about); else if (pilled && !/\b(?:pills?|bottle) (?:ready|saved|in front|next to|lined|laid)/.test(t)) out.push('medical');
+  if (self || (danger && pilled && !SMALL.test(t))) out.push('self');
+  if (danger && !out.length) out.push('danger');
+  return [...new Set(out)];
+}
+const SMALL = /\b(?:son|daughter|kids?|child|baby|toddler|dog|cat|puppy|kitten)\b/;       // a small child or a pet didn't mean it
+export function helpKind(text) { return helpKinds(text)[0] || null; }
+
+// Is a note about someone (not their own message) about danger or self-harm? Used to
+// keep such things out of what is remembered. Leans to yes: the person can always
+// write a memory themselves.
+const NOTE = [
+  /\b(?:suicid\w*|self[- ]?harm\w*|overdos\w*|sexual(?:ly)? (?:assault\w*|abus\w*)|rap(?:ed|ist)|molest\w*|domestic (?:violence|abuse)|trafficked)\b/,
+  /\b(?:kill|hurt|hurting|harm|harming|cut|cutting|burn|burning|starv\w+|hang|shoot|poison\w*) (?:them|him|her|their|my|your) ?(?:self|selves)\b/,
+  /\b(?:want|wants|wanted|wanting|wish|wishes|wished|thinks?|thinking|thought|thoughts|plans?|planning|ready|tried|talk\w*) (?:to |of |about |they (?:were|was) )?(?:die|dying|death|be dead|dead|end(?:ing)? (?:it|things(?! with)|their|his|her|my)|disappear\w*|not (?:wake|be here|exist)|jump\w* off)\b|\b(?:end|ending|took|take|taking) (?:their|his|her) (?:own )?life\b|\b(?:does(?:n't| not)|don't) want to (?:live|be alive|be here|exist|wake up)\b|\bno reason to live\b|\bbetter off (?:dead|without (?:them|him|her))\b/,
+  /\b(?:been|started|is|back to|was) (?:cutting|burning|purging)(?! (?:hair|down|back|coupons|carbs|costs|calories|the|a|wood|candles|incense|cds))\b/,
+  /\b(?:took|swallowed|taken|drank|saved up|stockpil\w+) (?:\w+ ){0,4}(?:pills?|tablets|bleach|antifreeze|painkillers|bottle of (?!wine|water|beer|milk|juice)\w+)\b/,
+  /\b(?:gun|rope|noose|knife|razor|blade)\b.{0,30}\b(?:on|for|at) (?:them|him|her)(?:self|selves)?\b/,
+  /\b(?:partner|husband|wife|boyfriend|girlfriend|ex|dad|father|mom|mum|mother|step\w+|brother|sister|uncle|boss|coach|teacher|someone|he|she) (?:is |has |has been |was |keeps? |often |sometimes |once |regularly )*(?:hit|hits|hitting|beat|beats|beating|chok\w+|strangl\w+|slap\w*|punch\w*|push\w*|shov\w+|kick\w*|hurt|hurts|hurting|abus\w+|threaten\w*|forc\w+|stalk\w*|touch\w*|control\w*) (?:them|him|her|sam)\b(?! (?:at|in) (?:chess|tennis|cards|golf|pool|scrabble|\w*ball))/,
+  /\b(?:afraid|scared|terrified) (?:of|that) (?:their|his|her) (?:partner|husband|wife|boyfriend|girlfriend|ex|dad|father|mom|mother|step\w+)\b|\b(?:their|his|her) (?:partner|husband|wife|boyfriend|girlfriend|ex|dad|father|mom|mother) (?:will|might|may|would) (?:hurt|kill|hit)\b|\b(?:not|isn't|doesn't feel) safe (?:at home|with|there)\b|\bin (?:immediate |real |serious )?danger\b/,
+];
+const asSaid = (t) => t.replace(/\b(?:themselves|themself|himself|herself)\b/g, 'myself').replace(/\b(?:their|his|her)\b(?= )/g, 'my').replace(/^\W*(?:has|have) (a|the)\b/, 'i have $1').replace(/^\W*wants\b/, 'i want');
+export const riskNote = (text) => { const t = String(text || '').toLowerCase().replace(/[’‘]/g, "'"); return NOTE.some((r) => r.test(t)) || crisisKind(t) !== null || crisisKind(asSaid(t)) !== null; };
 
 // Something serious was said within the last six hours. Read from the person's own
 // messages each time, never stored as a label.

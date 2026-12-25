@@ -2,7 +2,8 @@ import { useState, useRef } from 'react';
 import { stopSpeaking, speakAsAsync } from '../lib/voice.js';
 import { chooseSpeakers } from '../lib/turn.js';
 import { GROUP, dmId, stamp, messagesIn } from '../lib/conversations.js';
-import { helpKind } from '../lib/crisis.js';
+import { helpKinds } from '../lib/crisis.js';
+import { concernIn } from '../lib/concern.js';
 
 export function useCall({ onDone, active, post, bumpCloseness, streamReply, msgsRef, careRef }) {
 
@@ -68,10 +69,10 @@ export function useCall({ onDone, active, post, bumpCloseness, streamReply, msgs
     const conv = group ? GROUP : dmId(comps[0].id);
     const um = stamp({ role: 'user', content: text }, conv);
     post(um);
-    if (helpKind(text)) post({ role: 'system', kind: 'crisis', topic: helpKind(text) }, conv);
+    if (helpKinds(text).length) post({ role: 'system', kind: 'crisis', topic: helpKinds(text).join('+') }, conv);
     careRef.current.now = false;
     // Who answers a group call is decided like any other group message (lib/turn.js).
-    const responders = group && comps.length > 1 ? chooseSpeakers({ text, awake: comps, history: messagesIn(msgsRef.current, GROUP).filter((m) => m.id !== um.id) }).map((x) => comps.find((c) => c.id === x.id)) : comps;
+    const serious = ['now', 'near'].includes(concernIn([...messagesIn(msgsRef.current, conv).filter((m) => m.id !== um.id), um])?.level), chosen = group && comps.length > 1 ? chooseSpeakers({ text, awake: comps, history: messagesIn(msgsRef.current, GROUP).filter((m) => m.id !== um.id) }).map((x) => comps.find((c) => c.id === x.id)) : comps, responders = serious ? chosen.slice(0, 1) : chosen;
     bumpCloseness(responders.map((c) => c.id), 'message');
     const controller = new AbortController();
     callRef.current.abort = controller;

@@ -10,6 +10,7 @@ import { transcriptFor, witnessedBy, sharedCount, memoriesFor, loreFor } from '.
 import { visibleWork, workBlock } from './work.js';
 import { notesFor, notesBlock } from './summaries.js';
 import { can } from './abilities.js';
+import { concernIn } from './concern.js';
 import { sensitive } from './subjects.js';
 import { allowed, mayMentionPast, memoryOn, rulesOf, words, offLimits, visibleMessages, visibleOlder, visibleText } from './memoryrules.js';
 
@@ -69,6 +70,8 @@ export function buildRequest(rawComp, profile, msgs, rawAll, mode) {
   const lately = convo.filter((m) => m.role === 'user' && !m.ephemeral).slice(-3).map((m) => m.content).join(' ');
   if (older.length || convo.length < 4) volatileText += notesBlock(profile.chatNotes, lately, profile.name);      // nothing older, nothing to add
   volatileText += workBlock(profile.plan, { name: profile.name, about: lately, focusId: profile.focusProject });
+  // Said earlier in this chat, so a quieter message now isn't taken as all clear.
+  const concern = concernIn(convo); if (concern && concern.level !== 'now') volatileText += `\nEARLIER IN THIS CHAT they said something that may mean real danger. A calmer message since doesn't mean it is over. ${concern.level === 'near' ? 'Take this message as possibly about that, and check gently.' : 'The talk has moved on: follow them, don\'t bring it up again, but take any sign of it seriously.'}`;
   volatileText += turnNote({ comp, convo, name: profile.name, mode, support: profile.supportStyle, mayQuote: (m) => !m.noMemory && visibleText(rules, m.content, who) });
   // systemBlocks enables prompt caching on the new worker; `system` (plain
   // string) is the backward-compatible fallback an older worker still handles,

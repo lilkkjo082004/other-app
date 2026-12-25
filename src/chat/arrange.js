@@ -11,7 +11,10 @@ export function arrangeMessages({ chatMode, msgs, ambient, searchAll, search, co
   const protectedCount = legacyCount(msgs);
   // Ambient catch-up is companion-to-companion, so it only shows in group view.
   const stream = chatMode === 'group' ? [...ambient.map((m) => ({ m, idx: -1 })), ...visible] : visible;
-  const lastAssistant = [...msgs].reverse().find((m) => m.role === 'assistant' && m.conversationId === openConv);
+  // The newest line decides: a reply may be tried again only if nothing was said since.
+  // A message left without a reply (stopped, or cut off) can be answered instead.
+  const newest = [...msgs].reverse().find((m) => (m.role === 'assistant' || m.role === 'user') && m.conversationId === openConv);
+  const lastAssistant = newest?.role === 'assistant' ? newest : undefined, unanswered = newest?.role === 'user' && !newest.kind ? newest : undefined;
   // Search covers the open conversation; "All chats" widens it to everything.
   const inSearch = (m) => searchAll || inConv(m);
   const q = (search || '').trim().toLowerCase();
@@ -58,5 +61,5 @@ export function arrangeMessages({ chatMode, msgs, ambient, searchAll, search, co
     return { m, idx, dayLabel, ambientHead };
   });
   const totalResults = decorated.length + histHits.length;
-  return { inConv, searching, totalResults, dayJump, protectedCount, visible, histHits, q, decorated, openConv, lastAssistant };
+  return { inConv, searching, totalResults, dayJump, protectedCount, visible, histHits, q, decorated, openConv, lastAssistant, unanswered };
 }

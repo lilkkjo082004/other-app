@@ -87,6 +87,7 @@ export function mergeMemories(existing = [], incoming = []) {
   for (const raw of incoming) {
     if (!raw || !raw.text) continue;
     const m = makeMemory(raw);
+    if (raw.auto && raw.editedAt) { m.auto = true; m.mineAt = 0; m.editedAt = raw.editedAt; }      // life changed back: newer than the note of what used to be true, and never dated as the person's
     const k = keyOf(m);
     // What the person confirmed or corrected isn't reworded behind their back.
     const settled = !byKey.has(k) && [...byKey.values()].find((x) => x.verified && sameThing(x.text, m.text));

@@ -6,6 +6,7 @@
 // becomes a question for them (Memory Center). When in doubt, it asks.
 import { words, sameThing, addBlock, allowed, reviewOn, rulesOf, ruleId, memoryOn } from './memoryrules.js';
 import { neverKeep, sensitive } from './subjects.js';
+import { riskNote } from './crisis.js';
 
 const low = (t) => String(t || '').toLowerCase().replace(/[’]/g, "'").trim().replace(/[.!]+$/, '');
 const CUE = /\b(?:now|no longer|not anymore|any ?more|used to|moved|moving|switched|changed|started|starting|new|quit|left|became|recently|just|since|these days|stopped|became|got (?:a|into|married|engaged|divorced))\b/;
@@ -71,7 +72,7 @@ export function settle(s, found, ids, now = Date.now()) {
   if (!memoryOn(rules)) return { ...s, keep };
   for (const one of found) {
     const f = { ...one };
-    if (neverKeep(f.text)) continue;
+    if (neverKeep(f.text) || riskNote(f.text)) continue;                        // secrets, and anything about someone being in danger
     // Life can change back ("works nights again"): news outranks the note of what used to be true.
     if (!ids.some((id) => allowed(rules, f, id))) { const back = { ...f, auto: true, editedAt: now + 1 }; if (!(f.change || CUE.test(low(f.text)) || /\bagain\b/.test(low(f.text))) || f.confidence === 'guess' || !ids.some((id) => allowed(rules, back, id))) continue; f.auto = true; f.editedAt = now + 1; }
     if (sensitive(f.text) && ids.every((id) => (memories[id] || []).some((m) => m.verified && sameThing(m.text, f.text)))) continue;      // already approved

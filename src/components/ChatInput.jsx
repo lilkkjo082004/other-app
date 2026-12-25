@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { C } from '../theme.js';
+import { helpKinds } from '../lib/crisis.js';
 
 // The chat's message composer, extracted into its own component so typing only
 // re-renders this tiny tree — NOT the whole transcript (which made every
@@ -37,7 +38,7 @@ export default function ChatInput({ apiRef, placeholder, loading, canAskRoom, on
   }
   function submit() {
     const t = text.trim();
-    if (!t || loading) return;
+    if (!t || (loading && !helpKinds(t).length)) return;      // an emergency doesn't wait its turn
     clear();
     onSend(t);
   }

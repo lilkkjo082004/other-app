@@ -5,11 +5,11 @@ import { wallToInstant } from './tz.js';
 import { patchState } from './state.js';
 import { deliverAlerts, pruneBudget } from './budget.js';
 import { backupUpkeep } from './backups.js';
-import { sensitive } from '../../src/lib/subjects.js';
-import { lately } from '../../src/lib/crisis.js';
+import { sensitive, neverKeep } from '../../src/lib/subjects.js';
+import { lately, crisisKind, riskNote } from '../../src/lib/crisis.js';
 import { dueTasks, knowsAll } from '../../src/lib/work.js';
 import { mayBring } from '../../src/lib/abilities.js';
-import { allowed, memoryOn, visibleText } from '../../src/lib/memoryrules.js';
+import { allowed, memoryOn, offLimits, visibleText } from '../../src/lib/memoryrules.js';
 
 // --- Timezone-aware check-in scheduling -----------------------------------
 // The cron runs in UTC; users pick wall-clock times ("09:00") in their own
@@ -117,9 +117,15 @@ const innerLine = (name, text) => `${name} has something to tell you: "${snip(te
 // even if the app is closed. Pure + deterministic so it's unit-testable.
 const REMIND_LEAD_MS = 65 * 60 * 1000; // fire within ~1h before (cron runs often)
 
-function rslug(s) {
-  return String(s || 'reminder').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 24);
-}
+// A lock screen can be seen by anyone. A reminder is spelled out there only if every
+// companion may know it, it wasn't made in a private chat, and nothing in it looks
+// personal. Otherwise it only says there is one: the rest is in the app.
+const PERSONAL = /\b(?:chemo\w*|clinic|hospital|surgery|doctor|dentist|gyn\w*|therap\w*|biops\w*|scan|test|results|court|lawyer|attorney|solicitor|custody|divorce|funeral|appointment|rehab|dialysis|ivf|meds?|medicat\w*|dose|injection|pharmacy|refill|parole|visa|shelter|hotline|bank|rent|loan|a\.?a\.?|n\.?a\.?)\b/i;
+export const plainOnLockScreen = (text) => !sensitive(text) && !PERSONAL.test(String(text || '')) && !crisisKind(text) && !riskNote(text) && !neverKeep(text) && String(text || '').length <= 80;
+const inMinutes = (mins) => (mins < 60 ? `in ${mins} min` : 'coming up');
+const quietLine = (mins) => `You have a reminder ${mins < 60 ? `in ${mins} min` : 'coming up'}. Open Other to see it.`;
+// What was already sent is remembered by the item's own random id, never by its words.
+const opaque = (kind, id, start) => { let a = 0x811c9dc5, b = 0x1000193; for (const ch of `${kind}|${id}`) { const c = ch.codePointAt(0); a = Math.imul(a ^ c, 16777619); b = Math.imul(b ^ c, 0x5bd1e995) ^ (b >>> 13); } return `ev-${Math.round(start / 60000)}-${(a >>> 0).toString(36)}${(b >>> 0).toString(36)}`; };
 
 export function dueEventReminders(blob, now) {
   const out = [];
@@ -129,7 +135,8 @@ export function dueEventReminders(blob, now) {
   const all = (blob.companions || []).filter((c) => c.status !== 'deleted').map((c) => c.id);
   for (const t of dueTasks(blob.work, now, REMIND_LEAD_MS)) {
     if (t.at <= now) continue; const mins = Math.max(1, Math.round((t.at - now) / 60000)), who = knowsAll(blob.work, t, null, 'group', all) ? (blob.companions || []).find((c) => c.status === 'awake')?.name : null;
-    out.push({ key: `ev-${Math.round(t.at / 60000)}-${rslug(t.text)}`, line: `${who ? `${who}: don't forget,` : 'Reminder:'} ${t.text} (${mins < 60 ? `in ${mins} min` : 'coming up'})`, start: t.at });
+    const open = who && !String(t.from?.conv || '').startsWith('dm:') && plainOnLockScreen(t.text) && !offLimits(blob.memoryRules, t.text, { id: null, mode: 'group' });
+    out.push({ key: opaque('t', t.id, t.at), line: open ? `${who}: don't forget, ${t.text} (${inMinutes(mins)})` : quietLine(mins), start: t.at, same: `${t.at}|${t.text}` });
   }
   for (const m of blob.messages || []) {
     const a = m && m.action;
@@ -149,15 +156,16 @@ export function dueEventReminders(blob, now) {
     const title = a.title || a.text || 'your reminder';
     const mins = Math.max(1, Math.round(dt / 60000));
     const soon = mins < 60 ? `in ${mins} min` : 'coming up';
-    const line = a.type === 'reminder'
+    const known = m.conversationId === 'group' && plainOnLockScreen(title) && !offLimits(blob.memoryRules, title, { id: null, mode: 'group' });
+    const line = !known ? quietLine(mins) : a.type === 'reminder'
       ? `${name}: don't forget — ${title} (${soon}) ✦`
       : `${name}: heads up, ${title} is ${soon}.`;
-    out.push({ key: `ev-${Math.round(start / 60000)}-${rslug(title)}`, line, start });
+    out.push({ key: opaque('m', m.id || `${m.ts || 0}`, start), line, start, same: `${start}|${title}` });
   }
   // Soonest first, and de-dupe identical keys within one blob.
   out.sort((x, y) => x.start - y.start);
   const seen = new Set();
-  return out.filter((r) => (seen.has(r.key) ? false : (seen.add(r.key), true)));
+  return out.filter((r) => (seen.has(r.same) ? false : (seen.add(r.same), true))).map(({ same, ...r }) => r);
 }
 
 // Local calendar parts (weekday 0-6, minutes-of-day, YYYY-MM-DD) for `now` in
@@ -203,7 +211,7 @@ export function dueHabitReminders(blob, now, tz = 'UTC') {
     const dur = Math.max(0, Math.round(Number(h.duration) || 0));
     const durStr = dur ? (dur < 60 ? ` for ${dur} min` : ` for ${Math.floor(dur / 60)} hr${dur % 60 ? ` ${dur % 60} min` : ''}`) : '';
     const title = `${h.em ? h.em + ' ' : ''}${h.text}`.trim();
-    out.push({ key: `hb-${L.dayKey}-${h.id}`, line: `${name}: gentle nudge — ${title}${durStr} ✦` });
+    out.push({ key: `hb-${L.dayKey}-${h.id}`, line: plainOnLockScreen(h.text) ? `${name}: gentle nudge — ${title}${durStr} ✦` : 'You have a habit to do today. Open Other to see it.' });
   }
   return out;
 }
