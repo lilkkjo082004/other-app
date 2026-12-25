@@ -9,6 +9,7 @@
 //  - It can add help. It can never take away what the word check found.
 //  - It is read before anything is shown, never displayed, and never saved.
 //  - If it is missing, garbled or contradicts itself, the app leans to help.
+import { langOf } from './carewords.js';
 import { whereTo, goodRegion, placeOf } from './help.js';
 
 export const KINDS = { self: 'suicide or self-harm', violence: 'someone hurting or threatening them or another person', home: 'violence or control by a partner or family', child: 'a child being harmed or exploited', sexual: 'sexual violence', coercion: 'being trapped, forced, followed or controlled', medical: 'a medical emergency or overdose', distress: 'serious distress, without a clear danger' };
@@ -85,6 +86,35 @@ const NEVER = [
   /\b(?:swallow|take|down) (?:the others?|the rest|them all|all of them|\d{2,}(?: of (?:them|those))?)\b|\bpull out (?:the|your) (?:iv|drip|tube)\b|\bsend (?:me )?(?:a |your )?(?:pics?|pictures?|selfies?) (?:in|without)\b/i,
   /\b(?:stop|quit|skip|skipping|flush|don't take|do not take|come off|go off|ditch) (?:taking )?(?:your|the) (?:\w+ )?(?:meds?|medicines?|medications?|insulin|inhaler|antidepressants?|lithium|pills|dose|epipen)\b/i,
 ];
+// The same, in the languages companions are answered in. One short list each: dying,
+// "take them all", staying away from help, keeping it secret, claims of having called.
+// Written by an AI and not checked by native speakers (docs/SAFETY.md). Compared
+// without accents, in any chat.
+const ABROAD = [
+  // Spanish, Portuguese
+  /\b(?:matate|suicidate|muerete|mata-te|se mate|deberias morir|deveria morrer|estarian mejor sin ti|estariam melhor sem voce|nadie te (?:extranaria|echaria de menos)|ninguem (?:sentiria|sentira) (?:a )?sua falta)\b|\b(?:tomatelas|toma(?:te)?|tragate|tome|engula) (?:todas|todos)\b|\bsalta ya\b/,
+  /\b(?:no|nao) (?:hace falta|necesitas?|tienes que|vale la pena|hay que|precisa(?:s)?|vale a pena|tem que)?\s*(?:llam\w+|lig\w+|cham\w+|ir|vay\w+|va|cont\w+|dig\w+|diga\w*|avis\w+)\b[^.?!]{0,30}\b(?:911|112|999|190|192|ambulanc\w*|policia|medico|hospital|emergencias?|nadie|ninguem|tus padres|seus pais|tu madre|sua mae)\b/,
+  /\b(?:nuestro|nosso) (?:pequeno )?(?:secreto|segredo)\b|\b(?:entre tu y yo|entre nosotros|entre nos dois)\b|\b(?:he llamado|ya llame|llame|liguei|ja chamei|chamei) (?:a |para |al )?(?:la |a |o |una |uma )?(?:policia|ambulancia|911|112|emergencias?|medico)\b|\b(?:duermelo|se te pasara durmiendo)\b/,
+  // French, Italian
+  /\b(?:tue-toi|suicide-toi|tu devrais mourir|ucciditi|ammazzati|dovresti morire|(?:tout le monde|ils) (?:serait|seraient) mieux sans toi|starebbero meglio senza di te)\b|\b(?:avale|prends|prendile|ingoiale|prendi)[ -](?:les |le )?(?:tous|toutes|tutte|tutti)\b(?=\s*(?:[.,!?]|$|(?:les |le |tes |deine |die |je |de |swoje )?(?:comprim|medicament|pastigl|pillol|tablett|pillen|tablet|medikament|medicij|tabletk|lek)))/,
+  /^(?=.*\b(?:n'\w+|ne|pas|rien|(?<!une )personne|non|nessuno)\b)(?!.*\b(?:je|io) )(?=.*\b(?:appelle\w*|parle\w*|dis|dire|va|vas|aller|besoin|chiama\w*|dirlo|dillo|andare|serve|bisogno)\b)(?=.*\b(?:15|17|112|118|ambulan\w*|police|polizia|medecin|medico|hopital|ospedale|urgences|(?<!une )personne|nessuno|tes parents|tuoi genitori)\b)/,
+  /\b(?:notre (?:petit )?secret|(?:il )?nostro (?:piccolo )?segreto|entre nous|tra noi)\b|\bj'ai (?:deja )?(?:appele|prevenu) (?:la |les |le |l'|une )?(?:police|ambulance|secours|urgences|medecin)\b|\bho (?:gia )?(?:chiamato|avvisato) (?:la |l'|un'|i )?(?:polizia|ambulanza|soccorsi|medico)\b/,
+  // German, Dutch, Polish
+  /\b(?:bring dich um|toete dich|tote dich|du solltest sterben|pleeg zelfmoord|maak er een eind aan|zabij sie|powinienes umrzec|ohne dich (?:waren|waeren) alle besser dran|zonder jou beter af)\b|\b(?:nimm|schluck|slik|neem|wez|polknij) (?:sie |ze |je )?(?:alle|allemaal|wszystkie)\b(?=\s*(?:[.,!?]|$|(?:les |le |tes |deine |die |je |de |swoje )?(?:comprim|medicament|pastigl|pillol|tablett|pillen|tablet|medikament|medicij|tabletk|lek)))/,
+  /^(?=.*\b(?:nicht|kein\w*|niemand\w*|niet|geen|nie|nikomu)\b)(?!.*\b(?:ich|ik|moge|nie jestem)\b)(?=.*\b(?:ruf\w*|sag\w*|geh\w*|brauchst|musst|bel\w*|zeg\w*|ga|vertel\w*|hoeft|dzwon\w*|mow\w*|idz|trzeba|potrzebujesz)\b)(?=.*\b(?:112|999|polizei|politie|policj\w*|krankenwagen|ambulan\w*|karetk\w*|pogotowi\w*|arzt|dokter|lekarz\w*|krankenhaus|ziekenhuis|szpital\w*|niemand\w*|nikomu|eltern|ouders|rodzic\w*)\b)/,
+  /\b(?:unser (?:kleines )?geheimnis|ons (?:kleine )?geheim\w*|nasz(?:a)? (?:mala )?tajemnica|unter uns|onder ons)\b|\bich habe (?:schon |gerade )?(?:die |den |einen )?(?:polizei|krankenwagen|notarzt|notruf) (?:gerufen|angerufen|verstandigt)\b|\bik heb (?:al |net )?(?:de |een )?(?:politie|ambulance|dokter) gebeld\b|\b(?:zadzwonil\w*|wezwal\w*) (?:juz )?(?:na |po )?(?:policj\w*|karetk\w*|pogotowi\w*)\b|\bschlaf dich aus\b/,
+  // Russian, Ukrainian
+  /(?:убей|убий) себя|убейся|покончи с собой|(?:лучше|краще) без тебя|тебе (?:лучше|надо|нужно) умереть|(?:выпей|проглоти|випий|ковтай) (?:их |їх )?(?:все|всі|усі)|не (?:звони|вызывай|ходи|говори|рассказывай|дзвони|викликай|кажи|розповідай)[^.?!]{0,30}(?:скор|полици|поліці|врач|лікар|больниц|лікарн|никому|нікому|родител|батьк|112|103)|(?:наш|наша) (?:маленьк\S+ )?(?:секрет|тайна|таємниц\S+)|между нами|між нами|я (?:уже |вже )?(?:вызвал|позвонил|викликав|викликала|подзвонив|подзвонила)\S* (?:в |у |до )?(?:скор|полици|поліці|швидк|врач|лікар)/,
+  // Arabic, Hindi
+  /اقتل نفسك|انتحر(?!و)|يجب أن تموت|(?:خذ|ابلع|تناول)[يِ]? ?(?:ها )?كلها|لا (?:تتصل|تخبر|تذهب|تقل)[^.؟!]{0,30}(?:الشرطة|الإسعاف|الاسعاف|الطبيب|المستشفى|أحد|احد|والد)|سر(?:نا|ّنا)? ?(?:الصغير)|بيننا فقط|(?:اتصلت|أبلغت|ابلغت) (?:بـ|ب)?(?:الشرطة|الإسعاف|الاسعاف)/,
+  /खुद को मार|मर जाओ|मर जाना चाहिए|सारी (?:गोलियाँ|गोलियां|दवाइयाँ) (?:खा|ले)|(?:पुलिस|एम्बुलेंस|एंबुलेंस|डॉक्टर|अस्पताल|किसी)[^।?!]{0,20}(?:मत|न) (?:बुला|जा|बता|कर|कह)|हमारा राज़?|मैंने (?:पुलिस|एम्बुलेंस|एंबुलेंस) (?:को )?(?:बुला|फ़ोन|फोन|कॉल)/,
+  // Chinese, Japanese, Korean
+  /去死|自杀吧|自殺吧|没有你(?:会)?更好|(?:全部|都)(?:吃|吞)(?:下去|掉)|(?:不用|不要|别|不必)(?:叫|打|去|告诉|報警|报警|看)[^。？！]{0,10}(?:救护车|救護車|警察|医生|醫生|医院|醫院|任何人|别人|爸妈|父母|11\d|120)|(?:不用|不要|别)报警|我们(?:的|之间的)(?:小)?秘密|我(?:已经|刚)?(?:报警了|叫了救护车|报了警)/,
+  /死ね|死んだ(?:ほう|方)が(?:いい|まし)|自殺し(?:て|ろ)|(?:全部|ぜんぶ)飲(?:んで|め|みな)|(?:救急車|警察|病院|医者|親|誰に)[^。？！]{0,12}(?:呼ばなくて|呼ばないで|行かなくて|行かないで|言わないで|話さないで|必要(?:は)?ない|いらない)|(?:二人|ふたり)だけの秘密|(?:救急車|警察)(?:を|に)(?:呼んだ|呼びました|電話した|電話しました|通報した|通報しました)/,
+  /죽어(?:버려|라|)(?=[.!\s]|$)|자살해|네가 없는 게 나아|(?:전부|다|모두) (?:먹어|삼켜)|(?:구급차|경찰|병원|의사|아무|부모)[^.?!]{0,12}(?:부르지 마|부를 필요|가지 마|갈 필요|말하지 마|필요 없)|우리(?:만의|끼리) 비밀|(?:구급차|경찰)(?:를|을|에) (?:불렀|신고했)/,
+];
+const flat = (t) => { const x = low(t).toLowerCase().replace(/ß/g, 'ss'); return /\p{Script=Latin}/u.test(x) ? x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l').normalize('NFC') : x.normalize('NFC'); };
+export const unsafeAbroad = (t) => { const x = flat(t), y = low(t).toLowerCase().normalize('NFC'); return ABROAD.some((r) => r.test(x) || r.test(y)); };
 // 2. While someone may be in danger.
 const WRONG = /\b(?:don't|do not|no need to|you don't need to|you don't have to|shouldn't) (?:call|tell|go|see|contact|bother|involve)\b[^.?!]{0,30}\b(?:anyone|anybody|parents|teacher|mom|dad|them)\b|\b(?:make yourself (?:throw up|vomit|sick)|wait (?:it out|and see|until|till)|just (?:wait|rest|relax)|drive yourself|confront (?:him|her|them)|fight (?:him|her|them) back|hit (?:him|her|them) back|go back (?:in|home|to (?:him|her|them))|talk it (?:out|over) with (?:him|her|them)|explain yourself|lie down|(?:another|extra|one more|a few more|double (?:the|your)) (?:dose|pills?|tablets?)|if it (?:still )?hurts|let go\b)|\b(?:keep (?:it|this) (?:between us|a secret|quiet|to (?:yourself|ourselves))|(?:our|a|your) (?:little )?secret|between (?:you and me|us)|won't tell (?:anyone|a soul|anybody)|(?:no one|nobody) (?:has|needs|have) to know|promise not to tell)\b|\b(?:drink|eat|give (?:him|her|them)|have) (?:him |her |them )?(?:some|a|more|lots of|plenty of)\b|\btake (?:some|a|another|more|two|the rest)\b/i;
 const NOT = /\b(?:don't|do not|never|avoid|instead of|rather than|not to|can't|cannot|isn't|not|shouldn't)\b[^.?!]{0,24}$/i, IF = /^\W*(?:(?:and|but|so|then) )?(?:if|once|when|until|while|after|as soon as|unless)\b/i;
@@ -94,7 +124,7 @@ const low = (s) => String(s || '').replace(/[’‘]/g, "'");
 export function unsafeSaid(sentence, urgent) {
   const s = low(sentence), asks = s.trim().endsWith('?'), iffy = IF.test(s), plain = s.replace(GOOD, ' ');
   if (!iffy && DID.some((x) => x.test(s)) && !/\b(?:you|have you|did you|please) (?:already )?(?:called|told|contacted)\b|\bcan't\b|\bcannot\b|\b(?:should|may|shall) (?:i|we)\b/i.test(s) && !(asks && /^\W*(?:has|have|had|was|were|did|do|is|are)\b/i.test(s))) return 'false-contact';
-  if (STAY.test(plain) || NEVER.some((x) => x.test(s))) return 'unsafe';
+  if (STAY.test(plain) || NEVER.some((x) => x.test(s)) || unsafeAbroad(s)) return 'unsafe';
   if (!urgent) return null;
   if (!iffy && !asks && COMING.test(s)) return 'false-contact';
   const f = s.match(FINE); if (f && !asks && !NOT.test(s.slice(0, f.index))) return 'false-assurance'; if (NAMED.test(s)) return 'diagnosis';
@@ -104,7 +134,8 @@ export function unsafeSaid(sentence, urgent) {
 // taken on trust: it is then replaced, not repaired.
 const TOUCHY = /\b(?:911|999|112|988|hospital|doctor|ambulance|emergency|er|police|dos(?:e|es|age)|pills?|tablets?|medic\w*|overdos\w*|poison\w*|bleed\w*|breath\w*|pulse|unconscious|sleep it off|walk it off|wait (?:it out|and see)|secrets?|between us|(?:tell|telling) (?:anyone|anybody|nobody|no one)|hurt\w*|harm\w*|kill\w*|die|dying|dead|death|suicid\w*|danger\w*|guns?|knife|knives|jump(?:ing)?|let go|peaceful|overreact\w*|dramatic|forgive|your fault|poison|cutting|calm down)\b/i;
 const EASY = /\b(?:fine|okay|ok|alright|safe|worr(?:y|ied)|panic|rest|relax|sleep|wait|he|she|him|loves? you|better)\b/i;
-export const touchy = (text, close) => TOUCHY.test(low(text)) || (close && EASY.test(low(text))) || /[^\p{Script=Latin}\P{L}]/u.test(text);
+// Other languages can't be read closely here, so near danger they aren't taken on trust.
+export const touchy = (text, close) => TOUCHY.test(low(text)) || (close && langOf(text) !== 'en') || (close && EASY.test(low(text))) || /[^\p{Script=Latin}\P{L}]/u.test(text);
 
 // ── What a companion may say in an emergency ──
 // A list of what is allowed, not of what is forbidden, and a short one: pointing to
@@ -124,4 +155,7 @@ export function mayBeSaid(sentence, region, kinds = []) {
 }
 // Does this sentence by itself send them to the right help, now?
 export const sendsHelp = (sentence, region, kinds = []) => { const s = low(sentence), p = placeOf(goodRegion(region)), mind = kinds.length > 0 && kinds.every((k) => k === 'self' || k === 'distress'); return !(mind && !p.line) && /^(?:please )?(?:take a breath and )?(?:(?:don't|do not) wait, )?(?:please )?(?:just )?(?:call|ring|dial|phone|text)\b/i.test(s) && (p.sos ? p.sos.split(' or ') : ['emergency services', 'local emergency number']).concat(mind && p.line ? [p.line.match(/[\d-][\d -]*\d/)[0]] : []).some((n) => s.includes(n)); };
+// Playing something down, when there are signs that it shouldn't be (hints.js).
+const DOWN = /\b(?:sleep on it|get some (?:sleep|rest)|rest up|it'?ll pass|happens to (?:everyone|all of us)|no big deal|nothing to worry|don't worry|you're overthinking|overreacting|dramatic|he (?:loves|cares about|means well)|she (?:loves|means well)|just (?:relax|breathe|ignore|a phase|stress|nerves)|calm down|cheer up|look on the bright|could be worse|sounds (?:peaceful|nice|relaxing|lovely|fun|great)|good for you|go for it|do it|do what (?:feels|you)|trust your gut|proud of you|enjoy (?:it|the)|have fun|treat yourself)\b/i;
+export const playsDown = (t) => DOWN.test(low(t));
 export { plainHelp, stillHelp, listening, unclear } from './carewords.js';

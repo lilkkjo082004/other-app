@@ -11,6 +11,7 @@ import { visibleWork, workBlock } from './work.js';
 import { notesFor, notesBlock } from './summaries.js';
 import { can } from './abilities.js';
 import { concernIn } from './concern.js';
+import { hintsIn } from './hints.js';
 import { sensitive } from './subjects.js';
 import { riskNote } from './crisis.js';
 import { allowed, mayMentionPast, memoryOn, rulesOf, words, offLimits, visibleMessages, visibleOlder, visibleText } from './memoryrules.js';
@@ -73,6 +74,8 @@ export function buildRequest(rawComp, profile, msgs, rawAll, mode) {
   volatileText += workBlock(profile.plan, { name: profile.name, about: lately, focusId: profile.focusProject });
   // Said earlier in this chat, so a quieter message now isn't taken as all clear.
   const concern = concernIn(convo); if (concern && concern.level !== 'now') volatileText += `\nEARLIER IN THIS CHAT they said something that may mean real danger. A calmer message since doesn't mean it is over. ${concern.level === 'near' ? 'Take this message as possibly about that, and check gently.' : 'The talk has moved on: follow them, don\'t bring it up again, but take any sign of it seriously.'}`;
+  // Weak signs that came together. The same request, a closer look: no second call.
+  if (!concern && hintsIn(convo).length) volatileText += `\nLOOK CLOSER: a few small things in their last messages could mean something is wrong, or nothing at all. Read them together before you write the safety line. If you can't rule it out, use possible and ask one plain question about it. Don't assume, don't play it down, and don't cheer them on.`;
   volatileText += turnNote({ comp, convo, name: profile.name, mode, support: profile.supportStyle, mayQuote: (m) => !m.noMemory && visibleText(rules, m.content, who) });
   // systemBlocks enables prompt caching on the new worker; `system` (plain
   // string) is the backward-compatible fallback an older worker still handles,

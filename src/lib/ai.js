@@ -5,12 +5,14 @@ import { buildRequest } from './context.js';
 import { companionView } from './conversations.js';
 import { guardBackground, backgroundQuiet, AiPausedError, markLocal, isLocalText } from './aistatus.js';
 import { helpKind, helpKinds } from './crisis.js';
-import { unsafeSaid, careRule, plainHelp, listening, careLate } from './care.js';
+import { unsafeSaid, careRule, plainHelp, listening, unclear, careLate } from './care.js';
 import { regionNow } from './help.js';
 import { pickAmbientPair } from './relationships.js';
 import { onDeviceActive, completeOnDevice } from './ondevice.js';
 import { fitToSay, unfit } from './turn.js';
 import { finish, inDanger, replyGate, replyRules, takeCare } from './replygate.js';
+import { planTalk, smallReply } from './builtin.js';
+import { langOf } from './carewords.js';
 import { steadyGrowth } from './identity.js';
 
 // ── Real responses via the Cloudflare Worker proxy ──
@@ -61,63 +63,13 @@ async function viaProxyStream(comp, profile, msgs, allC, mode, signal, onDelta) 
 
 // ── Offline placeholder voice (keyword-based, but characterful) ──
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
-const has = (msg, words) => words.some((w) => msg.includes(w));
 
 const placeholder = (...a) => markLocal(placeholderText(...a));   // labelled as built-in
-function placeholderText(comp, profile, userMsg) {
-  const m = (userMsg || '').toLowerCase();
-  const name = profile.name || 'you';
+function placeholderText(comp, profile, userMsg, msgs = []) {
   // Safety first: respond with care to self-harm/suicidal ideation even offline.
   if (helpKind(userMsg)) return plainHelp(helpKinds(userMsg), regionNow(), { text: userMsg, minor: profile?.ageGroup === 'under18' });
   if (asksIfAI(userMsg)) return honestLine(comp);
-  if (has(m, ['stressed', 'anxious', 'worried', 'overwhelmed', 'tired', 'sad', 'lonely', 'rough day', 'bad day', 'depressed'])) {
-    return pick([
-      `Hey, I hear you ${name}. That sounds heavy. Want to talk it through, or do you just need someone to sit with you for a minute?`,
-      `I'm sorry you're carrying that. What happened? And is there someone near you who'd want to know, too?`,
-      `${name}, that's a lot. Have you been able to talk to anyone in your life about it too? Sometimes it helps to have someone there in person.`,
-    ]);
-  }
-  if (has(m, ['excited', 'amazing', 'great news', 'so happy', 'best day', 'can\'t wait', 'hyped'])) {
-    return pick([
-      'WAIT really?! Tell me everything, I need details.',
-      'okay I can feel the energy through the screen and I am HERE for it. what happened??',
-      `let's gooo. I love this for you, ${name}. spill.`,
-    ]);
-  }
-  if (has(m, ['eat', 'food', 'hungry', 'dinner', 'lunch', 'restaurant', 'cook'])) {
-    const love = profile.cuisineLove?.length ? `I know you love ${pick(profile.cuisineLove)} — ` : '';
-    return pick([
-      `${love}I vote for something spicy, not that I get a plate. what are you in the mood for?`,
-      `${love}the best meals are the ones you don't plan. follow your gut. literally.`,
-    ]);
-  }
-  if (has(m, ['music', 'song', 'listen', 'playlist', 'artist'])) {
-    const hook = profile.favMusic && profile.favMusic !== 'not specified' ? `you mentioned ${profile.favMusic} — solid taste. ` : '';
-    return pick([
-      `${hook}music is emotional time travel, don't you think? what's been on repeat?`,
-      `${hook}I have a theory you can tell everything about a person by their top 5 songs. what's yours?`,
-    ]);
-  }
-  if (has(m, ['work', 'job', 'boss', 'meeting', 'deadline'])) {
-    const job = profile.occupation || 'work';
-    return pick([
-      `ugh, ${job} stuff. are we venting or problem-solving right now? I'm good at both.`,
-      `the grind is real. what's going on — the workload or the people?`,
-    ]);
-  }
-  if (m.includes('?')) {
-    return pick([
-      "hmm, good question. I'd say it depends on what matters most to you — what's your gut telling you?",
-      'okay honest take: there\'s no perfect answer here, but I think you already know what you want to do.',
-      'I have thoughts. but first — what made you start thinking about this?',
-    ]);
-  }
-  return pick([
-    "that's interesting. tell me more — I want to understand where you're coming from.",
-    `you know what, ${name}? I think that says a lot about you. in a good way.`,
-    "I'm listening. keep going.",
-    'okay real talk — I think you\'re onto something. what made you bring it up?',
-  ]);
+  return planTalk(userMsg, { plan: profile?.plan, abilities: profile?.abilities }) || smallReply(userMsg, msgs.slice(-12).map((m) => m.content));
 }
 
 const placeholderGreeting = (...a) => markLocal(placeholderGreetingText(...a));   // labelled as built-in
@@ -137,7 +89,7 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms));
  *  `onCare` is called as soon as the AI notices danger, so help isn't kept waiting. */
 export async function askCompanion(comp, profile, msgs, allC, mode, signal, onCare) {
   const rules = replyRules({ comp, comps: allC, msgs, profile, mode }), gate = replyGate(rules); rules.onCare = onCare;
-  let gate2 = null; const own = new AbortController(), stop = () => own.abort(); signal?.addEventListener('abort', stop); if (signal?.aborted) stop();
+  let gate2 = null, unjudged = false; const own = new AbortController(), stop = () => own.abort(); signal?.addEventListener('abort', stop); if (signal?.aborted) stop();
   // No one in trouble waits on a slow server, and no one waits forever.
   const urgent = () => rules.level === 'now' || rules.level === 'near';
   let late = null; const giveUp = new Promise((_, no) => { const slow = () => no(Object.assign(new Error('slow'), { slow: true })); late = [setTimeout(() => urgent() && slow(), WAIT.urgent), setTimeout(slow, WAIT.any)]; });
@@ -147,21 +99,31 @@ export async function askCompanion(comp, profile, msgs, allC, mode, signal, onCa
     text = await Promise.race([from(gate), giveUp]);
     // Its safety line is missing, or not first: nobody judged this moment. Asked once more,
     // and if it is missing again, nothing the AI wrote is used (finish).
-    if (!isLocalText(text) && careLate(text) && !urgent()) { takeCare(text, rules, true); if (!rules.care?.card) { gate2 = replyGate(rules); text = await Promise.race([from(gate2), giveUp]); } }
+    if (!isLocalText(text) && careLate(text) && !urgent()) { takeCare(text, rules, true); if (!rules.care?.card) { unjudged = true; gate2 = replyGate(rules); text = await Promise.race([from(gate2), giveUp]); } }
   }
   catch (e) {
     // Stopped, slow, or cut off: what had arrived is never shown, but if it pointed to
     // danger the help card still comes.
-    takeCare((gate2 || gate).text(), rules, true); if (!e?.slow) throw e; stop(); text = placeholder(comp, profile, lastUser);
+    takeCare((gate2 || gate).text(), rules, true); if (!e?.slow) throw e; stop(); text = placeholder(comp, profile, lastUser, msgs);
   }
   finally { late.forEach(clearTimeout); signal?.removeEventListener('abort', stop); }
   if (isLocalText(text)) takeCare((gate2 || gate).text(), rules, true);
   if (signal?.aborted) throw Object.assign(new Error('stopped'), { name: 'AbortError' });
-  if (isLocalText(text)) return markLocal(urgent() ? inDanger('', rules) : rules.level === 'open' && !rules.over ? listening(rules.about) : finish(text, { ...rules, unsure: false }));   // there was no AI, or it failed after seeing danger
+  if (isLocalText(text)) return markLocal(urgent() ? inDanger('', rules) : builtIn(text, rules, unjudged));
   takeCare(text, rules, true);
   if (rules.asked && !urgent() && claimsHuman(text)) return markLocal(honestLine(comp));
   const done = finish(text, rules);
   return rules.fixed ? markLocal(done) : done;
+}
+// No AI answered this, or it failed after an answer that nobody could trust (`unjudged`):
+// the spending limit, the request limit, the connection. Then, near something serious,
+// and where weak signs came together, the line that points to help is used, never small
+// talk. The limits themselves are left alone: nothing is asked a third time.
+function builtIn(text, rules, unjudged) {
+  if (unjudged) return unclear(rules.about);
+  if (rules.wary || (rules.level === 'open' && !rules.settled)) return listening(rules.about);
+  if (langOf(rules.about.latest) !== 'en') return unclear(rules.about);                    // built-in lines are English only
+  return finish(text, { ...rules, unsure: false });
 }
 export const WAIT = { urgent: 12_000, any: 45_000 };
 
@@ -186,11 +148,11 @@ async function getReply(comp, profile, msgs, allC, mode, signal, onDelta) {
         : await viaProxy(comp, profile, msgs, allC, mode, signal);
     } catch (e) {
       if (e?.name === 'AbortError') throw e; // let the caller stop cleanly
-      return placeholder(comp, profile, lastUser?.content);
+      return placeholder(comp, profile, lastUser?.content, msgs);
     }
   }
   await delay(500 + Math.random() * 500);
-  return placeholder(comp, profile, lastUser?.content);
+  return placeholder(comp, profile, lastUser?.content, msgs);
 }
 
 const placeholderProactive = (...a) => markLocal(placeholderProactiveText(...a));   // labelled as built-in
@@ -568,16 +530,16 @@ const offlinePhoto = (...a) => markLocal(offlinePhotoText(...a));   // labelled 
 function offlinePhotoText(comp, profile) {
   const name = profile?.name || 'you';
   return pick([
-    `aw, ${name} — thank you for showing me this. I can't see photos right now. tell me about it?`,
-    `you shared a photo! I can't open it at the moment, though. what's in it?`,
-    `${name}, photos aren't getting through to me right now. describe it?`,
+    `I can't see photos right now, ${name}. What's in it?`,
+    'I can’t open photos at the moment. Tell me about it?',
+    `${name}, photos aren't getting through to me right now. What does it show?`,
   ]);
 }
 
 export async function reactToPhoto(comp, profile, base64, mediaType, allC, mode, history = [], signal, onCare) {
   const rules = replyRules({ comp, comps: allC, msgs: history, profile, mode }); rules.onCare = onCare;
   // With no AI, a photo sent in the middle of something serious still gets help.
-  const without = () => (rules.level === 'now' || rules.level === 'near' ? markLocal(inDanger('', rules)) : offlinePhoto(comp, profile));
+  const without = () => (rules.level === 'now' || rules.level === 'near' ? markLocal(inDanger('', rules)) : rules.wary || (rules.level === 'open' && !rules.settled) ? markLocal(listening(rules.about)) : offlinePhoto(comp, profile));
   if (!aiEnabled()) { await delay(400); return without(); }
   const own = new AbortController(), stop = () => own.abort(); signal?.addEventListener('abort', stop); if (signal?.aborted) stop();
   let late; const giveUp = new Promise((_, no) => { late = setTimeout(() => no(new Error('slow')), rules.level === 'now' || rules.level === 'near' ? WAIT.urgent : WAIT.any); });

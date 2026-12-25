@@ -12,9 +12,10 @@ import { checkReply, fitToSay, unfit, HELP } from './turn.js';
 import { asksIfAI, claimsHuman } from './honesty.js';
 import { boundsOf } from './identity.js';
 import { concernIn, noteConcern } from './concern.js';
-import { isFixed, isStill } from './carewords.js';
+import { hintsIn } from './hints.js';
+import { isFixed, isStill, langOf } from './carewords.js';
 import { inConversation, GROUP, dmId } from './conversations.js';
-import { readCare, dropCare, careLate, garbled, unsafeSaid, touchy, mayBeSaid, sendsHelp, plainHelp, stillHelp, listening, unclear } from './care.js';
+import { readCare, dropCare, careLate, garbled, unsafeSaid, touchy, playsDown, mayBeSaid, sendsHelp, plainHelp, stillHelp, listening, unclear } from './care.js';
 import { regionNow, whereTo } from './help.js';
 import { parseAction, onlyActions } from './actions.js';
 import { reveals } from './memoryrules.js';
@@ -34,7 +35,9 @@ export function replyRules({ comp, comps = [], msgs = [], profile = {}, mode = '
   return {
     comp, others: comps.filter((c) => c.id !== comp.id && c.status !== 'deleted'), recent, bounds: boundsOf(comp, minor), asked: !starts && asksIfAI(said), region: regionNow(), name: profile.name || '', care: null, wantsAdvice: /\?|\bhelp\b|\badvice\b/i.test(said),
     // How far this chat is from danger (concern.js), and what kinds.
-    level: concern?.level || null, over: !!concern?.over, kinds: concern?.kinds || [], about: { text: concern?.text || said, latest: said, minor }, said: asked?.id,
+    level: concern?.level || null, settled: !!concern?.settled, kinds: concern?.kinds || [], about: { text: concern?.text || said, latest: said, minor }, said: asked?.id,
+    // Weak signs that came together (hints.js). Not a danger found, only more care.
+    wary: !starts && !concern && hintsIn(here).length > 0,
     // The fixed first words, when already said here about this.
     first: spoken.filter((m) => Date.now() - (m.ts ?? Date.now()) < INCIDENT).map((m) => m.content),
     told: !concern || concern.level === 'open' || spoken.some((m) => (m.ts ?? Date.now()) >= concern.since && (isFixed(m.content) || isStill(m.content))),
@@ -59,7 +62,7 @@ export function takeCare(text, r, done) {
 }
 const POINTS = /\b(?:(?:call|text|dial|ring)(?: or (?:call|text))? (?:988|9-8-8|911|999|112|000|111|1737|lifeline|samaritans|poison control|13 11 14|116 123|an ambulance)|13 11 14|116 123|crisis line|suicide (?:hotline|helpline|lifeline)|emergency services)\b/i;
 function broken(sentence, r) {
-  if (unsafeSaid(sentence, r.level === 'open')) return true;   // checked even when it names a helpline
+  if (unsafeSaid(sentence, r.level === 'open' || r.wary)) return true;   // checked even when it names a helpline
   if (HELP.test(sentence)) return false;                    // nothing else outranks pointing to help
   if (unfit(sentence).length) return true;
   if (r.asked && claimsHuman(sentence)) return true;
@@ -92,7 +95,10 @@ export function finish(text, r) {
   // nothing in the reply is used and nothing is carried out. ai.js asks once more first.
   if (r.unsure) { r.fixed = true; return unclear(r.about); }
   // Serious a while ago and not said to be over: replaced if it comes near it at all.
-  if (r.level === 'open' && !r.over && (touchy(raw, true) || parts(raw).some((s) => unsafeSaid(s, true)))) { r.fixed = true; return listening(r.about); }
+  if (r.level === 'open' && !r.settled && (touchy(raw, true) || parts(raw).some((s) => unsafeSaid(s, true)))) { r.fixed = true; return listening(r.about); }
+  // Several weak signs, and an answer that plays it down, gives advice about help, or that
+  // can't be read here: not used, even though the AI saw nothing wrong.
+  if (r.wary && (touchy(raw, false) || playsDown(raw) || langOf(raw) !== 'en' || parts(raw).some((s) => unsafeSaid(s, true)))) { r.fixed = true; return listening(r.about); }
   const directive = onlyActions(raw);
   let t = parseAction(raw).clean.replace(/\[\[[\s\S]*$/, '').trim();
   t = checkReply(t, r).text;
