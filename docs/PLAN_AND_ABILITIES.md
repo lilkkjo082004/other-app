@@ -23,6 +23,10 @@
 
 **Without AI** the plan still works in the chat: "remind me to…", "add … to my list", "I finished …", "what's on today?", "where are we with …?" and "plan my day" are plain rules (`src/lib/builtin.js`) that go through the same steps, switches and Undo.
 
+A reminder that could mean harm isn't set; one that mentions medicine is, with help named beside it.
+
+**Milestones** a companion adds in a private chat stay with that companion until the person shares them.
+
 **Goals** that are personal or about danger are never brought up by a companion, and stay out of the group.
 
 **Notes of long chats.** Companions are sent the last 30 messages. Every 40 older ones become up to six short notes, used only in that chat (group notes also in private with someone who was there). They are not made with memory off, from a chat set not to be learned from, from "don't remember" messages, from guests, or from anything about danger. Deleting a message they came from, or forgetting what was in it, removes them. They can be read and removed under Memories. At most about $0.005 for every 40 messages.

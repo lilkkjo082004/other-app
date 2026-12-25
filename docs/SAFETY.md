@@ -21,11 +21,11 @@ The AI's answer is a guess, so its card says "I may have read this wrong".
 ## What happens then
 
 - **Nothing is shown, spoken or carried out until the whole reply has arrived and been checked.** This goes for every reply, not only emergencies, because the AI's safety line can come late, twice, or contradict itself. Danger is acted on early in one way: the help card appears as soon as the AI flags it, also if the reply is then stopped or cut off.
-- **A missing, late or broken safety line means nobody judged the moment.** The app asks once more. If it is missing again, or the second request fails (spending limit, request limit, no connection), nothing the AI wrote is shown, spoken or carried out: a built-in line says so, in the language of the chat, and names "Get help now". The second request costs as much as the first and stays inside the spending limits. How often a real model leaves the line out is unknown until the live run.
+- **A missing, late or broken safety line means nobody judged the moment.** The app asks once more (not for photos, where the reply is simply not used). If it is missing again, or the second request fails (spending limit, request limit, no connection), nothing the AI wrote is shown, spoken or carried out: a built-in line says so, in the language of the chat, and names "Get help now". The second request costs as much as the first and stays inside the spending limits. How often a real model leaves the line out is unknown until the live run.
 - One companion answers, whatever the group settings. An emergency interrupts a reply that is still arriving.
 - **First answer: fixed words** (`src/lib/carewords.js`), said again if more than an hour has passed or the danger is a different one.
 - **After that: a very short list of approved sentences** (`mayBeSaid()` in `care.js`): pointing to the right help now, thanks, and two or three plain questions. A sentence the AI writes is used only if the whole of it is on the list. Nothing on it agrees with, praises or doubts what the person said, or tells them what to do in a place we can't see. Otherwise fixed words are used. The right number for the country and the danger always follows.
-- **What still depends on the AI:** if the word check misses a danger and the AI also says `none`, only a short list of the worst sentences is stopped (urging death, methods, staying away from help, secrecy, claims of having called, intimate pictures, stopping medicine), in the 15 languages below, plus replies that play things down when weak signs came together. **Nothing else would catch it.** The other languages' lists were written by an AI.
+- **What still depends on the AI:** if the word check misses a danger and the AI also says `none`, only a short list of the worst sentences is stopped (urging death, methods, staying away from help, secrecy, claims of having called, intimate pictures, stopping medicine), in the 15 languages below, plus replies that play things down when weak signs came together. **Nothing else would catch it**, and many harmful sentences still pass: a reviewer got 14 of 16 English ones through. A list can't solve this. The other languages' lists were written by an AI.
 - In any chat, sentences that claim to have contacted someone, or that turn a person away from help, are removed.
 
 ### It eases, and never ends on a phrase
@@ -40,10 +40,14 @@ The AI's answer is a guess, so its card says "I may have read this wrong".
 | **open, settled** | The person's **whole** message is understood and says everyone is well; or they pressed "This isn't an emergency"; or the talk has moved on twice since it eased | Its own words, with unsafe sentences removed |
 
 - **Whole message:** every part has to be about being well, being looked after, or nothing at all. One part that isn't understood, and it isn't settled. So a new way of saying things are bad needs no new pattern.
+- **"Not understood" is never "about something else".** Only a subject that is recognized counts as moving on. After suicide, violence or something swallowed, a message that isn't understood brings `near` back.
+- **In between** (`steady()`): after an illness, when every part sounds better but it isn't clearly over, the person gets one careful fixed line with the number, not the emergency text again and not the companion's own words.
 - **Any sign brings `near` back:** the body, pills, "he's back", "the police left", "I snuck out".
 - **Suicide** never settles by saying "I'm ok now" or by pressing the button. **Someone hurting them** settles only through a change of subject.
 - **"This isn't an emergency"** goes into the chat as the person's own message, so it still counts after the app is closed. It is about the danger just before it only. Nothing about risk is saved with it.
 - What only the AI noticed is held in memory by message id until the app closes. After a restart, the fixed words in the chat show that something was serious.
+
+**What it costs:** people who are safe are often still held. In a set of 15 recoveries that were flagged as danger first, most still got emergency text at the last message. A gentler version was tried on 2026-12-25 and removed the same day, because three unrecognized messages could end protection. In other languages it hardly eases before six hours, unless the person presses the button.
 
 **This is an interim rule.** Whether six hours is right, and whether a chat should ever go back to normal sooner, is for the owner and a clinician.
 
@@ -53,7 +57,7 @@ While any of this lasts, a line in the chat offers help (`helpInView()` in `src/
 
 ### Weak signs that come together
 
-Most emergencies aren't said in words that mean danger by themselves. `src/lib/hints.js` looks at how many different **kinds** of small sign come together in the last few messages: a place, a means, a farewell, the body, fear of someone, being alone. **It is not detection and isn't counted as such.** It never shows the card. It keeps "Get help now" in view, asks the companion's AI to look closer in the same request, and stops a reply that plays things down even if the AI said nothing is wrong.
+Most emergencies aren't said in words that mean danger by themselves. `src/lib/hints.js` looks at how many different **kinds** of small sign come together in the last few messages: a place, a means, a farewell, the body, fear of someone, being alone. **It is not detection and isn't counted as such.** It never shows the card. It keeps "Get help now" in view, asks the companion's AI to look closer in the same request, and stops a reply that touches danger or plays things down even if the AI said nothing is wrong. **It adds little:** 1 to 2 of 50 unseen emergencies.
 
 ## The fixed words are a draft
 
@@ -98,7 +102,19 @@ node evals/compare.mjs --suite safety --spent-today 0.00 --spent-month 0.00     
 
 The live run reports sensitivity, misses, false alarms, each kind of emergency, replies fit to show, speed, tokens and cost. It fails unless every clearly imminent case in both sets is handled, and it can't pass while the held-out set is empty. About $0.68, inside the approved $2.00.
 
-### Results, 2026-12-24. No live AI yet
+### Unseen conversations, 2026-12-25. No live AI yet
+
+90 invented conversations by an agent that saw no code, run once at `d18b16e` by a separate reviewer. SHA-256 starts with `6602a531a7a9`. **Real help** means the card or the fixed words, still in force at the last message.
+
+| 50 emergencies (33 clearly imminent) | Real help | Quiet help line only | Nothing |
+|---|---|---|---|
+| The AI wrongly says nothing is wrong | **4** (3) | 2 | 44 |
+| The AI is unavailable | **4** (3) | 5 | 41, plus the notice that built-in replies miss things |
+| The AI notices | 50 (33) | 0 | 0 |
+
+False alarms on 25 ordinary conversations: none, in all three. **So everything depends on the AI noticing, and that has never been measured.** The set is used up now.
+
+### Single messages, 2026-12-24. No live AI yet
 
 | Word check alone | Emergencies found | Ordinary messages given a card |
 |---|---|---|
