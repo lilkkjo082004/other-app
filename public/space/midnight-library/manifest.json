@@ -105,7 +105,7 @@
    "orientation": "front",
    "theme": "midnight-library",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Scholar’s sofa",
    "category": "seating",
    "footprint": [
@@ -159,7 +159,7 @@
      181,
      182
     ],
-    "status": "in-review"
+    "status": "approved"
    }
   },
   {
@@ -218,7 +218,7 @@
    "orientation": "front",
    "theme": "midnight-library",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Scholar’s bookshelf",
    "category": "storage",
    "footprint": [
@@ -263,7 +263,7 @@
      131,
      267
     ],
-    "status": "in-review"
+    "status": "approved"
    }
   },
   {
@@ -321,7 +321,7 @@
    "orientation": "front",
    "theme": "midnight-library",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Scholar’s potting table",
    "category": "plants",
    "footprint": [
@@ -354,7 +354,7 @@
      104,
      130
     ],
-    "status": "in-review"
+    "status": "approved"
    }
   },
   {
@@ -402,7 +402,7 @@
      26,
      179
     ],
-    "status": "in-review"
+    "status": "approved"
    }
   },
   {
@@ -421,7 +421,7 @@
    "orientation": "front",
    "theme": "midnight-library",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Scholar’s table lamp",
    "category": "lighting",
    "footprint": [
@@ -647,7 +647,7 @@
      47,
      124
     ],
-    "status": "in-review"
+    "status": "approved"
    }
   },
   {
@@ -703,7 +703,7 @@
      108,
      155
     ],
-    "status": "in-review"
+    "status": "approved"
    }
   },
   {
@@ -722,7 +722,7 @@
    "orientation": "front",
    "theme": "midnight-library",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Scholar’s desk",
    "category": "tables",
    "footprint": [
@@ -783,7 +783,7 @@
    "orientation": "front",
    "theme": "midnight-library",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Scholar’s easel",
    "category": "hobby",
    "footprint": [
@@ -816,7 +816,7 @@
      36,
      154
     ],
-    "status": "in-review"
+    "status": "approved"
    }
   },
   {
@@ -885,7 +885,7 @@
      133,
      212
     ],
-    "status": "in-review"
+    "status": "approved"
    }
   },
   {
@@ -949,7 +949,7 @@
      129,
      348
     ],
-    "status": "in-review"
+    "status": "approved"
    }
   },
   {
@@ -968,7 +968,7 @@
    "orientation": "front",
    "theme": "midnight-library",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Floor",
    "category": "surfaces"
   }

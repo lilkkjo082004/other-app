@@ -9,6 +9,7 @@ import { loadCatalog, loadPiece, loadShell, urlOf, viewOf } from '../components/
 import { appearanceOf, wearsNew, temperOf, FORMS } from '../lib/space/look.js';
 import { companionMood } from '../lib/mood.js';
 import { genAmbient, bumpBond } from '../lib/relationships.js';
+import { ROOM_CHOICES, later } from '../lib/conversations.js';
 import { currentActivity } from '../lib/presence.js';
 import { vitality } from '../lib/innerlife.js';
 import { seasonalTheme, seasonalParticles } from '../lib/seasonal.js';
@@ -71,20 +72,20 @@ export default function RoomSpace({ comps, bonds, positions, onPositions, onBond
   const pointers = useRef(new Map()), touches = useRef(new Map()), centre = useRef({ x: 0, y: 130 }), camRef = useRef({}), timers = useRef([]), dragItem = useRef(null);
   const bondsRef = useRef(bonds); bondsRef.current = bonds;
   const prefs = useRef({}); prefs.current = { light: lightPref, names, motion: motionPref, layout: decorating ? decor.before : layout };
-  const saved = useRef(positions), stamps = useRef({ layoutAt: kept.layoutAt || 0, viewAt: kept.viewAt || 0 });
+  const saved = useRef(positions), at = useRef({ ...kept.at });
   // Another device changed the room or the view while this one was open: take the
   // later choice, so saving here can't put the old one back.
   useEffect(() => {
-    const p = positions?._room; if (!p) return;
-    if ((p.layoutAt || 0) > stamps.current.layoutAt) {
-      stamps.current.layoutAt = p.layoutAt; const l = readLayout(p.layout); prefs.current = { ...prefs.current, layout: l };
-      if (decorating) setDecor((d) => ({ ...d, before: l, message: 'This room was just changed on another device. Saving here will replace that version.' })); else setLayout(l);
-    }
-    if ((p.viewAt || 0) > stamps.current.viewAt) {
-      stamps.current.viewAt = p.viewAt; const v = { light: PHASES.includes(p.light) ? p.light : 'auto', names: p.names || names, motion: p.motion !== false }; prefs.current = { ...prefs.current, ...v }; setLightPref(v.light); setNames(v.names); setMotionPref(v.motion);
+    const p = positions?._room, fresh = ROOM_CHOICES.filter((k) => (p?.at?.[k] || 0) > (at.current[k] || 0)); if (!fresh.length) return;
+    for (const k of fresh) {
+      at.current = { ...at.current, [k]: p.at[k] };
+      if (k === 'layout') { const l = readLayout(p.layout); prefs.current = { ...prefs.current, layout: l }; if (decorating) setDecor((d) => ({ ...d, before: l, message: 'This room was just changed on another device. Saving here will replace that version.' })); else setLayout(l); }
+      if (k === 'light') { const v = PHASES.includes(p.light) ? p.light : 'auto'; prefs.current = { ...prefs.current, light: v }; setLightPref(v); }
+      if (k === 'names') { const v = ['always', 'selected', 'hidden'].includes(p.names) ? p.names : names; prefs.current = { ...prefs.current, names: v }; setNames(v); }
+      if (k === 'motion') { const v = p.motion !== false; prefs.current = { ...prefs.current, motion: v }; setMotionPref(v); }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [positions?._room?.layoutAt, positions?._room?.viewAt]);
+  }, [JSON.stringify(positions?._room?.at)]);
   const part = (id, k) => (el) => { (els.current[id] || (els.current[id] = {}))[k] = el; };
   const later = (fn, ms) => { const t = setTimeout(fn, ms); timers.current.push(t); return t; };
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
@@ -113,8 +114,9 @@ export default function RoomSpace({ comps, bonds, positions, onPositions, onBond
 
   const shell = room && cat[`${room.walls}:shell`], ready = !!(room && art && shell);
   const fit = shell && box.w ? Math.min((box.w - 12) / shell.width, (box.h - 12) / shell.height, 1) : 0;
-  // Tall screens open closer in, so the room fills more of the phone.
-  const framed = fit ? clamp((box.h * .72) / (shell.height * fit), 1, immersive ? 1.75 : 1.45) : 1, factor = zoomBy ?? (decorating ? 1 : framed), zoom = fit * factor;
+  // The whole room shows first, on every screen (owner decision). The immersive
+  // view and zoom come closer.
+  const framed = fit ? immersive ? clamp((box.h * .72) / (shell.height * fit), 1, 1.75) : 1 : 1, factor = zoomBy ?? (decorating ? 1 : framed), zoom = fit * factor;
   const energyOf = useCallback((c) => (c.status === 'awake' ? companionMood(c, []).energy : 0.1), []);
   const zoomRef = useRef(1); zoomRef.current = factor;
   const zoomTo = (v) => setZoomBy(clamp(v, 1, MAX_ZOOM));
@@ -123,8 +125,8 @@ export default function RoomSpace({ comps, bonds, positions, onPositions, onBond
     // Room state lives beside the classic screen positions, never over them, so
     // turning the new room off again loses nothing. Deleted companions are dropped.
     const pos = w.positions(), old = Object.fromEntries(Object.entries(saved.current || {}).filter(([id, p]) => pos[id] && Number.isFinite(p?.x)));
-    onPositions?.(saved.current = { ...old, _room: { v: 2, ...prefs.current, ...stamps.current, pos } }); }, [onPositions]);
-  const keep = (patch) => { const at = patch.layout ? 'layoutAt' : 'viewAt'; stamps.current[at] = Math.max(Date.now(), stamps.current[at] + 1); prefs.current = { ...prefs.current, ...patch }; save(); };
+    onPositions?.(saved.current = { ...old, _room: { v: 2, ...prefs.current, at: at.current, pos } }); }, [onPositions]);
+  const keep = (patch) => { for (const k of Object.keys(patch)) at.current = { ...at.current, [k]: later(at.current[k]) }; prefs.current = { ...prefs.current, ...patch }; save(); };
 
   // The simulation outlives re-renders. A new layout starts a fresh one, with
   // everyone where they stood; while decorating, companions wait.
@@ -412,7 +414,7 @@ export default function RoomSpace({ comps, bonds, positions, onPositions, onBond
       {!immersive && !decorating && picked && w && (picked.status !== 'awake'
         ? <div style={{ padding: '8px 14px 0', textAlign: 'center', fontSize: 13, color: C.textSoft }}>{picked.name} is asleep. You can wake them from the chat menu.</div>
         : <div className="sp-acts" role="group" aria-label={`Things ${picked.name} can do`}>
-          {INVITES.filter(([k]) => w.points.some((p) => p.activity === k)).map(([k, t, d]) => { const who = w.agents.get(picked.id), now = who?.activity === k || (who?.mode === 'walk' && who.next === k); return <button key={k} data-on={now || undefined} aria-pressed={now} onClick={() => w.ask(picked.id, k)} aria-label={`Invite ${picked.name}: ${t}`}><Icon d={d} />{t}</button>; })}
+          {INVITES.filter(([k]) => w.points.some((p) => p.activity === k)).map(([k, t, d]) => { const who = w.agents.get(picked.id), now = who?.activity === k || (!!who && who.mode !== 'perform' && who.next === k); return <button key={k} data-on={now || undefined} aria-pressed={now} onClick={() => w.ask(picked.id, k)} aria-label={`Invite ${picked.name}: ${t}`}><Icon d={d} />{t}</button>; })}
           {onOpenProfile && <button className="sp-only-phone" aria-label={`Open ${picked.name}'s profile`} onClick={() => { save(); onOpenProfile(picked.id); }}><Icon d="M9 9.200a3.200 3.200 0 1 0 0-6.400 3.200 3.200 0 0 0 0 6.400M2.800 15.800c.8-2.700 3.200-4.200 6.200-4.200s5.400 1.500 6.200 4.200" />Profile</button>}
         </div>)}
       {!immersive && !decorating && living.length > 0 && (

@@ -5,8 +5,8 @@ Covers everything in `public/space/`. The approved room has its own record and f
 | Folder | Contents | State |
 |---|---|---|
 | `celestial-retreat/` | The approved visual master, 20 images | **Approved** 2026-12-24. Locked by `test/visual-master.mjs` |
-| `celestial-retreat-extras/` | Desk, armchair, easel, brush, mug, bare floor, and turned views of approved pieces | In review |
-| `botanical-sanctuary/`, `kawaii-dreamland/`, `midnight-library/`, `cottage-hideaway/`, `cosmic-observatory/` | One themed room and furniture collection each | Rooms and the pieces in `scripts/space-assets/approved.json`: **approved** 2026-12-24. The rest in review |
+| `celestial-retreat-extras/` | Desk, armchair, easel, brush, mug, bare floor, and turned views of approved pieces | **Approved** 2026-12-24 |
+| `botanical-sanctuary/`, `kawaii-dreamland/`, `midnight-library/`, `cottage-hideaway/`, `cosmic-observatory/` | One themed room and furniture collection each | **Approved** 2026-12-24 |
 
 ## Where it came from
 

@@ -11,7 +11,7 @@ Approved by the owner on 2026-12-24. **Don't redesign, simplify, re-export or re
 | Fingerprints of the approved files | **Here**, `celestial-retreat.sha256` |
 | Room code, lighting, companion shapes, materials, expressions, movement | **Here**: `docs/VISUAL_ARCHITECTURE.md` |
 | Blender scripts that produced the artwork | **Here**, `scripts/space-assets/`. `pack.py` never writes to the approved folder |
-| Additions: a desk, armchair and easel, and turned views of approved pieces | **In review**, in `public/space/celestial-retreat-extras/` |
+| Additions: a desk, armchair and easel, and turned views of approved pieces | **Approved** 2026-12-24, in `public/space/celestial-retreat-extras/` |
 
 The app uses these files only in builds made with `VITE_NEW_VISUALS=1`, which no release does yet.
 

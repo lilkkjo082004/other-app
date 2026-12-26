@@ -41,7 +41,7 @@ export default function Timeline({ comps, lore, jokes, messages, onBack }) {
           {events.map((e, i) => (
             <div key={i} style={{ position: 'relative', marginBottom: 16 }}>
               <div style={{ position: 'absolute', left: -22, top: 2, width: 14, height: 14, borderRadius: '50%', background: e.comp?.color?.primary || C.glow2, border: `2px solid ${C.bg}` }} />
-              <div style={{ fontSize: 10, color: C.textDim, marginBottom: 3 }}>{fmt(e.ts)}</div>
+              <div style={{ fontSize: 11.5, color: C.textDim, marginBottom: 3 }}>{fmt(e.ts)}</div>
               <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start', background: C.surface, border: `1px solid ${C.border}`, borderRadius: 12, padding: '10px 12px' }}>
                 {e.comp ? <Avatar comp={e.comp} size={22} glow={false} /> : <span style={{ fontSize: 18 }}>{e.em}</span>}
                 <div style={{ fontSize: 13, color: C.text, lineHeight: 1.45 }}>{e.comp && <span style={{ marginRight: 4 }}>{e.em}</span>}{e.text}</div>

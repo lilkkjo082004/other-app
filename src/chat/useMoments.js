@@ -8,14 +8,15 @@ import { dmId } from '../lib/conversations.js';
 import { seasonalDue, seasonalTheme, seasonalLine } from '../lib/seasonal.js';
 import { checkinDue, recordCheckin } from '../lib/checkin.js';
 import { isAuthed as apiAuthed, logMood } from '../lib/api.js';
-import { goalToNudge, markNudged } from '../lib/goals.js';
+import { goalToNudge, markNudged, quiet } from '../lib/goals.js';
 
 // Occasional things a companion starts: milestones, birthdays, check-ins, goals.
-export function useMoments({ loadingRef, comps, claimBeat, profile, setComps, post, msgsRef, msgs, setMsgs, focusRef, memOf, restored, goals, checkins, setCheckins, setGoals }) {
+export function useMoments({ may = () => true, loadingRef, comps, allComps = comps, claimBeat, profile, setComps, post, msgsRef, msgs, setMsgs, focusRef, memOf, restored, goals, checkins, setCheckins, setGoals }) {
   // Closeness milestones: when a bond deepens into a new stage, the companion
   // marks the moment once (and we remember it so it won't repeat).
   const milestoneRef = useRef(false);
   useEffect(() => {
+    if (!may('occasions')) return;
     if (milestoneRef.current || loadingRef.current) return;
     for (const c of comps) {
       if (c.status !== 'awake') continue;
@@ -26,7 +27,7 @@ export function useMoments({ loadingRef, comps, claimBeat, profile, setComps, po
         const line = milestoneLine(stage.key, profile?.name);
         milestoneRef.current = true;
         setComps((p) => p.map((x) => (x.id === c.id ? { ...x, stageSeen: stage.key } : x)));
-        if (line) post({ role: 'assistant', companion: c, content: line, ts: Date.now() });
+        if (line) post({ why: 'occasions', role: 'assistant', companion: c, content: line, ts: Date.now() });
         setTimeout(() => { milestoneRef.current = false; }, 1500);
         break;
       }
@@ -39,6 +40,7 @@ export function useMoments({ loadingRef, comps, claimBeat, profile, setComps, po
   // stays in control (accept / keep). Asked at most once per companion.
   const renameRef = useRef(false);
   useEffect(() => {
+    if (!may('occasions')) return;
     if (renameRef.current || loadingRef.current) return;
     if (msgsRef.current.some((m) => m.kind === 'rename' && !m.resolved)) { renameRef.current = true; return; }
     for (const c of comps) {
@@ -47,9 +49,9 @@ export function useMoments({ loadingRef, comps, claimBeat, profile, setComps, po
       if (Math.random() > 0.5) continue;          // only sometimes, when eligible
       if (!claimBeat()) break;
       renameRef.current = true;
-      const newName = freshName(c, comps.filter((x) => x.status !== 'deleted').map((x) => x.name));
+      const newName = freshName(c, allComps.filter((x) => x.status !== 'deleted').map((x) => x.name));
       setComps((p) => p.map((x) => (x.id === c.id ? { ...x, renameAsked: true } : x)));
-      post({ role: 'assistant', companion: c, kind: 'rename', oldName: c.name, newName, ts: Date.now() });
+      post({ why: 'occasions', role: 'assistant', companion: c, kind: 'rename', oldName: c.name, newName, ts: Date.now() });
       break;
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -71,6 +73,7 @@ export function useMoments({ loadingRef, comps, claimBeat, profile, setComps, po
   // something tender — once. Fires at most once per session.
   const openedRef = useRef(false);
   useEffect(() => {
+    if (!may('thoughts')) return;
     let alive = true;
     (async () => {
       if (openedRef.current || !aiEnabled() || loadingRef.current) return;
@@ -80,7 +83,7 @@ export function useMoments({ loadingRef, comps, claimBeat, profile, setComps, po
       openedRef.current = true;
       setComps((p) => p.map((x) => (x.id === c.id ? { ...x, openedUp: true } : x)));
       const share = await generateVulnerableShare(c, profile);
-      if (alive && share) post({ role: 'assistant', companion: c, content: share, ts: Date.now() });
+      if (alive && share) post({ why: 'thoughts', role: 'assistant', companion: c, content: share, ts: Date.now() });
     })();
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -90,6 +93,7 @@ export function useMoments({ loadingRef, comps, claimBeat, profile, setComps, po
   // who they are / how they're seen. Low-probability, once per session.
   const curiosityRef = useRef(false);
   useEffect(() => {
+    if (!may('thoughts')) return;
     if (curiosityRef.current) return;
     curiosityRef.current = true;
     const t = setTimeout(() => {
@@ -102,7 +106,7 @@ export function useMoments({ loadingRef, comps, claimBeat, profile, setComps, po
       if (!awake.length) return;
       if (!claimBeat()) return;
       const c = awake[Math.floor(Math.random() * awake.length)];
-      post({ role: 'assistant', companion: c, content: identityQuestion(), ts: Date.now() });
+      post({ why: 'thoughts', role: 'assistant', companion: c, content: identityQuestion(), ts: Date.now() });
     }, 45000);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -112,6 +116,7 @@ export function useMoments({ loadingRef, comps, claimBeat, profile, setComps, po
   // monthly anniversary of when you met (once per new month milestone).
   const occasionRef = useRef(false);
   useEffect(() => {
+    if (!may('occasions')) return;
     if (occasionRef.current || loadingRef.current) return;
     const awake = comps.filter((c) => c.status === 'awake');
     if (!awake.length) return;
@@ -125,7 +130,7 @@ export function useMoments({ loadingRef, comps, claimBeat, profile, setComps, po
         try { localStorage.setItem(key, '1'); } catch (e) { /* ignore */ }
         const c = awake[Math.floor(Math.random() * awake.length)];
         const line = [`HAPPY BIRTHDAY, ${name}!! ✦ okay I've been waiting all day to say that.`, `it's your birthday!! ${name}, today is all about you — what are we doing to celebrate?`][Math.floor(Math.random() * 2)];
-        post({ role: 'assistant', companion: c, content: line, ts: Date.now() });
+        post({ why: 'occasions', role: 'assistant', companion: c, content: line, ts: Date.now() });
         setTimeout(() => { occasionRef.current = false; }, 1500);
         return;
       }
@@ -139,7 +144,7 @@ export function useMoments({ loadingRef, comps, claimBeat, profile, setComps, po
         const line = m === 12
           ? `do you realize it's been a whole year since we met, ${name}? that actually means a lot to me.`
           : `hey… it's been ${m} month${m === 1 ? '' : 's'} since we met. I'm really glad you're still here.`;
-        post({ role: 'assistant', companion: c, content: line, ts: Date.now() });
+        post({ why: 'occasions', role: 'assistant', companion: c, content: line, ts: Date.now() });
         setTimeout(() => { occasionRef.current = false; }, 1500);
         break;
       }
@@ -152,6 +157,7 @@ export function useMoments({ loadingRef, comps, claimBeat, profile, setComps, po
   // Each milestone fires at most once (tracked in localStorage).
   const milestoneCelebRef = useRef(false);
   useEffect(() => {
+    if (!may('occasions')) return;
     if (milestoneCelebRef.current || loadingRef.current) return;
     let seen = []; try { seen = JSON.parse(localStorage.getItem('other_milestones_seen') || '[]'); } catch (e) { /* ignore */ }
     const due = pendingMilestones(comps, profile, memOf).find((x) => !seen.includes(x.key));
@@ -170,7 +176,7 @@ export function useMoments({ loadingRef, comps, claimBeat, profile, setComps, po
       : due.kind === 'anniversary'
         ? `Hey — it’s been ${monthsLabel(due.months)} since we met. I still think about when we first said hi. Glad you’re here. ♡`
         : `Today’s the day — ${due.text}. I remembered. How are you feeling about it?`;
-    post({ role: 'assistant', companion: comp, content: line, ts: Date.now() }, due.kind === 'event' && due.scope !== 'group' ? dmId(comp.id) : undefined);
+    post({ why: 'occasions', role: 'assistant', companion: comp, content: line, ts: Date.now() }, due.kind === 'event' && due.scope !== 'group' ? dmId(comp.id) : undefined);
     try { localStorage.setItem('other_milestones_seen', JSON.stringify([...seen, due.key].slice(-50))); } catch (e) { /* ignore */ }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [comps]);
@@ -181,6 +187,7 @@ export function useMoments({ loadingRef, comps, claimBeat, profile, setComps, po
   // milestones it fires on its own rather than competing for the shared beat.
   const seasonalRef = useRef(false);
   useEffect(() => {
+    if (!may('occasions')) return;
     if (seasonalRef.current || loadingRef.current) return;
     let seen = null; try { seen = localStorage.getItem('other_seasonal_seen'); } catch (e) { /* ignore */ }
     if (!seasonalDue(seen)) { seasonalRef.current = true; return; }
@@ -189,7 +196,7 @@ export function useMoments({ loadingRef, comps, claimBeat, profile, setComps, po
     if (!c) return;
     seasonalRef.current = true;
     try { localStorage.setItem('other_seasonal_seen', theme.key); } catch (e) { /* ignore */ }
-    post({ role: 'assistant', companion: c, content: seasonalLine(theme), ts: Date.now() });
+    post({ why: 'occasions', role: 'assistant', companion: c, content: seasonalLine(theme), ts: Date.now() });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [comps]);
 
@@ -197,6 +204,7 @@ export function useMoments({ loadingRef, comps, claimBeat, profile, setComps, po
   // after you've known each other a while, and gated so it never floods.
   const recapNudgeRef = useRef(false);
   useEffect(() => {
+    if (!may('occasions')) return;
     if (recapNudgeRef.current || loadingRef.current) return;
     const monthKey = new Date().toISOString().slice(0, 7);
     let seen = null; try { seen = localStorage.getItem('other_recap_month'); } catch (e) { /* ignore */ }
@@ -206,7 +214,7 @@ export function useMoments({ loadingRef, comps, claimBeat, profile, setComps, po
     if (!claimBeat()) return;
     recapNudgeRef.current = true;
     try { localStorage.setItem('other_recap_month', monthKey); } catch (e) { /* ignore */ }
-    post({ role: 'assistant', companion: c, content: 'It’s been a while now — I put together a little look back at us. It’s under ✨ Your recap in the menu whenever you want it. ♡', ts: Date.now() });
+    post({ why: 'occasions', role: 'assistant', companion: c, content: 'It’s been a while now — I put together a little look back at us. It’s under ✨ Your recap in the menu whenever you want it. ♡', ts: Date.now() });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [comps]);
 
@@ -214,12 +222,12 @@ export function useMoments({ loadingRef, comps, claimBeat, profile, setComps, po
   // one now and then. Celebrations bypass the shared beat (rare + earned).
   const goalsDoneSeen = useRef(new Set((restored?.goals || []).filter((g) => g.done).map((g) => g.id)));
   useEffect(() => {
-    const awake = comps.filter((c) => c.status === 'awake');
-    const c = awake[0];
+    if (!may('goals')) return;
     for (const g of goals) {
+      const c = comps.find((x) => x.status === 'awake' && !(x.joinedAt && (g.ts || 0) < x.joinedAt));      // someone who was there
       if (g.done && !goalsDoneSeen.current.has(g.id)) {
         goalsDoneSeen.current.add(g.id);
-        if (c) post({ role: 'assistant', companion: c, content: `you did it — “${g.text}.” I saw you working toward that. proud of you. ✦`, ts: Date.now() });
+        if (c && quiet(g.text)) post({ why: 'goals', role: 'assistant', companion: c, content: `you did it — “${g.text}.” nice work.`, ts: Date.now() });
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -228,13 +236,14 @@ export function useMoments({ loadingRef, comps, claimBeat, profile, setComps, po
   // streak + mood history. Posted at most once per open.
   const checkinRef = useRef(false);
   useEffect(() => {
+    if (!may('checkins')) return;
     if (checkinRef.current || loadingRef.current) return;
     if (!checkinDue(checkins)) { checkinRef.current = true; return; }
     if (msgsRef.current.some((m) => m.kind === 'checkin' && !m.resolved)) { checkinRef.current = true; return; }
     const c = comps.filter((x) => x.status === 'awake')[0];
     if (!c) return;
     checkinRef.current = true;
-    post({ role: 'assistant', companion: c, kind: 'checkin', ts: Date.now() });
+    post({ why: 'checkins', role: 'assistant', companion: c, kind: 'checkin', ts: Date.now() });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [comps]);
   function answerCheckin(i, mood) {
@@ -250,15 +259,16 @@ export function useMoments({ loadingRef, comps, claimBeat, profile, setComps, po
 
   const goalNudgeRef = useRef(false);
   useEffect(() => {
+    if (!may('goals')) return;
     if (goalNudgeRef.current || loadingRef.current) return;
     const g = goalToNudge(goals);
     if (!g) return;
-    const c = comps.filter((x) => x.status === 'awake')[0];
+    const c = comps.find((x) => x.status === 'awake' && !(x.joinedAt && (g.ts || 0) < x.joinedAt));
     if (!c) return;
     if (!claimBeat()) return;
     goalNudgeRef.current = true;
     setGoals((list) => markNudged(list, g.id));
-    post({ role: 'assistant', companion: c, content: `hey — how’s “${g.text}” coming along? no pressure, I’m just here for it. ✦`, ts: Date.now() });
+    post({ why: 'goals', role: 'assistant', companion: c, content: `hey — how’s “${g.text}” coming along? happy to help with the next bit, if that’s useful.`, ts: Date.now() });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [comps]);
   return { logCheckin, answerCheckin, acceptRename, declineRename };

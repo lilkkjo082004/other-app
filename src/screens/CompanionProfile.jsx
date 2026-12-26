@@ -12,17 +12,64 @@ import { localVoiceEnabled, supportsLocalTts, LOCAL_VOICE_PRESETS } from '../lib
 import { splitMemories } from '../lib/memory.js';
 import SquishyBlob from '../components/SquishyBlob.jsx';
 import { NEW_VISUALS } from '../lib/visuals.js';
+import { KINDS, LIMITS, TALK, TUNES, INTERESTS, PASTIMES, boundsOf, bornAs, identityOf, isTuned, humanPast } from '../lib/identity.js';
+import { Toggle } from '../settings/ui.jsx';
 import { FORMS, MATERIALS, appearanceOf, wearsNew, switchLook } from '../lib/space/look.js';
-import { currentActivity } from '../lib/presence.js';
-import { closenessStage, knownDuration, vitality } from '../lib/innerlife.js';
+import { closenessStage, knownDuration, layersOf, vitality } from '../lib/innerlife.js';
 
-export default function CompanionProfile({ companion: c, trialStart, history, comps, bonds, memories, onForgetMemory, onShareMemory, onCustomize, onPrivate, onSleepToggle, onDelete, onUnlock, onBack }) {
+// Changing who a companion is, on purpose. Kept beside what they were made as, so
+// it can always be undone (lib/identity.js, comp.tune).
+function Adjust({ c, card, label, col, onCustomize }) {
+  const [open, setOpen] = React.useState(false), t = c.tune || {}, born = bornAs(c), now = identityOf(c);
+  const set = (patch) => onCustomize({ tune: { ...t, ...patch } });
+  const chip = (on) => ({ background: on ? `${col}22` : 'transparent', border: `1px solid ${on ? col : C.border}`, borderRadius: 50, color: on ? C.text : C.textSoft, fontSize: 13, padding: '8px 13px', minHeight: 40, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" });
+  const many = (k, all, was, title) => { const cur = now[k]; return (
+    <div style={{ marginTop: 14 }}><div style={{ fontSize: 13, color: C.textSoft, marginBottom: 7 }}>{title} (up to 3)</div>
+      <div role="group" aria-label={title} style={{ display: 'flex', flexWrap: 'wrap', gap: 7 }}>{all.map((x) => { const on = cur.includes(x); return <button key={x} aria-pressed={on} disabled={(on && cur.length === 1) || (!on && cur.length >= 3)} onClick={() => { const next = on ? cur.filter((y) => y !== x) : [...cur, x]; set({ [k]: next.length === was.length && next.every((y) => was.includes(y)) ? [] : next }); }} style={{ ...chip(on), opacity: !on && cur.length >= 3 ? 0.65 : 1 }}>{x}</button>; })}</div></div>); };
+  return (
+    <section aria-label={`Adjust ${c.name}`} style={card}>
+      <button aria-expanded={open} onClick={() => setOpen(!open)} style={{ width: '100%', minHeight: 40, background: 'none', border: 'none', padding: 0, color: C.text, textAlign: 'left', cursor: 'pointer', fontFamily: "'DM Sans',sans-serif", display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><span><span style={{ ...label, display: 'block', marginBottom: 3 }}>Adjust {c.name}</span><span style={{ fontSize: 13, color: C.textSoft }}>{isTuned(c) ? 'You’ve changed a few things' : 'As they were made'}</span></span><span aria-hidden>{open ? '−' : '+'}</span></button>
+      {open && <>
+        {TUNES.map(([k, title, options]) => <div key={k} style={{ marginTop: 14 }}><div style={{ fontSize: 13, color: C.textSoft, marginBottom: 7 }}>{title}</div><div role="group" aria-label={title} style={{ display: 'flex', flexWrap: 'wrap', gap: 7 }}><button aria-pressed={!t[k]} onClick={() => set({ [k]: '' })} style={chip(!t[k])}>As they are</button>{options.map(([v, text]) => <button key={v} aria-pressed={t[k] === v} onClick={() => set({ [k]: v })} style={chip(t[k] === v)}>{text}</button>)}</div></div>)}
+        {many('interests', INTERESTS, born.interests, 'Drawn to')}{many('activities', PASTIMES, born.activities, 'Likes to do')}
+        <p style={{ fontSize: 12, color: C.textDim, lineHeight: 1.5, margin: '12px 0 0' }}>This changes how {c.name} talks and what they lean toward. Memories, values and looks stay the same.</p>
+        {isTuned(c) && <button onClick={() => onCustomize({ tune: {} })} style={{ ...chip(false), marginTop: 10 }}>Undo all changes</button>}
+      </>}
+    </section>
+  );
+}
+
+// What the person decides about this companion. It limits how they act with you;
+// it doesn't change who they are (lib/identity.js).
+function Between({ c, under18, group, card, label, col, onCustomize }) {
+  const b = boundsOf(c, under18), set = (patch) => onCustomize({ bounds: { ...(c.bounds || {}), ...patch } });
+  const [note, setNote] = React.useState(b.note || '');
+  const chip = (on) => ({ background: on ? `${col}22` : 'transparent', border: `1px solid ${on ? col : C.border}`, borderRadius: 50, color: on ? C.text : C.textSoft, fontSize: 13, padding: '8px 13px', minHeight: 40, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" });
+  const row = { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '7px 0', fontSize: 14 };
+  return (
+    <section aria-label={`Between you and ${c.name}`} style={card}>
+      <div style={label}>Between you and {c.name}</div>
+      <div style={{ fontSize: 13, color: C.textSoft, marginBottom: 8 }}>To me, {c.name} is</div>
+      <div role="group" aria-label={`What ${c.name} is to you`} style={{ display: 'flex', flexWrap: 'wrap', gap: 7, marginBottom: 12 }}>{KINDS.map(([k, t]) => <button key={k} aria-pressed={b.kind === k} onClick={() => set({ kind: b.kind === k ? '' : k })} style={chip(b.kind === k)}>{t}</button>)}</div>
+      {LIMITS.filter(([k]) => !(under18 && k === 'noRomance')).map(([k, t]) => <div key={k} style={row}><span>{t}</span><Toggle label={t} on={!!b[k]} onClick={() => set({ [k]: !b[k] })} /></div>)}
+      {b.noFirst && <div style={{ fontSize: 12.5, color: C.textSoft, lineHeight: 1.5 }}>Reminders you set still arrive.</div>}
+      {group && <><div style={{ fontSize: 13, color: C.textSoft, margin: '12px 0 8px' }}>In the group, {c.name} speaks</div>
+        <div role="group" aria-label={`How much ${c.name} speaks in the group`} style={{ display: 'flex', flexWrap: 'wrap', gap: 7 }}>{TALK.map(([k, t]) => <button key={k} aria-pressed={(c.talk || '') === k} onClick={() => onCustomize({ talk: k })} style={chip((c.talk || '') === k)}>{t}</button>)}</div></>}
+      <label htmlFor="between" style={{ display: 'block', fontSize: 13, color: C.textSoft, margin: '14px 0 6px' }}>Anything else to respect</label>
+      <input id="between" value={note} maxLength={160} onChange={(e) => setNote(e.target.value)} onBlur={() => { if (note.trim() !== (b.note || '')) set({ note: note.trim() }); }} placeholder="Keep it light in the mornings" style={{ width: '100%', boxSizing: 'border-box', background: C.bg, border: `1px solid ${C.border}`, borderRadius: 10, padding: '10px 12px', color: C.text, fontSize: 16, fontFamily: "'DM Sans',sans-serif" }} />
+      <div style={{ fontSize: 12, color: C.textDim, lineHeight: 1.5, marginTop: 6 }}>{c.name} gets this with every message. For something nobody should remember, use Memories instead.</div>
+    </section>
+  );
+}
+
+export default function CompanionProfile({ companion: c, under18, trialStart, history, comps, bonds, memories, onForgetMemory, onShareMemory, onMemories, onCustomize, onPrivate, onSleepToggle, onDelete, onUnlock, onBack }) {
   const col = c.color.primary;
   const z = ZODIAC[c.zodiac];
   const sleeping = c.status === 'sleeping';
   const [editingName, setEditingName] = React.useState(false);
   const [draftName, setDraftName] = React.useState(c.name);
   const canEdit = onCustomize && c.status !== 'deleted';
+  const layers = layersOf(c, history || []);
   const saveName = () => {
     const n = draftName.trim().slice(0, 24);
     if (n && n !== c.name) onCustomize({ name: n });
@@ -38,7 +85,7 @@ export default function CompanionProfile({ companion: c, trialStart, history, co
   };
 
   const card = { width: '100%', background: C.surface, border: `1px solid ${C.border}`, borderRadius: 14, padding: 16, marginBottom: 10, textAlign: 'left' };
-  const label = { fontSize: 10, color: C.textDim, letterSpacing: 2, textTransform: 'uppercase', marginBottom: 8 };
+  const label = { fontSize: 11.5, color: C.textDim, letterSpacing: 2, textTransform: 'uppercase', marginBottom: 8 };
   const traits = c.builderTraits ? Object.values(c.builderTraits).flat().filter(Boolean) : [];
   const bond = bondInfo(history || []);
   const rels = relationshipsFor(c, comps || [], bonds || {});
@@ -57,7 +104,7 @@ export default function CompanionProfile({ companion: c, trialStart, history, co
         <div style={{ width: 210, height: 210, margin: '4px auto 0', display: 'flex', alignItems: 'center', justifyContent: 'center', touchAction: 'none' }}>
           <SquishyBlob comp={c} size={200} interactive vitality={sleeping ? 0.3 : vitality(c, history || [])} softness={typeof c.blob === 'number' ? c.blob : null} mood={companionMood(c, history || [])} />
         </div>
-        <div style={{ fontSize: 10.5, color: C.textDim, marginTop: 2 }}>Poke, drag & stretch {c.name} with one or two fingers — they're slime ✦</div>
+        <div style={{ fontSize: 11.5, color: C.textDim, marginTop: 2 }}>Poke, drag & stretch {c.name} with one or two fingers — they're slime ✦</div>
         {editingName ? (
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, margin: '16px 0 0' }}>
             <input autoFocus value={draftName} maxLength={24}
@@ -73,15 +120,18 @@ export default function CompanionProfile({ companion: c, trialStart, history, co
           </h1>
         )}
         <p style={{ fontSize: 13, color: C.textSoft }}>{c.pronouns}</p>
-        <div style={{ display: 'inline-block', margin: '8px 0 24px', padding: '4px 12px', borderRadius: 20, background: `${col}1f`, border: `1px solid ${col}66`, fontSize: 11, color: col, fontWeight: 600 }}>{sleeping ? '💤 Sleeping' : (c.status === 'deleted' ? 'Gone' : '● Awake')}</div>
+        <div style={{ display: 'inline-block', margin: '8px 0 24px', padding: '4px 12px', borderRadius: 20, background: `${col}1f`, border: `1px solid ${col}66`, fontSize: 12, color: `color-mix(in srgb, ${col} 78%, white)`, fontWeight: 600 }}>{sleeping ? '💤 Sleeping' : (c.status === 'deleted' ? 'Gone' : '● Awake')}</div>
 
         <div style={card}><div style={label}>Astrology</div><div style={{ fontSize: 14 }}>{z.sym} {cap(c.zodiac)}</div><div style={{ fontSize: 12, color: C.textSoft }}>{z.el} · {z.trait}</div></div>
-        {c.status !== 'deleted' && <div style={card}><div style={label}>Right now</div><div style={{ fontSize: 14, fontStyle: 'italic' }}>{c.name} is {currentActivity(c)}.</div></div>}
+        {c.status !== 'deleted' && <div style={card}><div style={label}>Right now</div><div style={{ fontSize: 14, fontStyle: 'italic' }}>{c.name} is {layers.activity.doing}.</div>{!sleeping && <div style={{ fontSize: 13, lineHeight: 1.5, color: C.textSoft, marginTop: 6 }}>Working on: {layers.activity.project.name} ({layers.activity.project.stage}). Mood: {layers.mood.mood}.</div>}<div style={{ fontSize: 11.5, color: C.textDim, marginTop: 6 }}>A simulation the app runs for {c.name}. It passes, and doesn’t change who they are.</div></div>}
+        {(() => { const i = layers.lasting, cut = (t) => t.split(';')[0], row = (t, v) => <div style={{ fontSize: 13, lineHeight: 1.5, marginBottom: 4 }}><span style={{ color: C.textSoft }}>{t}</span> {v}</div>; return <div style={card}><div style={label}>How {c.name} is</div>{row('Temperament:', cut(i.temperament))}{row('Drawn to:', i.interests.join(', '))}{row('Good at:', i.strengths.join(', '))}{row('Sense of humor:', cut(i.humor))}{row('Enjoys:', i.prefers)}{row('Cares about:', i.values.join(', '))}{!c.self && row('Will argue:', layers.evolving.opinions[0])}{row('Known to:', i.limits[0].replace('your', 'their').replace('you mean', 'they mean'))}</div>; })()}
+        {canEdit && <Adjust c={c} card={card} label={label} col={col} onCustomize={onCustomize} />}
+        {canEdit && <Between c={c} under18={under18} group={(comps || []).filter((x) => x.status !== 'deleted').length > 1} card={card} label={label} col={col} onCustomize={onCustomize} />}
         {c.dream?.text && <div style={card}><div style={label}>{sleeping ? 'Dreaming' : 'Last dream'}</div><div style={{ fontSize: 13.5, fontStyle: 'italic', lineHeight: 1.5, color: C.textSoft }}>💤 {c.dream.text}</div></div>}
         {c.self && (
           <div style={card}>
             <div style={label}>Who {c.name} is</div>
-            {c.self.history && <div style={{ fontSize: 13, lineHeight: 1.5, color: C.textSoft, marginBottom: 8 }}>{c.self.history}</div>}
+            {c.self.history && !humanPast(c.self.history) && <div style={{ fontSize: 13, lineHeight: 1.5, color: C.textSoft, marginBottom: 8 }}>{c.self.history}</div>}
             {c.self.values?.length > 0 && <div style={{ fontSize: 13, marginBottom: 4 }}><span style={{ color: C.textDim }}>Values:</span> {c.self.values.join(', ')}</div>}
             {c.self.dreams?.length > 0 && <div style={{ fontSize: 13, marginBottom: 4 }}><span style={{ color: C.textDim }}>Dreams of:</span> {c.self.dreams[0]}</div>}
             {c.self.opinions?.length > 0 && <div style={{ fontSize: 13 }}><span style={{ color: C.textDim }}>Will argue:</span> {c.self.opinions[0]}</div>}
@@ -95,7 +145,7 @@ export default function CompanionProfile({ companion: c, trialStart, history, co
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 4 }}>
               {c.letters.slice(0, 5).map((l, i) => (
                 <div key={i} style={{ borderLeft: `2px solid ${col}`, paddingLeft: 10 }}>
-                  <div style={{ fontSize: 10, color: C.textDim, marginBottom: 3 }}>{(() => { try { return new Date(l.ts).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' }); } catch (x) { return ''; } })()}</div>
+                  <div style={{ fontSize: 11.5, color: C.textDim, marginBottom: 3 }}>{(() => { try { return new Date(l.ts).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' }); } catch (x) { return ''; } })()}</div>
                   <div style={{ fontSize: 13, lineHeight: 1.55, color: C.text, whiteSpace: 'pre-wrap' }}>{l.text}</div>
                 </div>
               ))}
@@ -109,7 +159,7 @@ export default function CompanionProfile({ companion: c, trialStart, history, co
             <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
               {c.growth.slice(0, 6).map((g, i) => (
                 <div key={i}>
-                  <div style={{ fontSize: 10, color: C.textDim, marginBottom: 2 }}>{(() => { try { return new Date(g.ts).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' }); } catch (x) { return ''; } })()}</div>
+                  <div style={{ fontSize: 11.5, color: C.textDim, marginBottom: 2 }}>{(() => { try { return new Date(g.ts).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' }); } catch (x) { return ''; } })()}</div>
                   <div style={{ fontSize: 13, lineHeight: 1.5, fontStyle: 'italic', color: C.text }}>"{g.text}"</div>
                 </div>
               ))}
@@ -135,7 +185,7 @@ export default function CompanionProfile({ companion: c, trialStart, history, co
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 4 }}>
               {c.journal.slice(0, 8).map((e, i) => (
                 <div key={i}>
-                  <div style={{ fontSize: 10, color: C.textDim, marginBottom: 2 }}>{(() => { try { return new Date(e.ts).toLocaleDateString([], { month: 'short', day: 'numeric' }); } catch (x) { return ''; } })()}</div>
+                  <div style={{ fontSize: 11.5, color: C.textDim, marginBottom: 2 }}>{(() => { try { return new Date(e.ts).toLocaleDateString([], { month: 'short', day: 'numeric' }); } catch (x) { return ''; } })()}</div>
                   <div style={{ fontSize: 13, lineHeight: 1.5, fontStyle: 'italic', color: C.text }}>"{e.text}"</div>
                 </div>
               ))}
@@ -252,7 +302,7 @@ export default function CompanionProfile({ companion: c, trialStart, history, co
                             <button onClick={() => setLV({ voiceId: p.id, name: p.name })}
                               style={{ textAlign: 'left', background: 'none', border: 'none', padding: '7px 11px', cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>
                               <div style={{ fontSize: 12, color: on ? col : C.text, fontWeight: 600 }}>{p.name}</div>
-                              <div style={{ fontSize: 10, color: C.textDim }}>{p.vibe}</div>
+                              <div style={{ fontSize: 11.5, color: C.textDim }}>{p.vibe}</div>
                             </button>
                           </div>
                         );
@@ -283,7 +333,7 @@ export default function CompanionProfile({ companion: c, trialStart, history, co
                           <button onClick={() => onCustomize({ voice: { kind: 'natural', voiceId: p.id, name: p.name } })}
                             style={{ textAlign: 'left', background: 'none', border: 'none', padding: '7px 11px', cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>
                             <div style={{ fontSize: 12, color: on ? col : C.text, fontWeight: 600 }}>{p.name}</div>
-                            <div style={{ fontSize: 10, color: C.textDim }}>{p.vibe}</div>
+                            <div style={{ fontSize: 11.5, color: C.textDim }}>{p.vibe}</div>
                           </button>
                         </div>
                       );
@@ -330,7 +380,7 @@ export default function CompanionProfile({ companion: c, trialStart, history, co
                           <option value="">Auto voice</option>
                           {ranked.map((v) => <option key={v.voiceURI} value={v.voiceURI}>{v.name}{isNaturalVoice(v) ? ' · Natural' : ''}</option>)}
                         </select>
-                        {hasNatural && <div style={{ fontSize: 10, color: C.textDim, marginBottom: 12 }}>Voices marked “Natural” sound the most human — try one of those first.</div>}
+                        {hasNatural && <div style={{ fontSize: 11.5, color: C.textDim, marginBottom: 12 }}>Voices marked “Natural” sound the most human — try one of those first.</div>}
                       </>
                     ) : (
                       <div style={{ fontSize: 11, color: C.textDim, marginBottom: 10 }}>No system voices detected — the sliders still apply.</div>
@@ -388,10 +438,10 @@ export default function CompanionProfile({ companion: c, trialStart, history, co
                   <div key={m.id} style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
                     <span style={{ width: 6, height: 6, borderRadius: '50%', background: col, marginTop: 7, flexShrink: 0 }} />
                     <span style={{ fontSize: 13, lineHeight: 1.4, flex: 1, color: C.text }}>{m.text}
-                      {onShareMemory && m.scope !== 'group' && <button title={`Only ${c.name} knows this`} onClick={() => { if (window.confirm(`Let your other companions know this too? "${m.text}"`)) onShareMemory(m.id); }} style={{ display: 'block', background: 'none', border: 'none', color: C.textDim, cursor: 'pointer', fontSize: 10.5, padding: '2px 0 0', fontFamily: "'DM Sans',sans-serif" }}>🔒 only {c.name} · share</button>}
+                      {onShareMemory && m.scope !== 'group' && <button title={`Only ${c.name} knows this`} onClick={() => { if (window.confirm(`Let your other companions know this too? "${m.text}"`)) onShareMemory(m.id); }} style={{ display: 'block', background: 'none', border: 'none', color: C.textDim, cursor: 'pointer', fontSize: 11.5, padding: '2px 0 0', fontFamily: "'DM Sans',sans-serif" }}>🔒 only {c.name} · share</button>}
                     </span>
                     {onForgetMemory && (
-                      <button aria-label={`Forget: ${m.text}`} onClick={() => onForgetMemory(m.id)}
+                      <button aria-label={`Forget: ${m.text}`} onClick={() => { if (window.confirm(`Forget “${m.text}”? Every companion forgets it, and won’t pick it up again from your old chats.`)) onForgetMemory(m.id); }}
                         style={{ background: 'none', border: 'none', color: C.textDim, cursor: 'pointer', fontSize: 16, lineHeight: 1, padding: '0 2px', flexShrink: 0 }}>×</button>
                     )}
                   </div>
@@ -401,8 +451,9 @@ export default function CompanionProfile({ companion: c, trialStart, history, co
           );
           return (
             <>
-              {memCard(`What ${c.name} remembers about you`, 'Facts picked up from your conversations. Tap × to forget anything.', core)}
+              {memCard(`What ${c.name} remembers about you`, 'Facts picked up from your conversations. Tap × and every companion forgets it.', core)}
               {memCard(`${c.name}'s sense of you`, 'How you come across — humour, interests, the way you talk. Built up over time.', persona)}
+              {onMemories && <button onClick={onMemories} style={{ ...card, width: '100%', textAlign: 'left', cursor: 'pointer', color: C.link, fontSize: 13, fontWeight: 600, fontFamily: "'DM Sans',sans-serif" }}>Correct, share or limit what {c.name} remembers ›</button>}
             </>
           );
         })()}

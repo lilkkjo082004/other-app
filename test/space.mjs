@@ -7,7 +7,7 @@ import { findPath, isFree } from '../src/lib/space/floor.js';
 import { createWorld, activityWeights } from '../src/lib/space/world.js';
 import { LIGHT, PHASES, lightFor, phaseAt, lampsOf, lightAt } from '../src/lib/space/light.js';
 import { appearanceOf, makeLook, switchLook, wearsNew, temperOf, outline, FORMS, MATERIALS, BASE_Y } from '../src/lib/space/look.js';
-import { customize, mergeSessions, eraseCompanion, slimCompanion } from '../src/lib/conversations.js';
+import { customize, later, mergeSessions, eraseCompanion, slimCompanion } from '../src/lib/conversations.js';
 import { genComp } from '../src/lib/companions.js';
 import { NEW_VISUALS } from '../src/lib/visuals.js';
 import { EXPRESSIONS, easeExpression } from '../src/lib/space/expressions.js';
@@ -122,17 +122,59 @@ console.log('two devices');
   const ava = { id: 'a', name: 'Ava', status: 'awake', personality: 'warm', color: { primary: '#111111' } }, ben = { id: 'b', name: 'Ben', status: 'awake', personality: 'shy', color: { primary: '#222222' } };
   const view = { light: 'auto', names: 'always', motion: true }, s = (comps, room, savedAt) => ({ companions: comps, messages: [], memories: {}, savedAt, spacePos: { a: { x: .1, y: .2 }, _room: { v: 2, ...view, layout: starterLayout(), ...room } } });
   const L1 = { ...starterLayout('midnight-library') }, L2 = { ...starterLayout('cottage-hideaway') };
-  const laptop = s([customize(ava, switchLook(ava, 'new'), 100), ben], { layout: L1, layoutAt: 100 }, 100), phone = s([ava, customize(ben, { color: { primary: '#ff0000' } }, 150)], { light: 'night', viewAt: 150, pos: { a: { gx: 1, gy: 1 } } }, 200);
+  const laptop = s([customize(ava, switchLook(ava, 'new'), 100), ben], { layout: L1, at: { layout: 100 } }, 100), phone = s([ava, customize(ben, { color: { primary: '#ff0000' } }, 150)], { light: 'night', at: { light: 150 }, pos: { a: { gx: 1, gy: 1 } } }, 200);
   for (const [m, n] of [[mergeSessions(phone, laptop), 'phone saved last'], [mergeSessions(laptop, phone), 'laptop saved last']]) {
     ok(wearsNew(m.companions[0]) && m.companions[1].color.primary === '#ff0000', `${n}: a shape chosen on one and a color chosen on the other both survive`);
     ok(m.spacePos._room.layout.walls === 'midnight-library' && m.spacePos._room.light === 'night', `${n}: the decorated room and the other device\u2019s view both survive`);
   }
-  const back = s([customize(laptop.companions[0], switchLook(laptop.companions[0], 'original'), 300), ben], { layout: L2, layoutAt: 300 }, 300);
+  const back = s([customize(laptop.companions[0], switchLook(laptop.companions[0], 'original'), 300), ben], { layout: L2, at: { layout: 300 } }, 300);
   ok([mergeSessions(back, laptop), mergeSessions(laptop, back)].every((m) => !wearsNew(m.companions[0]) && m.spacePos._room.layout.walls === 'cottage-hideaway'), 'when both changed the same thing, the later choice wins from either side');
   const slow = customize(laptop.companions[0], switchLook(laptop.companions[0], 'original'), 5); ok(slow.customized.look > 100, 'a device with a slow clock can still change its mind');
-  const oldApp = { ...phone, spacePos: { a: { x: .5, y: .5 } } }; ok(mergeSessions(oldApp, laptop).spacePos._room.layoutAt === 100, 'a version without the rooms can\u2019t erase one');
+  const oldApp = { ...phone, spacePos: { a: { x: .5, y: .5 } } }; ok(mergeSessions(oldApp, laptop).spacePos._room.at.layout === 100, 'a version without the rooms can\u2019t erase one');
   const gone = eraseCompanion({ ...phone, bonds: {} }, 'a'); ok(!gone.spacePos.a && !gone.spacePos._room.pos.a && gone.spacePos._room.layout, 'deleting a companion clears where they stood, and keeps the room');
   ok(!('customized' in slimCompanion(slow)), 'none of this is copied into messages');
+}
+console.log('clocks, offline and older apps');
+{
+  // Two devices and a cloud, each with its own clock, using the app's own sync.
+  const real = Date.now, base = real(); let skew = 0; Date.now = () => base + skew;
+  const { Sync } = await import('../src/lib/sync.js'), copy = (x) => JSON.parse(JSON.stringify(x));
+  const world = (skews, first) => {
+    const cloud = { rev: 1, state: copy(first), up: true };
+    const make = (name) => { const d = { s: copy(first), as: (fn) => { skew = skews[name]; try { return fn(); } finally { skew = 0; } } };
+      const api = { pull: async (since) => { if (!cloud.up || d.offline) throw new Error('offline'); return since === cloud.rev ? { rev: cloud.rev, unchanged: true } : { rev: cloud.rev, state: copy(cloud.state) }; }, push: async (b) => { if (!cloud.up || d.offline) throw new Error('offline'); if (b.base.rev !== cloud.rev) throw Object.assign(new Error('x'), { code: 'conflict' }); cloud.rev++; cloud.state = copy(b.state); return { rev: cloud.rev }; } };
+      d.sync = new Sync({ api, onIncoming: (n) => { d.s = mergeSessions(d.s, n); }, retryMs: 1e9 });
+      d.set = async (part, value) => { d.as(() => { const r = d.s.spacePos._room; d.s = { ...d.s, savedAt: Date.now(), spacePos: { ...d.s.spacePos, _room: { ...r, [part]: value, at: { ...r.at, [part]: later(r.at?.[part]) } } } }; }); await go(d); };
+      d.style = async (style) => { d.as(() => { d.s = { ...d.s, savedAt: Date.now(), companions: d.s.companions.map((c, i) => (i ? c : customize(c, switchLook(c, style)))) }; }); await go(d); };
+      return d; };
+    const go = async (d) => { d.sync.push(d.s); await new Promise((r) => setTimeout(r, 5)); }, see = async (d) => { await d.sync.refresh(); await new Promise((r) => setTimeout(r, 5)); };
+    return { cloud, phone: make('phone'), laptop: make('laptop'), see, go };
+  };
+  const start = { schema: 2, savedAt: 1, companions: three.map((c) => ({ ...c })), messages: [], memories: {}, bonds: {}, spacePos: { _room: { v: 2, light: 'auto', names: 'always', motion: true, layout: starterLayout(), at: {} } } };
+  const open = async (w) => { await w.phone.sync.start(() => w.phone.s, start); await w.laptop.sync.start(() => w.laptop.s, start); await new Promise((r) => setTimeout(r, 5)); };
+  const settle = async (w) => { for (let i = 0; i < 3; i++) { await w.see(w.phone); await w.see(w.laptop); } }, all = (w, f) => [w.phone.s, w.laptop.s, w.cloud.state].map(f), same = (l, v) => l.every((x) => x === v);
+  const DAY = 864e5, wall = (s) => s.spacePos._room.layout.walls;
+  for (const [name, sk] of [['a phone two days behind', { phone: -2 * DAY, laptop: 0 }], ['a phone a year ahead', { phone: 365 * DAY, laptop: 0 }], ['time zones apart', { phone: 9 * 36e5, laptop: -7 * 36e5 }]]) {
+    const w = world(sk, start); await open(w); await w.laptop.set('layout', starterLayout('midnight-library')); await settle(w); await w.phone.set('layout', starterLayout('cottage-hideaway')); await settle(w); const a = all(w, wall); await w.laptop.set('layout', starterLayout('cosmic-observatory')); await settle(w); await w.phone.style('new'); await settle(w); await w.laptop.style('original'); await settle(w);
+    ok(same(a, 'cottage-hideaway') && same(all(w, wall), 'cosmic-observatory') && same(all(w, (s) => wearsNew(s.companions[0])), false), `${name}: each change made after seeing the last one wins, both ways`);
+  }
+  {
+    const w = world({ phone: 0, laptop: 0 }, start); await open(w); await Promise.all([w.phone.set('light', 'night'), w.laptop.set('names', 'hidden')]); await w.phone.set('motion', false); await settle(w);
+    ok(all(w, (s) => { const r = s.spacePos._room; return `${r.light} ${r.names} ${r.motion}`; }).every((x) => x === 'night hidden false'), 'view choices changed at the same time on two devices are all kept');
+    await Promise.all([w.phone.set('light', 'morning'), w.laptop.set('light', 'evening')]); await settle(w); ok(new Set(all(w, (s) => s.spacePos._room.light)).size === 1, 'the same choice changed at the same moment settles on one answer everywhere');
+  }
+  {
+    const w = world({ phone: 0, laptop: 0 }, start); await open(w); w.phone.offline = true; await w.phone.set('layout', starterLayout('kawaii-dreamland')); await w.phone.set('names', 'hidden'); skew = 0; await new Promise((r) => setTimeout(r, 5)); const t = base + 5000; Date.now = () => t; await w.laptop.set('layout', starterLayout('botanical-sanctuary')); await w.laptop.style('new');
+    w.phone.offline = false; await w.phone.sync.pump(); await settle(w); ok(same(all(w, wall), 'botanical-sanctuary') && same(all(w, (s) => s.spacePos._room.names), 'hidden') && same(all(w, (s) => wearsNew(s.companions[0])), true), 'back online: the later room wins, and everything else done offline is kept'); Date.now = () => base + skew;
+  }
+  {
+    const w = world({ phone: 0, laptop: 0 }, start); await open(w); await w.laptop.set('layout', starterLayout('midnight-library')); await w.laptop.style('new'); await settle(w);
+    // A build without the rooms saves only screen positions; the app keeps the room beside them.
+    w.phone.s = { ...w.phone.s, spacePos: { _room: w.phone.s.spacePos._room, a: { x: .2, y: .3 } } }; await w.go(w.phone); await settle(w); ok(same(all(w, wall), 'midnight-library') && w.cloud.state.spacePos.a?.x === .2, 'a device with the new look switched off keeps the room, and its own positions sync');
+    // An app from before these times were recorded: no `at`, no `customized`.
+    const old = copy(start); old.savedAt = base + 1e6; const m = mergeSessions(old, w.cloud.state); ok(wall(m) === 'midnight-library' && wearsNew(m.companions[0]), 'an older app saving last can\u2019t undo a room or a shape');
+  }
+  Date.now = real;
 }
 console.log('release switch');
 {
@@ -142,4 +184,4 @@ console.log('release switch');
   ok(need.every((k) => typeof gate[k]?.done === 'boolean') && need.every((k) => !gate[k].done || gate[k].note), 'the release gate lists every condition, with evidence for the ones that are met');
   ok(!on || need.every((k) => gate[k].done), 'the release can\u2019t turn the new visuals on until every condition is met'); ok(!gate.all_shipped_artwork_approved.done || Object.values(cat).every((a) => a.status === 'approved' && (!a.turned || a.turned.status === 'approved')), 'artwork counts as approved only when every piece is');
 }
-console.log(`\n${passed} passed, ${failed} failed`); if (failed) process.exit(1);
+console.log(`\n${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);   // sync retry timers would keep it open

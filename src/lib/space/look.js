@@ -31,20 +31,9 @@ export const FORMS = {
 };
 // `base` picks how the body is coloured, `inside` what is suspended in it, and
 // `veil` lays two soft tints across it.
-//
-// APPROVED is the owner-approved set (2026-12-24) and is what the app draws.
-// STRONGER is a proposal that tells the six apart more clearly. It changes
-// approved artwork, so it stays unused until the owner chooses it.
+// The owner approved this set on 2026-12-24.
 const M = (name, o) => ({ name, base: 'clear', inside: 'sparkles', veil: null, ...o });
-export const APPROVED = {
-  jelly:    M('Translucent jelly', { body: .93, gloss: .85, rim: .50, inner: .60, count: 5 }),
-  opal:     M('Opalescent gel', { body: .95, gloss: .70, rim: .60, inner: .50, count: 4, veil: ['#ffd9ec', '#c9f0ff', .42] }),
-  frosted:  M('Frosted gel', { body: .96, gloss: .28, rim: .72, inner: .42, count: 3, veil: ['#ffffff', '#ffffff', .16] }),
-  iris:     M('Iridescent jelly', { body: .93, gloss: .80, rim: .55, inner: .55, count: 4, veil: ['#8fe9ff', '#ffb3f1', .46] }),
-  starlit:  M('Starlit jelly', { body: .95, gloss: .75, rim: .46, inner: .62, count: 13 }),
-  gradient: M('Gradient jelly', { body: .94, gloss: .78, rim: .50, inner: .50, count: 5, veil: ['#ffe7c4', '#8f7bff', .38] }),
-};
-export const STRONGER = {
+export const MATERIALS = {
   jelly:    M('Translucent jelly', { body: .95, gloss: .95, rim: .62, inner: .85, inside: 'bubbles', count: 6 }),
   opal:     M('Opalescent gel', { body: .97, gloss: .62, rim: .70, inner: .35, base: 'milky', count: 2 }),
   frosted:  M('Frosted gel', { body: 1, gloss: .12, rim: .85, inner: .30, base: 'matte', texture: 'frost', inside: 'none', count: 0 }),
@@ -52,7 +41,6 @@ export const STRONGER = {
   starlit:  M('Starlit jelly', { body: .98, gloss: .70, rim: .50, inner: .40, base: 'deep', texture: 'nebula', count: 12 }),
   gradient: M('Gradient jelly', { body: .95, gloss: .80, rim: .50, inner: .20, base: 'blend', texture: 'layers', count: 3 }),
 };
-export const MATERIALS = APPROVED;
 const LOOKS = {
   warm: [['bun'], ['jelly', 'gradient', 'opal']], playful: [['curl'], ['jelly', 'iris', 'gradient']], quiet: [['pebble'], ['frosted', 'opal', 'jelly']],
   bold: [['crest'], ['gradient', 'jelly', 'iris']], mystic: [['wisp'], ['starlit', 'iris', 'frosted']], dreamy: [['cloud'], ['opal', 'starlit', 'frosted']],

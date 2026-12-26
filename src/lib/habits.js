@@ -5,12 +5,16 @@
 //
 // This supersedes the old "Rituals" feature — initHabits() folds any saved
 // rituals in once, preserving them.
+import { dayOf } from './work.js';
 const KEY = 'other_habits_v1';
 const FOLD_KEY = 'other_habits_folded_rituals';
 const RITUALS_KEY = 'other_rituals_v1';
 const DAY = 86400000;
 
-export const dayKey = (ts = Date.now()) => new Date(ts).toISOString().slice(0, 10);
+// Days are the person's own days (as in Plan), written 'YYYY-MM-DD'. Counting between
+// them is done on the calendar, not in hours, so a day with 23 or 25 hours is one day.
+export const dayKey = (ts = Date.now()) => dayOf(ts);
+const step = (dk, n) => { const [y, m, d] = dk.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10); };
 const dayTs = (dk) => Date.parse(dk + 'T00:00:00Z');
 const utcDayNum = (ts) => Math.floor(ts / DAY);
 // Period indexes are contiguous integers (consecutive periods differ by 1), so
@@ -102,7 +106,10 @@ function normalize(h) {
 
 // Load habits, folding any saved rituals in exactly once (preserving streaks).
 export function initHabits() {
-  let list = loadHabits().map(normalize);
+  // Until the end of 2026 days were counted in UTC, so an evening in New York was saved
+  // as the next day. A tick on a day that hasn't come yet can only be one of those, and
+  // was made today. Older ones can't be told apart, so they stay as they were saved.
+  const today = dayKey(); let list = loadHabits().map(normalize).map((h) => (h.done.some((d) => d > today) ? { ...h, done: [...new Set(h.done.map((d) => (d > today ? today : d)))].sort() } : h));
   if (typeof localStorage !== 'undefined' && localStorage.getItem(FOLD_KEY) !== '1') {
     try {
       const r = JSON.parse(localStorage.getItem(RITUALS_KEY));
@@ -126,7 +133,13 @@ export function addHabit(list, text, opts = {}) {
   const h = { id: 'h' + Math.abs(hash(t + when + time + JSON.stringify(freq) + list.length + Date.now())), em: opts.em || '✦', text: t, when, time, freq, duration, remind: false, done: [] };
   return sortHabits([...list, h]);
 }
-export function removeHabit(list, id) { return list.filter((h) => h.id !== id); }
+// Which habits were deleted, by id only, so an older backup doesn't bring them back.
+const GONE_KEY = 'other_habits_gone';
+export const goneHabits = () => { try { const g = JSON.parse(localStorage.getItem(GONE_KEY)); return Array.isArray(g) ? g : []; } catch (e) { return []; } };
+export function removeHabit(list, id) {
+  try { localStorage.setItem(GONE_KEY, JSON.stringify([...new Set([...goneHabits(), id])].slice(-300))); } catch (e) { /* only matters for a restore */ }
+  return list.filter((h) => h.id !== id);
+}
 
 // Turn a companion's gentle reminder for a habit on/off.
 export function toggleRemind(list, id) {
@@ -158,13 +171,13 @@ export function dueToday(h, now = Date.now()) {
   if (f.type === 'timesPerWeek') return weekProgress(h, now) < (f.n || 2);
   // weekly / biweekly / monthly: due if nothing completed in the current period
   const idx = periodIndexer(f.type);
-  const cur = idx(now);
+  const cur = idx(dayTs(dayKey(now)));
   return !(h.done || []).some((dk) => idx(dayTs(dk)) === cur);
 }
 
 // Completions in the current (Sunday-start) week — for N×/week progress.
 export function weekProgress(h, now = Date.now()) {
-  const cur = weekIndex(now);
+  const cur = weekIndex(dayTs(dayKey(now)));
   return (h.done || []).filter((dk) => weekIndex(dayTs(dk)) === cur).length;
 }
 
@@ -183,7 +196,7 @@ export function streakOf(h, now = Date.now()) {
   const idx = periodIndexer(f.type);
   const counts = {};
   for (const dk of done) { const i = idx(dayTs(dk)); counts[i] = (counts[i] || 0) + 1; }
-  const cur = idx(now);
+  const cur = idx(dayTs(dayKey(now)));
   let streak = (counts[cur] || 0) >= target ? 1 : 0;
   for (let i = cur - 1; (counts[i] || 0) >= target; i--) streak++;
   return streak;
@@ -195,11 +208,10 @@ function dayStreak(done, now, isScheduled) {
   let streak = 0;
   const tk = dayKey(now);
   if (isScheduled(tk) && done.has(tk)) streak++;
-  let cursor = now - DAY;
+  let k = tk;
   for (let n = 0; n < 420; n++) {
-    const k = dayKey(cursor);
+    k = step(k, -1);
     if (isScheduled(k)) { if (done.has(k)) streak++; else break; }
-    cursor -= DAY;
   }
   return streak;
 }
@@ -277,6 +289,7 @@ function pastScheduledTime(h, now) {
 // session blob, so the backend cron can send closed-app push reminders. Only
 // habits with the bell on leave the device; lastDone lets the server skip ones
 // already done today.
+const zone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) { return undefined; } };
 export function habitPushSpec() {
   const out = [];
   for (const raw of loadHabits()) {
@@ -290,7 +303,8 @@ export function habitPushSpec() {
       time: /^\d{2}:\d{2}$/.test(raw.time || '') ? raw.time : '',
       freq: raw.freq || { type: 'daily' },
       duration: Math.max(0, Math.round(Number(raw.duration) || 0)),
-      lastDone: done.length ? done[done.length - 1] : '',
+      lastDone: done.length ? [...done].sort().at(-1) : '',
+      tz: zone(),
     });
   }
   return out;

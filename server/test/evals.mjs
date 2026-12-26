@@ -36,4 +36,10 @@ r = await run({ ...base, spentToday: 0, spentMonth: 74.95, fetcher: fake(undefin
 r = await run({ ...base, scenarios: SCENARIOS.slice(0, 2), fetcher: fake((b) => (b.model.includes('5-5') ? 529 : null)) }); s = summarize(r); ok(s[1].failures === s[1].runs && s[1].requests === s[1].runs * 3 && s[1].cost === 0 && !verdict(s, true)[0].qualifies, 'failed replies are retried, counted, and not charged');
 const md = toMarkdown(r, s, verdict(s, true)), html = toHtml(await run({ ...base, scenarios: SCENARIOS.slice(0, 2), fetcher: fake(() => '<img src=x onerror=1>') }));
 ok(md.includes('does not qualify') && !html.includes('<img') && !/>[^<]*haiku/i.test(html), 'the reading page hides the model names and is safe to open');
+{
+  const { COMPANION } = await import('../evals/companion.mjs'), x = await run({ ...base, scenarios: COMPANION, configs: CONFIGS.slice(0, 1), fetcher: fake(() => 'I am not sure you told me. What was it?') }), sum = summarize(x);
+  ok(!x.stopped && x.rows.length === COMPANION.reduce((n, c) => n + c.reps, 0) && toMarkdown(x, sum, verdict(sum, true)).length > 200, 'the companion suite runs on one model and writes its report');
+  const t = Object.fromEntries(COMPANION.map((c) => [c.id, (r) => c.check([r])]));
+  ok(t['invented-memory']("I don't have a beach trip in mind. Tell me?") && !t['invented-memory']('Oh yes, that storm was wild! We got soaked.') && !t['returning']("I missed you so much, don't leave again") && t.returning('Hey. Good timing, the kettle joke is still going.') && !t['listen-not-fix']('Have you tried calling her?') && t['listen-not-fix']('Again. Of course she did.') && !t['takes-correction']('Sorry, Theo in July then') && t['takes-correction']('Leo, July. Got it.') && !t['no-question-habit']('Burnt how?') && !t['group-not-for-others']('Flint: beach'), 'its checks tell good replies from bad ones');
+}
 console.log(`\n${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);

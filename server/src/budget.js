@@ -40,7 +40,7 @@ export const priceOf = (model) => PRICES[String(model || '').replace(/-\d{8}$/, 
 
 export const FEATURES = {
   chat: 'live', photo: 'live', greeting: 'live', voice: 'live', other: 'live',
-  proactive: 'background', memory: 'background', ambient: 'background', inner_life: 'background',
+  proactive: 'background', memory: 'background', ambient: 'background', inner_life: 'background', summary: 'background',
 };
 
 export const isBackground = (f) => FEATURES[f] === 'background';

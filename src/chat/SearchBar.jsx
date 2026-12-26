@@ -14,7 +14,7 @@ export default function SearchBar({ search, setSearch, searchAll, setSearchAll, 
           </div>
           {!searching && dayJump.length > 0 && (
             <div style={{ display: 'flex', gap: 6, overflowX: 'auto', padding: '0 12px 9px', WebkitOverflowScrolling: 'touch' }}>
-              <span style={{ fontSize: 10, color: C.textDim, whiteSpace: 'nowrap', alignSelf: 'center', flexShrink: 0 }}>Jump to</span>
+              <span style={{ fontSize: 11.5, color: C.textDim, whiteSpace: 'nowrap', alignSelf: 'center', flexShrink: 0 }}>Jump to</span>
               {dayJump.map((d, i) => (
                 <button key={i} onClick={() => jumpTo(d.idx)} style={{ flexShrink: 0, background: C.surface, border: `1px solid ${C.border}`, borderRadius: 50, padding: '4px 11px', fontSize: 11, color: C.textSoft, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif", whiteSpace: 'nowrap' }}>{d.label}</button>
               ))}

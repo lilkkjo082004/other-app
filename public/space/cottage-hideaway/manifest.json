@@ -77,7 +77,7 @@
    "orientation": "front",
    "theme": "cottage-hideaway",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Hearthside sofa",
    "category": "seating",
    "footprint": [
@@ -235,7 +235,7 @@
      130,
      267
     ],
-    "status": "in-review"
+    "status": "approved"
    }
   },
   {
@@ -326,7 +326,7 @@
      100,
      130
     ],
-    "status": "in-review"
+    "status": "approved"
    }
   },
   {
@@ -374,7 +374,7 @@
      25,
      179
     ],
-    "status": "in-review"
+    "status": "approved"
    }
   },
   {
@@ -393,7 +393,7 @@
    "orientation": "front",
    "theme": "cottage-hideaway",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Hearthside table lamp",
    "category": "lighting",
    "footprint": [
@@ -587,7 +587,7 @@
    "orientation": "front",
    "theme": "cottage-hideaway",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Hearthside telescope",
    "category": "decor",
    "footprint": [
@@ -619,7 +619,7 @@
      47,
      124
     ],
-    "status": "in-review"
+    "status": "approved"
    }
   },
   {
@@ -675,7 +675,7 @@
      94,
      155
     ],
-    "status": "in-review"
+    "status": "approved"
    }
   },
   {
@@ -694,7 +694,7 @@
    "orientation": "front",
    "theme": "cottage-hideaway",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Hearthside desk",
    "category": "tables",
    "footprint": [
@@ -737,7 +737,7 @@
      102,
      124
     ],
-    "status": "in-review"
+    "status": "approved"
    }
   },
   {
@@ -755,7 +755,7 @@
    "orientation": "front",
    "theme": "cottage-hideaway",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Hearthside easel",
    "category": "hobby",
    "footprint": [
@@ -788,7 +788,7 @@
      34,
      154
     ],
-    "status": "in-review"
+    "status": "approved"
    }
   },
   {
@@ -857,7 +857,7 @@
      123,
      212
     ],
-    "status": "in-review"
+    "status": "approved"
    }
   },
   {
@@ -916,7 +916,7 @@
    "orientation": "front",
    "theme": "cottage-hideaway",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Floor",
    "category": "surfaces"
   }

@@ -20,7 +20,7 @@ Each message carries: `id`, `conversationId`, `conversationType`, `author`, `com
 
 **Derived content** (memories, journal entries, opinion shifts) carries a `scope`. It is `group` only if everything it came from was group-visible, otherwise `private`. Lore and jokes are made from the group only.
 
-**Sharing** is always the user's choice: one message (`sharedWith`) or one memory (`shareMemory`).
+**Sharing** is always the user's choice: one message (`sharedWith`) or one memory (`setAudience`, `MEMORY_CENTER.md`).
 
 ## Session format
 
@@ -75,3 +75,25 @@ Only the `Release to production` workflow deploys, only from `main`. See `RELEAS
 | `ChatHeader`, `ChatBanners`, `ChatNotes`, `SearchBar`, `ChatMenu`, `HistoryHits`, `MessageRow`, `Composer`, `DeleteDialog` | The screen itself |
 
 The order of the `use…` calls matters: some of them compete for the one unprompted message allowed at a time.
+
+## Choices on two devices
+
+`src/lib/choices.js`. Each setting, companion status and profile field carries the moment it was chosen (`setAt`), and a later choice wins whichever device saved last. The open chat is compared with what it last reported and with what is stored, so a screen that is behind doesn't write old settings back. The chat always reopens from what is stored now. Age protection only gets stricter: the later 18th birthday of any copy counts (`minorUntil`), as on the server. A cleared chat is kept as "cleared up to" (`wiped`), so a device with more of it can't bring it back.
+
+**Two tabs** on one device are treated like two devices. Each save leaves a mark (`other_saved_by`); a tab that finds another tab's mark combines before it saves, and one that finds the data erased, restored or replaced saves nothing and reloads. While a backup is being put in place, other tabs save nothing. If there is no room for the mark, the tabs aren't coordinated, but the app works.
+
+A copy that arrives from another device or tab is used once, by the screen that was open when it came. A screen that opens later already starts from it.
+
+Two sets of companions that share nobody are never combined: sync stops and says so (`different`).
+
+Drafts belong to one conversation, live in memory only, and are sent with the name of the chat they were typed in. If that chat has ended, they are shown back and go nowhere.
+
+## Backups
+
+`src/lib/backup.js` reads, checks and plans; `restoreSession()` in `src/lib/storage.js` puts one in place as a whole or not at all, and finishes or undoes it if the app was closed halfway. Signed in with the same companions, a backup is added to the account. With other companions, it opens only after signing out here. What was forgotten, deleted or restricted since stays that way, as long as this device or the account still knows about it: after "Erase everything" it doesn't.
+
+Messages past the latest 400 leave the main copy only after the archive has confirmed them.
+
+## Days
+
+Habits, check-ins and Plan use the person's own calendar day (`dayOf()`), counted on the calendar so clock changes don't matter. Ticks saved in UTC by older versions are corrected only when they lie in the future, the one case that is certain.

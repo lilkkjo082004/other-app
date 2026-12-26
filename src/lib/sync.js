@@ -6,10 +6,13 @@
 //    first, the two copies are combined and sent again.
 //  - A server that wants a newer app, or an older server that can't protect
 //    private chats, gets nothing. The app keeps working on this device.
-import { SCHEMA_VERSION, migrateSession, mergeSessions, verifyMigration, lastSaved } from './conversations.js';
+import { SCHEMA_VERSION, migrateSession, mergeSessions, verifyMigration, lastSaved, sameLife as related } from './conversations.js';
+import { rulesForUpload } from './memoryrules.js';
 
 const KEEP = 600;                       // older messages stay in this device's archive
-export const forUpload = (s) => ((s.messages || []).length > KEEP ? { ...s, messages: s.messages.slice(-KEEP) } : s);
+// Sensitive memories still waiting for a yes never leave the device.
+const trim = (s) => ((s.messages || []).length > KEEP ? { ...s, messages: s.messages.slice(-KEEP) } : s);
+export const forUpload = (s) => { const r = rulesForUpload(s.memoryRules); return trim(r === s.memoryRules ? s : { ...s, memoryRules: r }); };
 const living = (s) => !!s && (s.companions || []).some((c) => c.status !== 'deleted');
 
 export class Sync {
@@ -53,6 +56,7 @@ export class Sync {
       }
       if (living(cloud)) {
         if (!living(local)) this.onIncoming(cloud, { replace: true });
+        else if (!related(cloud, local)) { this.base = null; this.pending = null; this.busy = false; this.set('different'); return; }      // someone else's companions are never mixed in
         else {
           const cloudNewer = lastSaved(cloud) > lastSaved(openedWith);
           const merged = cloudNewer ? mergeSessions(cloud, local) : mergeSessions(local, cloud);
@@ -85,6 +89,7 @@ export class Sync {
           if (e?.code !== 'conflict' || ++tries > 5) throw e;
           const cloud = this.adopt(await this.api.pull());
           if (!cloud) { this.base = null; this.set('cleared'); return; }
+          if (living(cloud) && living(this.pending) && !related(cloud, this.pending)) { this.base = null; this.pending = null; this.set('different'); return; }
           const merged = mergeSessions(this.pending, cloud);            // this device was just used
           this.pending = merged; this.onIncoming(merged, {});
         }
@@ -102,6 +107,7 @@ export class Sync {
       if (!r.unchanged) {
         const cloud = this.adopt(r);
         if (!cloud) { this.base = null; this.set('cleared'); return; }
+        if (living(cloud) && living(this.getLocal()) && !related(cloud, this.getLocal())) { this.base = null; this.set('different'); return; }
         this.note();
         this.onIncoming(mergeSessions(cloud, this.getLocal()), {});
       }

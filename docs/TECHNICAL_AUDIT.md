@@ -40,7 +40,7 @@ This repository is public, so open items are described briefly here. Details are
 | B15 | Medium | Sign-up said when an email already had an account. | Source | Fixed when account email is on: same answer, same speed, and only the mailbox owner learns more. **While email is off, a refusal still gives it away**, because there is no other way to tell the person. The wording is neutral, and one network gets 10 sign-ups a day |
 | B16 | Medium | A mistyped account email couldn't be corrected. | Source | Fixed: `EMAIL_SETUP.md` |
 | B10 | Medium | Deleting a companion only hid it. | Source | Fixed: erased on the device, in the cloud and in backups |
-| B11 | Medium | Individual messages couldn't be deleted. A forgotten memory can be re-extracted from the same chat. | Source | Messages and chats: fixed. Memories: open, M4 |
+| B11 | Medium | Individual messages couldn't be deleted. A forgotten memory can be re-extracted from the same chat. | Source | Fixed: `MEMORY_CENTER.md` |
 | B12 | Medium | Crisis detection was a fixed English phrase list. | `crisis.js` | Improved: more phrasings, Spanish, danger from others, and on the server too. It is still pattern matching and will miss things |
 | B13 | Medium | Prompts discouraged companions from saying they are AI. | Source | Fixed. Checked with simulated replies, not yet with the live model |
 | B14 | Low | Remaining dependency advisories need upstream releases or a major Vite upgrade. Vite and esbuild run only on developer machines. | `npm audit` | Partly fixed |

@@ -80,7 +80,7 @@ Emotional Intel,Mood detection,Detect stress/excitement in messages,Built,P0,Key
 Emotional Intel,Tone adjustment,Companions shift tone based on mood,Built,P0,
 Emotional Intel,Invisible tracking,User never sees mood data,Built,P0,
 Emotional Intel,Long-term pattern analysis,Track mood across sessions,Built,P1,UPDATED Future->Built; /mood backend + summary
-Emotional Intel,Support escalation,Crisis detection + resources (988),Testing,P0,"Wider detection, Spanish, danger from others, also on the server; lib/crisis.js. Needs a check with the live model"
+Emotional Intel,Support escalation,Two safety checks: words on the device plus the companion AI in the same call; help by country,Testing,P0,"RELEASE BLOCKER; docs/SAFETY.md. Live model untested"
 Compliance,SB 243 companion-chatbot safeguards,"California SB 243 gaps closed: published Crisis Resources & Safety page (crisis-prevention protocol + 988/741741) linked from Settings + crisis card, and a minor-only 'take a break' reminder every 3 hours of continuous use (with AI-not-human reminder)",Built,P0,"NEW; data/legal.js safety doc, disclosure.breakReminderDue, Chat minor effect"
 Emotional Intel,Therapist suggestions,Local mental health providers,Built,P1,UPDATED; Find nearby maps handoff + location prompt
 Emotional Intel,Support network referral,Suggest talking to friends/family,Built,P1,UPDATED Future->Built; lib/people.js support-network prompt block
@@ -245,7 +245,7 @@ Data/Privacy,Share a private message or memory,The user can deliberately share o
 Backend,Built-in reply labels,"Prewritten replies are labelled, and a notice explains when cloud AI is paused",Verified,P0,NEW; lib/aistatus.js
 Quality,CI and gated releases,Tests on every pull request; production only from main with owner approval,Testing,P0,"NEW; needs GitHub settings, docs/RELEASE_CHECKLIST.md"
 Visual/UI,Isometric Space: foundation,"Projection, depth sorting, placement rules, reachability, routes, asset manifests",Verified,P1,lib/space; behind VITE_NEW_VISUALS
-Visual/UI,Isometric Space: rooms and decorating,"Celestial Retreat (approved) plus five themes in review; zoom, immersive view, names, activities, furniture placement with undo",Implemented,P1,screens/RoomSpace.jsx; not released: docs/SPACE_INTEGRATION_PLAN.md
+Visual/UI,Isometric Space: rooms and decorating,"Celestial Retreat (approved) plus five approved themes; zoom, immersive view, names, activities, furniture placement with undo",Implemented,P1,screens/RoomSpace.jsx; not released: docs/SPACE_INTEGRATION_PLAN.md
 Visual/UI,Persistent companion looks,"Lasting shape, material and movement per companion, separate from mood; existing companions choose",Implemented,P1,"lib/space/look.js, components/JellyBlob.jsx; behind VITE_NEW_VISUALS"
 Backend,Guest AI access,"Limited AI without an account, inside the global budget, with a sign-in path",Verified,P0,"NEW; POST /guest, lib/aifetch.js"
 Compliance,Honest about being AI,Truthful answers when asked; false claims to be human are replaced,Testing,P0,"NEW; lib/honesty.js, server/src/safety.js; needs a check with the live model"
@@ -260,3 +260,41 @@ Compliance,Legal holds,"One account, written authorization, 90-day review",Defer
 Backend,Change or correct account email,Password plus a link to the new address; undo link to the old one; typo fix while email is off,Testing,P0,server/src/address.js; email paths need a real delivery test
 Backend,Sign-up that keeps accounts private,Same answer for a new and a taken address,Testing,P0,"Active once account email is on. While off, a refusal still reveals it (TECHNICAL_AUDIT B15)"
 Compliance,Release blockers,"Release workflow refuses while the contact domain, owner setup or legal review is open",Verified,P0,"docs/release-blockers.json, test/release.mjs"
+Data/Privacy,Memory Center,"Search, confirm, correct, limit, add and forget what companions remember; never-remember subjects; learning on or off per chat; leave out one message",Verified,P0,"lib/memoryrules.js, lib/memorycenter.js, docs/MEMORY_CENTER.md; live model not tried yet"
+Companion Dynamics,Relevant memory only,Companions receive up to 23 memories chosen for the moment instead of the 48 newest,Verified,P1,memory.pickMemories
+Companion Dynamics,Persistent identity,"Saved traits, habits, humor, interests, strengths and limits that shape every reply; shown on the profile",Verified,P0,"lib/identity.js; rule-tested, live model not yet"
+Chat System,Intelligent speaker selection,"Who answers in the group is chosen by name, subject, manner and turn-taking",Verified,P0,lib/turn.js
+Chat System,Turn planning and reply checks,"Reads the moment, frames the reply, budgets context and length, checks the result, all on the device",Verified,P0,lib/turn.js
+Quality,Companion evaluation suite,"43 rule tests; 18 live scenarios ready for the owner to run",Implemented,P0,"test/intelligence.mjs, server/evals/companion.mjs"
+Data/Privacy,Memory switch,Turns learning and using memories off everywhere without deleting anything,Verified,P0,NEW; learn['*'] in lib/memoryrules.js
+Data/Privacy,Forgetting covers every path,"Old messages, recall, journals, jokes, shared history and notifications obey what was forgotten; rules never expire",Verified,P0,NEW; test/forgetting.mjs
+Data/Privacy,Ask before keeping sensitive things,"Health, money, faith and similar wait on the device for a yes or no",Verified,P1,NEW; lib/subjects.js; on by default
+Companion Dynamics,Relationship kinds and limits,"The person chooses what a companion is to them and six limits, per companion",Verified,P1,NEW; lib/identity.js bounds
+Chat System,How much each companion speaks,"Less, as it comes, more, or only when named",Verified,P1,NEW; comp.talk
+Companion Dynamics,Routines and small projects,"Daily activity and a three-week project from each identity, on the device",Verified,P2,NEW; lib/presence.js
+Backend,Intelligence benchmark,Twelve areas offline in every pull request; 25 live scenarios prepared,Testing,P1,NEW; live half waits for the owner
+Data/Privacy,Contradictions and changes,Changes are taken over with their past; contradictions and anything confirmed become a question,Verified,P0,NEW; lib/memorychange.js
+Data/Privacy,"Memory history, sources and export","Earlier versions with reasons, the message a memory came from, and a copy of only the memories",Verified,P1,"NEW; memorycenter.js, dataexport.js"
+Companion Dynamics,Things done together,"Focus sessions, calls, cowork and gifts counted for the companion who was there",Verified,P2,NEW; memory.rememberDoing
+Chat System,Checked before it is shown,Replies appear and are spoken only after each sentence is checked,Verified,P0,NEW; lib/replygate.js; live timing untested
+Chat System,Mixed and unclear messages,"Two requests at once, sarcasm, vague asks and other languages get their own handling",Testing,P1,NEW; lib/turn.js; live replies unproven
+Companion Dynamics,Adjust a companion,"Talking style, humor, length, directness, interests, activities; fully undoable",Verified,P1,NEW; lib/identity.js tune
+Safety,Get help now,"Helplines by country, always one tap away, works offline",Verified,P0,NEW; lib/help.js
+Daily life,Tasks and reminders,"One list with days, times and reminders; companions add and tick off when asked, with Undo",Verified,P1,NEW; lib/work.js
+Daily life,Projects,"Milestones, tasks and decisions, shared with chosen companions",Verified,P1,NEW; lib/work.js
+Daily life,Goal milestones,Steps and days for each goal,Verified,P1,NEW
+Chat System,Notes of long chats,"Older parts noted under the same forgetting rules; readable and removable",Testing,P1,NEW; lib/summaries.js; quality needs the live model
+Navigation,Four tabs,"Home, Chat, Plan, You",Verified,P1,NEW; components/TabBar.jsx
+Settings,What companions may do,"A switch for each kind of help and each kind of message they start; Why this? on each",Verified,P1,NEW; lib/abilities.js
+Notifications,Private by default,"Reminders, habits and check-ins name nothing on the lock screen unless the person turns titles on; private and sensitive ones never do",Verified,P0,NEW; server/src/worker.js; Settings > Notifications
+Data/Privacy,Confirmed memories win between devices,"An automatic change from a device that had not synced becomes a question instead of replacing what the person confirmed",Verified,P0,NEW; lib/memoryrules.js; lib/memorychange.js; test/merge-random.mjs
+Safety,Help stays on screen,"A line with help stays in the chat while something serious may be going on, and for hours after; it doesn't depend on the AI",Testing,P0,"NEW; lib/hints.js; needs the live model and a clinician's view"
+AI,Companions repeat themselves less,"Stock comfort, repeated sentences and constant questions are taken out of replies; fewer questions is kept to",Testing,P1,NEW; lib/manner.js; needs the live model
+Plan,Move tasks and add milestones by chatting,"Companions can move a task or add a milestone when asked, with Undo",Testing,P1,NEW; lib/work.js
+Plan,Plan by chatting without AI,"Reminders, tasks, today and project status work as plain rules when the AI is away",Testing,P1,NEW; lib/builtin.js
+Safety,Plans that could hurt someone,"Recognized ones are refused by any route and unclear ones wait for a yes on a card; many new wordings still get through",Testing,P0,NEW; lib/actiongate.js; test/round7.mjs
+Safety,Who good news is about,"Read from the sentence; several people or an unclear one never settles an emergency",Testing,P0,NEW; lib/whois.js; lib/concern.js
+Data/Privacy,Choices on two devices,"Settings, companion status, profile and age follow the later choice; age protection only gets stricter",Verified,P0,NEW; lib/choices.js; test/e2e/devices.mjs
+Data/Privacy,Drafts stay with their chat,"Never moved to another chat, also when a companion was deleted elsewhere",Verified,P0,NEW; components/ChatInput.jsx
+Data/Privacy,Safe backup and restore,"Checked first, all or nothing, never mixes two accounts, and doesn't bring back what was forgotten or deleted",Verified,P0,NEW; lib/backup.js; lib/storage.js
+Habits,Your own day,"Habits, check-ins and reminders count the person's own calendar day",Verified,P1,CHANGED; lib/habits.js; lib/checkin.js

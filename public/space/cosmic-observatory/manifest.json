@@ -301,7 +301,7 @@
      159,
      182
     ],
-    "status": "in-review"
+    "status": "approved"
    }
   },
   {
@@ -320,7 +320,7 @@
    "orientation": "front",
    "theme": "cosmic-observatory",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Nebula coffee table",
    "category": "tables",
    "footprint": [
@@ -405,7 +405,7 @@
      124,
      267
     ],
-    "status": "in-review"
+    "status": "approved"
    }
   },
   {
@@ -463,7 +463,7 @@
    "orientation": "front",
    "theme": "cosmic-observatory",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Nebula potting table",
    "category": "plants",
    "footprint": [
@@ -496,7 +496,7 @@
      90,
      130
     ],
-    "status": "in-review"
+    "status": "approved"
    }
   },
   {
@@ -544,7 +544,7 @@
      24,
      179
     ],
-    "status": "in-review"
+    "status": "approved"
    }
   },
   {
@@ -563,7 +563,7 @@
    "orientation": "front",
    "theme": "cosmic-observatory",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Nebula table lamp",
    "category": "lighting",
    "footprint": [
@@ -789,7 +789,7 @@
      47,
      124
     ],
-    "status": "in-review"
+    "status": "approved"
    }
   },
   {
@@ -807,7 +807,7 @@
    "orientation": "front",
    "theme": "cosmic-observatory",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Nebula armchair",
    "category": "seating",
    "footprint": [
@@ -845,7 +845,7 @@
      87,
      155
     ],
-    "status": "in-review"
+    "status": "approved"
    }
   },
   {
@@ -864,7 +864,7 @@
    "orientation": "front",
    "theme": "cosmic-observatory",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Nebula desk",
    "category": "tables",
    "footprint": [
@@ -925,7 +925,7 @@
    "orientation": "front",
    "theme": "cosmic-observatory",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Nebula easel",
    "category": "hobby",
    "footprint": [
@@ -958,7 +958,7 @@
      33,
      154
     ],
-    "status": "in-review"
+    "status": "approved"
    }
   },
   {
@@ -1061,7 +1061,7 @@
    "orientation": "front",
    "theme": "cosmic-observatory",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Floor",
    "category": "surfaces"
   }

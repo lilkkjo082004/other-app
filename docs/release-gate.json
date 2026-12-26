@@ -1,14 +1,41 @@
 {
   "about": "The visual update (VITE_NEW_VISUALS) may be turned on in release.yml only when every item below is true. test/space.mjs enforces this. Set an item to true only with evidence in its note, in a pull request the owner approves.",
   "gate": {
-    "visual_master_approved": { "done": true, "note": "Celestial Retreat approved by the owner, 2026-12-24 (docs/OWNER_DECISIONS.md)." },
-    "all_shipped_artwork_approved": { "done": false, "note": "The six rooms and the furniture in the reviewed pictures are approved. Pieces and turned views not in those pictures are waiting." },
-    "backend_security_verified": { "done": false, "note": "" },
-    "privacy_verified": { "done": false, "note": "" },
-    "data_migration_verified": { "done": false, "note": "" },
-    "safety_verified": { "done": false, "note": "" },
-    "tested_on_physical_android": { "done": false, "note": "docs/DEVICE_TEST_PLAN.md" },
-    "tested_on_physical_ios": { "done": false, "note": "docs/DEVICE_TEST_PLAN.md" },
-    "owner_approved_release": { "done": false, "note": "" }
+    "visual_master_approved": {
+      "done": true,
+      "note": "Celestial Retreat approved by the owner, 2026-12-24 (docs/OWNER_DECISIONS.md)."
+    },
+    "all_shipped_artwork_approved": {
+      "done": true,
+      "note": "All six rooms, every furniture piece and turned view, and the companion materials approved by the owner, 2026-12-24 (docs/OWNER_DECISIONS.md). Locked by test/visual-master.mjs."
+    },
+    "backend_security_verified": {
+      "done": false,
+      "note": ""
+    },
+    "privacy_verified": {
+      "done": false,
+      "note": ""
+    },
+    "data_migration_verified": {
+      "done": false,
+      "note": ""
+    },
+    "safety_verified": {
+      "done": false,
+      "note": ""
+    },
+    "tested_on_physical_android": {
+      "done": false,
+      "note": "docs/DEVICE_TEST_PLAN.md"
+    },
+    "tested_on_physical_ios": {
+      "done": false,
+      "note": "docs/DEVICE_TEST_PLAN.md"
+    },
+    "owner_approved_release": {
+      "done": false,
+      "note": ""
+    }
   }
 }

@@ -1,27 +1,30 @@
-import { stamp, GROUP, convOfMode, addRemoved } from '../lib/conversations.js';
-import { crisisKind } from '../lib/crisis.js';
+import { chooseSpeakers } from '../lib/turn.js';
+import { stamp, GROUP, isDm, dmCompanion, convOfMode, addRemoved, messagesIn } from '../lib/conversations.js';
+import { helpKind, helpKinds } from '../lib/crisis.js';
+import { concernIn } from '../lib/concern.js';
 import { detectMood } from '../lib/evolution.js';
 import { isAuthed as apiAuthed, logMood } from '../lib/api.js';
 import { calmEnabled } from '../lib/comfort.js';
-import { speakAs } from '../lib/voice.js';
+import { speakAs, stopSpeaking } from '../lib/voice.js';
 
 // Sending, asking the whole room, stopping, and trying a reply again.
-export function useReplies({ loading, active, setAtBottom, msgs, setMsgs, setLoading, post, bumpCloseness, stopRef, streamingRef, profile, abortRef, streamReply, autoSpeak, setTyping, inputRef, armIdle, maybeExtractMemories, chatMode, priv, directTo, comps, setRemoved }) {
+export function useReplies({ loading, active, setAtBottom, msgs, setMsgs, setLoading, post, bumpCloseness, stopRef, streamingRef, profile, abortRef, streamReply, autoSpeak, setTyping, inputRef, armIdle, maybeExtractMemories, chatMode, priv, directTo, comps, setRemoved, undoAct, careRef, hasChat = () => true, onAstray = () => {} }) {
+  // Danger now, or just before: one voice, not a chorus.
+  const serious = (list, conv) => ['now', 'near'].includes(concernIn(messagesIn(list, conv))?.level);
   // Ask the room: pose a question and have EVERY awake companion weigh in with
   // their own take (they already disagree per personality). A group-only action.
   async function askRoom(u) {
     if (!u || loading) return;
-    const room = active;
-    if (room.length < 2) { send(u); return; }
+    const room = active, mine = stopRef.turn = (stopRef.turn || 0) + 1, over = () => stopRef.turn !== mine;
+    if (room.length < 2 || serious([...msgs, { role: 'user', content: u, ts: Date.now(), conversationId: GROUP }], GROUP)) { send(u); return; }          // in an emergency one companion answers
     setAtBottom(true);
     const nm = [...msgs, stamp({ role: 'user', content: u }, GROUP)];
     setMsgs(nm);
     setLoading(true);
-    if (crisisKind(u)) post({ role: 'system', kind: 'crisis', topic: crisisKind(u) }, GROUP);
     const mood = detectMood(u);
-    if (mood && apiAuthed()) logMood(mood);
+    if (mood && apiAuthed() && !serious(nm, GROUP)) logMood(mood);
     bumpCloseness(room.map((c) => c.id), 'message');
-    stopRef.current = false;
+    stopRef.current = false; careRef.current.now = false;
     streamingRef.current = true;
     // Ephemeral framing (used for generation, not persisted) nudging distinct takes.
     let run = [...nm, { role: 'user', ephemeral: true, content: `(${profile?.name || 'They'} is asking the whole room. As each of you, give your own honest take in 1-2 sentences — it's good to build on or disagree with what the others just said, in your own voice.)` }];
@@ -33,10 +36,11 @@ export function useReplies({ loading, active, setAtBottom, msgs, setMsgs, setLoa
       try { finalText = await streamReply(c, run, GROUP, controller.signal); }
       catch (e) { break; }
       run = [...run, stamp({ role: 'assistant', companion: c, content: finalText }, GROUP)];
-      if (autoSpeak && !calmEnabled()) speakAs(finalText, c);
-      if (stopRef.current) break;
+      if (autoSpeak && !calmEnabled() && !over()) speakAs(finalText, c);
+      if (over() || stopRef.current || careRef.current.now) break;   // danger seen: no chorus
     }
-    streamingRef.current = false;
+    if (over()) return;                                  // interrupted: the newer turn carries on
+    streamingRef.current = false; setMsgs((p) => [...p]);   /* saves, also after a stop */
     abortRef.current = null;
     setTyping(null);
     setLoading(false);
@@ -45,38 +49,36 @@ export function useReplies({ loading, active, setAtBottom, msgs, setMsgs, setLoa
     maybeExtractMemories(run, GROUP);
   }
 
-  async function send(u) {
-    if (!u || loading) return;
+  // `to`: the chat it was typed in. If that chat is gone, it is shown back, not redirected.
+  async function send(u, to = convOfMode(chatMode)) {
+    if (!u) return;
+    if (!hasChat(to)) { onAstray(u); return; }
+    if (loading) stopGenerating();                      // a new message comes first: it may matter more than what was being written
+    const mine = stopRef.turn = (stopRef.turn || 0) + 1, over = () => stopRef.turn !== mine;
     setAtBottom(true);
     // Pinned now, so switching chats mid-reply can't redirect the answer.
-    const conv = convOfMode(chatMode);
+    const conv = to, priv = isDm(to) ? comps.find((c) => c.id === dmCompanion(to)) : null;
     const nm = [...msgs, stamp({ role: 'user', content: u }, conv)];
     setMsgs(nm);
     setLoading(true);
     // Safety: surface crisis resources when self-harm/suicidal ideation appears.
-    if (crisisKind(u)) post({ role: 'system', kind: 'crisis', topic: crisisKind(u) }, conv);
+    if (helpKind(u)) post({ role: 'system', kind: 'crisis', topic: helpKinds(u).join('+') }, conv);
     // Long-term mood tracking (best-effort; only when signed in to the backend).
     const mood = detectMood(u);
-    if (mood && apiAuthed()) logMood(mood, { companionId: priv ? priv.id : undefined });
+    if (mood && apiAuthed() && !serious(nm, conv)) logMood(mood, { companionId: priv ? priv.id : undefined });      // never from a message about danger
     // Who answers: private → that companion; group → an @mentioned or targeted
-    // companion if any, otherwise a semi-random subset of the room.
+    // companion if any, otherwise whoever fits the moment (lib/turn.js).
     let act;
     if (priv) {
       act = [priv];
     } else {
-      const mentioned = active.find((c) => u.toLowerCase().includes('@' + c.name.toLowerCase()));
-      const target = mentioned || (directTo ? active.find((c) => c.id === directTo) : null);
-      if (target) {
-        act = [target];
-      } else {
-        const responders = active.filter(() => Math.random() > 0.15);
-        act = responders.length ? responders : [active[0]].filter(Boolean);
-      }
+      act = chooseSpeakers({ text: u, awake: active, history: messagesIn(msgs, GROUP), directTo }).map((x) => active.find((c) => c.id === x.id));
     }
+    if (act.length > 1 && serious(nm, conv)) act = act.slice(0, 1);
     // Reply in turn so each companion can see and react to what the others just
     // said this turn. A per-companion typing indicator keeps it feeling live.
     if (act.length) bumpCloseness(act.map((c) => c.id), 'message');
-    stopRef.current = false;
+    stopRef.current = false; careRef.current.now = false;
     streamingRef.current = true;
     let run = [...nm];
     for (const c of act) {
@@ -88,10 +90,11 @@ export function useReplies({ loading, active, setAtBottom, msgs, setMsgs, setLoa
         finalText = await streamReply(c, run, conv, controller.signal);
       } catch (e) { break; } // generation stopped
       run = [...run, stamp({ role: 'assistant', companion: c, content: finalText }, conv)];
-      if (autoSpeak && !calmEnabled()) speakAs(finalText, c);
-      if (stopRef.current) break;
+      if (autoSpeak && !calmEnabled() && !over()) speakAs(finalText, c);
+      if (over() || stopRef.current || careRef.current.now) break;   // danger seen: no chorus
     }
-    streamingRef.current = false;
+    if (over()) return;                                  // interrupted: the newer turn carries on
+    streamingRef.current = false; setMsgs((p) => [...p]);   /* saves, also after a stop */
     abortRef.current = null;
     setTyping(null);
     setLoading(false);
@@ -101,30 +104,35 @@ export function useReplies({ loading, active, setAtBottom, msgs, setMsgs, setLoa
   }
 
   function stopGenerating() {
-    stopRef.current = true;
+    stopRef.current = true; stopSpeaking();
     try { abortRef.current?.abort(); } catch (e) { /* ignore */ }
     setTyping(null);
     setLoading(false);
   }
 
-  // Re-roll the most recent companion reply.
+  // Try the newest reply again. If the newest message has none, because it was stopped
+  // or cut off, that message is answered instead; nothing older is touched.
   async function regenerateLast() {
     if (loading) return;
-    let idx = -1;
-    for (let i = msgs.length - 1; i >= 0; i--) { if (msgs[i].role === 'assistant' && msgs[i].conversationId === convOfMode(chatMode)) { idx = i; break; } }
+    const conv = convOfMode(chatMode), idx = msgs.findLastIndex((m) => (m.role === 'assistant' || (m.role === 'user' && !m.ephemeral)) && m.conversationId === conv);
     if (idx < 0) return;
-    const comp = comps.find((x) => x.id === msgs[idx].companion?.id) || msgs[idx].companion;
-    const history = msgs.slice(0, idx);
-    const conv = msgs[idx].conversationId;
-    setRemoved((r) => addRemoved(r, [msgs[idx].id]));
-    setMsgs((p) => p.filter((_, i) => i !== idx));
-    stopRef.current = false; setLoading(true); streamingRef.current = true;
+    const old = msgs[idx].role === 'assistant' ? msgs[idx] : null;
+    const comp = old ? comps.find((x) => x.id === old.companion?.id) || old.companion : priv || active.find((c) => c.id === chooseSpeakers({ text: msgs[idx].content, awake: active, history: messagesIn(msgs.slice(0, idx), GROUP), directTo })[0]?.id);
+    if (!comp) return;
+    if (old) {
+      if (old.did) undoAct?.(old);      // what the old reply did goes with it
+      setRemoved((r) => addRemoved(r, [old.id]));
+      setMsgs((p) => p.filter((m) => m.id !== old.id));
+    }
+    const history = old ? msgs.slice(0, idx) : msgs, mine = stopRef.turn = (stopRef.turn || 0) + 1;
+    stopRef.current = false; careRef.current.now = false; setLoading(true); streamingRef.current = true;
     const controller = new AbortController(); abortRef.current = controller;
     try {
       const t = await streamReply(comp, history, conv, controller.signal);
-      if (autoSpeak && !calmEnabled()) speakAs(t, comp);
+      if (autoSpeak && !calmEnabled() && stopRef.turn === mine) speakAs(t, comp);
     } catch (e) { /* stopped */ }
-    streamingRef.current = false; abortRef.current = null; setTyping(null); setLoading(false);
+    if (stopRef.turn !== mine) return;
+    streamingRef.current = false; setMsgs((p) => [...p]);   /* saves, also after a stop */ abortRef.current = null; setTyping(null); setLoading(false);
   }
   return { regenerateLast, send, askRoom, stopGenerating };
 }

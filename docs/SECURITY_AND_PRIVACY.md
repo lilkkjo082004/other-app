@@ -6,6 +6,7 @@
 |---|---|---|---|
 | Profile, companions, chats, memories, journal, goals, check-ins | `localStorage: other_session_v2` | Yes, D1 `states_v2` | Reset, Delete account |
 | Copy from before the private-chat upgrade | `other_session_v1` | D1 `state_backups`, encrypted (`BACKUP_INVENTORY.md`) | Reset, Erase the synced copy, Delete account, or deleting any companion |
+| What not to remember: subjects as written, forgotten things as fingerprints | in the session above | Yes | Memories, Reset, Delete account |
 | Guest pass (random, no personal details) | `other_guest` | No | Reset |
 | Safety copy from the last sync merge | `other_session_backup_v1` | No | Reset |
 | Older messages (past 600) | IndexedDB `other-archive` | No | Reset |
@@ -63,7 +64,7 @@ Rules are in `ARCHITECTURE.md`. Limits to be honest about:
 - Before this change, companions may have formed memories from each other's private chats. Those memories stay with the companion that already had them, are marked private to it, and can be removed on its profile. A companion's evolved personality may also carry earlier traces.
 - Old journal entries, opinion shifts, lore and jokes are left out of prompts. The user can still read them.
 - The user's own profile, goals, habits and shared Google Calendar are not tied to a conversation.
-- Lock-screen notifications don't quote private content. Reminders do show their title.
+- Lock-screen notifications don't quote private content. By default a reminder, habit or check-in names nothing. The person can turn on titles (Settings, Notifications); then one is shown only if it was made in the group, every companion may know it, and nothing in it looks personal (word lists, so they miss things). What was sent is remembered by the item's random id, never its words.
 
 ## Backend review
 

@@ -12,12 +12,13 @@ import PushSection from '../settings/PushSection.jsx';
 import VoiceSection from '../settings/VoiceSection.jsx';
 import LocationSection from '../settings/LocationSection.jsx';
 import CalendarSection from '../settings/CalendarSection.jsx';
+import AbilitiesSection from '../settings/AbilitiesSection.jsx';
 import PlanSection from '../settings/PlanSection.jsx';
 import ComfortSection from '../settings/ComfortSection.jsx';
 import OnDeviceSection from '../settings/OnDeviceSection.jsx';
 import DataSection from '../settings/DataSection.jsx';
 
-export default function Settings({ profile, comps, autoSpeak, trialStart, cloud, authed, email, onEmail, sync, onSignIn, onSignOut, onSignOutAll, onEraseCloud, onAutoSpeak, onUpdateProfile, voiceCall, onVoiceCall, pushFrequency, onPushFrequency, pushSchedule, onPushSchedule, ambientAlerts, onAmbientAlerts, onSleepAll, onWakeAll, onReset, onBack }) {
+export default function Settings({ onRestoring, work, onAbility, profile, comps, autoSpeak, trialStart, cloud, authed, email, onEmail, sync, onSignIn, onSignOut, onSignOutAll, onEraseCloud, onAutoSpeak, onUpdateProfile, voiceCall, onVoiceCall, pushFrequency, onPushFrequency, pushSchedule, onPushSchedule, ambientAlerts, onAmbientAlerts, onSleepAll, onWakeAll, onReset, onBack }) {
   const [editing, setEditing] = useState(false);
   const [ent, setEnt] = useState(null);
   const [showPaywall, setShowPaywall] = useState(false);
@@ -48,12 +49,14 @@ export default function Settings({ profile, comps, autoSpeak, trialStart, cloud,
         <div style={{ ...card, display: 'flex', justifyContent: 'space-between' }}><span style={{ color: C.textSoft, fontSize: 13 }}>Mode</span><span style={{ fontSize: 13, fontWeight: 500 }}>{profile.ageGroup === 'under18' ? 'Under 18 (friendship only)' : (profile.ageVerified ? '18+ · verified' : '18+')}</span></div>
         {onUpdateProfile && (
           <button onClick={() => setEditing(true)} style={{ ...card, width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: "'DM Sans',sans-serif", border: `1px solid ${C.glow1}55`, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div><div style={{ fontSize: 13, color: C.glow1, fontWeight: 500 }}>Edit profile</div><div style={{ fontSize: 11, color: C.textDim }}>Update your details & preferences anytime</div></div>
-            <span style={{ color: C.glow1 }}>›</span>
+            <div><div style={{ fontSize: 13, color: C.link, fontWeight: 500 }}>Edit profile</div><div style={{ fontSize: 11, color: C.textDim }}>Update your details & preferences anytime</div></div>
+            <span style={{ color: C.link }}>›</span>
           </button>
         )}
 
         <AccountSection {...{ onSignOutAll, onEraseCloud, onReset, cloud, authed, email, sync, onEmail, onSignOut, onSignIn }} />
+
+        <AbilitiesSection {...{ work, onAbility }} />
 
         <PushSection {...{ authed, pushSchedule, onPushSchedule, onAmbientAlerts, ambientAlerts }} />
 
@@ -85,7 +88,7 @@ export default function Settings({ profile, comps, autoSpeak, trialStart, cloud,
           <div style={{ fontSize: 13 }}><LegalLink docKey="safety" style={{ textDecoration: 'none', color: C.text }}>Crisis Resources & Safety ›</LegalLink></div>
         </div>
 
-        <DataSection {...{ onReset, authed }} />
+        <DataSection {...{ onReset, authed, onRestoring }} />
       </div>
       {showPaywall && <Paywall premium={premium} uid={ent?.uid} email={email} onRefresh={loadEnt} onClose={() => setShowPaywall(false)} />}
     </Shell>

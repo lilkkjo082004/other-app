@@ -71,7 +71,7 @@ export default function ComfortSection() {
             <span style={{ fontSize: 13 }} aria-hidden>🔊</span>
           </div>
         )}
-        <div style={{ fontSize: 10.5, color: C.textDim, marginTop: 8 }}>Plays in The Space. Your uploads stay on this device (up to 20 MB each) and loop softly.</div>
+        <div style={{ fontSize: 11.5, color: C.textDim, marginTop: 8 }}>Plays in The Space. Your uploads stay on this device (up to 20 MB each) and loop softly.</div>
       </div>
     </>
   );

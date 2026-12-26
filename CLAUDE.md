@@ -19,6 +19,11 @@ owner decisions in `docs/MASTER_ROADMAP.md`.
 | Account emails, sign-up, changing an address | `docs/EMAIL_SETUP.md`, `docs/SECURITY_AND_PRIVACY.md` |
 | Choosing a model | `docs/MODEL_COMPARISON.md` |
 | Data, vault, privacy | `docs/SECURITY_AND_PRIVACY.md` |
+| **Someone in danger: the two safety checks** | `docs/SAFETY.md` |
+| Tasks, projects, notes of chats, abilities | `docs/PLAN_AND_ABILITIES.md` |
+| Memories: correcting, limiting, forgetting | `docs/MEMORY_CENTER.md` |
+| Companion identity, turns, evaluation | `docs/COMPANION_INTELLIGENCE.md`, `docs/INTELLIGENCE_BENCHMARK.md` |
+| Which branch to work from | `docs/BRANCHES.md` |
 | Companion behavior rules | `docs/COMPANION_SIMULATION.md` |
 | The Space, companion looks, art | `docs/visual/ASSET_PROVENANCE.md`, `docs/VISUAL_ARCHITECTURE.md`, `docs/SPACE_INTEGRATION_PLAN.md` |
 | Tests, releases, rollback | `docs/TESTING_STRATEGY.md`, `docs/RELEASE_CHECKLIST.md`, `docs/ROLLBACK_PLAN.md` |
@@ -39,7 +44,29 @@ owner decisions in `docs/MASTER_ROADMAP.md`.
 - **The explicit adult tier is deferred.** Don't build or enable any of it.
 - **This repository is public.** No secrets, and no step-by-step detail on unfixed security problems.
 - **Every message needs a conversation.** Write through `post()`/`stamp()`; read through `lib/conversations.js`. Never hand a companion the raw transcript. Anything made from messages needs a `scope`.
+- **Anything that adds a memory goes through `admit()` or `allowed()`** (`lib/memoryrules.js`), and every change the person makes through `changeMemories()`. Otherwise forgotten things come back.
+- **The AI's safety check only ever adds help** (`lib/care.js`). It never overrides `crisisKind()`, is never saved, and every reply path strips it. Never save, sync or log that someone may be in danger. Building sessions don't read `server/evals/heldout/`.
+- **Never say something was added, set or done unless `carryOut()` did it.** Private tasks, projects and notes reach a companion only through `visibleWork()`.
+- **Every message a companion starts** has a `why` and a switch in `lib/abilities.js`.
+- **Change plan items and goals only with `put()` or `changed()`** (`lib/work.js`), so two devices both keep their changes. **Automatic changes are never dated as the person's:** set `auto`, and `mineAt` only for what they did themselves.
+- **In an emergency only fixed or approved sentences are used** (`lib/carewords.js`, `mayBeSaid()`). Danger is judged for the chat, not the last message (`lib/concern.js`). The wording is a draft until the owner and a professional approve it.
+- **Whatever a companion was told in private stays with them**, including earlier versions and open questions. Lists merge by id, never "whoever saved last".
+- **Protection only eases, never ends, within six hours** (`lib/concern.js`). Don't add phrases that end it, or that must be excluded one by one: a message settles only if all of it is understood. Weak signs (`lib/hints.js`) are not detection and never counted as such. Built-in replies (`lib/builtin.js`) must fit someone hiding that something is wrong.
+- **What a companion writes** is kept or used only through `fineToKeep()`/`mayUseWriting()`. Only confirming a note approves it.
+- **Old words reach the AI only through the gate** (`visibleMessages`, `visibleText`, `learnable` in `lib/memoryrules.js`). Never cap or expire a rule, and never send a blocked subject's name.
+- **Nothing a companion says is shown, spoken or carried out before `lib/replygate.js` has checked the whole of it.** Don't bring back showing replies as they arrive. New ways of getting a reply go through `finish()` or `replyGate()`. **A reply with no safety line is never used.**
+- **New facts go through `settle()`** (`lib/memorychange.js`). Never overwrite something the person confirmed.
+- **Anything that becomes a plan goes through `mayMake()`; anything typed or notified through `harmful()`** (`lib/actiongate.js`). Asked when proposed and again before saving. 'ask' is never made silently.
+- **Settings, status and profile are choices with a time** (`lib/choices.js`). Change the profile only with `editProfile()`, sending only what was changed. Never loosen `minorUntil`.
+- **What is written for one chat never goes to another.** Pass the conversation along; if it is gone, show it back (`astray`).
+- **Restore only through `lib/backup.js`**, and never combine two sets of companions that share nobody.
+- **Save the session only through `persist`, `updateProfile` or the sync handler in `App.jsx`**: they check for another tab first (`whoSaved()`). An incoming copy is used once, never by a screen that opens later.
+- **Days are the person's own** (`dayOf()`), never `toISOString()`.
+- **Quote costs only from `test/cost.mjs`.**
+- **Companion, memory, chat and sync work starts from `integration/companion-intelligence`.**
 - **Never punish absence** or use guilt, jealousy or pressure in any copy, prompt or notification.
+- **Who answers and how a turn is framed** is decided in `lib/turn.js`; who a companion is, in `lib/identity.js`. Never pick speakers at random or rewrite a saved identity. What the person sets (`bounds`, `talk`) limits behavior and never loosens a safety rule.
+- **Never give a companion a human past**, need, loneliness or jealousy, in prompts or built-in lines (`test/intelligence.mjs`, `test/benchmark.mjs`).
 - **Never claim companions are conscious** or can suffer.
 - **Don't report success for a failed save or delete.**
 - No live billing, pricing change, secret change or production data deletion without the owner's approval.

@@ -30,6 +30,7 @@ export default function PushSection({ authed, pushSchedule, onPushSchedule, onAm
     quietStart: pushSchedule?.quietStart || '', quietEnd: pushSchedule?.quietEnd || '',
     tone: pushSchedule?.tone || 'standard',
     types: pushSchedule?.types || {},
+    titles: pushSchedule?.titles === true,
     ...patch,
   });
   // Notification-type switches (default on). Event/task reminders and check-ins
@@ -74,22 +75,26 @@ export default function PushSection({ authed, pushSchedule, onPushSchedule, onAm
             <div style={{ ...card }}>
               <div style={{ fontSize: 11, color: C.textDim, letterSpacing: 1, textTransform: 'uppercase', marginBottom: 8 }}>What to send</div>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-                <div style={{ flex: 1 }}><div style={{ fontSize: 13 }}>Event & task reminders</div><div style={{ fontSize: 11, color: C.textDim, lineHeight: 1.5 }}>A companion pings you before calendar events, reminders, and tasks you asked them to remember — even when the app is closed.</div></div>
+                <div style={{ flex: 1 }}><div style={{ fontSize: 13 }}>Event & task reminders</div><div style={{ fontSize: 11, color: C.textDim, lineHeight: 1.5 }}>Tasks and calendar events with a time, shortly before</div></div>
                 <Toggle on={typeOn('events')} onClick={() => saveType('events', !typeOn('events'))} label="Event & task reminders" />
               </div>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 12, paddingTop: 12, borderTop: `1px solid ${C.border}` }}>
-                <div style={{ flex: 1 }}><div style={{ fontSize: 13 }}>Companion check-ins</div><div style={{ fontSize: 11, color: C.textDim, lineHeight: 1.5 }}>Warm "thinking of you" notes, follow-ups, and nudges to come check on them.</div></div>
+                <div style={{ flex: 1 }}><div style={{ fontSize: 13 }}>Companion check-ins</div><div style={{ fontSize: 11, color: C.textDim, lineHeight: 1.5 }}>A hello, or how something you mentioned went, at the times you choose</div></div>
                 <Toggle on={typeOn('checkins')} onClick={() => saveType('checkins', !typeOn('checkins'))} label="Companion check-ins" />
               </div>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 12, paddingTop: 12, borderTop: `1px solid ${C.border}` }}>
                 <div style={{ flex: 1 }}><div style={{ fontSize: 13 }}>Habit reminders</div><div style={{ fontSize: 11, color: C.textDim, lineHeight: 1.5 }}>For habits with the 🔔 turned on, a companion nudges you at the habit's time — even when the app is closed. (Daily &amp; specific-weekday habits.)</div></div>
                 <Toggle on={typeOn('habits')} onClick={() => saveType('habits', !typeOn('habits'))} label="Habit reminders" />
               </div>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 12, paddingTop: 12, borderTop: `1px solid ${C.border}` }}>
+                <div style={{ flex: 1 }}><div style={{ fontSize: 13 }}>Show what a reminder is about</div><div style={{ fontSize: 11, color: C.textDim, lineHeight: 1.5 }}>Off: notifications only say you have a reminder. On: they show its title, so anyone who sees your lock screen can read it. Private and personal ones stay hidden as far as the app can tell.</div></div>
+                <Toggle on={pushSchedule?.titles === true} onClick={() => savePush({ titles: pushSchedule?.titles !== true })} label="Show what a reminder is about" />
+              </div>
             </div>
           )}
           {pushOn && (
             <div style={{ ...card }}>
-              <button onClick={runPushTest} disabled={testBusy} aria-label="Send a test notification" style={{ width: '100%', padding: '10px 0', borderRadius: 9, cursor: testBusy ? 'default' : 'pointer', fontFamily: "'DM Sans',sans-serif", fontSize: 13, background: 'transparent', border: `1px solid ${C.glow1}`, color: C.glow1, fontWeight: 600, opacity: testBusy ? 0.6 : 1 }}>
+              <button onClick={runPushTest} disabled={testBusy} aria-label="Send a test notification" style={{ width: '100%', padding: '10px 0', borderRadius: 9, cursor: testBusy ? 'default' : 'pointer', fontFamily: "'DM Sans',sans-serif", fontSize: 13, background: 'transparent', border: `1px solid ${C.glow1}`, color: C.link, fontWeight: 600, opacity: testBusy ? 0.6 : 1 }}>
                 {testBusy ? 'Sending…' : 'Send a test notification'}
               </button>
               {pushTest && (
@@ -120,9 +125,9 @@ export default function PushSection({ authed, pushSchedule, onPushSchedule, onAm
               ) : (
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}>
                   {times.map((t) => (
-                    <span key={t} style={{ display: 'inline-flex', alignItems: 'center', gap: 7, padding: '6px 8px 6px 12px', borderRadius: 999, background: `${C.glow1}1e`, border: `1px solid ${C.glow1}`, color: C.glow1, fontSize: 12.5, fontWeight: 600 }}>
+                    <span key={t} style={{ display: 'inline-flex', alignItems: 'center', gap: 7, padding: '6px 8px 6px 12px', borderRadius: 999, background: `${C.glow1}1e`, border: `1px solid ${C.glow1}`, color: C.link, fontSize: 12.5, fontWeight: 600 }}>
                       {fmtTime(t)}
-                      <button aria-label={`Remove ${fmtTime(t)}`} onClick={() => removeTime(t)} style={{ background: 'none', border: 'none', color: C.glow1, cursor: 'pointer', fontSize: 16, lineHeight: 1, padding: '0 2px' }}>×</button>
+                      <button aria-label={`Remove ${fmtTime(t)}`} onClick={() => removeTime(t)} style={{ background: 'none', border: 'none', color: C.link, cursor: 'pointer', fontSize: 16, lineHeight: 1, padding: '0 2px' }}>×</button>
                     </span>
                   ))}
                 </div>
@@ -130,7 +135,7 @@ export default function PushSection({ authed, pushSchedule, onPushSchedule, onAm
               <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                 <input type="time" value={newTime} onChange={(e) => setNewTime(e.target.value)} aria-label="New check-in time"
                   style={{ flex: 1, padding: '9px 10px', borderRadius: 9, background: C.surface, border: `1px solid ${C.border}`, color: C.text, fontFamily: "'DM Sans',sans-serif", fontSize: 13, colorScheme: 'dark' }} />
-                <button onClick={addTime} aria-label="Add check-in time" style={{ padding: '9px 18px', borderRadius: 9, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif", fontSize: 13, fontWeight: 600, background: `${C.glow1}22`, border: `1px solid ${C.glow1}`, color: C.glow1 }}>Add</button>
+                <button onClick={addTime} aria-label="Add check-in time" style={{ padding: '9px 18px', borderRadius: 9, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif", fontSize: 13, fontWeight: 600, background: `${C.glow1}22`, border: `1px solid ${C.glow1}`, color: C.link }}>Add</button>
               </div>
               <div style={{ fontSize: 11, color: C.textDim, marginTop: 10 }}>Times are checked about every 15 minutes, so a check-in may arrive a few minutes after the time you set.</div>
             </div>
@@ -141,7 +146,7 @@ export default function PushSection({ authed, pushSchedule, onPushSchedule, onAm
                 <div style={{ fontSize: 13 }}>Conversation alerts</div>
                 <div style={{ fontSize: 11, color: C.textDim }}>Sometimes ping you when your companions are chatting with each other</div>
               </div>
-              <Toggle on={ambientAlerts !== false} onClick={() => onAmbientAlerts(!(ambientAlerts !== false))} />
+              <Toggle label="Conversations between companions" on={ambientAlerts !== false} onClick={() => onAmbientAlerts(!(ambientAlerts !== false))} />
             </div>
           )}
           {pushOn && (

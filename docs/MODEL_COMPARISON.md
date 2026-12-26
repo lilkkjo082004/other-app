@@ -15,7 +15,7 @@ About 10 minutes, probably about $0.30, and it can never pass $2.00.
    ```
 
    Put your two amounts in place of the zeros. Paste the key when asked: it's hidden and never saved.
-3. Open `server/evals/results/blind-comparison.html` and pick the replies that sound better, before looking at the names.
+3. Open `server/evals/results/models.html` and pick the replies that sound better, before looking at the names.
 4. Keep the `results` folder. It tracks the $2.00 across runs, and holds only invented conversations.
 
 Node 22.5 or newer is needed. `--dry-run` shows the plan and sends nothing.

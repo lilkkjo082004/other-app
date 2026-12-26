@@ -605,7 +605,7 @@ async function ai(request, env) {
   const age = uid ? await ageOf(env.store, uid) : { adult: false };
   if (age.tooYoung) return json({ error: 'Other is for people 13 and older.', code: 'under_age' }, 403, env);
   const claimedAdult = b.ageGroup === '18+';
-  req.payload = withSafety(req.payload, { adult: age.adult && claimedAdult, claimedAdult });
+  req.payload = withSafety(req.payload, { adult: age.adult && claimedAdult, claimedAdult, care: b.care === true && ['chat', 'photo'].includes(feature), region: typeof b.region === 'string' ? b.region.slice(0, 2) : null });
   req.bytes += SAFETY_BYTES;
   const who = {
     uid, feature, companionId: typeof b.companionId === 'string' ? b.companionId.slice(0, 64) : null,

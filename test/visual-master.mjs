@@ -1,6 +1,6 @@
 // The approved Celestial Retreat artwork must stay exactly as the owner approved
 // it (docs/visual/CELESTIAL_RETREAT.md).
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 let passed = 0, failed = 0; const ok = (c, m) => { if (c) passed++; else failed++; console.log(c ? '  ✓' : '  ✗', m); };
 const dir = new URL('../public/space/celestial-retreat/', import.meta.url), read = (f) => readFileSync(new URL(f, dir));
@@ -18,4 +18,12 @@ const off = manifest.assets.filter((a) => size(read(a.files.base)).join() !== [a
 ok(!off.length, `every image is the size the manifest says${off.length ? ': ' + off : ''}`);
 ok(manifest.assets.every((a) => /Original work/.test(a.license) && a.anchor.length === 2 && a.anchor[0] >= 0 && a.anchor[0] <= a.width), 'every piece has a license record and an anchor');
 ok(here.filter((f) => f.endsWith('.webp')).every((f) => !chunks(read(f)).some(([t]) => t === 'EXIF' || t === 'XMP ')), 'no image carries hidden metadata');
+
+// Everything approved since: five more rooms and the additions to the master.
+// After an approved change: node test/visual-master.mjs --update
+const space = new URL('../public/space/', import.meta.url), list = new URL('../docs/visual/approved-collections.sha256', import.meta.url), sets = readdirSync(space, { withFileTypes: true }).filter((d) => d.isDirectory() && d.name !== 'celestial-retreat').map((d) => d.name).sort();
+const now = sets.flatMap((d) => readdirSync(new URL(`${d}/`, space)).sort().map((f) => `${createHash('sha256').update(readFileSync(new URL(`${d}/${f}`, space))).digest('hex')}  ${d}/${f}`));
+if (process.argv.includes('--update')) writeFileSync(list, `${now.join('\n')}\n`);
+const was = readFileSync(list, 'utf8').trim().split('\n'), diff = [...now.filter((l) => !was.includes(l)), ...was.filter((l) => !now.includes(l))].map((l) => l.split('  ')[1]);
+ok(!diff.length, `the ${was.length} other approved artwork files are unchanged${diff.length ? `: ${[...new Set(diff)].slice(0, 5).join(', ')}` : ''}`);
 console.log(`\n${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);

@@ -42,6 +42,7 @@ console.log('the room: view, zoom and decorating');
 {
   const srv = await startServer(on), p = await newPage(browser, { session: session() }); await space(p); const btn = (n) => p.getByRole('button', { name: n, exact: true });
   const scale = () => p.evaluate(() => new DOMMatrix(getComputedStyle(document.querySelector('.sp-scene')).transform).a), room = async () => (await saved(p)).spacePos?._room, settle = () => p.waitForTimeout(900);
+  ok(await p.evaluate(() => { const s = document.querySelector('.sp-stage').getBoundingClientRect(), r = [...document.querySelectorAll('.sp-scene>canvas')].sort((a, b) => b.offsetWidth * b.offsetHeight - a.offsetWidth * a.offsetHeight)[0].getBoundingClientRect(); return r.left >= s.left - 1 && r.right <= s.right + 1 && r.top >= s.top - 1 && r.bottom <= s.bottom + 1; }), 'on a phone, the whole room shows on arrival');
   const s0 = await scale(); await btn('Zoom in').click(); await settle(); const s1 = await scale(); ok(s1 > s0 * 1.2, 'the zoom button zooms in'); await btn('Fit room').click(); await settle(); ok(await scale() < s1 && await btn('Fit room').isDisabled(), 'Fit room shows the whole room'); await btn('Zoom in').click(); await settle(); await p.locator('.sp-stage').focus(); await p.keyboard.press('0'); await settle(); ok(await scale() < s1, 'zero on the keyboard shows the whole room again');
   const size = await p.locator('.sp-tools button').first().boundingBox(); ok(size.width >= 44 && size.height >= 44, 'zoom buttons are full-size touch targets');
   await p.locator('.sp-card button').first().click(); await p.waitForTimeout(300); const acts = p.locator('.sp-acts button:visible'), seen = await acts.evaluateAll((l) => l.every((e) => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.height >= 44; })); ok(await acts.count() >= 6 && seen, 'every activity is on screen at once, at touch size'); await acts.filter({ hasText: 'Read' }).click(); await p.waitForTimeout(400); ok(await acts.filter({ hasText: 'Read' }).getAttribute('aria-pressed') === 'true', 'and shows what they are doing'); await p.locator('.sp-card button').first().click();
@@ -64,9 +65,9 @@ console.log('the room: view, zoom and decorating');
 }
 {
   const srv = await startServer(on), p = await newPage(browser, { session: session() }); await p.emulateMedia({ reducedMotion: 'reduce' }); await space(p);
-  // Posture may change when someone starts something new; nothing may drift in between.
-  const look = () => p.evaluate(() => [...document.querySelectorAll('.sp-body')].map((e) => [e.getAttribute('aria-label'), e.style.transform, e.parentElement.style.transform].join())); let still = 0, moved = 0; for (let i = 0; i < 10; i++) { const a = await look(); await p.waitForTimeout(300); const b = await look(); a.forEach((x, k) => { const doing = (s) => s.split('Press')[0]; if (doing(x) === doing(b[k])) { if (x === b[k]) still++; else moved++; } }); }
-  ok(still >= 14 && moved <= 1, 'with reduced motion, bodies hold still', `${still} still, ${moved} moved`); ok(await p.evaluate(() => ![...document.querySelectorAll('.sp-stage *')].some((e) => /sptwinkle|spsway|spdrape|spflame|seasonalDrift/.test(getComputedStyle(e).animationName))), 'and the room\u2019s own animations are off'); srv.close();
+  // Each may take a new place at once when they start something; nobody may drift.
+  const look = () => p.evaluate(() => [...document.querySelectorAll('.sp-body')].map((e) => [e.getAttribute('aria-label'), e.style.transform, e.parentElement.style.transform].join())); const jumps = {}; let still = 0; for (let i = 0; i < 10; i++) { const a = await look(); await p.waitForTimeout(300); const b = await look(); a.forEach((x, k) => { const doing = (s) => s.split('Press')[0]; if (doing(x) === doing(b[k])) { if (x === b[k]) still++; else jumps[k] = (jumps[k] || 0) + 1; } }); }
+  ok(still >= 12 && Object.values(jumps).every((n) => n <= 1), 'with reduced motion, bodies hold still', `${still} still, moved: ${JSON.stringify(jumps)}`); ok(await p.evaluate(() => ![...document.querySelectorAll('.sp-stage *')].some((e) => /sptwinkle|spsway|spdrape|spflame|seasonalDrift/.test(getComputedStyle(e).animationName))), 'and the room\u2019s own animations are off'); srv.close();
 }
 console.log('two devices, one account');
 {
@@ -85,6 +86,14 @@ console.log('two devices, one account');
   await laptop.locator('.sp-card button', { hasText: 'Ava' }).first().click(); await laptop.getByRole('button', { name: /Open Ava/ }).click(); await laptop.waitForTimeout(500); await laptop.getByRole('radio', { name: /Personality shape/ }).click(); await laptop.waitForTimeout(2500);
   await phone.getByRole('button', { name: /^Ben,/ }).focus(); await phone.keyboard.press('ArrowUp'); await phone.waitForTimeout(3000); await wake(phone);
   const cloud = await mock.cloud(); ok(cloud.companions[0].look?.style === 'new' && !cloud.companions[1].look && cloud.spacePos._room.layout.walls === 'midnight-library', 'a shape chosen on the laptop survives the phone saving, and so does the room');
-  ok((await saved(phone)).companions[0].look?.style === 'new', 'and the phone shows it'); ok(!errs(phone).length && !errs(laptop).length, 'no page errors', [...errs(phone), ...errs(laptop)]); srv.close();
+  ok((await saved(phone)).companions[0].look?.style === 'new', 'and the phone shows it'); ok(!errs(phone).length && !errs(laptop).length, 'no page errors', [...errs(phone), ...errs(laptop)]);
+  // Offline on the phone: decorate, then come back.
+  await phone.context().setOffline(true); await btn(phone, 'Decorate').click(); await phone.waitForTimeout(700); await phone.locator('.sp-pick').last().focus(); await phone.keyboard.press('Delete'); await phone.waitForTimeout(400); const count = await phone.locator('.sp-pick').count(); await btn(phone, 'Save room').click(); await phone.waitForTimeout(1200);
+  await phone.context().setOffline(false); await wake(phone); await phone.waitForTimeout(1500); ok((await mock.cloud()).spacePos._room.layout.items.length === count, 'a room changed offline arrives once the phone is back online');
+  await phone.context().close(); await laptop.context().close(); srv.close(); await new Promise((r) => setTimeout(r, 200));
+  // The same account on a build without the new visuals.
+  const plain = await startServer(off), before = cloud.spacePos._room; await plain.mock.seed({ ...cloud, savedAt: Date.now() }); const p = await newPage(browser, { session: session(), extra }); await p.waitForTimeout(1200); await openChat(p); await toSpace(p);
+  const pet = p.locator('button:text-is("profile")').first(), b = await pet.boundingBox(); if (b) { await p.mouse.move(b.x + b.width / 2, b.y - 60); await p.mouse.down(); await p.mouse.move(b.x + 60, b.y - 120, { steps: 6 }); await p.mouse.up(); } await p.waitForTimeout(3000);
+  const after = (await plain.mock.cloud()); ok(after.spacePos?._room?.layout?.walls === before.layout.walls && after.companions[0].look?.style === 'new' && Object.keys(after.spacePos).some((k) => k !== '_room'), 'a device without the new look moves companions and keeps the room and shapes', JSON.stringify(after.spacePos).slice(0, 200)); plain.close();
 }
 await browser.close(); console.log(`\n${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);

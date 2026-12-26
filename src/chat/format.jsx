@@ -2,7 +2,7 @@ import React from 'react';
 import { C } from '../theme.js';
 
 // Small formatting helpers shared by the chat's pieces.
-export const menuBtn = { background: 'none', border: `1px solid ${C.border}`, borderRadius: 5, padding: '2px 7px', color: C.textSoft, cursor: 'pointer', fontSize: 9, fontFamily: "'DM Sans',sans-serif" };
+export const menuBtn = { background: 'none', border: `1px solid ${C.border}`, borderRadius: 5, padding: '6px 9px', color: C.textSoft, cursor: 'pointer', fontSize: 12, fontFamily: "'DM Sans',sans-serif" };
 
 export function highlight(text, q) {
   if (!q) return text;

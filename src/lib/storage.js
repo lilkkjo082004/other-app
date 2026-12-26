@@ -1,4 +1,5 @@
-import { migrateSession, stampLegacy, verifyMigration } from './conversations.js';
+import { isGone } from './memoryrules.js';
+import { migrateSession, stampLegacy, verifyMigration, isWiped } from './conversations.js';
 
 // Local-first persistence. The whole session is one JSON blob in localStorage,
 // so the app resumes straight into chat on the next visit.
@@ -24,7 +25,7 @@ export const KEEP_RECENT = 400;
 // Archive store v2 is keyed by message id, so archiving the same message twice
 // is harmless. (v1 used auto-increment keys and re-archived the whole overflow
 // on every save; its rows are still read, de-duplicated, and never rewritten.)
-const ADB = 'other-archive', OLD_STORE = 'messages', ASTORE = 'by-id', ORIGINAL = '__original';
+const ADB = 'other-archive', OLD_STORE = 'messages', ASTORE = 'by-id', ORIGINAL = '__original', RESTORE = '__restore';
 function openArchive() {
   return new Promise((resolve, reject) => {
     if (typeof indexedDB === 'undefined') { reject(new Error('no idb')); return; }
@@ -38,19 +39,25 @@ function openArchive() {
     r.onerror = () => reject(r.error);
   });
 }
-const archived = new Set();   // ids already written this session
+// What the archive has confirmed this session, and what is on its way there. Kept by
+// what matters about each message, so "don't remember" or a change of who it is shared
+// with is written to the archived copy too.
+const archived = new Map(), asked = new Map(), mark = (m) => `${m.noMemory ? 1 : 0}|${m.sharedAt || 0}|${(m.sharedWith || []).join()}|${m.conversationId}|${m.content?.length || 0}|${m.did ? JSON.stringify(m.did).length : 0}`, isIn = (set, m) => set.get(m.id) === mark(m);
 function archiveMessages(msgs) {
-  const fresh = msgs.filter((m) => m.id && !archived.has(m.id));
+  const fresh = msgs.filter((m) => m.id && !isIn(archived, m) && !isIn(asked, m));
   if (!fresh.length) return;
-  for (const m of fresh) archived.add(m.id);
+  for (const m of fresh) asked.set(m.id, mark(m));
   openArchive().then((db) => new Promise((res, rej) => {
+    // A backup was or is being put in place in another tab: nothing old goes in after it.
+    if (held || restoring() || whoSaved() === 'gone') { db.close(); rej(new Error('replaced')); return; }
     const t = db.transaction(ASTORE, 'readwrite');
     for (const m of fresh) t.objectStore(ASTORE).put(m);
-    t.oncomplete = () => { db.close(); res(); };
+    t.oncomplete = () => { db.close(); for (const m of fresh) { archived.set(m.id, mark(m)); if (isIn(asked, m)) asked.delete(m.id); } res(); };
     t.onerror = t.onabort = () => { db.close(); rej(t.error); };
-  })).catch(() => { for (const m of fresh) archived.delete(m.id); });   // retried on the next save
+  })).catch(() => { for (const m of fresh) if (isIn(asked, m)) asked.delete(m.id); });   // retried on the next save
 }
-export async function loadArchivedMessages() {
+// `strict`: fail instead of returning nothing, so a backup is never quietly incomplete.
+export async function loadArchivedMessages({ strict = false } = {}) {
   try {
     const db = await openArchive();
     const all = (name) => new Promise((res, rej) => {
@@ -63,30 +70,64 @@ export async function loadArchivedMessages() {
     // v1 rows may repeat: collapse exact copies before giving them ids.
     const uniq = [...new Map(old.map((m) => [`${m.ts}|${m.role}|${m.companion?.id || ''}|${m.content}`, m])).values()];
     const byId = new Map(stampLegacy(uniq).map((m) => [m.id, m]));
-    for (const m of cur) if (m.id !== ORIGINAL) byId.set(m.id, m);
+    for (const m of cur) if (m.id !== ORIGINAL && m.id !== RESTORE) byId.set(m.id, m);
     return [...byId.values()].sort((a, b) => (a.ts || 0) - (b.ts || 0));
-  } catch (e) { return []; }
+  } catch (e) { if (strict && typeof indexedDB !== 'undefined') throw e; return []; }
 }
 // The saved session with its archived messages put back, for exports.
-export async function loadFullSession() {
+export async function loadFullSession(o) {
   const s = loadSession() || {};
   const have = new Set((s.messages || []).map((m) => m.id));
-  return { ...s, messages: [...(await loadArchivedMessages()).filter((m) => !have.has(m.id)), ...(s.messages || [])] };
+  const gone = isGone(s.removed), erased = new Set((s.companions || []).filter((c) => c.status === 'deleted').map((c) => c.id));      // deleted, perhaps on another device
+  const keep = (m) => !isWiped(s.wiped, m) && !have.has(m.id) && !gone.has(m.id) && !erased.has(m.companionId || m.companion?.id) && !(String(m.conversationId).startsWith('dm:') && erased.has(m.conversationId.slice(3)));
+  return { ...s, messages: [...(await loadArchivedMessages(o)).filter(keep), ...(s.messages || [])] };
 }
 
 // Returns { ok, bytes }. ok:false means the write failed (quota / private mode),
 // so callers can warn the user to export a backup before anything is lost.
+// While a backup is being put in place nothing else may write (restoreSession).
+let held = false;
+// ── Two tabs ──
+// Each save leaves a small mark: which life this is (`era`, new after a restore, a reset
+// or another account), and who wrote last. A tab that finds someone else's mark knows
+// its own copy is behind before it writes over anything.
+const MARK = 'other_saved_by', BUSY = 'other_restoring', me = Math.random().toString(36).slice(2, 10); let n = 0;
+const markNow = () => { try { return localStorage.getItem(MARK); } catch (e) { return null; } };
+// Which life this tab opened with is fixed when it opens, not at its first save.
+let wrote = markNow(), era = wrote?.split('|')[0] || null;
+function leaveMark() {
+  era = era || Math.random().toString(36).slice(2, 10); const next = `${era}|${me}|${++n}`;
+  // No room for even this: then there is no mark to go by, and that must not look like
+  // "erased somewhere else".
+  try { localStorage.setItem(MARK, next); wrote = next; } catch (e) { wrote = markNow(); }
+}
+// 'mine', 'other' (another tab saved since: combine first), or 'gone' (erased, restored or
+// replaced in another tab: nothing here may be saved, start again).
+export function whoSaved() { const m = markNow(); if (m === wrote) return 'mine'; if (m === null) return 'gone'; const e = m.split('|')[0]; if (era === null) return 'other'; return e === era ? 'other' : 'gone'; }
+export const isMark = (key) => key === MARK || key === null;
+export const seen = () => { wrote = markNow(); era = wrote?.split('|')[0] || era; };
+export const newEra = () => { era = Math.random().toString(36).slice(2, 10); leaveMark(); };
+// Another tab is putting a backup in place right now. Forgotten after a minute, in case
+// it was closed.
+export const restoring = () => { try { return Date.now() - (Number(localStorage.getItem(BUSY)) || 0) < 6e4; } catch (e) { return false; } };
+const setBusy = (on) => { try { on ? localStorage.setItem(BUSY, String(Date.now())) : localStorage.removeItem(BUSY); } catch (e) { /* the restore says so itself */ } };
+export const holdSaves = (on) => { held = on; };
 export function saveSession(session) {
+  if (held || restoring()) return { ok: true, bytes: 0 };
   try {
     let toStore = session;
     const msgs = session?.messages;
     if (Array.isArray(msgs) && msgs.length > ARCHIVE_THRESHOLD) {
       const overflow = msgs.slice(0, msgs.length - KEEP_RECENT);
       archiveMessages(overflow);
-      toStore = { ...session, messages: msgs.slice(msgs.length - KEEP_RECENT) };
+      // Older messages leave this copy only once the archive has confirmed them. Until
+      // then both are kept, unless there is no room.
+      const cut = msgs.length - KEEP_RECENT, trimmed = { ...session, messages: msgs.slice(cut) };
+      if (overflow.every((m) => isIn(archived, m))) toStore = trimmed;
+      else { try { const all = JSON.stringify(session); localStorage.setItem(KEY, all); leaveMark(); return { ok: true, bytes: all.length }; } catch (e) { toStore = trimmed; } }
     }
     const s = JSON.stringify(toStore);
-    localStorage.setItem(KEY, s);
+    localStorage.setItem(KEY, s); leaveMark();
     return { ok: true, bytes: s.length };
   } catch (e) {
     return { ok: false, bytes: 0, error: e?.name || 'error' };
@@ -160,4 +201,54 @@ export function clearSession() {
 
 export function hasSession() {
   try { return localStorage.getItem(KEY) != null || localStorage.getItem(OLD_KEY) != null; } catch (e) { return false; }
+}
+
+// ── Putting a backup in place ──
+// All of it or none of it. `next`: { session, extra } with extra = other keys to set, a
+// null meaning "remove". In this order:
+//   1. try whether it fits, and put the old copy straight back
+//   2. one database transaction: a note of what is happening, with everything needed to
+//      finish or to go back, and the archive replaced
+//   3. the session and the other keys, read back
+//   4. the note is removed
+// If the app is closed in between, finishRestore() completes it at the next start.
+const tx = (db, fn) => new Promise((res, rej) => { const t = db.transaction([ASTORE, OLD_STORE], 'readwrite'); let out; t.oncomplete = () => res(out); t.onerror = t.onabort = () => rej(t.error || new Error('not written')); fn(t, (v) => { out = v; }); });
+const setAll = (o) => { for (const [k, v] of Object.entries(o)) { if (v === null || v === undefined) localStorage.removeItem(k); else { localStorage.setItem(k, v); if (localStorage.getItem(k) !== v) throw new Error('readback'); } } };
+function putRows(t, rows) {
+  const st = t.objectStore(ASTORE); t.objectStore(OLD_STORE).clear();
+  const c = st.openCursor(); c.onsuccess = () => { const cur = c.result; if (cur) { if (cur.value.id !== ORIGINAL && cur.value.id !== RESTORE) cur.delete(); cur.continue(); } else for (const m of rows) st.put(m); };
+}
+export async function restoreSession({ session, extra = {} }) {
+  const all = session.messages || [], cut = all.length > ARCHIVE_THRESHOLD ? all.length - KEEP_RECENT : 0, old = all.slice(0, cut), text = JSON.stringify({ ...session, messages: all.slice(cut) });
+  const next = { [KEY]: text, [BACKUP]: null, ...extra }, mark = `${Math.random().toString(36).slice(2, 10)}|restore|1`, was = Object.fromEntries(Object.keys(next).map((k) => [k, localStorage.getItem(k)]));
+  const noRoom = () => Object.assign(new Error('This backup is too big for this browser, so nothing was changed.'), { kept: true });
+  held = true; setBusy(true);
+  try {
+    try { setAll(next); setAll(was); } catch (e) { for (const k of Object.keys(next)) localStorage.removeItem(k); setAll(was); throw noRoom(); }
+    if (typeof indexedDB === 'undefined') { if (cut) throw Object.assign(new Error('This browser can’t store that much history, so nothing was changed.'), { kept: true }); setAll({ ...next, [MARK]: mark }); return; }
+    let db; try { db = await openArchive(); } catch (e) { throw Object.assign(new Error('This browser’s storage couldn’t be opened, so nothing was changed. Close other tabs with Other open and try again.'), { kept: true }); }
+    try {
+      const rows = await new Promise((res, rej) => { const r = db.transaction(ASTORE, 'readonly').objectStore(ASTORE).getAll(); r.onsuccess = () => res(r.result.filter((m) => m.id !== ORIGINAL && m.id !== RESTORE)); r.onerror = () => rej(r.error); });
+      const v1 = await loadArchivedMessages({ strict: true }), seen = new Set(rows.map((m) => m.id)), before = [...rows, ...v1.filter((m) => !seen.has(m.id))];
+      try { await tx(db, (t) => { t.objectStore(ASTORE).put({ id: RESTORE, next: { ...next, [MARK]: mark }, was, rows: before }); putRows(t, old); }); }
+      catch (e) { throw noRoom(); }
+      const n = await new Promise((res, rej) => { const r = db.transaction(ASTORE, 'readonly').objectStore(ASTORE).getAllKeys(); r.onsuccess = () => res(new Set(r.result)); r.onerror = () => rej(r.error); });
+      try { if (old.some((m) => !n.has(m.id))) throw new Error('readback'); setAll({ ...next, [MARK]: mark }); }
+      catch (e) { for (const k of Object.keys(next)) localStorage.removeItem(k); setAll(was); await tx(db, (t) => { t.objectStore(ASTORE).delete(RESTORE); putRows(t, before); }); throw Object.assign(new Error('The backup couldn’t be written, so everything was put back as it was.'), { kept: true }); }
+      await tx(db, (t) => { t.objectStore(ASTORE).delete(RESTORE); });
+    } finally { db.close(); }
+  } catch (e) { held = false; throw e; } finally { setBusy(false); }      // on success it stays held: the app reloads now
+}
+// Closed in the middle of a restore: the archive is already the new one, so finish it.
+// If that isn't possible, everything goes back. Returns true if the app should reload.
+export async function finishRestore() {
+  if (typeof indexedDB === 'undefined') return false;
+  let db; try { db = await openArchive(); } catch (e) { return false; }
+  try {
+    const r = await new Promise((res, rej) => { const q = db.transaction(ASTORE, 'readonly').objectStore(ASTORE).get(RESTORE); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
+    if (!r) return false; held = true;
+    try { setAll(r.next); await tx(db, (t) => { t.objectStore(ASTORE).delete(RESTORE); }); }
+    catch (e) { for (const k of Object.keys(r.next)) localStorage.removeItem(k); setAll(r.was); await tx(db, (t) => { t.objectStore(ASTORE).delete(RESTORE); putRows(t, r.rows); }); }
+    return true;
+  } catch (e) { held = false; return false; } finally { db.close(); setBusy(false); }
 }

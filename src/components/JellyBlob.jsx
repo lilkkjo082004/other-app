@@ -48,6 +48,10 @@ const TONES = {
   deep: (c) => { const k = Math.min(1, bright(c) + 0.25); return [lighten(c, 0.12), darken(c, 0.30 * k), darken(c, 0.66 * k)]; },
   blend: (c) => [lighten(c, 0.36), lighten(c, 0.05), shift(c, 62)],
 };
+// A face has to read on any color someone picks. Bodies too dark for their own
+// eyes are lifted just until they do; every other color is left alone.
+const lum = (hex) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }, [r, g, b] = hexToRgb(hex); return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+const readable = (tones, eye) => { let t = tones; for (let i = 0; i < 24 && (lum(t[1]) + 0.05) / (lum(eye) + 0.05) < 3.1; i++) t = t.map((c) => lighten(c, 0.05)); return t; };
 const quiet = () => { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches || !!document.querySelector('.other-calm'); } catch (e) { return false; } };
 
 // How bouncy a companion's goop is, 0 (firm, calm) .. 1 (loose, lively).
@@ -72,12 +76,12 @@ const Texture = React.memo(({ kind, color, id }) => {
   return <g><path d="M0 74C22 66 36 82 60 74s38-10 60-2v50H0z" fill={shift(color, 40)} opacity="0.34" /><path d="M0 90C24 82 40 98 64 90s36-8 56-2v40H0z" fill={shift(lighten(color, 0.2), 78)} opacity="0.42" /></g>;
 });
 
-export default function JellyBlob({ comp, size = 110, interactive = false, poke = null, pokes = null, bump = 0, grabbed = false, softness = null, vitality = 1, mood = null, face = true, glow = true, sigil = true, poseRef = null, set = null, awake = false, style }) {
+export default function JellyBlob({ comp, size = 110, interactive = false, poke = null, pokes = null, bump = 0, grabbed = false, softness = null, vitality = 1, mood = null, face = true, glow = true, sigil = true, poseRef = null, awake = false, style }) {
   const color = comp?.color?.primary || '#7c5bf5';
   const glowC = comp?.color?.glow || `${color}66`;
   const look = useMemo(() => appearanceOf(comp), [comp?.look, comp?.id]);
-  const seed = look.seed, mat = (set || MATERIALS)[look.material];
-  const inner = shift(color, look.tint || 0), tones = TONES[mat.base](color);
+  const seed = look.seed, mat = MATERIALS[look.material];
+  const inner = shift(color, look.tint || 0), tones = readable(TONES[mat.base](color), darken(color, 0.78));
   const gid = `b${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
 
   // Resting surface (this companion's own silhouette) + the constellation of
@@ -376,7 +380,7 @@ export default function JellyBlob({ comp, size = 110, interactive = false, poke 
           <g ref={cheekRef} opacity="0"><ellipse rx="4.4" ry="2.5" fill="#ff7d9c" opacity="0.6" /><ellipse rx="4.4" ry="2.5" fill="#ff7d9c" opacity="0.6" /></g>
           <path ref={browLRef} d="" stroke={darken(color, 0.62)} strokeWidth="1.5" strokeLinecap="round" fill="none" opacity="0" />
           <path ref={browRRef} d="" stroke={darken(color, 0.62)} strokeWidth="1.5" strokeLinecap="round" fill="none" opacity="0" />
-          <path ref={eyeLRef} d="" fill={darken(color, 0.78)} stroke={darken(color, 0.78)} strokeWidth="1.1" strokeLinejoin="round" />
+          <path ref={eyeLRef} data-eye="" d="" fill={darken(color, 0.78)} stroke={darken(color, 0.78)} strokeWidth="1.1" strokeLinejoin="round" />
           <path ref={eyeRRef} d="" fill={darken(color, 0.78)} stroke={darken(color, 0.78)} strokeWidth="1.1" strokeLinejoin="round" />
           <g ref={shineRef} fill="#fff"><circle /><circle /><circle opacity="0.7" /><circle opacity="0.7" /></g>
           <path ref={mouthRef} d="" stroke={darken(color, 0.74)} strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" fill={darken(color, 0.70)} />

@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { C } from '../theme.js';
 import { Shell } from '../components/ui.jsx';
+import StopNote from '../components/StopNote.jsx';
+import { harmful } from '../lib/actiongate.js';
 import {
   initHabits, saveHabits, addHabit, removeHabit, toggleToday, toggleRemind,
   doneToday, dueToday, streakOf, weekProgress, scheduleLabel, freqLabel, formatDuration,
@@ -12,6 +14,7 @@ import {
 // off for a gentle streak. Folds in the former "Rituals" tool.
 export default function Habits({ onBack, onChange }) {
   const [list, setList] = useState(() => initHabits());
+  const [stopped, setStopped] = useState(false);
   const [adding, setAdding] = useState(false);
   const [text, setText] = useState('');
   const [when, setWhen] = useState('anytime');
@@ -31,6 +34,7 @@ export default function Habits({ onBack, onChange }) {
   const buildFreq = () => (FREQ_CHOICES.find((f) => f.key === freqKey) || FREQ_CHOICES[0]).build(days);
   const add = (t, em) => {
     if (!(t || '').trim()) return;
+    if (harmful(t)) { setStopped(true); return; } setStopped(false);
     setList((p) => addHabit(p, t, { em, when, time, freq: buildFreq(), duration }));
     setText('');
   };
@@ -42,7 +46,7 @@ export default function Habits({ onBack, onChange }) {
         <button aria-label="Back" onClick={onBack} style={{ background: 'none', border: 'none', color: C.textSoft, fontSize: 20, cursor: 'pointer' }}>←</button>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 15, fontWeight: 600 }}>Habits</div>
-          {today.length > 0 && <div style={{ fontSize: 10.5, color: C.textDim }}>{doneCount}/{today.length} done today</div>}
+          {today.length > 0 && <div style={{ fontSize: 11.5, color: C.textDim }}>{doneCount}/{today.length} done today</div>}
         </div>
         <button
           aria-label={open ? 'Close add habit' : 'Add a habit'}
@@ -52,6 +56,7 @@ export default function Habits({ onBack, onChange }) {
       </div>
 
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '16px 16px 44px' }}>
+        {stopped && <StopNote onClose={() => setStopped(false)} />}
         {list.map((h) => {
           const done = doneToday(h, now);
           const active = done || dueToday(h, now);
@@ -65,7 +70,7 @@ export default function Habits({ onBack, onChange }) {
               <button aria-label={done ? 'Mark not done' : 'Mark done'} onClick={() => setList((p) => toggleToday(p, h.id))} style={{ flexShrink: 0, width: 26, height: 26, borderRadius: '50%', border: `2px solid ${done ? C.glow3 : C.border}`, background: done ? C.glow3 : 'transparent', color: '#0b0a12', cursor: 'pointer', fontSize: 14, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{done ? '✓' : ''}</button>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 13.5, color: C.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{h.em} {h.text}</div>
-                <div style={{ fontSize: 10.5, color: C.textDim, marginTop: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{parts.join(' · ')}</div>
+                <div style={{ fontSize: 11.5, color: C.textDim, marginTop: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{parts.join(' · ')}</div>
               </div>
               <button aria-label={h.remind ? 'Turn off companion reminder' : 'Have a companion remind me'} aria-pressed={!!h.remind} title={h.remind ? 'A companion will nudge you' : 'Remind me'} onClick={() => setList((p) => toggleRemind(p, h.id))} style={{ flexShrink: 0, background: 'none', border: 'none', color: h.remind ? C.glow1 : C.textDim, fontSize: 15, cursor: 'pointer', opacity: h.remind ? 1 : 0.6 }}>{h.remind ? '🔔' : '🔕'}</button>
               <button aria-label="Remove habit" onClick={() => setList((p) => removeHabit(p, h.id))} style={{ flexShrink: 0, background: 'none', border: 'none', color: C.textDim, fontSize: 15, cursor: 'pointer' }}>×</button>
@@ -154,7 +159,7 @@ export default function Habits({ onBack, onChange }) {
 }
 
 const Label = ({ children }) => (
-  <div style={{ fontSize: 10, color: C.textDim, letterSpacing: 2, textTransform: 'uppercase', margin: '2px 0 7px' }}>{children}</div>
+  <div style={{ fontSize: 11.5, color: C.textDim, letterSpacing: 2, textTransform: 'uppercase', margin: '2px 0 7px' }}>{children}</div>
 );
 const Row = ({ children }) => (
   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>{children}</div>

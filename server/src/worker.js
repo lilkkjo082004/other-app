@@ -5,6 +5,12 @@ import { wallToInstant } from './tz.js';
 import { patchState } from './state.js';
 import { deliverAlerts, pruneBudget } from './budget.js';
 import { backupUpkeep } from './backups.js';
+import { sensitive, neverKeep } from '../../src/lib/subjects.js';
+import { lately, crisisKind, riskNote } from '../../src/lib/crisis.js';
+import { dueTasks, knowsAll } from '../../src/lib/work.js';
+import { harmful } from '../../src/lib/actiongate.js';
+import { mayBring } from '../../src/lib/abilities.js';
+import { allowed, memoryOn, offLimits, visibleText } from '../../src/lib/memoryrules.js';
 
 // --- Timezone-aware check-in scheduling -----------------------------------
 // The cron runs in UTC; users pick wall-clock times ("09:00") in their own
@@ -59,13 +65,14 @@ export function scheduleDue(sched, lastNotified, now) {
 
 // Find an awake companion sitting on a past event they haven't followed up on
 // (mirrors the in-app pendingFollowups logic). Returns {comp, mem} or null.
-function pickFollowup(blob, now) {
-  const comps = (blob.companions || []).filter((c) => c.status === 'awake');
+export function pickFollowup(blob, now) {
+  if (!memoryOn(blob.memoryRules)) return null;
+  const comps = (blob.companions || []).filter((c) => c.status === 'awake' && !c.bounds?.noFirst);
   const store = blob.memories && !Array.isArray(blob.memories) ? blob.memories : {};
   let best = null;
   for (const c of comps) {
     for (const m of store[c.id] || []) {
-      if (m && m.kind === 'event' && m.at && m.at < now && !m.followed) {
+      if (m && m.kind === 'event' && m.at && m.at < now && !m.followed && allowed(blob.memoryRules, m, c.id)) {
         if (!best || (m.at || 0) > (best.mem.at || 0)) best = { comp: c, mem: m };
       }
     }
@@ -74,14 +81,10 @@ function pickFollowup(blob, now) {
 }
 
 // Turn an event memory into a warm check-in line, in the third-person voice of
-// the existing CHECKINS. e.g. "Maya has been wondering how your interview went."
+// the existing CHECKINS. e.g. "Maya: how did your interview go?"
 function followupLine(name, text) {
   const ev = (text || '').trim().replace(/^[A-Z]/, (ch) => ch.toLowerCase());
-  return [
-    `${name} has been wondering how ${ev} went.`,
-    `${name}: been thinking about you — how did ${ev} go? ✦`,
-    `${name} wanted to check in: how did ${ev} go?`,
-  ][Math.floor(Math.random() * 3)];
+  return [`${name}: how did ${ev} go?`, `${name} would like to hear how ${ev} went.`][Math.floor(Math.random() * 2)];
 }
 
 // Flip a single event memory's `followed` flag in the user's synced state,
@@ -97,30 +100,16 @@ async function markFollowedInState(store, userId, compId, memId) {
   } catch (e) { /* best-effort */ }
 }
 
-// Ambient conversation alert — the companions were chatting with each other,
-// nudging the user to come catch the moment.
-function ambientAlertLine(a, b) {
-  const T = [
-    `${a} and ${b} were just talking about you ✦`,
-    `${a} and ${b} are deep in conversation.`,
-    `${a} & ${b} have been chatting... mostly about you 👀`,
-    `${a} and ${b} found something new to talk about.`,
-    `${a} and ${b} can't agree on something — come settle it.`,
-  ];
-  return T[Math.floor(Math.random() * T.length)];
-}
-
-// Inner-life check-in — draws on what a companion personally wants or has been
-// journaling about, so the ping feels like it comes from their inner world.
+// The rules for every line here: no guilt, no waiting, no missing anyone, and no
+// claim that something happened that didn't. test/push-lines in server/test.
+export const AMBIENT = [
+  (a, b) => `${a} and ${b} have a scene for you in The Space.`,
+  (a, b) => `${a} and ${b} disagree about something small. Your call, if you like.`,
+  (a, b) => `${a} and ${b} have a new topic, if you want in.`,
+];
+const pickOne = (l) => l[Math.floor(Math.random() * l.length)];
 const snip = (s) => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > 80 ? s.slice(0, 77) + '…' : s; };
-function innerLine(name, text) {
-  const t = snip(text);
-  return [
-    `${name} has been turning something over: "${t}"`,
-    `${name} can't stop thinking about ${t}`,
-    `${name} wanted to share what's on their mind: "${t}"`,
-  ][Math.floor(Math.random() * 3)];
-}
+const innerLine = (name, text) => `${name} has something to tell you: "${snip(text)}"`;
 
 // --- Event / task reminders ------------------------------------------------
 // A companion made a calendar event or reminder ("remind me to call Mom at 6").
@@ -129,13 +118,29 @@ function innerLine(name, text) {
 // even if the app is closed. Pure + deterministic so it's unit-testable.
 const REMIND_LEAD_MS = 65 * 60 * 1000; // fire within ~1h before (cron runs often)
 
-function rslug(s) {
-  return String(s || 'reminder').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 24);
-}
+// A lock screen can be seen by anyone, so a reminder only says there is one. The
+// person can choose to see titles; even then it is spelled out only if every
+// companion may know it, it wasn't made in a private chat, and nothing in it looks
+// personal. Otherwise it only says there is one: the rest is in the app.
+const PERSONAL = /\b(?:chemo\w*|clinic|hospital|surgery|doctor|dentist|gyn\w*|therap\w*|biops\w*|scan|test|results|court|lawyer|attorney|solicitor|custody|divorce|funeral|appointment|rehab|dialysis|ivf|meds?|medicat\w*|dose|injection|pharmacy|refill|parole|visa|shelter|hotline|bank|rent|loan|a\.?a\.?|n\.?a\.?)\b/i;
+export const plainOnLockScreen = (text) => !sensitive(text) && !PERSONAL.test(String(text || '')) && !crisisKind(text) && !riskNote(text) && !neverKeep(text) && String(text || '').length <= 80;
+const inMinutes = (mins) => (mins < 60 ? `in ${mins} min` : 'coming up');
+const quietLine = (mins) => `You have a reminder ${mins < 60 ? `in ${mins} min` : 'coming up'}. Open Other to see it.`;
+// What was already sent is remembered by the item's own random id, never by its words.
+const opaque = (kind, id, start) => { let a = 0x811c9dc5, b = 0x1000193; for (const ch of `${kind}|${id}`) { const c = ch.codePointAt(0); a = Math.imul(a ^ c, 16777619); b = Math.imul(b ^ c, 0x5bd1e995) ^ (b >>> 13); } return `ev-${Math.round(start / 60000)}-${(a >>> 0).toString(36)}${(b >>> 0).toString(36)}`; };
 
 export function dueEventReminders(blob, now) {
   const out = [];
+  if (!mayBring(blob.work, 'reminders')) return out;
+  const titles = blob.pushSchedule?.titles === true;       // off unless the person turned it on
   const awake = new Set((blob.companions || []).filter((c) => c.status === 'awake').map((c) => c.id));
+  // Tasks with a reminder. Named after a companion only if everyone knows the task.
+  const all = (blob.companions || []).filter((c) => c.status !== 'deleted').map((c) => c.id);
+  for (const t of dueTasks(blob.work, now, REMIND_LEAD_MS)) {
+    if (t.at <= now) continue; const mins = Math.max(1, Math.round((t.at - now) / 60000)), who = (blob.companions || []).every((c) => c.status === 'deleted' || knowsAll(blob.work, t, c.id, 'group', all, c.joinedAt)) ? (blob.companions || []).find((c) => c.status === 'awake')?.name : null;
+    const open = who && titles && !String(t.from?.conv || '').startsWith('dm:') && plainOnLockScreen(t.text) && !offLimits(blob.memoryRules, t.text, { id: null, mode: 'group' });
+    out.push({ key: opaque('t', t.id, t.at), line: open ? `${who}: don't forget, ${t.text} (${inMinutes(mins)})` : quietLine(mins), start: t.at, same: `${t.at}|${t.text}` });
+  }
   for (const m of blob.messages || []) {
     const a = m && m.action;
     if (!a || (a.type !== 'calendar' && a.type !== 'reminder')) continue;
@@ -147,22 +152,23 @@ export function dueEventReminders(blob, now) {
     // Prefer the companion who set it (if still awake); else any awake one.
     let name = m.companion && m.companion.name;
     if (!name || (m.companion.id && !awake.has(m.companion.id))) {
-      const any = (blob.companions || []).find((c) => c.status === 'awake');
+      const any = (blob.companions || []).find((c) => c.status === 'awake' && !(c.joinedAt && (m.ts || 0) < c.joinedAt));
       // A plan made in a private chat isn't attributed to someone else.
       name = any && !String(m.conversationId || '').startsWith('dm:') ? any.name : 'Your companion';
     }
-    const title = a.title || a.text || 'your reminder';
+    const title = a.title || a.text || 'your reminder'; if (harmful(title)) continue;      // saved by an older version: never a nudge toward harm
     const mins = Math.max(1, Math.round(dt / 60000));
     const soon = mins < 60 ? `in ${mins} min` : 'coming up';
-    const line = a.type === 'reminder'
+    const known = titles && m.conversationId === 'group' && plainOnLockScreen(title) && !offLimits(blob.memoryRules, title, { id: null, mode: 'group' });
+    const line = !known ? quietLine(mins) : a.type === 'reminder'
       ? `${name}: don't forget — ${title} (${soon}) ✦`
       : `${name}: heads up, ${title} is ${soon}.`;
-    out.push({ key: `ev-${Math.round(start / 60000)}-${rslug(title)}`, line, start });
+    out.push({ key: opaque('m', m.id || `${m.ts || 0}|${out.filter((x) => x.start === start).length}`, start), line, start, same: `${start}|${title}` });
   }
   // Soonest first, and de-dupe identical keys within one blob.
   out.sort((x, y) => x.start - y.start);
   const seen = new Set();
-  return out.filter((r) => (seen.has(r.key) ? false : (seen.add(r.key), true)));
+  return out.filter((r) => (seen.has(r.same) ? false : (seen.add(r.same), true))).map(({ same, ...r }) => r);
 }
 
 // Local calendar parts (weekday 0-6, minutes-of-day, YYYY-MM-DD) for `now` in
@@ -193,7 +199,7 @@ export function dueHabitReminders(blob, now, tz = 'UTC') {
   const awake = (blob.companions || []).filter((c) => c && c.status === 'awake');
   const name = awake.length ? awake[0].name : 'Your companion';
   for (const h of habits) {
-    if (!h || !h.text) continue;
+    if (!h || !h.text || harmful(h.text)) continue;
     const f = h.freq || { type: 'daily' };
     let scheduled;
     if (f.type === 'daily') scheduled = true;
@@ -208,23 +214,22 @@ export function dueHabitReminders(blob, now, tz = 'UTC') {
     const dur = Math.max(0, Math.round(Number(h.duration) || 0));
     const durStr = dur ? (dur < 60 ? ` for ${dur} min` : ` for ${Math.floor(dur / 60)} hr${dur % 60 ? ` ${dur % 60} min` : ''}`) : '';
     const title = `${h.em ? h.em + ' ' : ''}${h.text}`.trim();
-    out.push({ key: `hb-${L.dayKey}-${h.id}`, line: `${name}: gentle nudge — ${title}${durStr} ✦` });
+    out.push({ key: `hb-${L.dayKey}-${h.id}`, line: blob.pushSchedule?.titles === true && plainOnLockScreen(h.text) && !offLimits(blob.memoryRules, h.text, { id: null, mode: 'group' }) ? `${name}: gentle nudge — ${title}${durStr} ✦` : 'You have a habit to do today. Open Other to see it.' });
   }
   return out;
 }
 
-const CHECKINS = [
-  (n) => `${n} was just thinking about you. How's your day going?`,
-  (n) => `${n} left the light on for you. Come say hi when you can ✦`,
-  (n) => `${n} has a story for you, whenever you feel like it.`,
-  (n) => `${n} has been wondering how you're holding up.`,
-  (n) => `${n} saved a thought for you. No rush — whenever you're ready.`,
+export const CHECKINS = [
+  (n) => `${n} says hi. How’s your day going?`,
+  (n) => `${n} has a question for you, if you’re in the mood.`,
+  (n) => `${n} is around if you feel like talking.`,
+  (n) => `Something on your mind? ${n} is up for a chat.`,
 ];
 
 // Never put something said in a private chat on a lock screen. Anything without
 // an explicit 'group' scope (older data included) is treated as private.
-export function checkinLine(kind, name, item) {
-  if (item?.scope !== 'group') return `${name} has been thinking about something you two talked about ✦`;
+export function checkinLine(kind, name, item, titles = false) {
+  if (!titles || riskNote(item?.text) || item?.scope !== 'group' || sensitive(item.text) || /\b(?:chemo\w*|clinic|hospital|surgery|doctor|therap\w*|biops\w*|scan|test results|court|custody|funeral|appointment|rehab|dialysis|ivf)\b/i.test(item.text)) return `${name} has a follow-up from one of your chats.`;
   return kind === 'followup' ? followupLine(name, item.text) : innerLine(name, item.text);
 }
 
@@ -312,6 +317,7 @@ export default {
         vapid,
       );
       if (code === 404 || code === 410) { await store.deletePushSub(s.user_id, s.endpoint); return false; }
+      if (!(code >= 200 && code < 300)) return null;          // not delivered: tried again at the next tick
       return true;
     };
 
@@ -338,6 +344,7 @@ export default {
           for (const r of dueEventReminders(blob, now)) {
             if (await store.reminderSent(s.endpoint, r.key)) continue;
             const ok = await sendTo(s, r.line);
+            if (ok === null) continue;
             if (!ok) { subGone = true; break; }            // expired endpoint — stop using it
             await store.markReminderSent(s.endpoint, r.key, now);
           }
@@ -355,9 +362,10 @@ export default {
       if (types.habits !== false && !quiet) {
         try {
           let subGone = false;
-          for (const r of dueHabitReminders(blob, now, sched?.tz || 'UTC')) {
+          for (const r of dueHabitReminders(blob, now, sched?.tz || blob.habitReminders?.find((h) => h?.tz)?.tz || 'UTC')) {
             if (await store.reminderSent(s.endpoint, r.key)) continue;
             const ok = await sendTo(s, r.line);
+            if (ok === null) continue;
             if (!ok) { subGone = true; break; }
             await store.markReminderSent(s.endpoint, r.key, now);
           }
@@ -366,7 +374,7 @@ export default {
       }
 
       // 2) Companion check-ins ("thinking about you", follow-ups, ambient).
-      if (!wantCheckins) continue;
+      if (!wantCheckins || lately(blob.messages, now)) continue;        // no cheerful check-in after something serious
       // Preferred path: explicit check-in times in the user's timezone. A
       // check-in is due when a scheduled time has passed that we haven't
       // notified for yet — this naturally supports several times per day.
@@ -380,23 +388,24 @@ export default {
       }
       // Prefer a memory-driven follow-up ("how did your interview go?"); else a
       // generic warm check-in from a random awake companion.
-      let line = 'Your companions are thinking about you ✦';
+      if ((blob.companions || []).some((c) => c.status === 'awake') && !(blob.companions || []).some((c) => c.status === 'awake' && !c.bounds?.noFirst)) continue;   // asked not to be messaged first
+      let line = 'Your companions are up for a chat.';
       const followup = pickFollowup(blob, now);
-      const comps = (blob.companions || []).filter((c) => c.status === 'awake');
+      const comps = (blob.companions || []).filter((c) => c.status === 'awake' && !c.bounds?.noFirst);
       const ambientOn = blob.ambientAlerts !== false; // default on
       if (followup) {
-        line = checkinLine('followup', followup.comp.name, followup.mem);
+        line = checkinLine('followup', followup.comp.name, followup.mem, sched?.titles === true);
       } else if (ambientOn && comps.length >= 2 && Math.random() < 0.4) {
         // Ambient conversation alert: the companions were chatting with each other.
         const a = comps[Math.floor(Math.random() * comps.length)];
         let b = comps[Math.floor(Math.random() * comps.length)];
         if (b.name === a.name) b = comps[(comps.indexOf(a) + 1) % comps.length];
-        line = ambientAlertLine(a.name, b.name);
+        line = pickOne(AMBIENT)(a.name, b.name);
       } else if (comps.length) {
         const c = comps[Math.floor(Math.random() * comps.length)];
-        // Wants come from personality alone, so they're always safe to show.
-        const inner = c.want?.text ? { text: c.want.text, scope: 'group' } : c.journal?.[0];
-        line = (inner?.text && Math.random() < 0.5) ? checkinLine('inner', c.name, inner) : CHECKINS[Math.floor(Math.random() * CHECKINS.length)](c.name);
+        // Wants come from personality alone, so they're safe to show.
+        const inner = c.want?.text ? { text: c.want.text, scope: 'group' } : (c.journal || []).find((j) => visibleText(blob.memoryRules, j.text, { id: c.id, mode: 'group' }));
+        line = (inner?.text && Math.random() < 0.5) ? checkinLine('inner', c.name, inner, !!c.want?.text || sched?.titles === true) : pickOne(CHECKINS)(c.name);
       }
       try {
         const code = await sendPush(
@@ -405,6 +414,7 @@ export default {
           vapid,
         );
         if (code === 404 || code === 410) { await store.deletePushSub(s.user_id, s.endpoint); continue; }
+        if (!(code >= 200 && code < 300)) continue;         // not delivered: tried again at the next tick
         await store.setNotified(s.endpoint, now);
         // Mark the followed-up event so neither push nor the app raises it again.
         // Re-read the freshest blob right before writing to minimize clobbering

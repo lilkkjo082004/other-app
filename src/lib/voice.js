@@ -173,17 +173,17 @@ try {
 } catch (e) { /* no-op */ }
 
 // Browser speech recognition — "call by name" voice input.
-export function useSpeechRec(onResult) {
+export function useSpeechRec(onResult, whereNow = () => null) {
   const ref = useRef(null);
   const [on, setOn] = useState(false);
   const start = useCallback(() => {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) return;
-    const r = new SR();
+    const r = new SR(), from = whereNow();     // what is said belongs to the chat it was started in
     r.continuous = false;
     r.interimResults = false;
     r.lang = 'en-US';
-    r.onresult = (e) => { onResult(e.results[0]?.[0]?.transcript || ''); setOn(false); };
+    r.onresult = (e) => { onResult(e.results[0]?.[0]?.transcript || '', from); setOn(false); };
     r.onerror = () => setOn(false);
     r.onend = () => setOn(false);
     ref.current = r;

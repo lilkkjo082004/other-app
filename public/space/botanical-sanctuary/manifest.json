@@ -173,7 +173,7 @@
      168,
      182
     ],
-    "status": "in-review"
+    "status": "approved"
    }
   },
   {
@@ -277,7 +277,7 @@
      129,
      267
     ],
-    "status": "in-review"
+    "status": "approved"
    }
   },
   {
@@ -368,7 +368,7 @@
      95,
      130
     ],
-    "status": "in-review"
+    "status": "approved"
    }
   },
   {
@@ -416,7 +416,7 @@
      25,
      179
     ],
-    "status": "in-review"
+    "status": "approved"
    }
   },
   {
@@ -629,7 +629,7 @@
    "orientation": "front",
    "theme": "botanical-sanctuary",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Meadow telescope",
    "category": "decor",
    "footprint": [
@@ -661,7 +661,7 @@
      47,
      124
     ],
-    "status": "in-review"
+    "status": "approved"
    }
   },
   {
@@ -679,7 +679,7 @@
    "orientation": "front",
    "theme": "botanical-sanctuary",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Meadow armchair",
    "category": "seating",
    "footprint": [
@@ -717,7 +717,7 @@
      97,
      155
     ],
-    "status": "in-review"
+    "status": "approved"
    }
   },
   {
@@ -736,7 +736,7 @@
    "orientation": "front",
    "theme": "botanical-sanctuary",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Meadow desk",
    "category": "tables",
    "footprint": [
@@ -779,7 +779,7 @@
      97,
      124
     ],
-    "status": "in-review"
+    "status": "approved"
    }
   },
   {
@@ -797,7 +797,7 @@
    "orientation": "front",
    "theme": "botanical-sanctuary",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Meadow easel",
    "category": "hobby",
    "footprint": [
@@ -928,7 +928,7 @@
    "orientation": "front",
    "theme": "botanical-sanctuary",
    "license": "Original work modelled and rendered for Other (Extratac LLC) from scripts/space-assets; no third-party art",
-   "status": "in-review",
+   "status": "approved",
    "name": "Floor",
    "category": "surfaces"
   }

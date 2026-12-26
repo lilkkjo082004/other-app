@@ -54,9 +54,9 @@ export default function DuoCompat({ profile, onBack }) {
           <>
             <p style={{ fontSize: 12.5, color: C.textSoft, marginBottom: 14 }}>See how you and a friend, crush, or family member click — cosmically speaking. ✦</p>
             <div style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 14, padding: 14, marginBottom: 12 }}>
-              <div style={{ fontSize: 10, color: C.textDim, letterSpacing: 2, textTransform: 'uppercase', marginBottom: 8 }}>Their name</div>
+              <div style={{ fontSize: 11.5, color: C.textDim, letterSpacing: 2, textTransform: 'uppercase', marginBottom: 8 }}>Their name</div>
               <input value={name} onChange={(e) => setName(e.target.value)} placeholder="A friend’s name" style={{ width: '100%', background: C.bg, border: `1px solid ${C.border}`, borderRadius: 10, padding: '11px 13px', fontSize: 14, color: C.text, outline: 'none', marginBottom: 12 }} />
-              <div style={{ fontSize: 10, color: C.textDim, letterSpacing: 2, textTransform: 'uppercase', marginBottom: 8 }}>Their birthday</div>
+              <div style={{ fontSize: 11.5, color: C.textDim, letterSpacing: 2, textTransform: 'uppercase', marginBottom: 8 }}>Their birthday</div>
               <input type="date" value={dob} onChange={(e) => setDob(e.target.value)} style={{ width: '100%', background: C.bg, border: `1px solid ${C.border}`, borderRadius: 10, padding: '11px 13px', fontSize: 14, color: C.text, outline: 'none', colorScheme: 'dark' }} />
             </div>
             <button onClick={calc} disabled={!dob} className="bp" style={{ width: '100%', opacity: dob ? 1 : 0.5 }}>Reveal our compatibility</button>
@@ -68,11 +68,11 @@ export default function DuoCompat({ profile, onBack }) {
                   <span style={{ fontSize: 16, color: C.textDim }}>+</span>
                   <span style={{ fontSize: 30 }}>{res.them.sym}</span>
                 </div>
-                <div style={{ fontSize: 44, fontWeight: 800, color: C.glow1, lineHeight: 1 }}>{res.score}%</div>
+                <div style={{ fontSize: 44, fontWeight: 800, color: C.link, lineHeight: 1 }}>{res.score}%</div>
                 <div style={{ fontSize: 12, color: C.textDim, margin: '2px 0 12px' }}>{cap(meSign)} & {cap(res.themSign)} · you & {res.name}</div>
                 <p style={{ fontSize: 14, color: C.text, lineHeight: 1.55, marginBottom: 8 }}>{res.line}</p>
                 <p style={{ fontSize: 12.5, color: C.textSoft, lineHeight: 1.5 }}>{res.elLine}</p>
-                <p style={{ fontSize: 10.5, color: C.textDim, marginTop: 14 }}>For fun and curiosity ✦ share it with {res.name}!</p>
+                <p style={{ fontSize: 11.5, color: C.textDim, marginTop: 14 }}>For fun and curiosity ✦ share it with {res.name}!</p>
               </div>
             )}
           </>

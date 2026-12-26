@@ -44,7 +44,7 @@ for theme, T in THEMES.items():
         elif not k.startswith('prop') and k not in MASTER and k != 'floor': m['name'] = f"{T['word'] or 'Starlight'} {m['name']}"
         if master and k in MASTER:   # facts only; the approved image is not touched
             p = dict(id=k, status='approved', **{n: v for n, v in m.items() if n != 'name'})
-            if f'{k}.90' in F: p['turned'] = dict(sprite(d, o, f'{k}.90', F[f'{k}.90'], False), dir=EXTRAS, status='in-review')
+            if f'{k}.90' in F: p['turned'] = dict(sprite(d, o, f'{k}.90', F[f'{k}.90'], False), dir=EXTRAS, status=state(theme, f'{k}.90'))
             patches.append(p); continue
         it = dict(id=k, **sprite(d, o, k, f, whole), displayScale=1, orientation='front', theme=theme, license=LICENSE, status=state(theme, k), **m)
         if master: it['dir'] = EXTRAS

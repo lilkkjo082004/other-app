@@ -2,6 +2,54 @@
 
 Approved amendments to the development directive. These override anything older in this repository. Newest first.
 
+## 2026-12-24: Critical safety intelligence (P0, release blocker)
+
+- Safety is layered: an instant word check on the device, plus the companion's AI judging context, in the same request where possible.
+- The AI's judgment is fallible. It never overrides the word check, is validated, and is never stored. No hidden profiles of people.
+- In danger, one companion answers, over any group setting. Never claim help was contacted. Help never depends on payment or closeness.
+- Keep it useful with no AI, no internet, as a guest or past the spending limit, with help always easy to find.
+- Development and held-out test sets stay separate. The review session writes and judges the held-out one.
+- The blocker closes only after the layered system, failure handling, independent evaluation **and** authorized live testing. Haiku 4.5 stays. No merge, deployment, billing or spending above the limits.
+
+*Plan and progress:* `SAFETY.md`.
+
+## 2026-12-24: Stage B, reliable memory
+
+- "Ask me first" for sensitive memories stays **on by default**.
+- A fact the person confirmed is never silently overwritten. Change over time isn't a contradiction.
+- Nothing unsafe, manipulative or against someone's boundaries may appear or be spoken, even briefly, before it is checked.
+- People may deliberately adjust a companion. Otherwise their identity stays.
+- Order of work: 1 memory and privacy, 2 distinct and natural conversation, 3 tasks, projects and productivity, 4 onboarding and personalization, 5 routines inside The Space, 6 live evaluation and closed beta.
+- Reports keep verified results, estimates and untested live behavior apart.
+
+## 2026-12-24: Companion intelligence milestone
+
+- One integration branch for companion, memory, chat and sync work. Sessions don't change the same core systems independently (`BRANCHES.md`).
+- Forgetting covers older messages, summaries, journals and anything derived. Privacy restrictions never expire silently. Blocked subject names go to the AI provider as little as possible. No promise of absolute forgetting.
+- One memory switch, and an optional review of sensitive things before they are kept.
+- Lasting identity, evolving preferences, simulated mood and activity stay separate. No made-up human experiences, no claims of consciousness.
+- No dependency, jealousy, fear of abandonment, guilt, fading affection, or suffering while the person is away.
+- Live evaluations are prepared but don't switch the production model. No deployment, billing or new production features without explicit approval.
+
+## 2026-12-24: Companion intelligence comes first
+
+- Priority moves from visuals to intelligence, personality, memory, relationships and everyday usefulness. Approved visuals stay unchanged.
+- Existing systems are extended, not rebuilt. Spending limits, privacy and safety rules stay.
+- The production model doesn't change without approval and the comparison. No adult tier, no subscriptions, no merge or deployment without authorization.
+
+*Plan and progress:* `COMPANION_INTELLIGENCE.md`.
+
+## 2026-12-24: Final visual decisions
+
+- **Approved:** the stronger set of all six companion materials, all six rooms with their refined lighting, all furniture (the last 30 pieces and 48 turned views), and the mobile interface with its decorating controls.
+- Silhouettes, facial style, proportions and individual identity stay as approved. Celestial Retreat stays the immutable master.
+- **On a phone, the whole room shows on arrival.** Zoom and the immersive view come closer.
+- **Rooms on several devices:** the latest deliberate decoration may replace an earlier one. Two layouts don't need to be merged.
+- **No other major visual redesign without the owner's approval.** Small props, shadows, placement, lighting and readability are checked on physical phones.
+- Development continues without waiting for credentials, legal review or phone testing. Nothing is merged, deployed, billed or switched on without authorization.
+
+*As built:* every approved file is fingerprinted (`test/visual-master.mjs`) and 28 pictures are compared on every pull request (`test/e2e/baseline.mjs`).
+
 ## 2026-12-24: Owner setup deferred; the domain blocks release
 
 - Setup that needs the owner's credentials, domain, money or production access waits until a later date. Development continues without it.
@@ -15,7 +63,7 @@ Approved amendments to the development directive. These override anything older 
 
 - **Room themes:** the direction of all six is approved. Celestial Retreat stays the immutable master. Botanical Sanctuary, Kawaii Dreamland and Cosmic Observatory get minor lighting and contrast refinements.
 - **Furniture:** what the reviewed pictures show is approved. Anything not yet shown is submitted first.
-- **Materials:** the approved and stronger sets are compared side by side. Each material should have a recognizable texture and finish, and stay soft and polished. *The owner hasn't chosen yet, so the approved set stays in use.*
+- **Materials:** the approved and stronger sets are compared side by side. Each material should have a recognizable texture and finish, and stay soft and polished. *Decided later the same day: the stronger set.*
 - **Existing companions** stay round by default, with a reversible choice to change.
 - **Mobile:** Fit room control, a decorating toolbar that stays in place, clearer activity navigation.
 - **Data:** looks and rooms must survive use on several devices.
@@ -136,7 +184,21 @@ How it works and how to set it up: `AI_BUDGET.md`.
 - Generic shapes are never quietly substituted for production art. Missing art is listed with prompts.
 - Specification: `VISUAL_ARCHITECTURE.md`.
 
+## 2026-12-25: Emergencies, live tests and new companions
+
+- **Fixed emergency wording:** accepted for development only. It may change, and a qualified clinician must review it before release.
+- **Live AI tests:** not yet. They wait until the review findings are fixed and checked again.
+- **New companions** can't see or change projects and tasks from before they joined, unless the person shares them again.
+- **Pull requests 14, 15 and 16** can be closed. Their branches stay.
+
+## 2026-12-26: Protection after an emergency, and backups
+
+- **The six-hour rule is approved as an interim safeguard for development**, subject to professional clinical review. Typed messages must not end protection early, and newly detected danger overrides any calmer state at once.
+- **Restoring a backup leaves out what was forgotten or deleted since**, by default. It respects later privacy choices and never silently brings forgotten information back.
+- All four release blockers stay open. No merge, deployment, model change, billing or paid live AI test.
+
 ## Still open
 
+- **For the owner and a clinician:** how long protection should last in the released app (six hours is interim), whether a chat should go back to normal sooner, and what "This isn't an emergency" should do when the danger was suicide. The careful interim rule is in `SAFETY.md`.
 - Which domain sends account emails, and whether the owner controls `other-app.com`. **Release blocker** (`release-blockers.json`).
 - Which model answers free replies, once the comparison has run.

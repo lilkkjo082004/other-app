@@ -2,7 +2,7 @@ import React from 'react';
 import { C } from '../theme.js';
 
 // Shared look of the Settings sections.
-export const section = (t) => <p style={{ fontSize: 10, color: C.textDim, letterSpacing: 2, textTransform: 'uppercase', margin: '0 0 8px' }}>{t}</p>;
+export const section = (t) => <p style={{ fontSize: 11.5, color: C.textDim, letterSpacing: 2, textTransform: 'uppercase', margin: '0 0 8px' }}>{t}</p>;
 export const card = { background: C.surface, border: `1px solid ${C.border}`, borderRadius: 12, padding: '12px 14px', marginBottom: 8 };
 
 export function Toggle({ on, onClick, label }) {

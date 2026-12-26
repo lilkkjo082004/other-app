@@ -109,7 +109,7 @@ console.log('storage archive trim');
   const r = saveSession({ profile: { name: 'T' }, companions: [], messages: msgs });
   ok(r.ok, 'save succeeds without indexedDB (archive is best-effort)');
   const loaded = loadSession();
-  ok(loaded.messages.length === KEEP_RECENT, `blob keeps only the ${KEEP_RECENT} most recent messages`);
+  ok(loaded.messages.length === ARCHIVE_THRESHOLD + 100, 'without an archive nothing is dropped while there is room');
   ok(loaded.messages[loaded.messages.length - 1].content === 'm' + (ARCHIVE_THRESHOLD + 99), 'newest message survives the trim');
   const small = saveSession({ profile: { name: 'T' }, companions: [], messages: msgs.slice(0, 10) });
   ok(small.ok && loadSession().messages.length === 10, 'short histories are stored untouched');
@@ -350,7 +350,7 @@ console.log('conversation isolation');
 {
   const c = await import('../src/lib/conversations.js');
   const { buildRequest, profileFor } = await import('../src/lib/context.js');
-  const { mergeMemories, gossipPick, shareMemory } = await import('../src/lib/memory.js');
+  const { mergeMemories, gossipPick } = await import('../src/lib/memory.js');
   const mk = (id, name, x = {}) => ({ id, name, pronouns: 'she/her', zodiac: 'aries', personality: 'warm', quirk: 'hums', colorName: 'x', color: {}, status: 'awake', ...x });
   const A = mk('a', 'Ava', { journal: [{ ts: 2, text: 'Sam told me about marigold', scope: 'private' }, { ts: 1, text: 'we all laughed tonight', scope: 'group' }], shift: { ts: 1, text: 'marigold changed me', scope: 'private' } });
   const B = mk('b', 'Ben');
@@ -379,7 +379,8 @@ console.log('conversation isolation');
   ok(gossipPick([{ kind: 'trait', text: 'x', scope: 'private' }, { kind: 'trait', text: 'y' }]) === null, 'private memories are never gossip');
   ok(mergeMemories([], [{ text: 'x' }])[0].scope === 'private', 'an unlabelled memory defaults to private');
   ok(mergeMemories([{ id: '1', kind: 'fact', text: 'x', scope: 'private' }], [{ kind: 'fact', text: 'x', scope: 'group' }])[0].scope === 'group', 'saying it to everyone makes it common knowledge');
-  const sm = shareMemory(mem, 'a', '1', ['a', 'b']);
+  const { listMemories, setAudience } = await import('../src/lib/memorycenter.js');
+  const sm = setAudience({ memories: mem, removed: [] }, listMemories(mem, [A, B]).find((g) => g.copies.some((c) => c.id === '1')), 'everyone', ['a', 'b']).memories;
   ok(sm.b.some((m) => m.text.includes('marigold') && m.scope === 'group') && !mem.b.some((m) => m.text.includes('marigold')), 'the user can share a memory with everyone');
 
   const late = mk('z', 'Zed', { joinedAt: Date.now() + 1000 });

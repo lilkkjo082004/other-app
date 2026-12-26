@@ -55,7 +55,7 @@ export default function Auth({ onAuthed, onBack, start = 'login' }) {
 
         {!(isForgot && sent) && <input type="email" autoComplete="email" aria-label="Email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} onKeyDown={(e) => isForgot && e.key === 'Enter' && submit()} style={inputStyle} />}
         {!isForgot && <input type="password" aria-label="Password" autoComplete={isSignup ? 'new-password' : 'current-password'} placeholder={isSignup ? 'Password (8+ characters)' : 'Password'} value={password} onChange={(e) => setPassword(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && submit()} style={inputStyle} />}
-        {mode === 'login' && <button onClick={() => { setError(null); setSent(false); setMode('forgot'); }} style={{ alignSelf: 'flex-end', background: 'none', border: 'none', color: C.glow1, fontSize: 13, cursor: 'pointer', padding: '2px 0 12px', fontFamily: "'DM Sans',sans-serif" }}>Forgot your password?</button>}
+        {mode === 'login' && <button onClick={() => { setError(null); setSent(false); setMode('forgot'); }} style={{ alignSelf: 'flex-end', background: 'none', border: 'none', color: C.link, fontSize: 13, cursor: 'pointer', padding: '2px 0 12px', fontFamily: "'DM Sans',sans-serif" }}>Forgot your password?</button>}
 
         {error && <p style={{ color: C.danger, fontSize: 12, margin: '2px 0 10px' }}>{error}</p>}
 

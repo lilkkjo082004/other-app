@@ -45,10 +45,10 @@ The approved artwork stays byte for byte as locked by `test/visual-master.mjs`. 
 **Several devices.** The app used to keep one side's whole room and whole companion when two devices disagreed, so a phone that only had The Space open could undo a room decorated on a laptop. Now each choice remembers when it was made, and the later one wins, whichever device saved last:
 
 - Companion choices (shape, color, voice, softness): `comp.customized`, one time per field.
-- Room: `layoutAt` for furniture, `viewAt` for light, names and animations. Where companions stand simply follows the newer copy.
+- Room: `_room.at` holds one time each for furniture, light, names and animations. Where companions stand simply follows the newer copy.
 - An open screen takes in a later change straight away. While someone is decorating, it warns them instead.
 
-Two limits: if both devices decorate, the later room replaces the earlier one instead of mixing them, and a device whose clock is wrong can win or lose unfairly.
+A change made after seeing another always counts as later, even on a device with a wrong clock. If two devices decorate without having seen each other (one was offline, say), the later clock time wins and the whole room replaces the other, which the owner has accepted. A wrong clock can only matter in that case.
 
 This fix also applies with the visual switch off, because colors had the same problem.
 
@@ -61,7 +61,7 @@ No server or database change. Both travel through the existing sync. Tests cover
 | Condition | Now |
 |---|---|
 | Visual master approved | **Yes** |
-| All shipped artwork approved | No. The six rooms are approved. Pieces and turned views not in the reviewed pictures are waiting |
+| All shipped artwork approved | **Yes** |
 | Backend security, privacy, data migration, safety verified | No |
 | Tested on physical Android and iOS | No. `DEVICE_TEST_PLAN.md` |
 | Owner approves the release | No |
