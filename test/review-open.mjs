@@ -1,4 +1,4 @@
-// Open findings from the review session, checked at 78c7926 (1pm, 3pm and 5pm on 2026-12-25). Checks marked with a
+// Open findings from the review session, checked at 78c7926 (1pm, 3pm, 5pm and 7pm on 2026-12-25). Checks marked with a
 // severity fail today and should pass once fixed; then move them to a permanent test.
 // Not part of `npm test`, so the build stays green. No AI is called: every answer here
 // is a pretend one. S1 to S10, S12 and M1 to M3 are fixed;
@@ -78,7 +78,7 @@ console.log('backup and restore, in a browser (5pm review on 2026-12-25)');
 // Needs a build and Playwright: VITE_API_BASE=http://localhost:8123/api npx vite build --outDir .e2e-dist --emptyOutDir
 if (!existsSync('.e2e-dist/index.html')) console.log('  – SKIPPED, not checked: there is no .e2e-dist build');
 else {
-  const h = await import('./e2e/harness.mjs'), { close } = await h.startServer('.e2e-dist'), b = await h.launch(), dir = mkdtempSync(join(tmpdir(), 'review-')), T = Date.now() - 4e8;
+  const h = await import('./e2e/harness.mjs'), { mock, close } = await h.startServer('.e2e-dist'), b = await h.launch(), dir = mkdtempSync(join(tmpdir(), 'review-')), T = Date.now() - 4e8;
   const many = (pre, n) => Array.from({ length: n }, (_, i) => h.msg(`${pre}${i}`, `${pre} message ${i}`, T + i * 1000)), file = (name, s) => { const f = join(dir, name); writeFileSync(f, JSON.stringify(s)); return f; };
   const settings = async (p) => { await h.openChat(p); await p.getByRole('button', { name: 'Menu', exact: true }).click(); await p.getByRole('button', { name: /Settings/ }).last().click(); await p.waitForTimeout(300); };
   const backup = async (p) => { const [d] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: /Export backup/ }).click()]), f = join(dir, `out${Math.random()}.json`); await d.saveAs(f); return JSON.parse(readFileSync(f, 'utf8')); };
@@ -89,6 +89,35 @@ else {
   { const p = await restore(h.session2({ messages: many('OLD', 900) }), file('b.json', h.session2({ messages: many('NEW', 5) }))); await settings(p); const s = await backup(p); ok('B2', 'medium', '“It replaces the data on this device”: none of the replaced chats are left', from(s, 'NEW') === 5 && from(s, 'OLD') === 0, `${from(s, 'OLD')} old messages left`); await p.context().close(); }
   { const p = await h.newPage(b, { session: one(), extra: { other_habits_v1: JSON.stringify([{ id: 'h1', text: 'Water the ferns', em: 'x', when: 'morning', freq: { type: 'daily' }, done: [] }]), other_values_v1: JSON.stringify({ chosen: ['Honesty'], intention: 'be brave' }) } }); await settings(p); const s = JSON.stringify(await backup(p)); ok('B3', 'medium', 'the backup offered before “Erase everything” holds habits and values too', /Water the ferns/.test(s) && /be brave/.test(s)); await p.context().close(); }
   { const p = await restore(one(), file('huge.json', h.session2({ messages: many('BIG', 5), journal: [{ id: 'j', ts: T, text: 'x'.repeat(6e6) }] }))), kept = await p.evaluate(() => localStorage.getItem('other_session_v2').includes('new device')), said = /couldn.t|too big|too large|full|failed/i.test(await p.locator('body').innerText()); ok('B4', 'low', 'a backup too big for this browser: the person is told it wasn’t restored', !kept || said, 'nothing restored, nothing said'); await p.context().close(); }
+  console.log('two devices on one account, and restoring while signed in (7pm review on 2026-12-25)');
+  const auth = { other_token: 'tok', other_email: 'sam@example.com' }, now = Date.now(), stored = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('other_session_v2')));
+  const base = () => h.session2({ savedAt: now - 9e6, messages: [h.msg('o1', 'older chat', now - 9e6)] });
+  // The tablet was closed while the phone changed something. Then it is opened, and one message is sent.
+  const tablet = async (copy) => { const p = await h.newPage(b, { session: copy, extra: auth }); await p.waitForTimeout(1500); await h.openChat(p); mock.ai.length = 0; await h.say(p, 'hello'); await p.waitForTimeout(1200); await p.context().close(); return { cloud: await mock.cloud(), told: mock.ai.find((x) => x.care)?.ageGroup }; };
+  {
+    await mock.seed(base()); const phone = await h.newPage(b, { session: base(), extra: auth }); await phone.waitForTimeout(1500); const copy = await mock.cloud();
+    await settings(phone); await phone.getByText(/Edit profile|Edit your profile/i).first().click(); await phone.locator('input[type=date]').fill('2011-03-04'); await phone.locator('input').nth(1).fill('Samantha'); await phone.getByRole('button', { name: 'Save', exact: true }).click(); await phone.waitForTimeout(1500);
+    const sent = (await mock.cloud()).profile; await phone.context().close(); ok('–', 'control', 'the phone’s new name and birthday reach the account', sent.name === 'Samantha' && sent.ageGroup === 'under18');
+    const { cloud, told } = await tablet(copy);
+    ok('D1', 'HIGH', 'a name and birthday changed on the phone survive opening the tablet', cloud.profile.name === 'Samantha' && cloud.profile.dob === '2011-03-04', `the account now says ${cloud.profile.name}, ${cloud.profile.dob}, ${cloud.profile.ageGroup}`);
+    ok('D1', 'HIGH', 'birthday corrected to under 18 on the phone: the tablet doesn’t tell the AI “18+”', told === 'under18', `it said ${told}`);
+    const on = await mock.store.getAdultOn('u'); ok('–', 'control', 'the server’s own age record keeps the stricter date', on === '2029-03-04', String(on));
+  }
+  {
+    const newer = { ...base(), savedAt: now - 1e4, messages: [...base().messages, h.msg('n1', 'newer chat', now - 2e4)], autoSpeak: true, pushFrequency: 'off', lore: [{ id: 'L1', ts: now - 2e4, text: 'the time we named the ferns' }], jokes: [{ id: 'J1', ts: now - 2e4, text: 'toaster joke' }] };
+    newer.companions = newer.companions.map((c) => (c.id === 'c_ben' ? { ...c, status: 'sleeping' } : { ...c, adopted: 'chess' }));
+    await mock.seed(newer); const { cloud: c } = await tablet(base());
+    ok('–', 'control', 'newer messages from the other device are kept', c.messages.some((m) => m.id === 'n1'));
+    ok('D2', 'HIGH', 'shared history and inside jokes from the other device are kept', c.lore?.length === 1 && c.jokes?.length === 1, `${c.lore?.length || 0} of 1 shared moments, ${c.jokes?.length || 0} of 1 jokes left`);
+    ok('D2', 'medium', 'notifications turned off on the other device stay off', c.pushFrequency === 'off', `now ${c.pushFrequency}`);
+    ok('D2', 'medium', 'a companion put to sleep, and one with a new interest, stay that way', c.companions.find((x) => x.id === 'c_ben').status === 'sleeping' && c.companions.find((x) => x.id === 'c_ava').adopted === 'chess', c.companions.map((x) => `${x.name} ${x.status}, ${x.adopted}`).join('; '));
+  }
+  const restoreIn = async (cur, f) => { await mock.seed(cur); const p = await h.newPage(b, { session: cur, extra: auth }); await p.waitForTimeout(800); await settings(p); const asked = []; p.on('dialog', (d) => { asked.push(d.message()); d.accept(); }); const nav = p.waitForNavigation({ timeout: 9000 }).catch(() => null); await p.locator('input[type=file][accept="application/json"]').setInputFiles(f); await nav; await p.waitForTimeout(2500); const s = await stored(p); await p.context().close(); return { s, cloud: await mock.cloud(), asked }; };
+  const mem = (id, text) => ({ id, text, kind: 'fact', scope: 'group', createdAt: T, verified: true }), was = () => h.session2({ savedAt: T, messages: [h.msg('old1', 'older chat', T)], memories: { c_ava: [mem('m1', 'Plays the cello')] } });
+  { const riley = h.session2({ savedAt: T, profile: { ...h.profile, name: 'Riley' }, companions: ['Xan', 'Yui', 'Zed'].map((n) => h.companion(`c_${n}`, n, '#ff8800')), messages: [h.msg('r1', 'private words from Riley', T, 'dm:c_Xan')] }), { cloud } = await restoreIn(base(), file('riley.json', riley)), n = cloud.companions.filter((c) => c.status !== 'deleted').length; ok('B5', 'HIGH', 'a backup with other companions, restored while signed in, isn’t mixed into the account', n <= 3, `${n} companions, name ${cloud.profile.name}`); }
+  { const cur = { ...base(), savedAt: now - 1e5, messages: [h.msg('new1', 'newer chat', now - 2e5)] }, { s, asked } = await restoreIn(cur, file('was.json', was())); ok('B6', 'low', 'restoring while signed in does what it says: replace, or say that it combines', !s.messages.some((m) => m.id === 'new1') || !/replaces/.test(asked[0]), 'it said “replaces”, and combined them'); }
+  { const cur = { ...base(), savedAt: now - 1e5, removed: ['m1'] }, { cloud } = await restoreIn(cur, file('was2.json', was())); ok('–', 'control', 'signed in, a memory forgotten since the backup stays forgotten', !JSON.stringify(cloud.memories).includes('cello')); }
+  { const p = await restore(one(), file('bad.json', { companions: [null] })), blank = !(await p.locator('body').innerText()).trim(); ok('B7', 'low', 'a damaged backup is refused, not saved over good data', !blank && JSON.stringify(await stored(p)).includes('new device'), blank ? 'the data is replaced and the screen stays blank' : 'the data is replaced'); await p.context().close(); }
   await b.close(); close();
 }
 console.log(`\n${pass} passed, ${fail} failed`);
