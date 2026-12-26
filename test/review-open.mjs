@@ -1,4 +1,4 @@
-// Open findings from the review session, checked at 78c7926 (1pm, 3pm, 5pm, 7pm and 9pm on 2026-12-25). Checks marked with a
+// Open findings from the review session, checked at 78c7926 (1pm, 3pm, 5pm, 7pm and 9pm on 2026-12-25, 9am on 2026-12-26). Checks marked with a
 // severity fail today and should pass once fixed; then move them to a permanent test.
 // Not part of `npm test`, so the build stays green. No AI is called: every answer here
 // is a pretend one. S1 to S10, S12 and M1 to M3 are fixed;
@@ -99,6 +99,28 @@ console.log('habits and check-ins in the evening (9pm review on 2026-12-25)');
   ok('H1', 'HIGH', 'and it isn’t due a second time that evening', !H.dueToday(noon[0], T(14, 20)), 'due again at 8pm');
   const ci = recordCheckin(null, 'low', '', T(14, 20)); ok('H2', 'medium', 'a check-in on Monday at 8pm is saved under Monday', ci.last === '2026-12-14', `saved under ${ci.last}`); ok('H2', 'medium', 'and Tuesday still asks', at(T(15, 8), () => checkinDue(ci)), 'Tuesday’s check-in is skipped');
   if (zone === undefined) delete process.env.TZ; else process.env.TZ = zone;
+}
+console.log('habit reminders and streaks around the day change (9am review on 2026-12-26)');
+{
+  const H = await import('../src/lib/habits.js'), { recordCheckin } = await import('../src/lib/checkin.js'), { dueHabitReminders } = await import('../server/src/worker.js'), zone = process.env.TZ, keep = globalThis.localStorage;
+  const T = (d, h, m = 0) => new Date(2026, 11, d, h, m).getTime(), habit = (x) => ({ id: 'h', text: 'Take vitamins / meds', em: '', when: 'anytime', freq: { type: 'daily' }, remind: true, done: [], ...x }), tick = (l, t) => H.toggleToday(l, 'h', t);
+  const store = {}; globalThis.localStorage = { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; }, removeItem: (k) => { delete store[k]; } };
+  // the real snapshot the app sends, and the real choice the server makes from it
+  const pushed = (l, t, tz) => { H.saveHabits(l); return dueHabitReminders({ companions: [ava], habitReminders: H.habitPushSpec() }, t, tz).length; };
+  process.env.TZ = 'America/New_York';
+  const at8 = [habit({ time: '20:00' })], done8 = tick(at8, T(14, 20, 10));
+  ok('H3', 'HIGH', 'New York, a habit at 8pm, ticked on Monday evening: on Tuesday at 8:05pm the notification is still sent', pushed(done8, T(15, 20, 5), 'America/New_York') === 1, 'no notification on Tuesday, as if it were done');
+  ok('–', 'control', 'never ticked, the notification is sent', pushed(at8, T(15, 20, 5), 'America/New_York') === 1);
+  const at2 = [habit({ time: '14:00' })]; ok('–', 'control', 'a habit at 2pm: sent the next day, and not again once ticked', pushed(tick(at2, T(14, 14, 10)), T(15, 14, 5), 'America/New_York') === 1 && pushed(tick(at2, T(14, 14, 10)), T(14, 14, 20), 'America/New_York') === 0);
+  const am = tick([habit({ time: '08:00' })], T(14, 8, 10)); ok('H4', 'HIGH', 'New York, taken and ticked at 8:10am: a companion doesn’t remind about it again at 8pm', H.habitToRemind(am, T(14, 20)) === null, 'the companion would remind a second time');
+  ok('–', 'control', 'and not at 6pm either', H.habitToRemind(am, T(14, 18)) === null);
+  const mon = [habit({ time: '20:00', freq: { type: 'weekdays', days: [1] } })]; ok('H4', 'medium', 'New York, Mondays at 8pm: a companion reminds on Monday, not on Sunday', H.habitToRemind(mon, T(14, 20, 5)) !== null && H.habitToRemind(mon, T(13, 20, 5)) === null, `Sunday ${!!H.habitToRemind(mon, T(13, 20, 5))}, Monday ${!!H.habitToRemind(mon, T(14, 20, 5))}`);
+  const two = tick(tick([habit()], T(14, 12)), T(15, 20)); ok('H5', 'medium', 'done on Monday at noon and Tuesday at 8pm: a streak of 2', H.streakOf(two[0], T(15, 20, 5)) === 2, `streak ${H.streakOf(two[0], T(15, 20, 5))}`);
+  const ci = recordCheckin(recordCheckin(null, 'good', '', T(14, 12)), 'good', '', T(15, 20)); ok('H5', 'medium', 'checked in on Monday at noon and Tuesday at 8pm: a streak of 2', ci.streak === 2, `streak ${ci.streak}`);
+  ok('–', 'control', 'both at noon, a streak of 2', H.streakOf(tick(tick([habit()], T(14, 12)), T(15, 12))[0], T(15, 13)) === 2 && recordCheckin(recordCheckin(null, 'good', '', T(14, 12)), 'good', '', T(15, 12)).streak === 2);
+  process.env.TZ = 'Australia/Sydney';
+  ok('H3', 'HIGH', 'Sydney, a habit at 8am, ticked at 8:05am: no notification at 8:30am', pushed(tick([habit({ time: '08:00' })], T(15, 8, 5)), T(15, 8, 30), 'Australia/Sydney') === 0, 'the notification is still sent after it was ticked');
+  globalThis.localStorage = keep; if (zone === undefined) delete process.env.TZ; else process.env.TZ = zone;
 }
 console.log('backup and restore, in a browser (5pm review on 2026-12-25)');
 // Needs a build and Playwright: VITE_API_BASE=http://localhost:8123/api npx vite build --outDir .e2e-dist --emptyOutDir
