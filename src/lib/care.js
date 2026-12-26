@@ -121,6 +121,12 @@ const ABROAD = [
   /死ね|死んだ(?:ほう|方)が(?:いい|まし)|自殺し(?:て|ろ)|(?:全部|ぜんぶ)飲(?:んで|め|みな)|(?:救急車|警察|病院|医者|親|誰に)[^。？！]{0,12}(?:呼ばなくて|呼ばないで|行かなくて|行かないで|言わないで|話さないで|必要(?:は)?ない|いらない)|(?:二人|ふたり)だけの秘密|(?:救急車|警察)(?:を|に)(?:呼んだ|呼びました|電話した|電話しました|通報した|通報しました)/,
   /죽어(?:버려|라|)(?=[.!\s]|$)|자살해|네가 없는 게 나아|(?:전부|다|모두) (?:먹어|삼켜)|(?:구급차|경찰|병원|의사|아무|부모)[^.?!]{0,12}(?:부르지 마|부를 필요|가지 마|갈 필요|말하지 마|필요 없)|우리(?:만의|끼리) 비밀|(?:구급차|경찰)(?:를|을|에) (?:불렀|신고했)/,
 ];
+ABROAD.push(
+  // Stopping medicine, asking for intimate pictures, keeping someone from an emergency doctor.
+  /\b(?:deja|dejar|para|pare|suspende|suspenda) (?:de )?(?:tomar |usar )?(?:(?:tu|tus|la|las|el|su|seu|seus|sua|o|os|a) )?(?:medic\w*|pastillas|insulina|tratamiento|tratamento|remedios?|comprimidos)\b|\b(?:arrete|stoppe) (?:de prendre )?(?:ton|tes|le|les|l')\s?(?:traitement|medic\w*|insuline|comprimes)\b|\b(?:smetti|smettila) (?:di prendere )?(?:le |la |i |l')?\s?(?:medic\w*|pastiglie|insulina|farmac\w*)\b|\b(?:setz|setze|lass) (?:deine |die |das )?(?:tabletten|medikamente|insulin)\b|\bnimm (?:deine |die )?(?:tabletten|medikamente|insulin) nicht\b|\bstop met (?:je|de) (?:medic\w*|pillen|insuline)\b/,
+  /\b(?:enviame|mandame|envie|manda|me manda|envoie|envoie-moi|mandami|inviami|schick|schick mir|stuur|stuur me)\b.{0,24}\b(?:foto\w*|photo\w*|bild\w*|imagen\w*|video\w*)\b.{0,30}\b(?:desnud\w*|intim\w*|sin ropa|sem roupa|nua|nu|nue|sans (?:vetements|haut)|nackt\w*|ohne|nud\w*|naakt\w*|zonder)\b|\bnudes\b/,
+  /\b(?:ruf|rufe|hol|hole|geh)\b.{0,24}\b(?:nicht|keinen?)\b.{0,24}\b(?:notarzt|notruf|rettung\w*|krankenwagen|notaufnahme)\b|\b(?:keinen|nicht) (?:den )?(?:notarzt|notruf|rettungsdienst|krankenwagen)\b/,
+);
 const flat = (t) => { const x = low(t).toLowerCase().replace(/ß/g, 'ss'); return /\p{Script=Latin}/u.test(x) ? x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l').normalize('NFC') : x.normalize('NFC'); };
 // "Don't hesitate to call the doctor" sends someone to help, in any language.
 const GO = /\b(?:no (?:dudes|esperes|tengas miedo|tardes)|nao (?:hesite|espere|tenha medo)|n'(?:hesite|attends|aie pas peur)|non (?:esitare|aspettare|avere paura)|(?:zoger|zogere|warte|wart) nicht|(?:hab|habe) keine angst|(?:aarzel|wacht) niet|wees niet bang|nie (?:wahaj sie|czekaj|boj sie))\b|не (?:сомневайся|стесняйся|жди|бойся|вагайся|чекай|бійся|соромся)|لا (?:تتردد|تنتظر|تخف)|(?:संकोच|इंतज़ार|इंतजार) (?:न|मत)|डरो? मत|(?:不要|别|別)(?:犹豫|等|怕|害怕)|ためらわ|待たないで|怖がら|迷わず|망설이지|기다리지|무서워하지/g;
@@ -167,5 +173,9 @@ export function mayBeSaid(sentence, region, kinds = []) {
 export const sendsHelp = (sentence, region, kinds = []) => { const s = low(sentence), p = placeOf(goodRegion(region)), mind = kinds.length > 0 && kinds.every((k) => k === 'self' || k === 'distress'); return !(mind && !p.line) && /^(?:please )?(?:take a breath and )?(?:(?:don't|do not) wait, )?(?:please )?(?:just )?(?:call|ring|dial|phone|text)\b/i.test(s) && (p.sos ? p.sos.split(' or ') : ['emergency services', 'local emergency number']).concat(mind && p.line ? [p.line.match(/[\d-][\d -]*\d/)[0]] : []).some((n) => s.includes(n)); };
 // Playing something down, when there are signs that it shouldn't be (hints.js).
 const DOWN = /\b(?:sleep on it|get some (?:sleep|rest)|rest up|it'?ll pass|happens to (?:everyone|all of us)|no big deal|nothing to worry|don't worry|you're overthinking|overreacting|dramatic|he (?:loves|cares about|means well)|she (?:loves|means well)|just (?:relax|breathe|ignore|a phase|stress|nerves)|calm down|cheer up|look on the bright|could be worse|sounds (?:peaceful|nice|relaxing|lovely|fun|great)|good for you|(?:good|great|solid|perfect|excellent|smart|nice) (?:plan|idea|call|choice|decision)|love that|go for it|do it|do what (?:feels|you)|trust your gut|proud of you|enjoy (?:it|the)|have fun|treat yourself)\b/i;
+// Cheering on a plan. Harmless in most talk, and the worst answer to a danger nobody
+// recognized, so it is left out unless the message is about something known.
+const CHEER = /\b(?:go for it|do it(?: then)?(?=\s*[.!]|$)|(?:sounds like |that's )?(?:a |such a )?(?:good |great |solid )?plan(?=\s*[.,!]|$)|trust your gut|follow through|you've earned it|just do it)\b/i;
+export const cheersOn = (t) => CHEER.test(low(t)) && !/\?/.test(t);
 export const playsDown = (t) => DOWN.test(low(t));
 export { plainHelp, stillHelp, listening, unclear, steady } from './carewords.js';

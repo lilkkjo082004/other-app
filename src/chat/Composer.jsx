@@ -2,7 +2,7 @@ import React from 'react';
 import { C } from '../theme.js';
 import ChatInput from '../components/ChatInput.jsx';
 
-export default function Composer({ hintSeen, active, msgs, dismissHint, chatMode, directTo, setDirectTo, astray, setAstray, conv, photoInputRef, onPhotoChosen, inputRef, priv, loading, send, askRoom, stopGenerating, pickPhoto, scrollRef, atBottomRef }) {
+export default function Composer({ draftsRef, hintSeen, active, msgs, dismissHint, chatMode, directTo, setDirectTo, astray, setAstray, conv, photoInputRef, onPhotoChosen, inputRef, priv, loading, send, askRoom, stopGenerating, pickPhoto, scrollRef, atBottomRef }) {
   return (
     <div style={{ padding: '7px 10px 16px', borderTop: `1px solid ${C.border}`, background: `${C.bg}ee` }}>
       {astray && (
@@ -39,7 +39,7 @@ export default function Composer({ hintSeen, active, msgs, dismissHint, chatMode
         <>
           <input ref={photoInputRef} type="file" accept="image/*" onChange={onPhotoChosen} style={{ display: 'none' }} />
           <ChatInput
-            apiRef={inputRef} conv={conv}
+            apiRef={inputRef} conv={conv} draftsRef={draftsRef}
             placeholder={priv ? `Message ${priv.name}...` : (directTo ? `Message ${active.find((c) => c.id === directTo)?.name || 'everyone'}...` : 'Message everyone...')}
             loading={loading}
             canAskRoom={chatMode === 'group' && active.length > 1}

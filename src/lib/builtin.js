@@ -11,7 +11,6 @@
 import { readWhen, agenda, whereWeAre, progress, dayOf } from './work.js';
 import { words } from './memoryrules.js';
 import { mayMake } from './actiongate.js';
-import { movedOn } from './concern.js';
 import { can } from './abilities.js';
 
 const any = (l) => l[Math.floor(Math.random() * l.length)], has = (t, w) => w.some((x) => new RegExp(`\\b${x}\\b`).test(t));
@@ -84,6 +83,6 @@ export function smallReply(text, recent = []) {
   const line = any(fresh.length ? fresh : LINES[topic]);
   // Nobody judged this message and nothing here understood it. That isn't a sign that it
   // is harmless, so where help is gets said, though not after every line.
-  const plain = ['food', 'music', 'news'].includes(topic) || movedOn(text) || t.split(/\s+/).filter(Boolean).length < 4 || GREETS.test(t);
+  const plain = GREETS.test(t) || (['food', 'music', 'news'].includes(topic) && !/\b(?:not|never|no|\w+n'?t|days?|weeks?|only|last)\b/.test(t));
   return plain || recent.slice(-4).some((x) => String(x).includes(POINT)) ? line : `${line} ${POINT}`;
 }

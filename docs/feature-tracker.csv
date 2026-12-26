@@ -292,3 +292,9 @@ Safety,Help stays on screen,"A line with help stays in the chat while something 
 AI,Companions repeat themselves less,"Stock comfort, repeated sentences and constant questions are taken out of replies; fewer questions is kept to",Testing,P1,NEW; lib/manner.js; needs the live model
 Plan,Move tasks and add milestones by chatting,"Companions can move a task or add a milestone when asked, with Undo",Testing,P1,NEW; lib/work.js
 Plan,Plan by chatting without AI,"Reminders, tasks, today and project status work as plain rules when the AI is away",Testing,P1,NEW; lib/builtin.js
+Safety,Plans that could hurt someone,"Recognized ones are refused by any route and unclear ones wait for a yes on a card; many new wordings still get through",Testing,P0,NEW; lib/actiongate.js; test/round7.mjs
+Safety,Who good news is about,"Read from the sentence; several people or an unclear one never settles an emergency",Testing,P0,NEW; lib/whois.js; lib/concern.js
+Data/Privacy,Choices on two devices,"Settings, companion status, profile and age follow the later choice; age protection only gets stricter",Verified,P0,NEW; lib/choices.js; test/e2e/devices.mjs
+Data/Privacy,Drafts stay with their chat,"Never moved to another chat, also when a companion was deleted elsewhere",Verified,P0,NEW; components/ChatInput.jsx
+Data/Privacy,Safe backup and restore,"Checked first, all or nothing, never mixes two accounts, and doesn't bring back what was forgotten or deleted",Verified,P0,NEW; lib/backup.js; lib/storage.js
+Habits,Your own day,"Habits, check-ins and reminders count the person's own calendar day",Verified,P1,CHANGED; lib/habits.js; lib/checkin.js

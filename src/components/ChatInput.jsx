@@ -11,10 +11,10 @@ import { C } from '../theme.js';
 // Each conversation has its own draft. What was typed to one companion never turns up
 // in another chat, and is sent with the name of the chat it was typed in, so a change
 // of screen between two key presses can't redirect it. Drafts are never saved.
-export default function ChatInput({ apiRef, conv, placeholder, loading, canAskRoom, onSend, onAskRoom, onStop, onPickPhoto, scrollRef, atBottomRef }) {
-  const [drafts, setDrafts] = useState({});
+export default function ChatInput({ apiRef, conv, draftsRef, placeholder, loading, canAskRoom, onSend, onAskRoom, onStop, onPickPhoto, scrollRef, atBottomRef }) {
+  const [drafts, setDrafts] = useState(() => draftsRef?.current || {});
   const now = useRef({}); now.current = { drafts, conv };
-  const text = drafts[conv] || '', put = (t, to = conv) => { now.current.drafts = { ...now.current.drafts, [to]: t }; setDrafts((d) => ({ ...d, [to]: t })); };
+  const text = drafts[conv] || '', put = (t, to = conv) => { now.current.drafts = { ...now.current.drafts, [to]: t }; if (draftsRef) draftsRef.current = now.current.drafts; setDrafts((d) => ({ ...d, [to]: t })); };
   const taRef = useRef(null);
 
   // Imperative surface for the parent (voice dictation, refocus after replies).

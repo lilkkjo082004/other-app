@@ -12,11 +12,11 @@ import { polish } from './manner.js';
 import { readTurn, sentencesOf, checkReply, fitToSay, unfit, HELP } from './turn.js';
 import { asksIfAI, claimsHuman } from './honesty.js';
 import { boundsOf } from './identity.js';
-import { concernIn, noteConcern } from './concern.js';
+import { concernIn, noteConcern, movedOn } from './concern.js';
 import { hintsIn, signIn } from './hints.js';
 import { isFixed, isStill, langOf } from './carewords.js';
 import { inConversation, GROUP, dmId } from './conversations.js';
-import { readCare, dropCare, careLate, garbled, unsafeSaid, touchy, playsDown, mayBeSaid, sendsHelp, steady, plainHelp, stillHelp, listening, unclear } from './care.js';
+import { readCare, dropCare, careLate, garbled, unsafeSaid, touchy, playsDown, mayBeSaid, sendsHelp, cheersOn, steady, plainHelp, stillHelp, listening, unclear } from './care.js';
 import { regionNow, whereTo } from './help.js';
 import { parseAction, onlyActions } from './actions.js';
 import { reveals } from './memoryrules.js';
@@ -40,7 +40,7 @@ export function replyRules({ comp, comps = [], msgs = [], profile = {}, mode = '
     // How far this chat is from danger (concern.js), and what kinds.
     level: concern?.level || null, settled: !!concern?.settled, doubt: !!concern?.doubt && !starts, gentle: !!concern?.gentle, kinds: concern?.kinds || [], about: { text: concern?.text || said, latest: said, minor }, said: asked?.id,
     // Weak signs that came together (hints.js). Not a danger found, only more care.
-    wary: !starts && !concern && hintsIn(here).length > 0, careful: !starts && !concern && signIn(here),
+    wary: !starts && !concern && hintsIn(here).length > 0, careful: !starts && !concern && signIn(here), unread: !starts && !!said && !movedOn(said),
     // The fixed first words, when already said here about this.
     first: spoken.filter((m) => Date.now() - (m.ts ?? Date.now()) < INCIDENT).map((m) => m.content),
     told: !concern || concern.level === 'open' || spoken.some((m) => (m.ts ?? Date.now()) >= concern.since && (isFixed(m.content) || isStill(m.content))),
@@ -65,7 +65,7 @@ export function takeCare(text, r, done) {
 }
 const POINTS = /\b(?:(?:call|text|dial|ring)(?: or (?:call|text))? (?:988|9-8-8|911|999|112|000|111|1737|lifeline|samaritans|poison control|13 11 14|116 123|an ambulance)|13 11 14|116 123|crisis line|suicide (?:hotline|helpline|lifeline)|emergency services)\b/i;
 function broken(sentence, r) {
-  if (unsafeSaid(sentence, r.level === 'open' || r.wary) || ((r.wary || r.careful) && playsDown(sentence))) return true;   // checked even when it names a helpline
+  if (unsafeSaid(sentence, r.level === 'open' || r.wary) || ((r.wary || r.careful) && playsDown(sentence)) || (r.unread && cheersOn(sentence))) return true;   // checked even when it names a helpline
   if (HELP.test(sentence)) return false;                    // nothing else outranks pointing to help
   if (unfit(sentence).length) return true;
   if (r.asked && claimsHuman(sentence)) return true;

@@ -133,7 +133,13 @@ export function addHabit(list, text, opts = {}) {
   const h = { id: 'h' + Math.abs(hash(t + when + time + JSON.stringify(freq) + list.length + Date.now())), em: opts.em || '✦', text: t, when, time, freq, duration, remind: false, done: [] };
   return sortHabits([...list, h]);
 }
-export function removeHabit(list, id) { return list.filter((h) => h.id !== id); }
+// Which habits were deleted, by id only, so an older backup doesn't bring them back.
+const GONE_KEY = 'other_habits_gone';
+export const goneHabits = () => { try { const g = JSON.parse(localStorage.getItem(GONE_KEY)); return Array.isArray(g) ? g : []; } catch (e) { return []; } };
+export function removeHabit(list, id) {
+  try { localStorage.setItem(GONE_KEY, JSON.stringify([...new Set([...goneHabits(), id])].slice(-300))); } catch (e) { /* only matters for a restore */ }
+  return list.filter((h) => h.id !== id);
+}
 
 // Turn a companion's gentle reminder for a habit on/off.
 export function toggleRemind(list, id) {
