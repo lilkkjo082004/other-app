@@ -80,7 +80,7 @@ The order of the `use…` calls matters: some of them compete for the one unprom
 
 `src/lib/choices.js`. Each setting, companion status and profile field carries the moment it was chosen (`setAt`), and a later choice wins whichever device saved last. The open chat is compared with what it last reported and with what is stored, so a screen that is behind doesn't write old settings back. The chat always reopens from what is stored now. Age protection only gets stricter: the later 18th birthday of any copy counts (`minorUntil`), as on the server. A cleared chat is kept as "cleared up to" (`wiped`), so a device with more of it can't bring it back.
 
-**Two tabs** on one device are treated like two devices. Each save leaves a mark (`other_saved_by`); a tab that finds another tab's mark combines before it saves, and one that finds the data erased, restored or replaced saves nothing and reloads.
+**Two tabs** on one device are treated like two devices. Each save leaves a mark (`other_saved_by`); a tab that finds another tab's mark combines before it saves, and one that finds the data erased, restored or replaced saves nothing and reloads. While a backup is being put in place, other tabs save nothing. If there is no room for the mark, the tabs aren't coordinated, but the app works.
 
 A copy that arrives from another device or tab is used once, by the screen that was open when it came. A screen that opens later already starts from it.
 

@@ -36,4 +36,7 @@ Baseline `6ee5216`. Updated 2026-12-26.
 - The chat's pieces have browser tests but no component tests of their own.
 - The main bundle is 6 MB because the on-device AI library loads up front.
 - A minor's birthday typed wrongly can't be corrected in the app to an adult one: the stricter date holds until it passes or everything is erased.
+- Two tabs share chats, plans and settings, but habits, values and the vault are saved by whichever tab wrote last.
+- A tab that has to reload loses a half-typed message: drafts are never saved.
+- Clearing a chat on a device whose clock is more than ten minutes fast can also remove messages written elsewhere just after it.
 - Archived messages (past 600) don't appear in search or in Earlier chats, only in exports.

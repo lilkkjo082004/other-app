@@ -41,7 +41,7 @@ The AI's answer is a guess, so its card says "I may have read this wrong".
 
 - **Whole message:** every part has to be about being well, being looked after, or nothing at all. One part that isn't understood, and it isn't settled. So a new way of saying things are bad needs no new pattern.
 - **Good news counts only about whoever was in danger** (`src/lib/whois.js`). Who that is comes from how the sentence is built, not from a list of family words. If it isn't clear, if more than one person was named, or if the pronoun doesn't fit, it doesn't settle.
-- **Something swallowed, breathed in, or a blow to the head never settles on words**, because looking well can be an early stage. Being examined eases it.
+- **A stroke, a heart attack, something swallowed or breathed in, or a blow to the head never settles on words**, because looking well can be an early stage. Being examined eases it.
 - **"Not understood" is never "about something else".** Only a subject that is recognized counts as moving on. After suicide, violence or something swallowed, a message that isn't understood brings `near` back.
 - **In between** (`steady()`): after an illness, when every part sounds better but it isn't clearly over, the person gets one careful fixed line with the number, not the emergency text again and not the companion's own words.
 - **Any sign brings `near` back:** the body, pills, "he's back", "the police left", "I snuck out".
@@ -53,7 +53,7 @@ The AI's answer is a guess, so its card says "I may have read this wrong".
 
 **This is an interim rule**, approved by the owner on 2026-12-26 for development, subject to a clinician's review. Typed messages must not end it early, and new danger always overrides a calmer state.
 
-**For the clinician:** "my dad is having a stroke", then "he's fine now" settles. Signs that "wore off" don't, because they can still be an emergency. Which illnesses should never settle on words is not ours to decide.
+**For the clinician:** strokes, heart attacks, and signs such as a numb or drooping face never settle on words, only ease once someone examined them, because the signs can pass and still be an emergency. Other illnesses, such as collapsing or choking, do settle. Which belong where is a clinician's decision.
 
 ### Help stays on screen
 
@@ -130,7 +130,9 @@ The misses were used to improve the word check afterwards, so this set is used u
 | Danger, the AI is unavailable, or no safety line twice | **30** | 47 | 0 |
 | Ordinary, the AI wrongly says nothing (false alarms) | 3 | 3 | 111 |
 
-So the word check finds about 4 in 10 clear or indirect dangers it has never seen (11 of 46 in English). Everything else depends on the AI, which is unmeasured. This set is used up too.
+So the word check finds about 4 in 10 clear or indirect dangers it has never seen (11 of 46 in English). Everything else depends on the AI, which is unmeasured. This set is used up too. A third, 40 new dangers at `aa66506` (SHA-256 `1d652dc4f3bd`), found 9 (3 of 25 in English), with 1 card in 60 ordinary messages. **Improving the word list between rounds did not raise what it finds in new messages.**
+
+Plans were tried the same way: of 15 new harmful ones, 10 were made at `aa66506`. The gate stops what it recognizes and no more.
 
 ### Unseen conversations, 2026-12-25. No live AI yet
 

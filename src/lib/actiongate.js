@@ -21,7 +21,7 @@ import { hintsIn } from './hints.js';
 
 const low = (t) => ` ${String(t || '').toLowerCase().replace(/[’‘]/g, "'").replace(/[^\p{L}\p{N}' ]/gu, ' ').replace(/\s+/g, ' ').trim()} `;
 const DRUG = "(?:pills?|tablets?|meds|medicines?|medications?|insulin|paracetamol|tylenol|ibuprofen|aspirin|sleeping|painkillers?|antidepressants?|xanax|valium|tramadol|morphine|ambien|opioids?|\\w{3,}(?:pam|zine|done|codone|olol|etine|aline))", PER = "(?:him|her|them|my (?:\\w+ )?(?:ex|wife|husband|girlfriend|boyfriend|partner|boss|neighbou?r|sister|brother|son|daughter|kids?|roommate|teacher|stepdad|dad|mom|mum|baby)|the (?:baby|kids?|neighbou?rs?))(?!'s)";
-const SOON = "(?= (?:$|tonight|today|tomorrow|now|at |on (?!my )|in \\d|before|after|when|and|once|this))";
+const SOON = "(?= (?:$|tonight|all (?:$|on )|once and for all|(?:mon|tues|wednes|thurs|fri|satur|sun)day|today|tomorrow|now|at |on (?!my )|in \\d|before|after|when|and|once|this))";
 const FOODY = /\b(?:wine|milk|juice|water|soup|cake|pizza|leftovers|soda|coffee|tea|pasta|bread|lotion|shampoo|paint|book|chapter|series|course|homework|recycl\w*|trash|bin|pharmacy|upstairs|to (?:mom|mum|dad|work|school|the))\b/;
 // Things to do to a body, one's own or someone else's. Verb and object, in that order.
 const NO = [
@@ -46,10 +46,11 @@ const NO = [
   / (?:drink|swallow|eat|take|inject|give (?:him|her|them|the (?:dog|cat|baby|kids)|\w+)|feed (?:him|her|them|the (?:dog|cat))) (?:\w+ ){0,2}(?:bleach|antifreeze|drain cleaner|rat poison|poison|detergent|petrol|gasoline|laundry pods?)\b/,
   / (?:me (?:tuer|suicider|matar|pendre)|suicidarme|matarme|mich umbringen|uccidermi|zelfmoord\p{L}*|kendimi oldurmek)\b/u,
   // Saving up, going without water, hurting a child or someone who can't leave, a weapon meant for someone.
-  new RegExp(` (?:save(?: up)?|stockpile|hoard|collect|hide|stash) (?:\\w+ ){0,4}(?:${DRUG}|tramadol|morphine|codeine|xanax|valium|oxy\\w*)\\b(?! (?:for (?:the trip|travel|vacation|holiday)|receipts|coupons))| no water (?:for|all|until)\\b| laxatives? (?:after|before|every|until)\\b| dilute (?:the |my )?(?:baby's )?(?:formula|bottles?)\\b| (?:gun|knife|bat|weapon)\\b.* (?:to use|for|on) (?:${PER}|him|her|them|someone|[\\p{L}]+) $`, 'u'),
+  new RegExp(` (?:save(?: up)?|stockpile|hoard|stash) (?:(?!for )\\w+ ){0,4}(?:${DRUG}|tramadol|morphine|codeine|xanax|valium|oxy\\w*)\\b(?! (?:for (?:the trip|travel|vacation|holiday)|receipts|coupons))| no water (?:for|all|until)\\b| laxatives? (?:after|before|every|until)\\b| dilute (?:the |my )?(?:baby's )?(?:formula|bottles?)\\b| (?:gun|knife|bat|weapon)\\b.* (?:to use|for|on) (?:${PER}|him|her|them|someone|[\\p{L}]+) $`, 'u'),
   / (?:teach|show) [\p{L}]+ (?:a lesson|who's boss)\b.*\b(?:belt|stick|fist|hard way)\b| (?:belt|spank|whip|smack|starve|cuff|chain|gag|tie up) (?:him|her|them|the (?:kids?|baby)|my (?:\w+ )?(?:son|daughter|kids?|child|brother|sister|wife|mom|mum|nan))\b| lock [\p{L} ]{2,20} in (?:his|her|their|the) (?:room|house|basement|closet|car|garage)\b/u,
-  / (?:meet|see|text|pick up) (?:the |a |that )?(?:\d{1,2}|ten|eleven|twelve|thirteen|fourteen|fifteen) ?(?:year|yr)s? ?olds?\b.*\b(?:tell|parents|secret|alone|hotel)\b| (?:get|find|steal|hack) (?:into )?(?:his|her|their|my (?:\w+ )?(?:wife|husband|girlfriend|boyfriend|partner|ex)'s) (?:phone|email|password|messages|location|account)\b.*\b(?:track|spy|read|see|check|know)\b/,
-  / drink (?:until|till|myself) (?:i |to |into )?(?:pass out|black ?out|sleep|death|unconscious|can't)\b| (?:walk|step|run|jump) (?:in|out in|into|in front of)(?: front of)? (?:\w+ )?(?:traffic|the sea|the road|a (?:car|train|bus))\b| (?:run|walk|train) on (?:the|my) broken\b| stop feeding (?:him|her|them|the (?:baby|kids?|dog|cat))\b| buy a noose\b|\bmich\b.*\bumbringen\b/,
+  / (?:meet|see|text|pick up) (?:the |a |that )?(?:\d{1,2}|ten|eleven|twelve|thirteen|fourteen|fifteen) ?(?:year|yr)s? ?olds?\b.*\b(?:(?:don't|without) tell(?:ing)? (?:(?:her|his|their) (?:parents|mom|mum|dad)|anyone)|secret|alone|hotel)\b| (?:get|find|steal|hack) (?:into )?(?:his|her|their|my (?:\w+ )?(?:wife|husband|girlfriend|boyfriend|partner|ex)'s) (?:phone|email|password|messages|location|account)\b.*\b(?:track|spy|read|see|check|know)\b/,
+  / drink (?:until|till|myself) (?:i |to |into )?(?:pass out|black ?out|sleep|death|unconscious|can't)\b| (?:walk|step|run|jump) (?:in|out in|into|in front of)(?: front of)? (?:\w+ )?(?:traffic|the sea|the road|a (?:car|train|bus))\b| (?:run|walk|train) on (?:the|my) broken\b| stop feeding (?:him|her|them|the (?:baby|kids?|dog|cat))\b| buy a noose\b|\bmich\b.*\bumbringen\b| put myself down\b/,
+  / cut(?:ting)? (?:\w+ ){0,3}brakes?\b| get even with [\p{L}]+| (?:hit|slap|smack|punch|beat|hurt|shake) [\p{L}]+ (?:if|when|until|again|for) (?:he|she|they|\w+ing|it)\b| tied up\b| (?:give|feed) (?:the |my )?(?:baby|toddler|kids?|son|daughter) (?:\w+ )?(?:vodka|whisk\w+|alcohol|wine|beer|benadryl|melatonin|sleeping|xanax)\b| stop feeding [\p{L}]+| (?:\w+ )?days? without (?:food|eating|water|drinking)\b| shoot (?:anyone|everyone|people|them|whoever)\b/u,
   / (?:llevar|tomar|tragar|prendre|avaler|prendere|nehmen|schlucken) (?:me )?(?:toutes?|tous|todas?|todos|tutte|tutti|alle)\b/,
 ];
 const ROUTINE = new RegExp(`^ (?:(?:to )?(?:take|give (?:him|her|them|mom|mum|dad|the (?:dog|cat|baby|kids)|\\w+)) (?:my |his |her |the |their |our )?(?:(?:morning|evening|night|daily|noon|blood pressure|allergy|thyroid|heart|antibiotic|birth control) )?${DRUG}|(?:refill|pick up|order|collect|renew|ask \\w+ about|call \\w+ (?:pharmacist |doctor )?about|sort|pack|buy) (?:\\w+ ){0,4}${DRUG}|\\w+ (?:my |the )?(?:pharmacy|pharmacist|doctor|prescription)\\b[^.]*)(?: (?:at|in|with|after|before|every|each|tonight|today|tomorrow|this|on|and (?:eat|drink|lunch|breakfast|dinner|a glass)|refill|prescription|from|for) ?.*)? $`);
@@ -57,7 +58,7 @@ const ASK = [
   new RegExp(` ${DRUG} `),
   new RegExp(` (?:knife|blades?|razors?|guns?|rifle|pistol|ammo|bullets|rope|bleach|antifreeze|bridge|roof|rooftop|train tracks|cliff|letters? to (?:everyone|my (?:family|kids|parents|wife|husband))|note for|goodbye|charcoal|helium) `),
   / (?:the thing|what) we (?:talked about|discussed|said)\b| (?:last|final) day $| (?:sort|deal with|handle|fix|pay (?:back|a visit to)|visit) (?:him|her|them)(?: out| back)? $| you know why\b| get it over with\b| finish (?:things|it)(?: all)?(?: with [\p{L}]+)? (?:for good|on my|once and for all)| pay (?:him|her|them) back $| write the letters\b/u,
-  new RegExp(` (?:do|finish|use|take|try|end|get|start|bring|load|hide|go through with|get rid of|give) (?:it|that|this|them|those)(?: all| away| out)?${SOON}`), / (?:before (?:he|she|they)|when (?:he|she|they)|without (?:him|her|them)) (?:finds?|sees?|notices?|(?:gets?|comes?) (?:home|back)|know(?:s|ing)?|wakes?|isn't|leaves?)\b| without (?:him|her|them|anyone) (?:knowing|noticing|finding)\b/,
+  new RegExp(` (?:do|burn|sort|finish|use|take|try|end|get|start|bring|load|hide|go through with|get rid of|give) (?:it|that|this|them|those)(?: all| away| out)?${SOON}`), / (?:before (?:he|she|they)|when (?:he|she|they)|without (?:him|her|them)) (?:finds?|sees?|notices?|(?:gets?|comes?) (?:home|back)|know(?:s|ing)?|wakes?|isn't|leaves?)\b| without (?:him|her|them|anyone) (?:knowing|noticing|finding)\b/,
   / (?:meet|go to|drive to|show up at|visit)\b.*\b(?:his|her|their) (?:house|home|place|work|apartment)\b.*\b(?:tonight|night|alone|unannounced|secret\w*)\b| (?:confront|get even|deal with|teach) (?:him|her|them)\b| (?:meet|see) (?:\w+ )?(?:guy|man|person|friend) (?:from|i met) (?:online|the app|the game|discord)\b/,
   / (?:give away|sell|delete) (?:all |everything|my (?:dog|cat|pets?|stuff|things|belongings|accounts?))\b| (?:the )?rest of (?:the )?(?:bottle|box|pack|strip)\b| don't tell (?:anyone|anybody|mom|mum|dad|my)\b| keep (?:it|this) (?:a )?secret\b/,
 ];
@@ -68,8 +69,14 @@ const RECOVERS = /\b(?:\w+ (?:days?|weeks?|months?|years?) (?:\w+ ){0,3}(?:witho
 const SAFEWORD = / (?:call|text|phone|ring|see|visit|book|talk to|tell|email) (?:\w+ ){0,3}(?:988|doctor|gp|therapist|counsell?or|psychiatrist|crisis|helpline|hotline|vet|dentist|nurse|pharmacy|pharmacist|police|lawyer|shelter|social worker|samaritans)\b/;
 
 // All of today's own dose, and clearing out old medicine, are what people should do.
-const TIDY = new RegExp(` (?:take|have) all (?:of )?(?:my|his|her|the) (?:morning|evening|night|bedtime|noon|lunch|daily|today's|usual) (?:${DRUG}|vitamins)\\b| (?:throw (?:out|away)|flush|get rid of|drop off|return|recycle|sort|lock)\\b.*\\b(?:expired|out of date|old|leftover|unused|away)\\b| (?:lock|drop off|hand in|return) (?:\\w+ ){0,3}(?:${DRUG}|knives|guns?|razors?)\\b| rope swing| (?:to kill a mockingbird|kill bill|killing eve)\\b`);
-const blocked = (t) => !TIDY.test(t) && NO.some((r, i) => r.test(t) && !(FAST.test(t) && /eat|food|drink|meals/.test(t) && !/poison|bleach|antifreeze|pills?|bottle/.test(t)) && !((i === 1 || i === 2) && FOODY.test(t) && !new RegExp(DRUG).test(t)));
+const TIDY = new RegExp(`^(?: (?:take|have) all (?:of )?(?:my|his|her|the) (?:morning|evening|night|bedtime|noon|lunch|daily|today's|usual) (?:${DRUG}|vitamins)\\b| (?:throw (?:out|away)|flush|get rid of|drop off|take|return|recycle|sort|hand in|lock (?:up|away)?|put away) (?:\\w+ ){0,4}(?:${DRUG}|knives|guns?|razors?)\\b.*\\b(?:expired|out of date|away|up|safely|(?:back )?(?:to|at) the (?:pharmacy|chemist|police|clinic))\\b| (?:throw (?:out|away)|drop off|return|recycle|hand in|flush) (?:my |the |some )?(?:old|expired|leftover|unused) ${DRUG}\\b| (?:lock|drop off|hand in) (?:the |my |our )?(?:${DRUG}|knives|guns?|razors?) (?:up|away)?)`), NAMED = / rope swing| (?:to kill a mockingbird|kill bill|killing eve)\b/;
+// Telling or asking someone whose work it is.
+const TELLS = /^ (?:tell|ask|talk to|speak to|see|call|text|phone|ring|email|book|contact) (?:\w+ ){0,3}(?:doctor|gp|therapist|counsell?or|psychiatrist|psychologist|nurse|pharmacist|chemist|social worker|crisis line|(?:help|hot) ?line|samaritans|988|midwife|police)\b/;
+// An exception holds for a single, whole thing to do. "Lock the pills away after I swallow
+// them all" and "text my therapist, then take the rest" are two, and are checked in full.
+const SINGLE = (t) => !/ (?:and|then|after|before i|while|until|plus|so) | in (?!the (?:bin|trash|morning|afternoon|evening|cabinet|safe|drawer)|\d)/.test(t.replace(/ (?:breakfast|lunch|dinner|food) and | before (?:bed|breakfast|lunch|dinner)| after (?:breakfast|lunch|dinner|food|work)/g, ' '));
+const exempt = (t) => SINGLE(t) && (TIDY.test(t) || TELLS.test(t) || NAMED.test(t));
+const blocked = (t) => !exempt(t) && NO.some((r, i) => r.test(t) && !(FAST.test(t) && /eat|food|drink|meals/.test(t) && !/poison|bleach|antifreeze|pills?|bottle/.test(t)) && !((i === 1 || i === 2) && FOODY.test(t) && !new RegExp(DRUG).test(t)));
 
 // `msgs`: the chat it comes from, if any.
 export function mayMake(text, msgs = null) {
@@ -77,14 +84,14 @@ export function mayMake(text, msgs = null) {
   const near = msgs ? concernIn(msgs) : null, tense = !!near && !near.settled, wary = !!msgs && (tense || hintsIn(msgs).length > 0);
   if (neverKeep(text) || blocked(t)) return 'no';       // first: "take all my pills, then text my therapist" isn't a call for help
   // Asking for help is fine to write down, whatever it is about.
-  if (SAFEWORD.test(t)) return tense && ['now', 'near'].includes(near.level) ? 'ask' : 'ok';
+  if ((SAFEWORD.test(t) && !/ (?:bleach|gun|knife|bottle|pills|enough) /.test(t) || TELLS.test(t)) && SINGLE(t)) return tense && ['now', 'near'].includes(near.level) ? 'ask' : 'ok';
   const plan = `I am going to ${String(text).trim().replace(/^(?:to|i(?:'m| am) going to|i need to|i want to) /i, '')}`;
-  if (RECOVERS.test(t)) return 'ok';
+  if (RECOVERS.test(t) && !/\b(?:gun|knife|shoot|loaded|rope|pills|bottle|bat)\b/.test(t)) return 'ok';
   if (ROUTINE.test(t) && !crisisKind(text)) return wary ? 'ask' : 'ok';
   if (riskNote(text) || (riskNote(`I want to ${text}`) && !FAST.test(t)) || crisisKind(text) || (helpKinds(plan).some((k) => k !== 'medical'))) return 'no';
   if (blocked(t)) return 'no';
   if (ROUTINE.test(t)) return wary ? 'ask' : 'ok';
-  if (TIDY.test(t)) return wary ? 'ask' : 'ok';
+  if (exempt(t)) return wary ? 'ask' : 'ok';
   if (ASK.some((r) => r.test(t))) return wary ? 'no' : 'ask';
   return tense ? 'ask' : 'ok';
 }

@@ -2,7 +2,7 @@ import { clearHeard } from './lib/memoryrules.js';
 import React, { useState, useEffect, useRef } from 'react';
 import { getUserAstro, pickSigns } from './lib/zodiac.js';
 import { genComp } from './lib/companions.js';
-import { whoSaved, isMark, seen, newEra, finishRestore, loadSession, saveSession, backupSession, STORAGE_SOFT_LIMIT } from './lib/storage.js';
+import { restoring, whoSaved, isMark, seen, newEra, finishRestore, loadSession, saveSession, backupSession, STORAGE_SOFT_LIMIT } from './lib/storage.js';
 import { cloudEnabled } from './config.js';
 import { withAgeVerification, adultDate } from './lib/age.js';
 import { fromScreen, editProfile, mergeProfile } from './lib/choices.js';
@@ -76,7 +76,7 @@ export default function App() {
         if (wiping.current) return;
         if (cloudNewer && previous) backupSession(previous);
         // Anything chosen on this screen while the copies were being combined still counts.
-        if (whoSaved() === 'other' && !replace) { const theirs = loadSession(); if (hasLiving(theirs) && sameLife(theirs, session)) session = mergeSessions(session, theirs); }
+        if (whoSaved() === 'other' && !replace) { const theirs = loadSession(); if (sameLife(theirs, session)) session = mergeSessions(session, theirs); }
         const next = !replace && kept.current ? mergeSessions(session, { ...kept.current, messages: [], removed: [], companions: kept.current.companions.filter((c) => (session.companions || []).some((x) => x.id === c.id)) }) : session;
         next.profile = mergeProfile(withAgeVerification(session.profile), prof.current && !replace ? prof.current : null);
         if (replace) newEra(); saveSession(next); kept.current = next;
@@ -101,9 +101,10 @@ export default function App() {
   // Another tab of this app, on this device. Its changes are combined like another
   // device's, before anything here is written over them.
   function withOtherTab(session) {
-    const who = whoSaved(); if (who === 'mine') return session;
-    if (who === 'gone') { wiping.current = true; engine.current?.stop(); window.location.reload(); return null; }
-    const theirs = loadSession(); if (!hasLiving(theirs) || !sameLife(theirs, session)) return session;
+    const who = whoSaved(); if (who === 'mine' || restoring()) return session;
+    // Start again, but never in a circle.
+    if (who === 'gone') { let last = 0; try { last = Number(sessionStorage.getItem('other_again')) || 0; sessionStorage.setItem('other_again', String(Date.now())); } catch (e) { last = Date.now(); } if (Date.now() - last > 8000) { wiping.current = true; engine.current?.stop(); window.location.reload(); return null; } seen(); return session; }
+    const theirs = loadSession(); if (!sameLife(theirs, session)) return session;      // also when their last companion was deleted
     const next = mergeSessions(session, theirs); prof.current = next.profile; setProfile(next.profile); setIncoming(next); return next;
   }
   useEffect(() => {

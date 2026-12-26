@@ -66,16 +66,17 @@ const clauses = (text) => low(text).replace(/á/g, 'a').replace(/[^\p{L}\p{N}' .
 const mineAlone = (danger) => aboutWhom(danger) === 'me' && crowd(castOf(danger)) === 0;
 export const aboutThem = (clause, danger) => !danger || sameOne(clause, danger, mineAlone(danger)) === 'yes';
 const notThem = (clause, danger) => !!danger && sameOne(clause, danger, mineAlone(danger)) === 'no';
-// Something that got into the body, or was breathed in, or a blow to the head: looking
+// A stroke or heart attack, whose signs can pass and come back worse. And
+// something that got into the body, or was breathed in, or a blow to the head: looking
 // well is an early stage of some of these. No sentence can settle it, not even a true one.
-const EXPOSED = /\b(?:took|taken|taking|swallow\w*|drank|drunk|drink\w*|ate|eaten|got into|overdos\w*|pills?|tablets?|tylenol|paracetamol|acetaminophen|ibuprofen|poison\w*|bleach|meds|medicines?|cleaner|detergent|pods?|antifreeze|batter(?:y|ies)|magnets?|insulin|inhal\w*|sniff\w*|huff\w*|inject\w*|fumes|gas|carbon monoxide|smoke|electrocut\w*|shocked|drown\w*|under ?water|pool|snake|bit(?:ten)? by|mushrooms?|berries|hit (?:his|her|my|their) head|head injury|fell (?:from|off|down))\b|(?:avale|pris|tome|trague|tomei|pastillas|comprim\w*|medicament\w*|tabletten|geschluckt|pillen)/;
+const EXPOSED = /\b(?:took|taken|taking|swallow\w*|drank|drunk|drink\w*|ate|eaten|got into|overdos\w*|pills?|tablets?|tylenol|paracetamol|acetaminophen|ibuprofen|poison\w*|bleach|meds|medicines?|cleaner|detergent|pods?|antifreeze|batter(?:y|ies)|magnets?|insulin|inhal\w*|sniff\w*|huff\w*|inject\w*|fumes|gas|carbon monoxide|smoke|electrocut\w*|shocked|drown\w*|under ?water|pool|snake|bit(?:ten)? by|mushrooms?|berries|hit (?:his|her|my|their) head|head injury|fell (?:from|off|down)|stroke|heart attack|numb|droop\w*|slurr\w*)\b|(?:avale|pris|tome|trague|tomei|pastillas|comprim\w*|medicament\w*|tabletten|geschluckt|pillen)/;
 // The word they used for the one in danger, whatever it is: "nana is okay now".
 const called = (x, danger) => { if (!danger || !aboutThem(x, danger)) return x; const w = [...castOf(danger).people.keys()][0]; return w ? x.replace(new RegExp(`^(?:(?:my|the|our) )?${w}(?=\\b)`), 'they').replace(/^they is\b/, "they're").replace(/^they's\b/, "they're") : x; };
 export function calmWhole(text, danger = '') {
   const parts = clauses(text).map((x) => called(x, danger));
   return parts.some((x) => FINE.test(x) && aboutThem(x, danger)) && parts.every((x) => FINE.test(x) || AROUND.test(x));
 }
-const CHECKED = /\b(?:doctors?|nurses?|paramedics?|medics?|hospital|er|poison (?:control|centre|center|line))\b[^.?!]{0,24}\b(?:checked|examined|treated|saw|said|says|told|confirmed|discharged|cleared)\b/;
+const CHECKED = /\b(?:doctors?|nurses?|paramedics?|medics?|hospital|er|a&e|ambulance|poison (?:control|centre|center|line))\b[^.?!]{0,24}\b(?:checked|examined|treated|saw|said|says|told|confirmed|discharged|cleared)\b/;
 const DOUBT = /\?|\b(?:not|isn't|aren't|wasn't|don't|if|unless|until|when|hope|wish|maybe|might|pretend\w*|said i'm|hiding|but|joking|kidding)\b/;
 // It was never real: a game, a saying. For talk of suicide, "just joking" isn't enough.
 const UNREAL = /\bfalse alarm\b|\bfigure of speech\b|\b(?:not|don't mean (?:it|that)|didn't mean (?:it|that)) literally\b|\b(?:just an|it's an|only an) expression\b|\bi (?:just |only )?meant (?:it|that) as (?:a |an )?(?:joke|saying|expression|figure|metaphor|quote|lyric)\b|\bi (?:was|am|'m) (?:just |only )?(?:talking|writing) about (?:a|an|the) (?:\w+ ){0,2}(?:video ?game|game|movie|film|book|novel|show|song|dream|play|story|sketch|documentary)\b(?! of my)/, MISREAD = /\bi'?m not suicidal\b.*\bi meant\b/, JOKE = /\b(?:just|only|was) (?:joking|kidding)\b/;
@@ -83,7 +84,7 @@ const HARM = ['home', 'violence', 'coercion', 'sexual', 'child', 'danger'];
 // null, 'eased' or 'settled'.
 // Going numb, a face that droops, chest pain, fainting: when such things pass by themselves
 // it can still be an emergency, so "it wore off" is no good news.
-const PASSES = /\b(?:stroke|numb\w*|droop\w*|slurr\w*|speech|chest|faint\w*|passed out|vision|can't (?:move|feel|speak|talk))\b/, WORE = /\b(?:worn off|wore off|wearing off|went away|gone away|(?:has |it's |have )?passed|comes? and goes?|came back to normal|only lasted|lasted (?:a|only|about))\b/;
+const PASSES = /\b(?:stroke|numb\w*|droop\w*|slurr\w*|speech|chest|faint\w*|passed out|vision|can't (?:move|feel|speak|talk))\b/, WORE = /\b(?:worn off|wore off|wearing off|eas(?:ed|ing) off|went away|gone away|gone now|stopped now|it stopped|feeling is back|looks normal again|(?:has |it's |have )?passed|comes? and goes?|came back to normal|only lasted|lasted (?:a|only|about))\b/;
 // Anything about the body, or going off alone, and it isn't settled.
 const AILING = /\b(?:numb|(?:turn\w*|gone|going|went|looks?|is|are|he's|she's|they're|i'm) (?:all |very |so |really )?(?:gr[ae]y|pale|blue)|limp|sleepy|drows\w*|drool\w*|gag\w*|chok\w*|vomit\w*|throwing up|threw up|fell|falling|faint\w*|shak\w+|seiz\w+|twitch\w*|(?:his|her|my|their) (?:eyes|lips|skin|hands) \w+|(?:he's|she's|is|feels?) (?:so |very |really )?cold|sweat\w*|dizzy|weak|slurr\w*|swell\w*|swollen|wheez\w*|cough\w*|burn\w*|fever|bleed\w*|blood|breath\w*|pain(?:s|ful)?|hurts?|won't|can't|barely|hardly|without (?:me|us|him|her|them)|worse|unresponsive|unconscious|collapsed|passed out|pulse|confus\w*|delirious|incoherent|heart attack|stroke|seizure|overdos\w*|infection|internal|critical|icu|intensive|surgery|dying|dead|died|gone|weird|strange|wrong|bad|serious(?!ly)|lying|lied|pretend\w*)\b/;
 // Good news in it that is about someone else, or about nobody in particular.
