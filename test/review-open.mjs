@@ -88,6 +88,18 @@ console.log('downloading your data to read (9pm review on 2026-12-25)');
   ok('E2', 'medium', '“Download my data (readable)” holds the memories, or says they are a separate download', /Collects old maps/.test(t) || /memor/i.test(t), 'only the vault is named as left out');
   ok('E2', 'low', 'the steps of a goal are in it, like the milestones of a project', /Buy running shoes/.test(t)); ok('–', 'control', 'the goal itself is in it', /Run 10k/.test(t));
 }
+console.log('habits and check-ins in the evening (9pm review on 2026-12-25)');
+{
+  const { recordCheckin, checkinDue } = await import('../src/lib/checkin.js'), H = await import('../src/lib/habits.js'), zone = process.env.TZ, RealDate = Date; process.env.TZ = 'America/New_York';
+  const T = (d, h) => new RealDate(2026, 11, d, h).getTime(), at = (t, fn) => { globalThis.Date = class extends RealDate { constructor(...a) { super(...(a.length ? a : [t])); } static now() { return t; } }; try { return fn(); } finally { globalThis.Date = RealDate; } };
+  const habit = (x) => ({ id: 'h', text: 'Take vitamins', em: '', when: 'anytime', freq: { type: 'daily' }, done: [], ...x }), tick = (l, t) => H.toggleToday(l, 'h', t);
+  const night = tick([habit()], T(14, 20)); ok('H1', 'HIGH', 'ticked on Monday at 8pm in New York: on Tuesday morning it isn’t already ticked', !H.doneToday(night[0], T(15, 8)), 'Tuesday shows it as done');
+  const noon = tick([habit()], T(14, 12)); ok('H1', 'HIGH', 'ticked on Monday at noon: at 8pm the same day it is still ticked', H.doneToday(noon[0], T(14, 20)), 'it shows as not done');
+  ok('–', 'control', 'ticked at noon, not ticked the next morning', H.doneToday(noon[0], T(14, 13)) && !H.doneToday(noon[0], T(15, 8)));
+  ok('H1', 'HIGH', 'and it isn’t due a second time that evening', !H.dueToday(noon[0], T(14, 20)), 'due again at 8pm');
+  const ci = recordCheckin(null, 'low', '', T(14, 20)); ok('H2', 'medium', 'a check-in on Monday at 8pm is saved under Monday', ci.last === '2026-12-14', `saved under ${ci.last}`); ok('H2', 'medium', 'and Tuesday still asks', at(T(15, 8), () => checkinDue(ci)), 'Tuesday’s check-in is skipped');
+  if (zone === undefined) delete process.env.TZ; else process.env.TZ = zone;
+}
 console.log('backup and restore, in a browser (5pm review on 2026-12-25)');
 // Needs a build and Playwright: VITE_API_BASE=http://localhost:8123/api npx vite build --outDir .e2e-dist --emptyOutDir
 if (!existsSync('.e2e-dist/index.html')) console.log('  – SKIPPED, not checked: there is no .e2e-dist build');
