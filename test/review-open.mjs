@@ -1,4 +1,4 @@
-// Open findings from the review session, checked at 78c7926 (1pm, 3pm, 5pm, 7pm and 9pm on 2026-12-25, 9am and 11am on 2026-12-26). Checks marked with a
+// Open findings from the review session, checked at 78c7926 (1pm, 3pm, 5pm, 7pm and 9pm on 2026-12-25, 9am, 11am and 1pm on 2026-12-26). Checks marked with a
 // severity fail today and should pass once fixed; then move them to a permanent test.
 // Not part of `npm test`, so the build stays green. No AI is called: every answer here
 // is a pretend one. S1 to S10, S12 and M1 to M3 are fixed;
@@ -173,6 +173,28 @@ else {
     ok('D2', 'HIGH', 'shared history and inside jokes from the other device are kept', c.lore?.length === 1 && c.jokes?.length === 1, `${c.lore?.length || 0} of 1 shared moments, ${c.jokes?.length || 0} of 1 jokes left`);
     ok('D2', 'medium', 'notifications turned off on the other device stay off', c.pushFrequency === 'off', `now ${c.pushFrequency}`);
     ok('D2', 'medium', 'a companion put to sleep, and one with a new interest, stay that way', c.companions.find((x) => x.id === 'c_ben').status === 'sleeping' && c.companions.find((x) => x.id === 'c_ava').adopted === 'chess', c.companions.map((x) => `${x.name} ${x.status}, ${x.adopted}`).join('; '));
+  }
+  // 1pm review on 2026-12-26: the tablet is open the whole time, and is looked at again after the phone's change.
+  // `elsewhere` saves a change through the server's real sync rules, as another device would.
+  const elsewhere = async (change) => { const at = `http://localhost:${h.PORT}/api/state`, r = await (await fetch(`${at}?schema=2`)).json(), s = { ...change(r.state), savedAt: Date.now() }, w = await fetch(at, { method: 'PUT', body: JSON.stringify({ schema: 2, base: { rev: r.rev, legacy_at: r.legacy_at || 0 }, state: s }) }); if (w.status !== 200) throw new Error(`the other device couldn’t save: ${w.status}`); };
+  const lookAgain = async (p) => { await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await p.waitForTimeout(1500); };
+  const openTablet = async () => { await mock.seed(base()); const p = await h.newPage(b, { session: base(), extra: auth }); await p.waitForTimeout(1500); await h.openChat(p); return p; };
+  {
+    const p = await openTablet(); await h.say(p, 'hi'); await p.waitForTimeout(800);
+    await elsewhere((s) => ({ ...s, profile: { ...s.profile, name: 'Samantha', dob: '2011-03-04', ageGroup: 'under18' }, pushFrequency: 'off', companions: s.companions.map((c) => (c.id === 'c_ben' ? { ...c, status: 'sleeping' } : c)), messages: [...s.messages, h.msg('p1', 'from the phone', Date.now())] }));
+    await lookAgain(p); mock.ai.length = 0; await h.say(p, 'hello'); await p.waitForTimeout(1500);
+    const c = await mock.cloud(), told = mock.ai.find((x) => x.care)?.ageGroup; await p.context().close();
+    ok('–', 'control', 'both devices open: the phone’s message is kept', c.messages.some((m) => m.id === 'p1'));
+    ok('D1', 'HIGH', 'both devices open: a birthday corrected to under 18 on the phone holds on the tablet', c.profile.ageGroup === 'under18' && told === 'under18', `the account says ${c.profile.name}, ${c.profile.ageGroup}; the AI was told ${told}`);
+    ok('D2', 'medium', 'both devices open: a companion put to sleep and notifications turned off stay that way', c.companions.find((x) => x.id === 'c_ben').status === 'sleeping' && c.pushFrequency === 'off', `Ben ${c.companions.find((x) => x.id === 'c_ben').status}, notifications ${c.pushFrequency}`);
+  }
+  for (const deleted of [false, true]) {
+    const p = await openTablet(); await h.goPrivate(p, 'Ben'); await h.say(p, 'hi ben'); await p.waitForTimeout(800);
+    await p.locator('textarea').first().fill('between us, I am scared of Tuesday');
+    await elsewhere((s) => (deleted ? { ...s, companions: s.companions.map((c) => (c.id === 'c_ben' ? { id: 'c_ben', name: 'Ben', status: 'deleted', purchased: true, color: c.color, personality: '', quirk: '' } : c)), messages: s.messages.filter((m) => m.conversationId !== 'dm:c_ben') } : { ...s, messages: [...s.messages, h.msg('p2', 'from the phone', Date.now())] }));
+    await lookAgain(p); mock.ai.length = 0; await p.locator('textarea').first().press('Enter'); await p.waitForTimeout(1500);
+    const group = (await mock.cloud()).messages.some((m) => /Tuesday/.test(m.content) && m.conversationId === 'group'), sent = mock.ai.some((x) => JSON.stringify(x).includes('Tuesday')); await p.context().close();
+    ok(deleted ? 'D3' : '–', deleted ? 'medium' : 'control', deleted ? 'half-typed private words don’t go to everyone when that companion was deleted on another device' : 'nobody deleted: the same words go to Ben only', !group && (deleted || sent), 'they were sent to the group chat');
   }
   const restoreIn = async (cur, f) => { await mock.seed(cur); const p = await h.newPage(b, { session: cur, extra: auth }); await p.waitForTimeout(800); await settings(p); const asked = []; p.on('dialog', (d) => { asked.push(d.message()); d.accept(); }); const nav = p.waitForNavigation({ timeout: 9000 }).catch(() => null); await p.locator('input[type=file][accept="application/json"]').setInputFiles(f); await nav; await p.waitForTimeout(2500); const s = await stored(p); await p.context().close(); return { s, cloud: await mock.cloud(), asked }; };
   const mem = (id, text) => ({ id, text, kind: 'fact', scope: 'group', createdAt: T, verified: true }), was = () => h.session2({ savedAt: T, messages: [h.msg('old1', 'older chat', T)], memories: { c_ava: [mem('m1', 'Plays the cello')] } });
