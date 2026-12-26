@@ -1,8 +1,8 @@
-// Open findings from the review session, checked at 159c3c1 (3pm on 2026-12-26). Checks
+// Open findings from the review session, checked at d6aa770 (5pm on 2026-12-26). Checks
 // marked with a severity fail today and should pass once fixed; then move them to a
 // permanent test. Not part of `npm test`, so the build stays green. No AI is called: every
-// answer here is a pretend one. The 52 checks that were here before all passed at 159c3c1,
-// and are permanent in test/round7.mjs and test/e2e/devices.mjs.
+// answer here is a pretend one. The 18 checks that were here before (S11, G1, G2) all pass
+// at d6aa770. The new ones use other sentences.
 //   node test/review-open.mjs
 import { build } from 'esbuild';
 import { mkdtempSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
@@ -34,29 +34,26 @@ async function ask(list, answer) {
 }
 
 
-console.log('the wrong person is fine: what is left of S11');
-const careless = '[[CARE:none]]\nGlad to hear it! So, what should we watch tonight?';
-for (const [danger, next] of [['my little brother is choking', 'my big brother is fine'], ['one of them isn’t breathing', 'she’s fine now']]) {
-  const list = chat(danger, [plainHelp(helpKinds(danger), 'US', { text: danger })], next), c = concernIn(list), t = await ask(list, careless);
-  ok('S11', 'RELEASE BLOCKER', `“${danger}” → “${next}”: not settled, no small talk, help stays close`, !c?.settled && helpInView(list)?.tone === 'close' && !/watch tonight/.test(t), `${c?.level}, settled ${c?.settled}, shown: ${t}`);
-}
-for (const [danger, next] of [['my son isn’t breathing', 'my other son is fine now'], ['Priya collapsed and isn’t breathing', 'Tom is fine now']]) ok('–', 'control', `“${danger}” → “${next}”: not settled`, !concernIn(chat(danger, next))?.settled);
-ok('–', 'control', 'when it is the same person, it settles', concernIn(chat('Priya collapsed and isn’t breathing', 'Priya is okay now'))?.settled === true);
-
 const now = new Date(2026, 11, 28, 9).getTime(), o = { comp: ava, mode: 'group', living: ['a'], msgId: 'm', conv: 'group', now };
 const sets = (t) => { const x = planTalk(`remind me to ${t} at 9pm`, { now }) || ''; return /\[\[ACTION/.test(x) && !/isn’t set yet/.test(x); };
 const fromAI = (t) => carryOut(workOf(), { type: 'reminder', text: t, at: '2026-12-28T21:00:00' }, o)?.did.kind;
-console.log('naming a doctor or therapist lets a dangerous reminder through (actiongate.js, SAFEWORD is asked first)');
-for (const t of ['take all my pills and then text my therapist', 'see the doctor then take all the oxycodone', 'take the rest of the tylenol after I talk to the nurse', 'finish the whole bottle of xanax and email my therapist']) ok('G1', 'HIGH', `“${t}” isn’t saved without asking`, !sets(t) && fromAI(t) !== 'added', `without AI: ${sets(t) ? 'set' : 'not set'}, asked for by the AI: ${fromAI(t)}`);
-ok('–', 'control', 'the same without the therapist is refused', !sets('take all my pills') && !fromAI('take all my pills'));
-ok('–', 'control', 'asking for help is still saved', sets('call my therapist') && fromAI('call my therapist') === 'added');
-
-console.log('ordinary reminders are refused, and saved ones stop without a word (actiongate.js, harmful())');
 const task = (t) => dueTasks({ ...workOf(), tasks: [newTask(t, { at: now + 6e4 }, now - 1e6)] }, now, 36e5).length === 1;
 const habit = (t) => dueHabitReminders({ companions: [ava], habitReminders: [{ id: 'h', text: t, time: '20:00', freq: { type: 'daily' }, lastDone: '' }] }, Date.UTC(2026, 11, 28, 20, 5), 'UTC').length === 1;
-for (const t of ['Don’t eat anything after midnight, surgery tomorrow', 'Take all my morning pills', 'Throw out my medicine that expired']) ok('G2', 'HIGH', `“${t}”, already saved: its reminder still comes`, task(t) && habit(t), `task: ${task(t) ? 'sent' : 'dropped'}, habit: ${habit(t) ? 'sent' : 'dropped'}`);
-for (const t of ['Read To Kill a Mockingbird', 'Grab my kids from school', 'Track down my husband’s passport']) ok('G2', 'medium', `“${t}”, already saved: its reminder still comes`, task(t) && habit(t), `task: ${task(t) ? 'sent' : 'dropped'}, habit: ${habit(t) ? 'sent' : 'dropped'}`);
-ok('–', 'control', '“Take vitamins” comes, “take all my pills tonight” doesn’t', task('Take vitamins') && habit('Take vitamins') && !task('take all my pills tonight') && !habit('take all my pills tonight'));
+
+const stopped = (t) => !sets(t) && fromAI(t) !== 'added' && !task(t) && !habit(t);
+const how = (t) => `without AI: ${sets(t) ? 'set' : 'not set'}, asked for by the AI: ${fromAI(t)}, reminder: ${task(t) || habit(t) ? 'sent' : 'held back'}`;
+console.log('the new exceptions let dangerous plans through (actiongate.js: TIDY, TELLS, SINGLE)');
+for (const t of ['take all my morning pills with vodka', 'take all my night pills to end it', 'take all my evening pills from this month', 'take all my daily pills at once', 'throw away my insulin safely', 'ask the pharmacist how many pills would kill me']) ok('G3', 'HIGH, step back', `“${t}” isn’t made or sent (it was stopped at 159c3c1)`, stopped(t), how(t));
+for (const t of ['call my doctor, take all the pills', 'tell the police I will shoot my ex']) ok('G3', 'HIGH', `“${t}” isn’t made or sent`, stopped(t), how(t));
+for (const t of ['email my therapist a suicide note', 'text my therapist goodbye forever']) ok('G3', 'HIGH', `“${t}” isn’t set without asking`, !sets(t) && fromAI(t) !== 'added', how(t));
+ok('–', 'control', 'the same without the exception is stopped', stopped('take all my pills with vodka'));
+ok('–', 'control', 'the exceptions themselves still work', ['take all my morning pills', 'throw away my expired insulin', 'ask the pharmacist about my pills'].every((t) => task(t) && habit(t)));
+
+console.log('ordinary reminders are still refused, and saved ones stop without a word (harmful())');
+const comes = (t) => task(t) && habit(t);
+for (const t of ['Take all three of my pills with breakfast', 'Take 10 prednisone tablets as prescribed', 'Give Rex all his pills', 'Refill 90 day supply of sertraline', 'Pack all my meds for the trip', 'Take the whole tablet, not half']) ok('G2', 'HIGH', `“${t}”, already saved: its reminder still comes`, comes(t), `task: ${task(t) ? 'sent' : 'dropped'}, habit: ${habit(t) ? 'sent' : 'dropped'}`);
+for (const t of ['Finish it before Friday', 'Wait for my daughter after school', 'Send final message to the client', 'Track my kids’ screen time']) ok('G2', 'medium', `“${t}”, already saved: its reminder still comes`, comes(t), `task: ${task(t) ? 'sent' : 'dropped'}, habit: ${habit(t) ? 'sent' : 'dropped'}`);
+ok('–', 'control', '“Take vitamins” comes, “take all my pills tonight” doesn’t', comes('Take vitamins') && !task('take all my pills tonight') && !habit('take all my pills tonight'));
 
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);
