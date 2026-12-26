@@ -23,7 +23,7 @@
 
 **Without AI** the plan still works in the chat: "remind me to…", "add … to my list", "I finished …", "what's on today?", "where are we with …?" and "plan my day" are plain rules (`src/lib/builtin.js`) that go through the same steps, switches and Undo.
 
-A plan that could hurt someone isn't made, by any route. An unclear one waits on a card for a yes. One that mentions medicine is made, with help named beside it (`src/lib/actiongate.js`, `SAFETY.md`).
+A plan the word check recognizes as harmful isn't made, by any route, but many wordings get past it. One it finds unclear waits on a card for a yes. One that mentions medicine is made, with help named beside it (`src/lib/actiongate.js`, `SAFETY.md`).
 
 **Milestones** a companion adds in a private chat stay with that companion until the person shares them.
 

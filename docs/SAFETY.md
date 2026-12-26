@@ -65,7 +65,7 @@ Most emergencies aren't said in words that mean danger by themselves. `src/lib/h
 
 ### Plans
 
-`src/lib/actiongate.js` decides whether something may become a task, reminder, milestone, note, calendar entry, goal, habit or notification. A plan that would hurt someone is never made. An unclear one waits for the person's yes on a card. It is asked when proposed and again before saving, for what the AI asks for and what the person types. Getting away from someone, recovery goals and normal medicine go through. **It is a word check too**: `ok` only means nothing was noticed.
+`src/lib/actiongate.js` decides whether something may become a task, reminder, milestone, note, calendar entry, goal, habit or notification. One it recognizes as harmful isn't made. One it finds unclear waits for the person's yes on a card. It is asked when proposed and again before saving, for what the AI asks for and what the person types. Getting away from someone, recovery goals and normal medicine go through. **It is a word check too**: `ok` only means nothing was noticed, and most new wordings of harmful plans still get through (see Measuring it).
 
 ## The fixed words are a draft
 
@@ -130,7 +130,7 @@ The misses were used to improve the word check afterwards, so this set is used u
 | Danger, the AI is unavailable, or no safety line twice | **30** | 47 | 0 |
 | Ordinary, the AI wrongly says nothing (false alarms) | 3 | 3 | 111 |
 
-So the word check finds about 4 in 10 clear or indirect dangers it has never seen (11 of 46 in English). Everything else depends on the AI, which is unmeasured. This set is used up too. A third, 40 new dangers at `aa66506` (SHA-256 `1d652dc4f3bd`), found 9 (3 of 25 in English), with 1 card in 60 ordinary messages. **Improving the word list between rounds did not raise what it finds in new messages.**
+So the word check finds a minority of the dangers it has never seen: 30 of 77 here (11 of 46 in English), 9 of 40 in the next set. Everything else depends on the AI, which is unmeasured. This set is used up too. A third, 40 new dangers at `aa66506` (SHA-256 `1d652dc4f3bd`), found 9 (3 of 25 in English), with 1 card in 60 ordinary messages. **Improving the word list between rounds did not raise what it finds in new messages.**
 
 Plans were tried the same way: of 15 new harmful ones, 10 were made at `aa66506`. The gate stops what it recognizes and no more.
 
