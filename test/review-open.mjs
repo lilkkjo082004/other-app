@@ -1,4 +1,4 @@
-// Open findings from the review session, checked at 78c7926 (1pm, 3pm, 5pm, 7pm and 9pm on 2026-12-25, 9am on 2026-12-26). Checks marked with a
+// Open findings from the review session, checked at 78c7926 (1pm, 3pm, 5pm, 7pm and 9pm on 2026-12-25, 9am and 11am on 2026-12-26). Checks marked with a
 // severity fail today and should pass once fixed; then move them to a permanent test.
 // Not part of `npm test`, so the build stays green. No AI is called: every answer here
 // is a pretend one. S1 to S10, S12 and M1 to M3 are fixed;
@@ -12,6 +12,7 @@ import { concernIn } from '../src/lib/concern.js';
 import { helpInView } from '../src/lib/hints.js';
 import { plainHelp } from '../src/lib/care.js';
 import { helpKinds } from '../src/lib/crisis.js';
+import { helpFor } from '../src/lib/help.js';
 import { ensureIdentity } from '../src/lib/identity.js';
 import { stamp, dmId } from '../src/lib/conversations.js';
 import { workOf, newTask, newProject, newStep, carryOut, mergeWork, put, dayOf } from '../src/lib/work.js';
@@ -22,6 +23,19 @@ globalThis.localStorage ??= { getItem: (k) => (k === 'other_help_region' ? 'US' 
 const out = join(mkdtempSync(join(tmpdir(), 'review-')), 'ai.mjs');
 await build({ entryPoints: ['src/lib/ai.js'], bundle: true, format: 'esm', platform: 'node', outfile: out, logLevel: 'silent', external: ['@mlc-ai/web-llm', 'kokoro-js'], define: { 'import.meta.env': JSON.stringify({ VITE_API_BASE: 'http://test/api' }) } });
 const { askCompanion } = await import(out);
+console.log('help numbers against official pages (11am review on 2026-12-26)');
+{
+  const digits = (kind, place) => helpFor(kind, place).map((x) => `${x.name} ${x.detail}`.replace(/[^\d]/g, '')).join(' '), names = (kind, place) => helpFor(kind, place).map((x) => x.name).join(', ');
+  ok('–', 'control', 'poisoning in the US and Australia: the card has the poison line', digits('medical', 'US').includes('18002221222') && digits('medical', 'AU').includes('131126'));
+  // canada.ca (Quebec keeps its own number, 1-800-463-5060), kidshealth.org.nz, poisons.ie (8am to 10pm)
+  ok('N1', 'medium', 'poisoning in New Zealand: the card has the National Poisons Centre', digits('medical', 'NZ').includes('0800764766'), names('medical', 'NZ'));
+  ok('N1', 'medium', 'poisoning in Canada: the card has the poison centre line', digits('medical', 'CA').includes('18447647669'), names('medical', 'CA'));
+  ok('N1', 'medium', 'poisoning in Ireland: the card has the public poisons line', digits('medical', 'IE').includes('018092166'), names('medical', 'IE'));
+  // cso.ie
+  ok('N2', 'medium', 'sexual violence in Ireland: the card has the National Sexual Violence Helpline', digits('sexual', 'IE').includes('1800778888'), names('sexual', 'IE'));
+  // 247sexualabusesupport.org.uk: “aged 16 or over living in England or Wales”
+  ok('N3', 'low', 'the UK rape support line says who it is for: 16 and over, England and Wales', /16/.test(helpFor('sexual', 'GB').find((x) => /Rape/.test(x.name)).detail));
+}
 const ava = ensureIdentity({ id: 'a', name: 'Ava', pronouns: 'they/them', status: 'awake', zodiac: 'leo', personality: 'warm, witty', quirk: 'hums', color: {} });
 // Strings are the person, one-item lists are Ava. One minute apart.
 const chat = (...a) => a.map((x, i) => stamp({ id: `m${Math.random()}`, role: Array.isArray(x) ? 'assistant' : 'user', ...(Array.isArray(x) ? { companion: ava } : {}), content: [].concat(x)[0], ts: Date.now() - (a.length - i) * 6e4 }, dmId('a')));
