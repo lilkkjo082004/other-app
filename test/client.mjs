@@ -109,7 +109,7 @@ console.log('storage archive trim');
   const r = saveSession({ profile: { name: 'T' }, companions: [], messages: msgs });
   ok(r.ok, 'save succeeds without indexedDB (archive is best-effort)');
   const loaded = loadSession();
-  ok(loaded.messages.length === KEEP_RECENT, `blob keeps only the ${KEEP_RECENT} most recent messages`);
+  ok(loaded.messages.length === ARCHIVE_THRESHOLD + 100, 'without an archive nothing is dropped while there is room');
   ok(loaded.messages[loaded.messages.length - 1].content === 'm' + (ARCHIVE_THRESHOLD + 99), 'newest message survives the trim');
   const small = saveSession({ profile: { name: 'T' }, companions: [], messages: msgs.slice(0, 10) });
   ok(small.ok && loadSession().messages.length === 10, 'short histories are stored untouched');

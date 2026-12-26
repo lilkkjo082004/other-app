@@ -20,10 +20,11 @@ const TAIL = /^(?:(?:so|and|but|anyway),? )?(?:(?:how|what) about you|and you|yo
 const asks = (s) => /\?["”’)*\s]*$/.test(s);
 
 // `mine`: this companion's own last replies here, oldest first.
-export function polish(text, { mine = [], few = false, open = false } = {}) {
+export function polish(text, { mine = [], few = false, open = false, again = false } = {}) {
   const all = sentencesOf(text); if (!all.some(real) || /\[\[/.test(text)) return text;
   let kept = all; const drop = (test) => { const next = kept.filter((s) => !real(s) || !test(s)); if (next.some(real)) kept = next; };
   drop((s) => CLERK.test(low(s)));
+  if (again) return text;                             // asked to say it again: then it is said again
   let first = !mine.slice(-3).some((m) => sentencesOf(m).some((s) => STOCK.test(low(s))));
   drop((s) => { if (!STOCK.test(low(s))) return false; if (first) { first = false; return /\bvalid\b|reason|vibes|proud/.test(low(s)); } return true; });
   if (!open && (few || (mine.length > 1 && mine.slice(-2).every(asks)))) drop((s) => TAIL.test(low(s)));

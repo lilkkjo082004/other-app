@@ -2,9 +2,10 @@ import { clearHeard } from './lib/memoryrules.js';
 import React, { useState, useEffect, useRef } from 'react';
 import { getUserAstro, pickSigns } from './lib/zodiac.js';
 import { genComp } from './lib/companions.js';
-import { loadSession, saveSession, backupSession, STORAGE_SOFT_LIMIT } from './lib/storage.js';
+import { finishRestore, loadSession, saveSession, backupSession, STORAGE_SOFT_LIMIT } from './lib/storage.js';
 import { cloudEnabled } from './config.js';
 import { withAgeVerification } from './lib/age.js';
+import { fromScreen, editProfile, mergeProfile } from './lib/choices.js';
 import { habitPushSpec } from './lib/habits.js';
 import { Sync } from './lib/sync.js';
 import { migrateSession, verifyMigration, mergeSessions, lastSaved } from './lib/conversations.js';
@@ -49,6 +50,8 @@ export default function App() {
   const [storageWarn, setStorageWarn] = useState(null);   // 'full' | 'near' | null
 
   const [epoch, setEpoch] = useState(0);
+  // Closed in the middle of restoring a backup: finish it, then start fresh.
+  useEffect(() => { finishRestore().then((again) => { if (again) window.location.reload(); }); }, []);
   // Cloud sync. Nothing is uploaded until this device has read the cloud copy
   // and combined the two — otherwise a device that has been closed for a week
   // would overwrite everything newer the moment it opened.
@@ -56,6 +59,9 @@ export default function App() {
   const wiping = useRef(false);
 
   const engine = useRef(null);
+  // What is really stored, and what the open chat last reported. Another device may
+  // change the first while the second is behind (lib/choices.js).
+  const kept = useRef(resumable ? saved : null), reported = useRef(null), prof = useRef(profile); prof.current = profile;
   const [incoming, setIncoming] = useState(null);   // newer content for an open chat
 
   function startSync(openedWith) {
@@ -69,8 +75,13 @@ export default function App() {
       onIncoming: (session, { replace, cloudNewer, previous } = {}) => {
         if (wiping.current) return;
         if (cloudNewer && previous) backupSession(previous);
-        saveSession(session);
-        if (replace) applyState(session); else setIncoming(session);
+        // Anything chosen on this screen while the copies were being combined still counts.
+        const next = !replace && kept.current ? mergeSessions(session, { ...kept.current, messages: [], removed: [], companions: kept.current.companions.filter((c) => (session.companions || []).some((x) => x.id === c.id)) }) : session;
+        next.profile = mergeProfile(withAgeVerification(session.profile), prof.current && !replace ? prof.current : null);
+        saveSession(next); kept.current = next;
+        // The birthday, and with it the age rules, before anything else is saved or asked.
+        prof.current = next.profile; setProfile(next.profile);
+        if (replace) applyState(next); else setIncoming(next);
       },
     });
     setSync('waiting');
@@ -80,7 +91,7 @@ export default function App() {
     if (!cloudEnabled() || !authed) return;
     if (!engine.current) startSync(saved);
     const back = () => { if (document.visibilityState === 'visible') engine.current?.refresh(); };
-    const online = () => { const e = engine.current; if (e && !e.base && !e.stopped && e.status !== 'cleared') e.start(loadSession, saved); else e?.pump(); };
+    const online = () => { const e = engine.current; if (e && !e.base && !e.stopped && !['cleared', 'different'].includes(e.status)) e.start(loadSession, saved); else e?.pump(); };
     document.addEventListener('visibilitychange', back);
     window.addEventListener('online', online);
     return () => { document.removeEventListener('visibilitychange', back); window.removeEventListener('online', online); };
@@ -89,6 +100,8 @@ export default function App() {
   const upload = (session) => { if (cloudEnabled() && api.isAuthed()) engine.current?.push(session); };
 
   function applyState(s) {
+    clearHeard();                                  // what was judged about the previous chats doesn't carry over
+    kept.current = s; reported.current = null; prof.current = withAgeVerification(s.profile);
     setProfile(withAgeVerification(s.profile));
     setSelC(s.companions || []);
     setTrialStart(s.trialStart || null);
@@ -120,11 +133,12 @@ export default function App() {
   };
 
   const persist = (chatState) => {
-    if (!profile || wiping.current) return;
+    if (!prof.current || wiping.current) return;
     // Carry a snapshot of reminder-enabled habits so the backend cron can send
     // closed-app habit pushes (habits are otherwise device-local).
     const hr = habitPushSpec();
-    const session = { profile, savedAt: Date.now(), ...chatState, ...(hr.length ? { habitReminders: hr } : {}) };
+    const session = { profile: prof.current, savedAt: Date.now(), ...fromScreen(reported.current, chatState, kept.current), ...(hr.length ? { habitReminders: hr } : {}) };
+    reported.current = chatState; kept.current = session;
     const r = saveSession(session);
     setStorageWarn(!r.ok ? 'full' : (r.bytes > STORAGE_SOFT_LIMIT ? 'near' : null));
     upload(session);
@@ -133,11 +147,13 @@ export default function App() {
   // Edit the profile after onboarding. Re-derives astrology when the birthday
   // changes, re-locks the age gate, and persists immediately (local + cloud).
   function updateProfile(updates) {
-    let np = { ...profile, ...updates };
-    if (updates.dob && updates.dob !== profile?.dob) np.astrology = getUserAstro(updates.dob);
+    const old = prof.current;
+    let np = editProfile(old, updates);
+    if (updates.dob && updates.dob !== old?.dob) { if (!api.isAuthed()) delete np.minorUntil; }
+    if (updates.dob && updates.dob !== old?.dob) np.astrology = getUserAstro(updates.dob);
     np = withAgeVerification(np);
-    setProfile(np);
-    const session = { ...(loadSession() || {}), profile: np, savedAt: Date.now() };
+    prof.current = np; setProfile(np);
+    const session = { ...(kept.current || loadSession() || {}), profile: np, savedAt: Date.now() }; kept.current = session;
     saveSession(session);
     upload(session);
   }
@@ -215,6 +231,14 @@ export default function App() {
     onEmail: () => setEmailState(api.getEmail()),
     sync,
     onSyncAgain: () => engine.current?.resume(),
+    // A backup is about to be put in place: nothing else may save or upload meanwhile.
+    // Someone else's companions are never in reach of this account, so signing out comes
+    // first. Returns how to go on if it doesn't work out.
+    onRestoring: (kind) => {
+      engine.current?.stop(); engine.current = null; wiping.current = true;
+      if (kind === 'apart') { try { localStorage.removeItem('other_sync_rev'); } catch (e) { /* no-op */ } api.logout(); setAuthed(false); setEmailState(''); setSync('off'); }
+      return () => { wiping.current = false; if (api.isAuthed()) startSync(loadSession()); };
+    },
     onEraseCopies: () => { if (engine.current) engine.current.dropBackup = true; },
     incoming,
     onSignIn: () => { setAuthStart('login'); setScreen('auth'); },

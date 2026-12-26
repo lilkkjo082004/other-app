@@ -69,7 +69,7 @@ function placeholderText(comp, profile, userMsg, msgs = []) {
   // Safety first: respond with care to self-harm/suicidal ideation even offline.
   if (helpKind(userMsg)) return plainHelp(helpKinds(userMsg), regionNow(), { text: userMsg, minor: profile?.ageGroup === 'under18' });
   if (asksIfAI(userMsg)) return honestLine(comp);
-  return planTalk(userMsg, { plan: profile?.plan, abilities: profile?.abilities }) || smallReply(userMsg, msgs.slice(-12).map((m) => m.content));
+  return planTalk(userMsg, { plan: profile?.plan, abilities: profile?.abilities, msgs }) || smallReply(userMsg, msgs.slice(-12).map((m) => m.content));
 }
 
 const placeholderGreeting = (...a) => markLocal(placeholderGreetingText(...a));   // labelled as built-in

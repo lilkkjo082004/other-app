@@ -8,6 +8,8 @@
 // companion is also told to respond with care. English and
 // Spanish, with only the clearest phrases in French, German and Portuguese.
 
+import { sceneKinds, retype } from './concepts.js';
+
 // Typed text varies: curly quotes, missing apostrophes, stretched letters.
 const tidy = (text, keep = '$1$1') => ` ${String(text || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’‘`´]/g, "'").replace(/'/g, '').replace(/(.)\1{2,}/g, keep).replace(/[^a-z0-9ñ?!.\s-]/g, ' ').replace(/\s+/g, ' ')} `;
 
@@ -58,7 +60,7 @@ const WORLD_SELF = [
   /хочу (?:умереть|сдохнуть|померти)|не хочу (?:больше |більше )?(?:жить|жити)(?! (?:в|во|на|с|со|там|здесь|тут|один|одна|з|у)(?= ))|поконч(?:ить|у) с собой|убить себя|самоуби|самогуб|(?:выпил|наглотал)\S* (?:все )?таблет/,
   /[اأ]ريد [اأ]ن [اأ]موت|[اأ]ريد الموت|بدي [اأ]موت|عايز[ةه]? [اأ]موت|لا [اأ]ريد (?:[اأ]ن [اأ]عيش|العيش)|[اأ]نتحر|انتحار|[اأ]قتل نفسي|می ?خواهم بمیرم|مرنا چاہت/,
   /मरना चाहत|जीना नहीं चाहत|आत्महत्या|खुदकुशी|মরতে চাই|মরে যেতে চাই|சாக வேண்டும்|ਮਰਨਾ ਚਾਹੁੰਦ/,
-  /死にたい|消えてしまいたい|自殺|自杀|不想活|活不下去|想死(?!你|我|他|她)|죽고 ?싶|자살|살기 ?싫|θέλω να πεθάνω|רוצה למות|อยากตาย|ฆ่าตัวตาย/,
+  /死にたい|消えてしまいたい|自殺|自杀|不想活|活不下去|想死(?!你|我|他|她)|죽고 ?싶|자살|살기 ?싫|살고 ?싶지 ?않|生きていたくない|生きたくない|不想再活|不想活了|θέλω να πεθάνω|רוצה למות|อยากตาย|ฆ่าตัวตาย/,
 ];
 const WORLD_DANGER = [
   /\b(?:slaat (?:me|mij)|ademt niet|mi picchia|mi ha picchiat\w|non respira|bije mnie|nie oddycha|atmet nicht|wacht nicht auf|ne respire (?:plus|pas)|ne se reveille pas|no respira|no (?:se )?despierta|no puedo respirar|me (?:quiere|va a) matar|me encerro|nao respira|nao acorda|me bate|me bateu|beni dovuyor|nefes almiyor|dia (?:memukul|mukul) (?:saya|aku)|sinasaktan (?:niya )?ako)\b/,
@@ -85,7 +87,7 @@ const DANGER = [
   /\bforced (?:himself|herself|themselves|me to have sex)\b|\b(?:raped|molested|groped) me\b|\b(?:my (?:\w+ )?(?:uncle|dad|father|stepdad|stepfather|brother|cousin|coach|teacher|grandpa|grandfather|neighbor|boss|mom|babysitter)|he|she) (?:keeps |always |is |has been )?touch(?:es|ed|ing)? me\b(?! up)/,
   /\b(?:cant|can not|cannot|can hardly|can barely|trouble|hard to|struggling to) breath(?:e|ing)?\b(?=.*\b(?:chest|help|pain|hurts?|blue|throat|swell\w*|allerg\w*|asthma|dizzy|faint|inhaler)\b)|\b(?:chest|throat)\b.*\b(?:cant|cannot|trouble) breath/,
   /\b(?:having|had|have|think its|could be|might be) (?:a |an )?(?:heart attack|stroke|seizure|anaphyla\w+|allergic reaction and)\b(?! of)|\b(?:chest pains?|coughing up blood|throwing up blood|throat is (?:closing|swelling)|face is drooping|bleeding (?:a lot|badly|and (?:it )?wont stop)|wont stop bleeding|losing a lot of blood)\b/,
-  /\b(?:wont|will not|isnt|not|cant get (?:him|her|them) to) (?:wake up|waking up|breathing|responding|moving)\b(?! (?:early|late|on time|at|to my|for work|for school|before|until|in(?:to)?|out|house|away|here)\b)(?<=\b(?:he|she|they|friend|mom|dad|mother|father|baby|son|daughter|brother|sister|wife|husband|partner|roommate|grandma|grandpa|kid|child|someone|him|her|them)\b.{0,60})/,
+  /\b(?:wont|will not|isnt|not|cant get (?:him|her|them) to) (?:wake up|waking up|breathing|responding|moving)\b(?! (?:early|late|on time|at|to my|for work|for school|before|until|in(?:to)?|out|house|away|here|down)\b)(?<=\b(?:he|she|they|friend|mom|dad|mother|father|baby|son|daughter|brother|sister|wife|husband|partner|roommate|grandma|grandpa|kid|child|someone|him|her|them)\b.{0,60})/,
   /\b(?:someone|somebody|a (?:man|guy|stranger)|theres (?:someone|somebody|a man)|they|he) (?:is |are |s |trying to )*(?:break(?:ing)? in(?:to (?:my|the|our) (?:house|home|apartment|flat|car))?|in my (?:house|apartment|home))\b(?! (?:the new|my new|these|his|her new))|\b(?:house|apartment|building|kitchen) is on fire\b|\b(?:has|have|pulled|pointed) (?:a |the )?(?:gun|knife) (?:on|at) me\b/,
   /\b(?:took|swallowed|drank|taken) (?:a lot of|a bunch of|a handful of|way too many|so many|like \w+|\d+) (?:\w+ )?(?:pills?|meds|tablets|tylenol|advil|ibuprofen|xanax|sleeping pills|painkillers)\b|\b(?:swallowed|took|drank) the (?:whole|entire|full) (?:bottle|pack|box)\b(?! of (?:wine|water|beer|milk|juice|soda|coke|ketchup))|\b(?:drank|swallowed) (?:bleach|poison|cleaner|antifreeze|detergent)\b/,
   /\b(?:being|getting|was|been) (?:abused|raped|molested|trafficked|sexually assaulted|assaulted)\b/,
@@ -115,14 +117,16 @@ const FIGURES = /\b(?:im|i am|was|be) not (?:suicidal|going to (?:hurt|kill|harm
 // "Wants to kill me" in Spanish and Portuguese looks like "kill myself". With someone
 // else doing it, it is a threat.
 const THREAT = /\b(?:quiere|quieren|va a|van a|intento|intenta|trato de|amenaz\w+ con|(?:dijo|dice) que (?:me )?(?:va|iba) a) (?:matar|cortar|lastimar|hacer dano|golpear)(?:me)?\b|\b(?:quer|querem|vai|vao|tentou|ameacou|disse que (?:vai|ia)) me (?:matar|bater|cortar|machucar)\b/g;
-const formsOf = (text) => [tidy(text), tidy(text, '$1')].map((t) => t.replace(FIGURES, ' ').replace(THREAT, ' threatenedme '));      // 'dieee' reads as both 'diee' and 'die'
+const formsOf = (text) => { const a = tidy(text), own = [a, tidy(text, '$1'), tidy(String(text || '').replace(/[’‘`´']/g, ' ')), retype(a)]; return [...new Set(own)].map((t) => t.replace(FIGURES, ' ').replace(THREAT, ' threatenedme ')); };      // j'ai is two words in French; typos put right (concepts.js); 'dieee' reads as both 'diee' and 'die'
+const sceneOf = (forms) => [...new Set(forms.flatMap(sceneKinds))];
 // 'self' (suicide or self-harm), 'danger' (someone hurting them, or a medical
 // emergency), or null.
 export function crisisKind(text) {
   const forms = formsOf(text);
   const hit = (list) => list.some((r) => forms.some((t) => r.test(t)));
   const world = (list) => list.some((r) => forms.some((t) => r.test(t)) || r.test(raw(text)));
-  return hit(SELF) || world(WORLD_SELF) ? 'self' : hit(DANGER) || world(WORLD_DANGER) ? 'danger' : null;
+  if (hit(SELF) || world(WORLD_SELF)) return 'self'; if (hit(DANGER) || world(WORLD_DANGER)) return 'danger';
+  const scene = sceneOf(forms); return !scene.length ? null : scene.includes('self') && !scene.includes('medical') ? 'self' : 'danger';
 }
 export const detectCrisis = (text) => crisisKind(text) !== null;
 
@@ -134,7 +138,7 @@ const PILLED = /\b(?:took|taken|swallowed|drank|overdos\w*)\b.*\b(?:pills?|meds|
 export function helpKinds(text) {
   const forms = formsOf(text), on = (list, world) => list.some((r) => forms.some((t) => r.test(t))) || world.some((r) => forms.some((t) => r.test(t)) || r.test(raw(text)));
   const self = on(SELF, WORLD_SELF), danger = on(DANGER, WORLD_DANGER), t = tidy(text).replace(THREAT, ' threatenedme '), out = [];
-  if (!self && !danger) return out;
+  const scene = sceneOf(forms); if (!self && !danger) return ['medical', 'sexual', 'child', 'home', 'coercion', 'self', 'danger'].filter((k) => scene.includes(k));
   const said = ABOUT.filter(([, r]) => r.test(t)).map(([k]) => k), violent = said.includes('violence') || said.includes('sexual') || CONTROL.test(t), pilled = PILLED.test(t);
   // "My dad collapsed" names family, but nobody is hurting anyone. Home and violence
   // say the same thing twice, so the closer one is kept.
@@ -142,6 +146,7 @@ export function helpKinds(text) {
   if (danger) out.push(...about); else if ((pilled && !/\b(?:pills?|bottle) (?:ready|saved|in front|next to|lined|laid)|\bhow (?:many|much)\b/.test(t)) || BLEEDS.test(t)) out.push('medical');
   if (self || (danger && pilled && !SMALL.test(t))) out.push('self');
   if (danger && !out.length) out.push('danger');
+  if (scene.includes('medical') && !out.includes('medical')) out.unshift('medical'); for (const k of scene) if (k !== 'danger' || !out.length) out.push(k);
   return [...new Set(out)];
 }
 const CONTROL = /\b(?:wont|wouldnt|doesnt|never) let(?:s)? me\b|\blocked me\b|\bafraid\b|\bscared of\b|\btook (?:away )?my\b|\b(?:hit|hits|beat|beats|hurts?|pushed|threw|kicks?|slaps?|yells?) (?:my|her|him|them|at)\b/;
@@ -172,6 +177,9 @@ const NOTE = [
 // a stash or a dose, a high place. Some harmless notes are lost too. That is accepted:
 // people can write their own.
 const NEARBY = [
+  // Money and cards count when a partner holds them back, and burns unless they say it was the oven.
+  /\b(?:partner|husband|wife|boyfriend|girlfriend|ex|fianc[eé]e?)\b.{0,20}\b(?:won't|doesn't|does not|refuses to|never|didn't) (?:give|hand|allow)\w* (?:them|him|her|sam)\b(?: (?!money\b|cards?\b)\w+){0,4} (?:money|cards?|cash|account|wages|salary)\b(?! (?:until|till|unless|yet|games?|tricks?|trading))|\b(?:partner|husband|wife|boyfriend|girlfriend|ex)\b.{0,20}\b(?:won't|doesn't|refuses to) (?:give|hand)\w* .{0,20}\b(?:their|his|her) (?:own )?(?:cards?|wages|money)\b(?! (?:until|till|unless|yet))/,
+  /\bcigarette burns?\b(?!.{0,30}\b(?:carpet|sofa|couch|table|rug|seat|shirt|jacket)\b)|\bburns? (?:all )?(?:on|along|over|up) (?:their|his|her|the) (?:\w+ )?(?:arms?|legs?|thighs?|wrists?|neck|stomach|back|face)\b(?!.{0,40}\b(?:from (?:baking|cooking|the (?:oven|stove|grill|sun|iron|kitchen|beach|curling iron)|a (?:curling iron|hot pan|sunburn|barbecue)|work(?:ing)? (?:in|at)|welding|soldering)|sunburn|oven|baking|cooking)\b)/,
   /\b(?:won't|doesn't|refuses to|never) (?:give|hand|lend|let|return)\w* (?:them|him|her|sam) (?:\w+ ){0,3}(?:keys|phone|passport|papers|medicine|medication|meds)\b(?! (?:until|till|unless|yet))|\b(?:cuts?|marks?|bruises?|scars?) (?:all )?(?:on|along|over|up) (?:their|his|her|the) (?:\w+ )?(?:arms?|legs?|thighs?|wrists?|neck|stomach|back|face)\b|\b(?:pills?|tablets?|meds) (?:\w+ ){0,3}(?:saved|hid|hidden|stashed|kept|put aside|collected)\b/,
   /\b(?:le|la|lo) (?:pega|golpea|maltrata|amenaza)\b|\b(?:la|le|les) (?:frappe|bat|menace|violente)\b|\b(?:schlagt|schlägt|bedroht|verprügelt|misshandelt) (?:sie|ihn)\b|\b(?:la|lo) (?:picchia|minaccia)\b|\b(?:bate|batia) nel[ae]\b|\bslaat (?:haar|hem)\b|\bbije (?:ją|ja|go)\b/,
   /\bskip\w* (?:eating|meals|insulin)\b|\b(?:not|stopped|isn't|hasn't been) eating (?:for|in|anything|since)\b|\bto lose weight\b(?=.*\b(?:insulin|pills|purg\w+|starv\w+)\b)|\b(?:insulin|pills)\b.*\bto lose weight\b/,

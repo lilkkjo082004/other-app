@@ -13,6 +13,8 @@ const KEEP = 600;                       // older messages stay in this device's 
 // Sensitive memories still waiting for a yes never leave the device.
 const trim = (s) => ((s.messages || []).length > KEEP ? { ...s, messages: s.messages.slice(-KEEP) } : s);
 export const forUpload = (s) => { const r = rulesForUpload(s.memoryRules); return trim(r === s.memoryRules ? s : { ...s, memoryRules: r }); };
+// Two copies of one life share at least one companion, even a deleted one.
+const related = (a, b) => { const ids = new Set((a?.companions || []).map((c) => c.id)); return (b?.companions || []).some((c) => ids.has(c.id)); };
 const living = (s) => !!s && (s.companions || []).some((c) => c.status !== 'deleted');
 
 export class Sync {
@@ -56,6 +58,7 @@ export class Sync {
       }
       if (living(cloud)) {
         if (!living(local)) this.onIncoming(cloud, { replace: true });
+        else if (!related(cloud, local)) { this.base = null; this.pending = null; this.busy = false; this.set('different'); return; }      // someone else's companions are never mixed in
         else {
           const cloudNewer = lastSaved(cloud) > lastSaved(openedWith);
           const merged = cloudNewer ? mergeSessions(cloud, local) : mergeSessions(local, cloud);
@@ -88,6 +91,7 @@ export class Sync {
           if (e?.code !== 'conflict' || ++tries > 5) throw e;
           const cloud = this.adopt(await this.api.pull());
           if (!cloud) { this.base = null; this.set('cleared'); return; }
+          if (living(cloud) && living(this.pending) && !related(cloud, this.pending)) { this.base = null; this.pending = null; this.set('different'); return; }
           const merged = mergeSessions(this.pending, cloud);            // this device was just used
           this.pending = merged; this.onIncoming(merged, {});
         }
@@ -105,6 +109,7 @@ export class Sync {
       if (!r.unchanged) {
         const cloud = this.adopt(r);
         if (!cloud) { this.base = null; this.set('cleared'); return; }
+        if (living(cloud) && living(this.getLocal()) && !related(cloud, this.getLocal())) { this.base = null; this.set('different'); return; }
         this.note();
         this.onIncoming(mergeSessions(cloud, this.getLocal()), {});
       }

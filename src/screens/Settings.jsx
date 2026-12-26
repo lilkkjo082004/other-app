@@ -18,7 +18,7 @@ import ComfortSection from '../settings/ComfortSection.jsx';
 import OnDeviceSection from '../settings/OnDeviceSection.jsx';
 import DataSection from '../settings/DataSection.jsx';
 
-export default function Settings({ work, onAbility, profile, comps, autoSpeak, trialStart, cloud, authed, email, onEmail, sync, onSignIn, onSignOut, onSignOutAll, onEraseCloud, onAutoSpeak, onUpdateProfile, voiceCall, onVoiceCall, pushFrequency, onPushFrequency, pushSchedule, onPushSchedule, ambientAlerts, onAmbientAlerts, onSleepAll, onWakeAll, onReset, onBack }) {
+export default function Settings({ onRestoring, work, onAbility, profile, comps, autoSpeak, trialStart, cloud, authed, email, onEmail, sync, onSignIn, onSignOut, onSignOutAll, onEraseCloud, onAutoSpeak, onUpdateProfile, voiceCall, onVoiceCall, pushFrequency, onPushFrequency, pushSchedule, onPushSchedule, ambientAlerts, onAmbientAlerts, onSleepAll, onWakeAll, onReset, onBack }) {
   const [editing, setEditing] = useState(false);
   const [ent, setEnt] = useState(null);
   const [showPaywall, setShowPaywall] = useState(false);
@@ -88,7 +88,7 @@ export default function Settings({ work, onAbility, profile, comps, autoSpeak, t
           <div style={{ fontSize: 13 }}><LegalLink docKey="safety" style={{ textDecoration: 'none', color: C.text }}>Crisis Resources & Safety ›</LegalLink></div>
         </div>
 
-        <DataSection {...{ onReset, authed }} />
+        <DataSection {...{ onReset, authed, onRestoring }} />
       </div>
       {showPaywall && <Paywall premium={premium} uid={ent?.uid} email={email} onRefresh={loadEnt} onClose={() => setShowPaywall(false)} />}
     </Shell>

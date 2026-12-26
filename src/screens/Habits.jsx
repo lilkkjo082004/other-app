@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { C } from '../theme.js';
 import { Shell } from '../components/ui.jsx';
+import StopNote from '../components/StopNote.jsx';
+import { harmful } from '../lib/actiongate.js';
 import {
   initHabits, saveHabits, addHabit, removeHabit, toggleToday, toggleRemind,
   doneToday, dueToday, streakOf, weekProgress, scheduleLabel, freqLabel, formatDuration,
@@ -12,6 +14,7 @@ import {
 // off for a gentle streak. Folds in the former "Rituals" tool.
 export default function Habits({ onBack, onChange }) {
   const [list, setList] = useState(() => initHabits());
+  const [stopped, setStopped] = useState(false);
   const [adding, setAdding] = useState(false);
   const [text, setText] = useState('');
   const [when, setWhen] = useState('anytime');
@@ -31,6 +34,7 @@ export default function Habits({ onBack, onChange }) {
   const buildFreq = () => (FREQ_CHOICES.find((f) => f.key === freqKey) || FREQ_CHOICES[0]).build(days);
   const add = (t, em) => {
     if (!(t || '').trim()) return;
+    if (harmful(t)) { setStopped(true); return; } setStopped(false);
     setList((p) => addHabit(p, t, { em, when, time, freq: buildFreq(), duration }));
     setText('');
   };
@@ -52,6 +56,7 @@ export default function Habits({ onBack, onChange }) {
       </div>
 
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '16px 16px 44px' }}>
+        {stopped && <StopNote onClose={() => setStopped(false)} />}
         {list.map((h) => {
           const done = doneToday(h, now);
           const active = done || dueToday(h, now);

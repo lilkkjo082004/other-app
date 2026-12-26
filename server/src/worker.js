@@ -8,6 +8,7 @@ import { backupUpkeep } from './backups.js';
 import { sensitive, neverKeep } from '../../src/lib/subjects.js';
 import { lately, crisisKind, riskNote } from '../../src/lib/crisis.js';
 import { dueTasks, knowsAll } from '../../src/lib/work.js';
+import { harmful } from '../../src/lib/actiongate.js';
 import { mayBring } from '../../src/lib/abilities.js';
 import { allowed, memoryOn, offLimits, visibleText } from '../../src/lib/memoryrules.js';
 
@@ -155,7 +156,7 @@ export function dueEventReminders(blob, now) {
       // A plan made in a private chat isn't attributed to someone else.
       name = any && !String(m.conversationId || '').startsWith('dm:') ? any.name : 'Your companion';
     }
-    const title = a.title || a.text || 'your reminder';
+    const title = a.title || a.text || 'your reminder'; if (harmful(title)) continue;      // saved by an older version: never a nudge toward harm
     const mins = Math.max(1, Math.round(dt / 60000));
     const soon = mins < 60 ? `in ${mins} min` : 'coming up';
     const known = titles && m.conversationId === 'group' && plainOnLockScreen(title) && !offLimits(blob.memoryRules, title, { id: null, mode: 'group' });
@@ -198,7 +199,7 @@ export function dueHabitReminders(blob, now, tz = 'UTC') {
   const awake = (blob.companions || []).filter((c) => c && c.status === 'awake');
   const name = awake.length ? awake[0].name : 'Your companion';
   for (const h of habits) {
-    if (!h || !h.text) continue;
+    if (!h || !h.text || harmful(h.text)) continue;
     const f = h.freq || { type: 'daily' };
     let scheduled;
     if (f.type === 'daily') scheduled = true;
@@ -361,7 +362,7 @@ export default {
       if (types.habits !== false && !quiet) {
         try {
           let subGone = false;
-          for (const r of dueHabitReminders(blob, now, sched?.tz || 'UTC')) {
+          for (const r of dueHabitReminders(blob, now, sched?.tz || blob.habitReminders?.find((h) => h?.tz)?.tz || 'UTC')) {
             if (await store.reminderSent(s.endpoint, r.key)) continue;
             const ok = await sendTo(s, r.line);
             if (ok === null) continue;

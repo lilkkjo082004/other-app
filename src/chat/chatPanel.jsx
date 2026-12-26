@@ -28,7 +28,7 @@ import { listMemories, forgetMemory, setAudience } from '../lib/memorycenter.js'
 import MemoryCenter from '../screens/MemoryCenter.jsx';
 
 // The full-screen views that open over the chat, or null when the chat is showing.
-export function chatPanel({ panel, msgs, comps, profile, checkins, setPanel, openPanel, onPersist, buildPersistState, goBack, lore, jokes, journal, setJournal, goals, setGoals, logCheckin, shareCosmicCard, setMsgs, setLore, setJokes, startFocus, endFocus, post, bonds, spacePos, setSpacePos, setBonds, bumpCloseness, autoSpeak, trialStart, cloud, authed, email, onEmail, sync, onSignIn, onSignOut, onSignOutAll, onEraseCloud, setAutoSpeak, onUpdateProfile, voiceCall, setVoiceCall, pushFreq, setPushFreq, pushSched, setPushSched, ambientAlerts, setAmbientAlerts, setComps, onReset, memOf, living, setMemStore, setRemoved, setChatMode, togSleep, delComp, setUnlock, markPurchased, memStore, memRules, changeMemories, removeOne, didTogether, work, changeWork, tickTask, forgetIdsOf, setAbility, summaries, setSummaries, upcoming = [], talkAbout }) {
+export function chatPanel({ onRestoring, panel, msgs, comps, profile, checkins, setPanel, openPanel, onPersist, buildPersistState, goBack, lore, jokes, journal, setJournal, goals, setGoals, logCheckin, shareCosmicCard, setMsgs, setLore, setJokes, startFocus, endFocus, post, bonds, spacePos, setSpacePos, setBonds, bumpCloseness, autoSpeak, trialStart, cloud, authed, email, onEmail, sync, onSignIn, onSignOut, onSignOutAll, onEraseCloud, setAutoSpeak, onUpdateProfile, voiceCall, setVoiceCall, pushFreq, setPushFreq, pushSched, setPushSched, ambientAlerts, setAmbientAlerts, setComps, onReset, memOf, living, setMemStore, setRemoved, setChatMode, togSleep, delComp, setUnlock, markPurchased, memStore, memRules, changeMemories, removeOne, didTogether, work, changeWork, tickTask, forgetIdsOf, setAbility, summaries, setSummaries, upcoming = [], talkAbout }) {
   const goTab = (k) => (k === 'chat' ? setPanel(null) : openPanel(k));
   if (panel === 'home') {
     // A one-line preview of the latest exchange makes the Chat tile feel alive.
@@ -93,7 +93,7 @@ export function chatPanel({ panel, msgs, comps, profile, checkins, setPanel, ope
       <Settings
         profile={profile} comps={comps} autoSpeak={autoSpeak} trialStart={trialStart}
         cloud={cloud} authed={authed} email={email} onEmail={onEmail} sync={sync} onSignIn={onSignIn} onSignOut={onSignOut} onSignOutAll={onSignOutAll} onEraseCloud={onEraseCloud}
-        onAutoSpeak={setAutoSpeak} onUpdateProfile={onUpdateProfile}
+        onRestoring={onRestoring} onAutoSpeak={setAutoSpeak} onUpdateProfile={onUpdateProfile}
         voiceCall={voiceCall} onVoiceCall={setVoiceCall}
         pushFrequency={pushFreq} onPushFrequency={setPushFreq}
         pushSchedule={pushSched} onPushSchedule={setPushSched}

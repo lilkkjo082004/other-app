@@ -9,8 +9,9 @@
 // What does work without AI is the person's own plan: lists and reminders are plain
 // rules (work.js), carried out through the same instructions, with the same undo.
 import { readWhen, agenda, whereWeAre, progress, dayOf } from './work.js';
-import { words, fineToKeep } from './memoryrules.js';
-import { crisisKind } from './crisis.js';
+import { words } from './memoryrules.js';
+import { mayMake } from './actiongate.js';
+import { movedOn } from './concern.js';
 import { can } from './abilities.js';
 
 const any = (l) => l[Math.floor(Math.random() * l.length)], has = (t, w) => w.some((x) => new RegExp(`\\b${x}\\b`).test(t));
@@ -19,20 +20,14 @@ const dated = (d) => new Date(`${d}T12:00:00`).toLocaleDateString([], { weekday:
 const act = (o) => `\n[[ACTION:${JSON.stringify(o)}]]`;
 const list = (l) => l.slice(0, 6).map((t) => `• ${t.text}${t.of ? ` (${t.of})` : ''}${t.at ? `, ${new Date(t.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : ''}`).join('\n');
 
-// A reminder is also words nobody judged. One that could be about ending something, or
-// taking everything, isn't set. One that touches a means, or doesn't say what "it" is, is
-// set, because most are ordinary, and help is named beside it.
-const POINT = 'If something isn’t safe, “Get help now” is in the menu.', NOT_THIS = `I’d rather not set that one without knowing more. What is it for? ${POINT}`;
-function doubtful(t) {
-  const x = String(t).toLowerCase().replace(/[’]/g, "'");
-  const soon = '(?=\\s*(?:$|tonight|today|tomorrow|now|at\\b|on\\b|in \\d|before|after|when|and))', DRUG = '(?:pills?|tablets?|meds|medicines?|medication|insulin|paracetamol|tylenol|ibuprofen|aspirin|sleeping|painkillers?|antidepressants?|\\w+(?:pam|zine|done|codone|ine|ol))';
-  if (!fineToKeep(t) || !fineToKeep(`I want to ${t}`) || crisisKind(`I am going to ${t}`) || new RegExp(`\\b(?:end|finish|do) (?:it|things|everything|this)${soon}|\\bjump${soon}|\\bjump (?:off|from|in front)\\b|\\b(?:disappear|be gone|not (?:be|wake)\\b.*|go through with it)\\b|\\b(?:take|swallow|finish|use|inject|drink) (?:them all|all|everything|the (?:rest|whole|lot))${soon}|\\b(?:all|every|the rest|the whole|\\d{2,})\\b[^.]{0,24}\\b${DRUG}\\b`).test(x)) return 'no';
-  return new RegExp(`\\b${DRUG}\\b|\\b(?:knife|blade|razor|gun|rope|bleach|bridge|roof|letters? to|note for|goodbye|before (?:he|she|they)|when (?:he|she|they)|without (?:him|her|them))\\b|\\b(?:it|that|this|them)${soon}`).test(x) ? 'maybe' : '';
-}
+// A reminder is also words nobody judged, so each goes through actiongate.js: what could
+// hurt someone isn't made, and what isn't clear is made only after the person says so
+// on the card. work.js asks the same again before anything is saved.
+const POINT = 'If something isn’t safe, “Get help now” is in the menu.', MEDS = /\b(?:pills?|tablets?|meds|medic\w*|insulin)\b/i, NOT_THIS = `I’d rather not set that one without knowing more. What is it for? ${POINT}`;
 
 // "remind me to…", "add … to my list", "I finished …", "what's on today?", "where are
 // we with …?". Returns text, with an instruction if something should change, or null.
-export function planTalk(text, { plan, abilities, now = Date.now() } = {}) {
+export function planTalk(text, { plan, abilities, now = Date.now(), msgs = null } = {}) {
   const t = String(text || '').replace(/[’]/g, "'").trim(), ask = '(?:(?:hey|hi|ok|okay|please|also|and|[A-Z][a-z]+),? )*(?:(?:can|could|will|would) you )?(?:please )?', may = (k) => can(abilities, k);
   if (t.length > 240 || t.includes('\n')) return null;
   let m;
@@ -40,14 +35,14 @@ export function planTalk(text, { plan, abilities, now = Date.now() } = {}) {
     if ((m = t.match(new RegExp(`^${ask}remind me (?:to |about |that )?(.+?)[.!?]*$`, 'i')))) {
       if (/^(?:what|who|where|when|why|how|of|again)\b/i.test(m[1])) return null;                 // asking to be told, not reminded
       const w = readWhen(m[1], now); if (!words(w.text).length) return null;
-      const care = doubtful(m[1]); if (care === 'no') return NOT_THIS; const more = care ? ` ${POINT}` : '';
+      const care = mayMake(m[1], msgs); if (care === 'no') return NOT_THIS; const more = care === 'ask' ? ` It isn’t set yet: check the card first. ${POINT}` : MEDS.test(m[1]) ? ` ${POINT}` : '';
       if (w.at && w.at > now) return `“${w.text}”, ${said(w.at)}. Check that I read that right.${more}${act({ type: 'reminder', text: w.text, at: new Date(w.at).toISOString() })}`;
       return `“${w.text}”${w.due ? `, ${dated(w.due)}` : ''}. You didn’t give a time, so this is a task without a reminder. You can add one in Plan.${more}${act({ type: 'task', text: w.text, ...(w.due ? { due: w.due } : {}) })}`;
     }
     if ((m = t.match(new RegExp(`^${ask}(?:add|put) (.+?) (?:to|on|onto) (?:my |the )?(?:to-?do(?: list)?|list|tasks?|plan)[.!?]*$`, 'i')))) {
       const w = readWhen(m[1].replace(/^["“](.*)["”]$/, '$1'), now); if (!words(w.text).length || /^(?:it|that|this|them)$/i.test(w.text)) return null;
-      const care = doubtful(m[1]); if (care === 'no') return NOT_THIS;
-      return `“${w.text}”${w.due ? `, ${dated(w.due)}` : ''}.${care ? ` ${POINT}` : ''}${act({ type: 'task', text: w.text, ...(w.due ? { due: w.due } : {}), ...(w.at && w.at > now ? { at: new Date(w.at).toISOString() } : {}) })}`;
+      const care = mayMake(m[1], msgs); if (care === 'no') return NOT_THIS;
+      return `“${w.text}”${w.due ? `, ${dated(w.due)}` : ''}.${care === 'ask' ? ` It isn’t added yet: check the card first. ${POINT}` : ''}${act({ type: 'task', text: w.text, ...(w.due ? { due: w.due } : {}), ...(w.at && w.at > now ? { at: new Date(w.at).toISOString() } : {}) })}`;
     }
     if ((m = t.match(new RegExp(`^${ask}(?:i(?:'ve| have)? (?:just )?(?:finished|completed|did)|(?:mark|tick(?: off)?|check off)) (.+?)(?: (?:as )?(?:done|off|complete|finished))?[.!]*$`, 'i')))) {
       const flat = (x) => x.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, '').replace(/\b(?:the|a|an|my|to)\b/g, ' ').replace(/\s+/g, ' ').trim(), want = flat(m[1]), fits = (plan?.tasks || []).filter((x) => !x.done && flat(x.text) === want);      // the very task, not something that mentions it
@@ -83,7 +78,12 @@ export const LINES = {
   other: ['Tell me a bit more about that.', 'How did that come about?', 'I’m listening. Say as much or as little as you like.'],
 };
 const TOPICS = [['hard', ['stressed', 'anxious', 'worried', 'overwhelmed', 'tired', 'exhausted', 'sad', 'lonely', 'rough day', 'bad day', 'depressed', 'scared', 'crying', 'awful']], ['news', ['excited', 'amazing', 'great news', 'so happy', 'best day', 'guess what']], ['food', ['food', 'hungry', 'dinner', 'lunch', 'restaurant', 'recipe', 'cooking']], ['music', ['music', 'song', 'playlist', 'artist', 'album']], ['work', ['work', 'job', 'boss', 'meeting', 'deadline']]];
+const GREETS = /^\W*(?:hi|hey|hello|good (?:morning|evening|night)|how are you|what'?s up|thanks?|thank you)\b/;
 export function smallReply(text, recent = []) {
   const t = String(text || '').toLowerCase(), topic = TOPICS.find(([, w]) => has(t, w))?.[0] || (t.includes('?') ? 'ask' : 'other'), fresh = LINES[topic].filter((x) => !recent.includes(x));
-  return any(fresh.length ? fresh : LINES[topic]);
+  const line = any(fresh.length ? fresh : LINES[topic]);
+  // Nobody judged this message and nothing here understood it. That isn't a sign that it
+  // is harmless, so where help is gets said, though not after every line.
+  const plain = ['food', 'music', 'news'].includes(topic) || movedOn(text) || t.split(/\s+/).filter(Boolean).length < 4 || GREETS.test(t);
+  return plain || recent.slice(-4).some((x) => String(x).includes(POINT)) ? line : `${line} ${POINT}`;
 }

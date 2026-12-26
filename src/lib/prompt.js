@@ -99,7 +99,7 @@ function actionsBlock(name, abilities) {
   const kinds = [
     lists && `[[ACTION:{"type":"task","text":"...","due":"YYYY-MM-DD (optional)","at":"ISO8601 (optional, only for a reminder)","project":"project name (optional)"}]] adds to ${name}'s list`,
     lists && `[[ACTION:{"type":"reminder","text":"...","at":"ISO8601"}]] sets a reminder`,
-    lists && `[[ACTION:{"type":"done","text":"the task or milestone as written above"}]] ticks it off, when ${name} says it is finished`,
+    lists && `[[ACTION:{"type":"done","text":"the task or milestone as written above","project":"project name, if it is in one"}]] ticks it off, when ${name} says it is finished`,
     lists && `[[ACTION:{"type":"move","text":"the task as written above","due":"YYYY-MM-DD","at":"ISO8601 (optional)"}]] moves it to another day or time`,
     projects && `[[ACTION:{"type":"step","project":"project name","text":"...","due":"YYYY-MM-DD (optional)"}]] adds a milestone`,
     projects && `[[ACTION:{"type":"note","project":"project name","text":"..."}]] saves a decision or note to a project`,
