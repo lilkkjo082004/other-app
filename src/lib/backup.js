@@ -8,7 +8,7 @@
 // "don't remember" after the backup was made stays that way (docs/OWNER_DECISIONS.md),
 // and so does the stricter age. That is only possible while this device or the account
 // still knows about it: after "Erase everything" there is nothing left to know.
-import { migrateSession, verifyMigration, mergeSessions, SCHEMA_VERSION, dmCompanion, isDm } from './conversations.js';
+import { migrateSession, verifyMigration, mergeSessions, SCHEMA_VERSION, dmCompanion, isDm, sameLife } from './conversations.js';
 import { loadFullSession, restoreSession } from './storage.js';
 import { SETTINGS } from './choices.js';
 import { adultDate, withAgeVerification } from './age.js';
@@ -40,8 +40,6 @@ export function readBackup(raw) {
   return { session: up, habits: b.habits || null, values: b.values || null, whole: !!beside, made: b.made || up.savedAt || 0 };
 }
 
-// Two copies of one life share at least one companion, living or deleted.
-export const sameLife = (a, b) => { const ids = new Set((a?.companions || []).map((c) => c.id)); return (b?.companions || []).some((c) => ids.has(c.id)); };
 export const living = (s) => (s?.companions || []).filter((c) => c.status !== 'deleted');
 
 // What was decided here since, about privacy and nothing else: what is gone, what isn't to
@@ -54,9 +52,17 @@ function decisions(cur, backup) {
 }
 // Who knows about a task, project, milestone or note, and what companions may do, as it
 // is now. The rest of the plan comes from the backup.
+// Milestones and notes that were removed since are listed in `cut`, and stay removed.
 function whoKnows(work, now) {
-  if (!work || !now) return work; const keep = (l, cur) => { const m = byId(cur); return (l || []).map((x) => { const c = m.get(x.id); if (!c) return x; return { ...x, ...(c.with !== undefined ? { with: c.with, edits: { ...(x.edits || {}), with: Math.max(c.edits?.with || 0, x.edits?.with || 0) } } : {}), ...(x.steps ? { steps: keep(x.steps, c.steps) } : {}), ...(x.notes ? { notes: keep(x.notes, c.notes) } : {}) }; }); };
+  if (!work || !now) return work;
   return { ...work, tasks: keep(work.tasks, now.tasks), projects: keep(work.projects, now.projects), can: { ...(work.can || {}), ...(now.can || {}) } };
+}
+function keep(l, cur) {
+  const m = byId(cur);
+  return (l || []).map((x) => {
+    const c = m.get(x.id); if (!c) return x; const cut = new Set([...(x.cut || []), ...(c.cut || [])]), left = (p) => keep((x[p] || []).filter((y) => !cut.has(y.id)), c[p]);
+    return { ...x, ...(c.with !== undefined ? { with: c.with, edits: { ...(x.edits || {}), with: Math.max(c.edits?.with || 0, x.edits?.with || 0) } } : {}), ...(cut.size ? { cut: [...cut] } : {}), ...(x.steps ? { steps: left('steps') } : {}), ...(x.notes ? { notes: left('notes') } : {}) };
+  });
 }
 // kind: 'add'      same companions, signed in: what is missing is added, newer changes stay
 //       'replace'  the backup takes this device's place
@@ -71,7 +77,7 @@ export function plan(backup, current, signedIn) {
   const s = mergeSessions(backup.session, decisions(cur, backup.session)), now = Object.fromEntries([...SETTINGS, 'setAt'].filter((k) => cur[k] !== undefined).map((k) => [k, cur[k]]));
   if (!living(s).length) bad('Every companion in this backup was deleted here after it was made, and that can’t be undone. Nothing was changed.');
   // Its own profile, except that the age rules never get looser.
-  return { kind: 'replace', session: young({ ...s, ...now, ...(s.work ? { work: whoKnows(s.work, cur.work) } : {}), profile: { ...backup.session.profile, ageGroup: s.profile.ageGroup, ...(s.profile.minorUntil ? { minorUntil: s.profile.minorUntil } : {}) } }) };
+  return { kind: 'replace', session: young({ ...s, ...now, ...(s.work ? { work: whoKnows(s.work, cur.work) } : {}), ...(s.goals ? { goals: keep(s.goals, cur.goals) } : {}), profile: { ...backup.session.profile, ageGroup: s.profile.ageGroup, ...(s.profile.minorUntil ? { minorUntil: s.profile.minorUntil } : {}) } }) };
 }
 // Private chats whose companion is gone, or was never in the file, don't come along.
 const tidy = (s) => { const ok = new Set(living(s).map((c) => c.id)); return { ...s, messages: (s.messages || []).filter((m) => !isDm(m.conversationId) || ok.has(dmCompanion(m.conversationId))), chatMode: s.chatMode === 'group' || ok.has(s.chatMode) ? s.chatMode || 'group' : 'group' }; };

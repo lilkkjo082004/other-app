@@ -15,7 +15,7 @@ import { helpInView } from '../lib/hints.js';
 import { placeOf, regionNow } from '../lib/help.js';
 import { cleanSegments } from '../lib/summaries.js';
 import { settle, sourceOf } from '../lib/memorychange.js';
-import { SCHEMA_VERSION, GROUP, LEGACY, dmId, isDm, dmCompanion, convOfMode, modeOfConv, stamp, messagesIn, scopeOf, newId, addRemoved, eraseCompanion, mergeCustom, mergeSessions, mergeSpace, withoutCards, wipedOf, isWiped } from '../lib/conversations.js';
+import { SCHEMA_VERSION, GROUP, LEGACY, dmId, isDm, dmCompanion, convOfMode, modeOfConv, stamp, messagesIn, scopeOf, newId, addRemoved, eraseCompanion, mergeCustom, mergeSessions, mergeSpace, withoutCards, wipedOf, isWiped, sameLife, CLOCKS } from '../lib/conversations.js';
 import { SERIOUS, lately } from '../lib/crisis.js';
 import { profileFor } from '../lib/context.js';
 import { subscribe as onAiStatus, aiPause, isLocalText } from '../lib/aistatus.js';
@@ -510,8 +510,12 @@ export default function Chat({ onRestoring, companions: init, profile, trialStar
 
   // Another device saved something: fold it into the open chat. Only what this
   // screen lacks is added, so nothing being typed or streamed is disturbed.
+  // One that came before this screen opened is already in what the screen started from.
+  // Used again it would undo later choices, or put one account's chats into another's.
+  const usedCopy = useRef(incoming);
   useEffect(() => {
-    if (!incoming) return;
+    if (!incoming || incoming === usedCopy.current) return;
+    usedCopy.current = incoming; if (!sameLife(incoming, { companions: comps })) return;
     const m = mergeSessions({ ...buildPersistState(), messages: withoutCards(msgsRef.current) }, incoming);
     const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     const known = new Set(msgsRef.current.map((x) => x.id)), keep = new Set(m.messages.map((x) => x.id));
@@ -623,7 +627,7 @@ export default function Chat({ onRestoring, companions: init, profile, trialStar
   function clearChat() {
     setShowMenu(false);
     const conv = convOfMode(chatMode);
-    removeMessages((m) => m.conversationId === conv, `Delete every message in ${priv ? `your private chat with ${priv.name}` : 'the group chat'}? It can’t be undone. What companions already remember stays until you remove it in Memories.`, () => { const upTo = msgsRef.current.reduce((t, m) => (m.conversationId === conv ? Math.max(t, m.ts || 0) : t), 1); setWiped((w) => wipedOf(w, { [conv]: upTo })); setSummaries((s) => s?.filter((x) => x.conv !== conv)); });
+    removeMessages((m) => m.conversationId === conv, `Delete every message in ${priv ? `your private chat with ${priv.name}` : 'the group chat'}? It can’t be undone. On your other devices it is deleted too, also what they hadn’t synced yet. What companions already remember stays until you remove it in Memories.`, () => { const upTo = msgsRef.current.reduce((t, m) => (m.conversationId === conv ? Math.max(t, m.ts || 0) : t), 1); setWiped((w) => wipedOf(w, { [conv]: upTo - CLOCKS })); setSummaries((s) => s?.filter((x) => x.conv !== conv)); });
   }
 
   function markPurchased(id) {

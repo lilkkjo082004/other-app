@@ -245,6 +245,11 @@ export function mergeSpace(newer, older) {
 // Help cards are shown, never kept: whether someone was in danger is not saved.
 // A whole chat that was cleared: everything in it up to a moment, on every device and in
 // every older copy, also messages the clearing device had long put in its archive.
+// Clocks differ between devices, so the last ten minutes go by the ids of the messages
+// that were there, and something new from a slower clock isn't taken for an old one.
+export const CLOCKS = 6e5;
+// Two copies of one life share at least one companion, living or deleted.
+export const sameLife = (a, b) => { const ids = new Set((a?.companions || []).map((c) => c.id)); return (b?.companions || []).some((c) => ids.has(c.id)); };
 export const wipedOf = (...sets) => { const out = {}; for (const w of sets) for (const [k, t] of Object.entries(w || {})) out[k] = Math.max(out[k] || 0, t || 0); return out; };
 export const isWiped = (wiped, m) => !!wiped?.[m?.conversationId] && (m.ts || 0) <= wiped[m.conversationId];
 export const withoutCards = (msgs) => (msgs || []).filter((m) => m.kind !== 'crisis');
@@ -265,7 +270,8 @@ export function mergeSessions(newer, older) {
     const o = byId.get(m.id); if (!o) { byId.set(m.id, m); continue; }
     // Who it is shared with: the later choice. The same moment, or none recorded: only what both have.
     const a = m.sharedAt || 0, b = o.sharedAt || 0, x = m.sharedWith || [], y = o.sharedWith || [];
-    byId.set(m.id, { ...m, ...(o.noMemory ? { noMemory: true } : {}), ...(m.sharedWith || o.sharedWith ? { sharedWith: a > b ? x : b > a ? y : x.filter((k) => y.includes(k)) } : {}), ...(a || b ? { sharedAt: Math.max(a, b) } : {}) });
+    const undone = Array.isArray(m.did) && Array.isArray(o.did) && m.did.length === o.did.length ? { did: m.did.map((d, i) => (o.did[i]?.undone && !d.undone ? o.did[i] : d)) } : {};     // undone on either is undone
+    byId.set(m.id, { ...m, ...undone, ...(o.noMemory ? { noMemory: true } : {}), ...(m.sharedWith || o.sharedWith ? { sharedWith: a > b ? x : b > a ? y : x.filter((k) => y.includes(k)) } : {}), ...(a || b ? { sharedAt: Math.max(a, b) } : {}) });
   }
   const messages = [...byId.values()].filter((m) => !gone.has(m.id) && !isWiped(wiped, m) && m.kind !== 'crisis').map((m, i) => [m, i]).sort((a, b) => (a[0].ts || 0) - (b[0].ts || 0) || a[1] - b[1]).map(([m]) => m);
 

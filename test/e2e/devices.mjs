@@ -131,6 +131,22 @@ console.log('leaving the chat and coming back, and an editor that was left open 
   await p.getByTitle('Stop sharing with the group').first().click(); await p.getByRole('button', { name: 'don’t remember' }).first().click(); await p.waitForTimeout(1200); await p.reload(); await p.waitForTimeout(1200); await settings(p); const m = (await backup(p)).messages.find((x) => x.id === 'OLD0'); ok('7, 8', '', '“don’t remember” and “stop sharing” also reach a message in the archive', !(m.sharedWith || []).length && m.noMemory === true, JSON.stringify([m.sharedWith, m.noMemory])); await p.context().close();
 }
 
+console.log('leftover copies, two tabs, and removed notes (review of 5ad51e6)');
+{
+  // Account A receives a change from another device, signs out, and account B signs in.
+  const p = await openTablet(); await h.say(p, 'hi'); await p.waitForTimeout(500); await elsewhere((s) => ({ ...s, messages: [...s.messages, h.msg('pa', 'ACCOUNT-A PRIVATE WORDS', Date.now(), 'dm:c_ben')] })); await lookAgain(p);
+  const sleeps = (s, st) => ({ ...s, companions: s.companions.map((c) => (c.id === 'c_ben' ? { ...c, status: st } : c)), setAt: { ...(s.setAt || {}), 'c:c_ben:status': Date.now() } }); await elsewhere((s) => sleeps(s, 'sleeping')); await lookAgain(p);
+  const ben = async () => (await stored(p)).companions.find((c) => c.id === 'c_ben').status; const got = await ben(); await p.getByRole('button', { name: 'Menu', exact: true }).click(); await p.getByRole('button', { name: /Wake Ben|Wake/ }).first().click(); await p.waitForTimeout(900); const woke = await ben();
+  await p.evaluate(() => { location.hash = `#reset=${'a'.repeat(43)}`; }); await p.waitForTimeout(600); await p.getByRole('button', { name: 'Cancel' }).click(); await p.waitForTimeout(1800);
+  ok('H2', '', 'a copy that came earlier isn’t used again when the chat reopens: the later choice stands', got === 'sleeping' && woke === 'awake' && (await ben()) === 'awake' && (await mock.cloud()).companions.find((c) => c.id === 'c_ben').status === 'awake', `${got}, ${woke}, ${await ben()}`); await p.context().close();
+}
+{
+  const ctx = await b.newContext(); const s0 = h.session2({ messages: [h.msg('o1', 'a private thing', T), h.msg('o2', 'other', T + 1)] }), first = await h.newPage(b, { session: s0 }), second = await first.context().newPage(); await ctx.close(); second.on('dialog', (d) => d.accept()); first.on('dialog', (d) => d.accept()); await second.goto(first.url()); await second.waitForTimeout(800); await h.openChat(first); await h.openChat(second);
+  await h.say(first, 'said in tab one'); await first.waitForTimeout(600); await h.say(second, 'said in tab two'); await second.waitForTimeout(900); const all = JSON.stringify((await stored(second)).messages); ok('H4', '', 'two tabs: what was said in either is kept', /tab one/.test(all) && /tab two/.test(all));
+  await first.getByRole('button', { name: 'Delete your message' }).first().click(); await first.waitForTimeout(600); await h.say(second, 'and again in tab two'); await second.waitForTimeout(900); const now2 = await stored(second); ok('H4', '', 'deleted in one tab, it isn’t put back by the other', !/a private thing/.test(JSON.stringify(now2.messages)) && now2.removed.includes('o1') && /again in tab two/.test(JSON.stringify(now2.messages)), JSON.stringify(now2.removed));
+  await first.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('other')) localStorage.removeItem(k); }); await second.waitForTimeout(1500); ok('H4', '', 'erased in one tab, the other doesn’t save it back', !(await second.evaluate(() => localStorage.getItem('other_session_v2')))); await first.context().close();
+}
+
 await b.close(); close();
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

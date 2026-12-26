@@ -2,13 +2,13 @@ import { clearHeard } from './lib/memoryrules.js';
 import React, { useState, useEffect, useRef } from 'react';
 import { getUserAstro, pickSigns } from './lib/zodiac.js';
 import { genComp } from './lib/companions.js';
-import { finishRestore, loadSession, saveSession, backupSession, STORAGE_SOFT_LIMIT } from './lib/storage.js';
+import { whoSaved, isMark, seen, newEra, finishRestore, loadSession, saveSession, backupSession, STORAGE_SOFT_LIMIT } from './lib/storage.js';
 import { cloudEnabled } from './config.js';
 import { withAgeVerification, adultDate } from './lib/age.js';
 import { fromScreen, editProfile, mergeProfile } from './lib/choices.js';
 import { habitPushSpec } from './lib/habits.js';
 import { Sync } from './lib/sync.js';
-import { migrateSession, verifyMigration, mergeSessions, lastSaved } from './lib/conversations.js';
+import { migrateSession, verifyMigration, mergeSessions, lastSaved, sameLife } from './lib/conversations.js';
 import { wipeDevice } from './lib/reset.js';
 import { disablePush } from './lib/push.js';
 import * as api from './lib/api.js';
@@ -76,9 +76,10 @@ export default function App() {
         if (wiping.current) return;
         if (cloudNewer && previous) backupSession(previous);
         // Anything chosen on this screen while the copies were being combined still counts.
+        if (whoSaved() === 'other' && !replace) { const theirs = loadSession(); if (hasLiving(theirs) && sameLife(theirs, session)) session = mergeSessions(session, theirs); }
         const next = !replace && kept.current ? mergeSessions(session, { ...kept.current, messages: [], removed: [], companions: kept.current.companions.filter((c) => (session.companions || []).some((x) => x.id === c.id)) }) : session;
         next.profile = mergeProfile(withAgeVerification(session.profile), prof.current && !replace ? prof.current : null);
-        saveSession(next); kept.current = next;
+        if (replace) newEra(); saveSession(next); kept.current = next;
         // The birthday, and with it the age rules, before anything else is saved or asked.
         prof.current = next.profile; setProfile(next.profile);
         if (replace) applyState(next); else setIncoming(next);
@@ -97,9 +98,26 @@ export default function App() {
     return () => { document.removeEventListener('visibilitychange', back); window.removeEventListener('online', online); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authed]);
+  // Another tab of this app, on this device. Its changes are combined like another
+  // device's, before anything here is written over them.
+  function withOtherTab(session) {
+    const who = whoSaved(); if (who === 'mine') return session;
+    if (who === 'gone') { wiping.current = true; engine.current?.stop(); window.location.reload(); return null; }
+    const theirs = loadSession(); if (!hasLiving(theirs) || !sameLife(theirs, session)) return session;
+    const next = mergeSessions(session, theirs); prof.current = next.profile; setProfile(next.profile); setIncoming(next); return next;
+  }
+  useEffect(() => {
+    const on = (e) => {
+      if (!isMark(e.key) || wiping.current || !kept.current) return;
+      const next = withOtherTab(kept.current); if (next && next !== kept.current) { kept.current = next; seen(); }
+    };
+    window.addEventListener('storage', on); return () => window.removeEventListener('storage', on);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const upload = (session) => { if (cloudEnabled() && api.isAuthed()) engine.current?.push(session); };
 
   function applyState(s) {
+    setIncoming(null);
     clearHeard();                                  // what was judged about the previous chats doesn't carry over
     kept.current = s; reported.current = null; prof.current = withAgeVerification(s.profile);
     setProfile(withAgeVerification(s.profile));
@@ -137,7 +155,7 @@ export default function App() {
     // Carry a snapshot of reminder-enabled habits so the backend cron can send
     // closed-app habit pushes (habits are otherwise device-local).
     const hr = habitPushSpec();
-    const session = { profile: prof.current, savedAt: Date.now(), ...fromScreen(reported.current, chatState, kept.current), ...(hr.length ? { habitReminders: hr } : {}) };
+    const session = withOtherTab({ profile: prof.current, savedAt: Date.now(), ...fromScreen(reported.current, chatState, kept.current), ...(hr.length ? { habitReminders: hr } : {}) }); if (!session) return;
     reported.current = chatState; kept.current = session;
     const r = saveSession(session);
     setStorageWarn(!r.ok ? 'full' : (r.bytes > STORAGE_SOFT_LIMIT ? 'near' : null));
@@ -153,7 +171,7 @@ export default function App() {
     if (updates.dob && updates.dob !== old?.dob) np.astrology = getUserAstro(updates.dob);
     np = withAgeVerification(np);
     prof.current = np; setProfile(np);
-    const session = { ...(kept.current || loadSession() || {}), profile: np, savedAt: Date.now() }; kept.current = session;
+    const session = withOtherTab({ ...(kept.current || loadSession() || {}), profile: np, savedAt: Date.now() }); if (!session) return; kept.current = session;
     saveSession(session);
     upload(session);
   }
@@ -197,7 +215,7 @@ export default function App() {
       if (!verifyMigration(cloud, up)) { setSync('error'); setScreen(hasLiving(local) ? 'chat' : 'welcome'); return; }
       const join = hasLiving(local) && same(up, local), next = !join ? up : lastSaved(local) >= lastSaved(up) ? mergeSessions(local, up) : mergeSessions(up, local);
       if (hasLiving(local)) backupSession(local);
-      saveSession(next);
+      if (!join) newEra(); saveSession(next);
       applyState(next);
     } else if (hasLiving(local)) applyState(local);
     else setScreen(profile ? 'chat' : 'welcome');

@@ -85,6 +85,19 @@ export async function loadFullSession(o) {
 // so callers can warn the user to export a backup before anything is lost.
 // While a backup is being put in place nothing else may write (restoreSession).
 let held = false;
+// ── Two tabs ──
+// Each save leaves a small mark: which life this is (`era`, new after a restore, a reset
+// or another account), and who wrote last. A tab that finds someone else's mark knows
+// its own copy is behind before it writes over anything.
+const MARK = 'other_saved_by', me = Math.random().toString(36).slice(2, 10); let n = 0, era = null, wrote = null;
+const markNow = () => { try { return localStorage.getItem(MARK); } catch (e) { return null; } };
+function leaveMark() { era = era || markNow()?.split('|')[0] || Math.random().toString(36).slice(2, 10); wrote = `${era}|${me}|${++n}`; try { localStorage.setItem(MARK, wrote); } catch (e) { /* the save itself says if there is no room */ } }
+// 'mine', 'other' (another tab saved since: combine first), or 'gone' (erased, restored or
+// replaced in another tab: nothing here may be saved, start again).
+export function whoSaved() { const m = markNow(); if (m === wrote || (era === null && m === null)) return 'mine'; if (m === null) return 'gone'; const e = m.split('|')[0]; if (era === null) { era = e; return 'mine'; } return e === era ? 'other' : 'gone'; }
+export const isMark = (key) => key === MARK || key === null;
+export const seen = () => { wrote = markNow(); };
+export const newEra = () => { era = Math.random().toString(36).slice(2, 10); leaveMark(); };
 export const holdSaves = (on) => { held = on; };
 export function saveSession(session) {
   if (held) return { ok: true, bytes: 0 };
@@ -98,10 +111,10 @@ export function saveSession(session) {
       // then both are kept, unless there is no room.
       const cut = msgs.length - KEEP_RECENT, trimmed = { ...session, messages: msgs.slice(cut) };
       if (overflow.every((m) => isIn(archived, m))) toStore = trimmed;
-      else { try { const all = JSON.stringify(session); localStorage.setItem(KEY, all); return { ok: true, bytes: all.length }; } catch (e) { toStore = trimmed; } }
+      else { try { const all = JSON.stringify(session); localStorage.setItem(KEY, all); leaveMark(); return { ok: true, bytes: all.length }; } catch (e) { toStore = trimmed; } }
     }
     const s = JSON.stringify(toStore);
-    localStorage.setItem(KEY, s);
+    localStorage.setItem(KEY, s); leaveMark();
     return { ok: true, bytes: s.length };
   } catch (e) {
     return { ok: false, bytes: 0, error: e?.name || 'error' };
@@ -194,7 +207,7 @@ function putRows(t, rows) {
 }
 export async function restoreSession({ session, extra = {} }) {
   const all = session.messages || [], cut = all.length > ARCHIVE_THRESHOLD ? all.length - KEEP_RECENT : 0, old = all.slice(0, cut), text = JSON.stringify({ ...session, messages: all.slice(cut) });
-  const next = { [KEY]: text, [BACKUP]: null, ...extra }, was = Object.fromEntries(Object.keys(next).map((k) => [k, localStorage.getItem(k)]));
+  const next = { [KEY]: text, [BACKUP]: null, [MARK]: `${Math.random().toString(36).slice(2, 10)}|restore|1`, ...extra }, was = Object.fromEntries(Object.keys(next).map((k) => [k, localStorage.getItem(k)]));
   const noRoom = () => Object.assign(new Error('This backup is too big for this browser, so nothing was changed.'), { kept: true });
   held = true;
   try {

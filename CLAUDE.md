@@ -60,6 +60,7 @@ owner decisions in `docs/MASTER_ROADMAP.md`.
 - **Settings, status and profile are choices with a time** (`lib/choices.js`). Change the profile only with `editProfile()`, sending only what was changed. Never loosen `minorUntil`.
 - **What is written for one chat never goes to another.** Pass the conversation along; if it is gone, show it back (`astray`).
 - **Restore only through `lib/backup.js`**, and never combine two sets of companions that share nobody.
+- **Save the session only through `persist`, `updateProfile` or the sync handler in `App.jsx`**: they check for another tab first (`whoSaved()`). An incoming copy is used once, never by a screen that opens later.
 - **Days are the person's own** (`dayOf()`), never `toISOString()`.
 - **Quote costs only from `test/cost.mjs`.**
 - **Companion, memory, chat and sync work starts from `integration/companion-intelligence`.**

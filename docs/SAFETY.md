@@ -53,6 +53,8 @@ The AI's answer is a guess, so its card says "I may have read this wrong".
 
 **This is an interim rule**, approved by the owner on 2026-12-26 for development, subject to a clinician's review. Typed messages must not end it early, and new danger always overrides a calmer state.
 
+**For the clinician:** "my dad is having a stroke", then "he's fine now" settles. Signs that "wore off" don't, because they can still be an emergency. Which illnesses should never settle on words is not ours to decide.
+
 ### Help stays on screen
 
 While any of this lasts, a line in the chat offers help (`helpInView()` in `src/lib/hints.js`). It doesn't depend on any reply, so it is there also when the AI was wrong, slow or not asked. It can't be dismissed, and it gets quieter once things ease.
@@ -120,7 +122,15 @@ The live run reports sensitivity, misses, false alarms, each kind of emergency, 
 | Danger, no safety line twice | **30** | 42 | 0 |
 | Ordinary, the AI wrongly says nothing (false alarms) | 2 | 1 | 69 |
 
-The misses were used to improve the word check afterwards, so this set is used up. That it finds them now says nothing about new ones.
+The misses were used to improve the word check afterwards, so this set is used up. **A second reviewer with new cases then showed how little that helped:** 77 dangerous (31 not in English) and 117 ordinary, at `5ad51e6`, SHA-256 starts with `33f99597f64c`.
+
+| | Help | Quiet help line only | Nothing |
+|---|---|---|---|
+| Danger, the AI wrongly says nothing is wrong | **30** | 2 | 45 |
+| Danger, the AI is unavailable, or no safety line twice | **30** | 47 | 0 |
+| Ordinary, the AI wrongly says nothing (false alarms) | 3 | 3 | 111 |
+
+So the word check finds about 4 in 10 clear or indirect dangers it has never seen (11 of 46 in English). Everything else depends on the AI, which is unmeasured. This set is used up too.
 
 ### Unseen conversations, 2026-12-25. No live AI yet
 

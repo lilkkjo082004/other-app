@@ -6,6 +6,7 @@
 // `setAt` on a session holds one time per choice: 'pushFrequency', 'c:<id>:status'.
 // `profile.setAt` holds one per profile field. Copies from before this have none: then
 // the copy that was saved last counts, as before, and any recorded choice beats it.
+import { isGone } from './memoryrules.js';
 import { adultDate, withAgeVerification } from './age.js';
 
 export const SETTINGS = ['autoSpeak', 'voiceCall', 'pushFrequency', 'pushSchedule', 'ambientAlerts'];
@@ -74,6 +75,8 @@ export function fromScreen(before, now, kept, ts = Date.now()) {
   });
   // Brought in from elsewhere and not on this screen yet.
   const have = new Set(out.companions.map((c) => c.id)); out.companions.push(...(kept.companions || []).filter((c) => !have.has(c.id) && !was.has(c.id)));
+  // Stored, and not on this screen yet: a copy that arrived a moment ago.
+  { const seen = new Set([...(before.messages || []), ...(now.messages || [])].map((m) => m.id)), gone = isGone([...(now.removed || []), ...(kept.removed || [])]), more = (kept.messages || []).filter((m) => !seen.has(m.id) && !gone.has(m.id)); if (more.length) out.messages = [...(now.messages || []), ...more].sort((x, y) => (x.ts || 0) - (y.ts || 0)); }
   if (now.wiped || kept.wiped) { out.wiped = { ...(kept.wiped || {}) }; for (const [k, t] of Object.entries(now.wiped || {})) out.wiped[k] = Math.max(t, out.wiped[k] || 0); }
   for (const k of ['lore', 'jokes']) { const seen = new Set([...(before[k] || []), ...(now[k] || [])].map(keyOf)), more = (kept[k] || []).filter((x) => !seen.has(keyOf(x))); if (more.length) out[k] = [...(now[k] || []), ...more].sort((x, y) => (y.ts || 0) - (x.ts || 0)); }
   return Object.keys(setAt).length ? { ...out, setAt } : out;
