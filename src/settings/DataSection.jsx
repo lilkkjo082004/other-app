@@ -1,10 +1,12 @@
 import React, { useState, useRef } from 'react';
-import { loadFullSession, saveSession } from '../lib/storage.js';
+import { loadFullSession } from '../lib/storage.js';
+import { makeBackup, readBackup, plan, question, apply } from '../lib/backup.js';
+import { dayOf } from '../lib/work.js';
 import { section, card } from './ui.jsx';
 import { C } from '../theme.js';
 import { downloadReadableExport } from '../lib/dataexport.js';
 
-export default function DataSection({ onReset, authed }) {
+export default function DataSection({ onReset, authed, onRestoring }) {
   const [resetAsk, setResetAsk] = useState(false);
   const [resetBusy, setResetBusy] = useState(false);
   const [resetErr, setResetErr] = useState(null);
@@ -15,32 +17,29 @@ export default function DataSection({ onReset, authed }) {
 
   const fileRef = useRef(null);
   const [impErr, setImpErr] = useState(null);
+  const [busy, setBusy] = useState(false);
   async function exportData() {
     setImpErr(null);
     try {
-      const data = await loadFullSession();
-      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url; a.download = `other-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      const url = URL.createObjectURL(new Blob([JSON.stringify(await makeBackup(), null, 2)], { type: 'application/json' })), a = document.createElement('a');
+      a.href = url; a.download = `other-backup-${dayOf()}.json`;
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } catch (e) { setImpErr('Export failed'); }
+    } catch (e) { setImpErr(e?.message === 'There is nothing to back up yet.' ? e.message : 'The backup couldn’t be made, because some of your older messages couldn’t be read. Close other tabs with Other open and try again.'); }
   }
-  function importData(file) {
-    if (!file) return;
-    setImpErr(null);
-    const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        const s = JSON.parse(reader.result);
-        if (!s || !Array.isArray(s.companions)) throw new Error('That doesn’t look like an Other backup.');
-        if (!window.confirm('Restore this backup? It replaces the data on this device.')) return;
-        saveSession(s);
-        window.location.reload();
-      } catch (e) { setImpErr(String(e.message || e)); }
-    };
-    reader.readAsText(file);
+  // Nothing is touched until the file has been read, checked and agreed to, and then it
+  // is put in place as a whole or not at all (lib/backup.js, lib/storage.js).
+  async function importData(input) {
+    const file = input.files?.[0]; input.value = '';
+    if (!file || busy) return;
+    setImpErr(null); setBusy(true); let let_go = null;
+    try {
+      const backup = readBackup(await file.text()), current = (await loadFullSession({ strict: true })), p = plan(backup, current, authed);
+      if (!window.confirm(question(p, backup))) { setBusy(false); return; }
+      let_go = await onRestoring?.(p.kind);
+      await apply(p, backup);
+      window.location.reload();
+    } catch (e) { let_go?.(); setBusy(false); setImpErr(e?.kept ? e.message : 'The backup couldn’t be restored, so nothing was changed. Close other tabs with Other open and try again.'); }
   }
 
   return (
@@ -50,12 +49,13 @@ export default function DataSection({ onReset, authed }) {
       <div style={{ ...card, display: 'flex', gap: 8 }}>
         <button onClick={exportData} style={{ flex: 1, background: C.surfaceUp, border: `1px solid ${C.border}`, borderRadius: 10, padding: '10px', color: C.text, fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>⬇ Export backup</button>
         <button onClick={() => fileRef.current?.click()} style={{ flex: 1, background: C.surfaceUp, border: `1px solid ${C.border}`, borderRadius: 10, padding: '10px', color: C.text, fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>⬆ Import backup</button>
-        <input ref={fileRef} type="file" accept="application/json" onChange={(e) => importData(e.target.files?.[0])} style={{ display: 'none' }} />
+        <input ref={fileRef} type="file" accept="application/json" onChange={(e) => importData(e.target)} style={{ display: 'none' }} />
       </div>
-      {impErr && <div style={{ fontSize: 11, color: C.danger, margin: '0 2px 8px' }}>{impErr}</div>}
-      <p style={{ fontSize: 11, color: C.textDim, lineHeight: 1.5, margin: '0 2px 8px' }}>Download your companions & history as a file, or restore from one. Works without an account.</p>
+      {busy && <div role="status" style={{ fontSize: 12, color: C.textSoft, margin: '0 2px 8px' }}>Restoring. Keep this open…</div>}
+      {impErr && <div role="alert" style={{ fontSize: 11, color: C.danger, margin: '0 2px 8px' }}>{impErr}</div>}
+      <p style={{ fontSize: 11, color: C.textDim, lineHeight: 1.5, margin: '0 2px 8px' }}>A backup holds your companions, chats, memories, plans, habits and values. It doesn’t hold your private vault, saved places, sounds or sign-in. Restoring never brings back something you deleted or asked to be forgotten, unless you erased everything in between.</p>
       <button onClick={async () => { try { downloadReadableExport(await loadFullSession()); } catch (e) { setImpErr('Export failed'); } }} style={{ ...card, width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: "'DM Sans',sans-serif", display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <div><div style={{ fontSize: 13, fontWeight: 500, color: C.text }}>📄 Download my data (readable)</div><div style={{ fontSize: 11, color: C.textDim }}>Profile, chats, journals, moods & more as a document (vault excluded)</div></div>
+        <div><div style={{ fontSize: 13, fontWeight: 500, color: C.text }}>📄 Download my data (readable)</div><div style={{ fontSize: 11, color: C.textDim }}>Profile, chats, memories, journals, plans, moods & more as a document (vault excluded)</div></div>
         <span style={{ color: C.textSoft }}>›</span>
       </button>
 
@@ -68,7 +68,7 @@ export default function DataSection({ onReset, authed }) {
         <div role="group" aria-label="Confirm reset" style={{ ...card, border: `1px solid ${C.danger}77` }}>
           <div style={{ fontSize: 13.5, fontWeight: 600, marginBottom: 6 }}>Erase everything?</div>
           <p style={{ fontSize: 12.5, color: C.textSoft, lineHeight: 1.55, margin: '0 0 6px' }}>This permanently deletes your profile, companions, chats, memories, journals, goals, habits, saved places, sounds, settings, and private vault from this device{authed ? ', plus your synced copy' : ''}. It can’t be undone.</p>
-          <p style={{ fontSize: 12, color: C.textDim, lineHeight: 1.5, margin: '0 0 12px' }}>{authed ? 'Your account and its mood log stay until you use Delete account above. Another signed-in device still holds its own copy, but it won’t sync back unless you ask it to. ' : ''}Want a copy first? Export a backup.</p>
+          <p style={{ fontSize: 12, color: C.textDim, lineHeight: 1.5, margin: '0 0 12px' }}>{authed ? 'Your account and its mood log stay until you use Delete account above. Another signed-in device still holds its own copy, but it won’t sync back unless you ask it to. ' : ''}Want a copy first? Export a backup. It doesn’t include the private vault, saved places or sounds.</p>
           {resetErr && <div role="alert" style={{ fontSize: 12, color: C.danger, lineHeight: 1.5, marginBottom: 10 }}>{resetErr}</div>}
           <div style={{ display: 'flex', gap: 8 }}>
             <button disabled={resetBusy} onClick={() => { setResetAsk(false); setResetErr(null); }} style={{ flex: 1, minHeight: 42, background: C.surfaceUp, border: `1px solid ${C.border}`, borderRadius: 10, color: C.text, fontSize: 12.5, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>Keep my data</button>

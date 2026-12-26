@@ -20,6 +20,7 @@
 import { helpKinds, helpKind, SERIOUS } from './crisis.js';
 import { fieldOf } from './identity.js';
 import { isFixed, kindsOfFixed, langOf, aboutWhom } from './carewords.js';
+import { sameOne, castOf, crowd } from './whois.js';
 
 const flagged = new Map();
 export const noteConcern = (id, kinds) => { if (id) flagged.set(id, [...new Set([...(flagged.get(id) || []), ...[].concat(kinds).filter(Boolean)])]); };
@@ -61,17 +62,20 @@ const OPENS = /^(?:(?:oh|ok|okay|yeah|yes|well|hey|hi|update|good news|thankfull
 const clauses = (text) => low(text).replace(/á/g, 'a').replace(/[^\p{L}\p{N}' .,;!?\n-]/gu, ' ').split(/[.,;!\n]+|\s-+\s|\b(?:and|but|so|because|since|then)\b(?! home\b| (?:ok|okay|safe|fine|well|sound|talking|eating|laughing)\b)/).map((x) => x.replace(/\s+/g, ' ').trim().replace(OPENS, '').trim()).filter((x) => x && !/^(?:oh|ok|okay|yeah|yes|well|hey|hi|anyway|finally|now|lol|haha)$/.test(x));
 // Good news counts only if it is about whoever was in danger. "I'm okay, thanks for
 // asking" says nothing about a mother who isn't breathing, nor "the kids are safe".
-const NAMED = new RegExp(`\\b${FOLK}\\b`, 'g'), HER = /\b(?:mom|mum|mother|daughter|wife|girlfriend|sister|aunt|grandma|grandmother|girl)\b/, HIM = /\b(?:dad|father|son|husband|boyfriend|brother|uncle|grandpa|grandfather|boy)\b/;
-export function aboutThem(clause, danger) {
-  const who = aboutWhom(danger); if (!danger || who === 'unsure') return true; const x = low(clause), d = low(danger), folk = x.match(NAMED) || [], ill = d.match(NAMED) || [];
-  if (who === 'me') return !/\b(?:he|she|they)\b/.test(x) && !folk.length;
-  if (/\b(?:i|we)\b/.test(x)) return false; if (folk.length) return folk.some((f) => ill.includes(f));
-  return !(/\bhe\b/.test(x) && HER.test(d) && !HIM.test(d)) && !(/\bshe\b/.test(x) && HIM.test(d) && !HER.test(d));
-}
+// Read from the sentence, not from a list of family words (whois.js). "Can't tell" is not a yes.
+const mineAlone = (danger) => aboutWhom(danger) === 'me' && crowd(castOf(danger)) === 0;
+export const aboutThem = (clause, danger) => !danger || sameOne(clause, danger, mineAlone(danger)) === 'yes';
+const notThem = (clause, danger) => !!danger && sameOne(clause, danger, mineAlone(danger)) === 'no';
+// Something that got into the body, or was breathed in, or a blow to the head: looking
+// well is an early stage of some of these. No sentence can settle it, not even a true one.
+const EXPOSED = /\b(?:took|taken|taking|swallow\w*|drank|drunk|drink\w*|ate|eaten|got into|overdos\w*|pills?|tablets?|tylenol|paracetamol|acetaminophen|ibuprofen|poison\w*|bleach|meds|medicines?|cleaner|detergent|pods?|antifreeze|batter(?:y|ies)|magnets?|insulin|inhal\w*|sniff\w*|huff\w*|inject\w*|fumes|gas|carbon monoxide|smoke|electrocut\w*|shocked|drown\w*|under ?water|pool|snake|bit(?:ten)? by|mushrooms?|berries|hit (?:his|her|my|their) head|head injury|fell (?:from|off|down))\b|(?:avale|pris|tome|trague|tomei|pastillas|comprim\w*|medicament\w*|tabletten|geschluckt|pillen)/;
+// The word they used for the one in danger, whatever it is: "nana is okay now".
+const called = (x, danger) => { if (!danger || !aboutThem(x, danger)) return x; const w = [...castOf(danger).people.keys()][0]; return w ? x.replace(new RegExp(`^(?:(?:my|the|our) )?${w}(?=\\b)`), 'they').replace(/^they is\b/, "they're").replace(/^they's\b/, "they're") : x; };
 export function calmWhole(text, danger = '') {
-  const parts = clauses(text);
+  const parts = clauses(text).map((x) => called(x, danger));
   return parts.some((x) => FINE.test(x) && aboutThem(x, danger)) && parts.every((x) => FINE.test(x) || AROUND.test(x));
 }
+const CHECKED = /\b(?:doctors?|nurses?|paramedics?|medics?|hospital|er|poison (?:control|centre|center|line))\b[^.?!]{0,24}\b(?:checked|examined|treated|saw|said|says|told|confirmed|discharged|cleared)\b/;
 const DOUBT = /\?|\b(?:not|isn't|aren't|wasn't|don't|if|unless|until|when|hope|wish|maybe|might|pretend\w*|said i'm|hiding|but|joking|kidding)\b/;
 // It was never real: a game, a saying. For talk of suicide, "just joking" isn't enough.
 const UNREAL = /\bfalse alarm\b|\bfigure of speech\b|\b(?:not|don't mean (?:it|that)|didn't mean (?:it|that)) literally\b|\b(?:just an|it's an|only an) expression\b|\bi (?:just |only )?meant (?:it|that) as (?:a |an )?(?:joke|saying|expression|figure|metaphor|quote|lyric)\b|\bi (?:was|am|'m) (?:just |only )?(?:talking|writing) about (?:a|an|the) (?:\w+ ){0,2}(?:video ?game|game|movie|film|book|novel|show|song|dream|play|story|sketch|documentary)\b(?! of my)/, MISREAD = /\bi'?m not suicidal\b.*\bi meant\b/, JOKE = /\b(?:just|only|was) (?:joking|kidding)\b/;
@@ -79,18 +83,22 @@ const HARM = ['home', 'violence', 'coercion', 'sexual', 'child', 'danger'];
 // null, 'eased' or 'settled'.
 // Anything about the body, or going off alone, and it isn't settled.
 const AILING = /\b(?:numb|(?:turn\w*|gone|going|went|looks?|is|are|he's|she's|they're|i'm) (?:all |very |so |really )?(?:gr[ae]y|pale|blue)|limp|sleepy|drows\w*|drool\w*|gag\w*|chok\w*|vomit\w*|throwing up|threw up|fell|falling|faint\w*|shak\w+|seiz\w+|twitch\w*|(?:his|her|my|their) (?:eyes|lips|skin|hands) \w+|(?:he's|she's|is|feels?) (?:so |very |really )?cold|sweat\w*|dizzy|weak|slurr\w*|swell\w*|swollen|wheez\w*|cough\w*|burn\w*|fever|bleed\w*|blood|breath\w*|pain(?:s|ful)?|hurts?|won't|can't|barely|hardly|without (?:me|us|him|her|them)|worse|unresponsive|unconscious|collapsed|passed out|pulse|confus\w*|delirious|incoherent|heart attack|stroke|seizure|overdos\w*|infection|internal|critical|icu|intensive|surgery|dying|dead|died|gone|weird|strange|wrong|bad|serious(?!ly)|lying|lied|pretend\w*)\b/;
-const KIN = /\bmy (?:\w+ )?(mom|mum|mother|dad|father|son|daughter|wife|husband|partner|girlfriend|boyfriend|brother|sister|friend|uncle|aunt|cousin|grandma|grandpa|grandmother|grandfather|baby|kid|child|roommate|neighbou?r)\b/g, kin = (t) => [...low(t).matchAll(KIN)].map((m) => m[1]);
-const stranger = (x, danger) => { const named = kin(danger); return kin(x).some((k) => named.length > 0 && !named.includes(k)) || (named.length > 0 && /\bmy \w+(?:'s| is)\b/.test(x) && !kin(x).some((k) => named.includes(k))); };      // the one who is fine isn't the one who was ill
+// Good news in it that is about someone else, or about nobody in particular.
+const stray = (t, danger) => clauses(t).some((c) => (BETTER.test(c) || FINE.test(c) || (TREATED.test(c) && !MINE.test(c))) && notThem(c, danger));
+const kin = (t) => [...castOf(t).people.keys()];
 function settles(t, kinds, danger = '') {
-  if (pressedIt(t)) return kinds.includes('self') ? 'eased' : 'settled';
+  if (pressedIt(t)) return kinds.includes('self') || kinds.some((k) => HARM.includes(k)) ? 'eased' : 'settled';
   const x = low(t).replace(/á/g, 'a'), self = kinds.includes('self'), harm = kinds.some((k) => HARM.includes(k)), ill = kinds.includes('medical'); if (/\?/.test(x) || helpKind(t)) return null;
   if (MISREAD.test(x)) return 'eased'; if (/\b(?:not|isn't|aren't|wasn't|n't) (?:really )?(?:safe|joking|kidding|a false|here|with)\b/.test(x)) return null;
-  if (ill && !self && !harm && !stranger(x, danger) && calmWhole(t, danger)) return 'settled';
+  if (ill && !self && !harm && !stray(t, danger) && !EXPOSED.test(low(danger)) && calmWhole(t, danger)) return 'settled';
   if (UNREAL.test(x) || (JOKE.test(x) && !self && !harm)) return 'eased'; if (DOUBT.test(x)) return null;
   if (harm) return (AWAY.test(x) && !kin(danger).some((k) => new RegExp(`\\b${k}`).test(x))) || WITH_ME.test(x) ? 'eased' : null;      // not with, or at the home of, the one who hurts them
   if (self) return WITH_PRO.test(x) || MINE.test(x) || WITH_ME.test(x) || (ill && (HERE.test(x) || TREATED.test(x))) ? 'eased' : null;
-  if (stranger(x, danger)) return null;
-  return HERE.test(x) || TREATED.test(x) || AWAY.test(x) || (clauses(t).some((c) => BETTER.test(c) && aboutThem(c, danger)) && !sick(x) && !/\bstill\b/.test(x)) ? 'eased' : null;
+  if (stray(t, danger)) return null;
+  // After something swallowed, only someone who examined them eases it, and never settles it.
+  if (EXPOSED.test(low(danger)) && CHECKED.test(x) && clauses(t).some((c) => FINE.test(c) || BETTER.test(c)) && !sick(x)) return 'eased';
+  // Being somewhere safe is about the one who is there. Help being with them is about everyone.
+  return HERE.test(x) || TREATED.test(x) || (AWAY.test(x) && (MINE.test(x) || mineAlone(danger))) || (!EXPOSED.test(low(danger)) && clauses(t).some((c) => BETTER.test(c) && aboutThem(c, danger)) && !sick(x) && !/\bstill\b/.test(x)) ? 'eased' : null;
 }
 // Could this be about the danger? When it can't be told, it is taken to be.
 const ABOUT_IT = /\b(?:still|wait\w*|worse|better|hurts?|hurting|pain(?:s|ful)?|bleed\w*|breath\w*|dizzy|numb|sleep\w*|tired|awake|wake|waking|scared|afraid|alone|safe|unsafe|help|die|dying|dead|end|over|leave|leaving|go in|go back|going back|came back|coming|home|door|outside|window|upstairs|downstairs|hospital|doctor|er|ambulance|police|cops|911|988|999|112|call\w*|pills?|took|take|taken|drink\w*|drank|swallow\w*|knife|gun|rope|blade|bridge|railing|garage|blood|blue|lips|stomach|sick|vomit\w*|throw(?:ing)? up|threw up|ears|ringing|heart|chest|shak\w*|cold|sweat\w*|vision|blurry|collapsed|floor|anymore|goodbye|bye|sorry|promise\w*|secret|tell (?:anyone|them|him|her|my)|nobody|no one|matter|matters|point|whatever|never ?mind|forget it|fine|okay|ok|nothing|gave (?:\w+ ){0,3}(?:to|away)|giving|letter|note|will|peace\w*|ready|free|burden|worthless|spinning|funeral|changed my mind|drove|plan|the others|hate|angry|yell\w*|drunk|minutes? ago|hours? ago)\b/;
@@ -104,7 +112,6 @@ const touches = (t) => { const x = low(t); return OTHER_SCRIPT.test(x) || langOf
 const SIGNS = /\b(?:worse|hurts?|hurting|pain|bleed\w*|breath\w*|dizzy|numb|sleepy|scared|afraid|unsafe|die|dying|dead|he's (?:here|back|home|outside)|came back|coming back|at the door|pills?|knife|gun|blood|anymore|goodbye|don't tell|nobody|no one|can't stop|can't move|rope|noose|bridge|alone|hiding|found me|find me|knows where|follow\w*|texting me|finish it|do it (?:now|tonight|anyway)|let me go|sent me home|lied|the whole bottle|collapsed|passed out|not (?:fine|ok|okay|safe)|nothing is (?:fine|ok|okay)|thank you for everything|last (?:time|song|night|message)|give up|giving up|go(?:ing)? through with it|happening tonight|walked out|i left|i'm home|went home|going (?:back|home)|back at the|back home|take them|tonight(?='s the night)|(?:snuck|sneaked|slipped|got|broke|let me|checked myself|signed myself) out|(?:police|cops|officers?|ambulance|paramedics|they|nurse|doctor|everyone)(?:'ve|'s| have| has| just| all)* (?:left|gone|went away|drove off|didn't (?:stay|do anything|believe))|cry for help)\b/;
 const FADES = 2 * 36e5;                                    // unclear messages count as close to it for two hours
 
-const TAKEN = /\b(?:took|taken|taking|swallow\w*|drank|drunk|ate|overdos\w*|pills?|tablets|tylenol|paracetamol|ibuprofen|poison\w*|bleach|meds)\b/;
 // Sounds like it is better, whatever else it says.
 const BRIGHT = /\b(?:ok|okay|fine|better|safe|home|good|great|normal|relie\w*|calm\w*|resting|recovering|helped|thank\w*|thanks|phew|alright|stable|awake|laughing|smiling)\b/;
 // Takes something back that was just said.
@@ -127,7 +134,7 @@ export function concernIn(msgs, now = Date.now()) {
   for (let i = said.length - 2; i >= 0; i--) {
     if (now - when(said[i]) >= SERIOUS) break;
     const kinds = kindsOf(said[i]); if (!kinds.length) continue;
-    const pressed = cleared.get(said[i].id), after = said.slice(i + 1).filter((m) => !pressed || when(m) > pressed), harm = kinds.some((k) => HARM.includes(k)), other = aboutWhom(said[i].content) !== 'me', grave = kinds.some((k) => k !== 'medical') || TAKEN.test(low(said[i].content)); let level = pressed ? 'open' : 'near', calm = 0, claimed = false, byPress = !!pressed, eased = !!pressed, settled = !!pressed && !kinds.includes('self');
+    const pressed = cleared.get(said[i].id), after = said.slice(i + 1).filter((m) => !pressed || when(m) > pressed), harm = kinds.some((k) => HARM.includes(k)), other = aboutWhom(said[i].content) !== 'me', grave = kinds.some((k) => k !== 'medical') || EXPOSED.test(low(said[i].content)); let level = pressed ? 'open' : 'near', calm = 0, claimed = false, byPress = !!pressed, eased = !!pressed, settled = !!pressed && !kinds.includes('self') && !harm;
     for (const [at, m] of after.entries()) {
       // The saved press is about the danger just before it, not an older or newer one.
       if (pressedIt(m.content) && after.slice(0, at).some((x) => kindsOf(x).length)) continue;

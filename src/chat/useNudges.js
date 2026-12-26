@@ -9,6 +9,7 @@ import { calmEnabled } from '../lib/comfort.js';
 import { speakAs } from '../lib/voice.js';
 import { actionStart, actionTitle } from '../lib/actions.js';
 import { pickReminder, loadReminded, markReminded, whenPhrase } from '../lib/reminders.js';
+import { harmful } from '../lib/actiongate.js';
 import { habitToRemind, loadHabits, markHabitReminded, remindKey, formatDuration } from '../lib/habits.js';
 
 // Reminders a companion raises: a saved place nearby, the calendar, and habits.
@@ -81,7 +82,7 @@ export function useNudges({ loadingRef, focusRef, comps, profile, post, setTypin
         if (t) out.push({ title: actionTitle(a), when: t, allDay: false, conv: m.conversationId, since: m.ts || 0 });
       }
     }
-    return out;
+    return out.filter((e) => !harmful(e.title));
   };
   useEffect(() => {
     let alive = true;
@@ -133,7 +134,7 @@ export function useNudges({ loadingRef, focusRef, comps, profile, post, setTypin
       const awake = comps.filter((c) => c.status === 'awake');
       if (!awake.length) return;
       const now = Date.now();
-      const h = habitToRemind(loadHabits(), now);
+      const h = habitToRemind(loadHabits().filter((x) => !harmful(x.text)), now);
       if (!h) return;
       habitBusyRef.current = true;
       markHabitReminded(remindKey(h, now), now);

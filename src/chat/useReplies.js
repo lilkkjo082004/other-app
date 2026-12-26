@@ -1,5 +1,5 @@
 import { chooseSpeakers } from '../lib/turn.js';
-import { stamp, GROUP, convOfMode, addRemoved, messagesIn } from '../lib/conversations.js';
+import { stamp, GROUP, isDm, dmCompanion, convOfMode, addRemoved, messagesIn } from '../lib/conversations.js';
 import { helpKind, helpKinds } from '../lib/crisis.js';
 import { concernIn } from '../lib/concern.js';
 import { detectMood } from '../lib/evolution.js';
@@ -8,7 +8,7 @@ import { calmEnabled } from '../lib/comfort.js';
 import { speakAs, stopSpeaking } from '../lib/voice.js';
 
 // Sending, asking the whole room, stopping, and trying a reply again.
-export function useReplies({ loading, active, setAtBottom, msgs, setMsgs, setLoading, post, bumpCloseness, stopRef, streamingRef, profile, abortRef, streamReply, autoSpeak, setTyping, inputRef, armIdle, maybeExtractMemories, chatMode, priv, directTo, comps, setRemoved, undoAct, careRef }) {
+export function useReplies({ loading, active, setAtBottom, msgs, setMsgs, setLoading, post, bumpCloseness, stopRef, streamingRef, profile, abortRef, streamReply, autoSpeak, setTyping, inputRef, armIdle, maybeExtractMemories, chatMode, priv, directTo, comps, setRemoved, undoAct, careRef, hasChat = () => true, onAstray = () => {} }) {
   // Danger now, or just before: one voice, not a chorus.
   const serious = (list, conv) => ['now', 'near'].includes(concernIn(messagesIn(list, conv))?.level);
   // Ask the room: pose a question and have EVERY awake companion weigh in with
@@ -49,13 +49,15 @@ export function useReplies({ loading, active, setAtBottom, msgs, setMsgs, setLoa
     maybeExtractMemories(run, GROUP);
   }
 
-  async function send(u) {
+  // `to`: the chat it was typed in. If that chat is gone, it is shown back, not redirected.
+  async function send(u, to = convOfMode(chatMode)) {
     if (!u) return;
+    if (!hasChat(to)) { onAstray(u); return; }
     if (loading) stopGenerating();                      // a new message comes first: it may matter more than what was being written
     const mine = stopRef.turn = (stopRef.turn || 0) + 1, over = () => stopRef.turn !== mine;
     setAtBottom(true);
     // Pinned now, so switching chats mid-reply can't redirect the answer.
-    const conv = convOfMode(chatMode);
+    const conv = to, priv = isDm(to) ? comps.find((c) => c.id === dmCompanion(to)) : null;
     const nm = [...msgs, stamp({ role: 'user', content: u }, conv)];
     setMsgs(nm);
     setLoading(true);

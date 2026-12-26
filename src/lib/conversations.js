@@ -12,6 +12,8 @@
 // can't drift apart. Everything fails closed: a message with no conversation is
 // treated as protected. Pure module — no storage, no React.
 
+import { forgottenText } from './memoryrules.js';
+import { mergeChoices, mergeCompanionChoices, mergeProfile, mergeMoments } from './choices.js';
 import { mergeRules, mergeLists, forgetCompanion, addRemoved, isGone, overruled, staleNotes, dropBlocks, liveAsks } from './memoryrules.js';
 import { relearned, lostEdits } from './memorychange.js';
 import { mergeItems, mergeWork, workWithout } from './work.js';
@@ -247,8 +249,8 @@ export function mergeSessions(newer, older) {
   if (!newer) return older;
   let removed = addRemoved(older.removed, newer.removed || []);
   const gone = isGone(removed);
-  const had = new Map((older.companions || []).map((c) => [c.id, c]));
-  const companions = (newer.companions || []).map((c) => { const o = had.get(c.id); return o?.status === 'deleted' && c.status !== 'deleted' ? o : c.status === 'deleted' ? c : mergeCustom(c, o); });
+  const had = new Map((older.companions || []).map((c) => [c.id, c])), { out: settings, setAt } = mergeChoices(newer, older);
+  const companions = (newer.companions || []).map((c) => { const o = had.get(c.id); return o?.status === 'deleted' && c.status !== 'deleted' ? o : c.status === 'deleted' ? c : mergeCompanionChoices(mergeCustom(c, o), o, newer, older, setAt); });
   const have = new Set(companions.map((c) => c.id));
   companions.push(...(older.companions || []).filter((c) => !have.has(c.id)));
 
@@ -279,8 +281,9 @@ export function mergeSessions(newer, older) {
   // What the person wrote or logged is never settled by who saved last.
   const byKey = (k, id) => { if (!newer[k] && !older[k]) return undefined; const m = new Map(); for (const x of [...(older[k] || []), ...(newer[k] || [])]) if (x && !gone.has(id(x))) { const had = m.get(id(x)); m.set(id(x), had && JSON.stringify(had) > JSON.stringify(x) ? had : x); } return [...m.values()].sort((x, y) => (y.ts || 0) - (x.ts || 0) || (id(x) < id(y) ? 1 : -1)); };
   const journal = byKey('journal', (x) => x.id || `${x.ts}`), days = [...new Map([...(older.checkins?.history || []), ...(newer.checkins?.history || [])].map((h) => [h.d, h])).values()].sort((x, y) => (x.d < y.d ? 1 : -1)).slice(0, 60), lead = (older.checkins?.last || '') > (newer.checkins?.last || '') ? older.checkins : newer.checkins || older.checkins, checkins = lead ? { ...lead, streak: Math.max(lead.streak || 0, (older.checkins?.last === newer.checkins?.last && Math.max(older.checkins?.streak || 0, newer.checkins?.streak || 0)) || 0), history: days } : undefined;
+  const mine = (x) => !forgottenText(memoryRules, x.text), lore = mergeMoments(newer.lore, older.lore, gone, mine, 20), jokes = mergeMoments(newer.jokes, older.jokes, gone, mine, 12), reads = newer.reads || older.reads ? Object.fromEntries([...new Set([...Object.keys(newer.reads || {}), ...Object.keys(older.reads || {})])].map((k) => [k, Math.max(newer.reads?.[k] || 0, older.reads?.[k] || 0)])) : undefined, bonds = newer.bonds || older.bonds ? { ...(older.bonds || {}), ...(newer.bonds || {}) } : undefined, profile = mergeProfile(newer.profile, older.profile);
   const work = mergeWork(newer.work, older.work, gone), goals = newer.goals || older.goals ? mergeItems(newer.goals, older.goals, gone) : undefined, summaries = newer.summaries || older.summaries ? mergeSegments(newer.summaries, older.summaries, gone) : undefined;
-  return companions.filter((c) => c.status === 'deleted').reduce((s, c) => eraseCompanion(s, c.id), { ...newer, removed, companions, messages, memories, ...(journal ? { journal } : {}), ...(checkins ? { checkins } : {}), ...(work ? { work } : {}), ...(goals ? { goals } : {}), ...(summaries ? { summaries } : {}), ...(memoryRules ? { memoryRules } : {}), ...(newer.spacePos || older.spacePos ? { spacePos: mergeSpace(newer.spacePos, older.spacePos) } : {}) });
+  return companions.filter((c) => c.status === 'deleted').reduce((s, c) => eraseCompanion(s, c.id), { ...newer, ...settings, ...(Object.keys(setAt).length ? { setAt } : {}), ...(profile ? { profile } : {}), ...(lore ? { lore } : {}), ...(jokes ? { jokes } : {}), ...(reads ? { reads } : {}), ...(bonds ? { bonds } : {}), removed, companions, messages, memories, ...(journal ? { journal } : {}), ...(checkins ? { checkins } : {}), ...(work ? { work } : {}), ...(goals ? { goals } : {}), ...(summaries ? { summaries } : {}), ...(memoryRules ? { memoryRules } : {}), ...(newer.spacePos || older.spacePos ? { spacePos: mergeSpace(newer.spacePos, older.spacePos) } : {}) });
 }
 
 // Delete a companion for good: their private chat, everything they said, their

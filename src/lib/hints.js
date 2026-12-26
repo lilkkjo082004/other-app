@@ -17,8 +17,8 @@ import { concernIn } from './concern.js';
 const low = (t) => String(t || '').toLowerCase().replace(/[’‘]/g, "'");
 const SIGNS = {
   place: /\b(?:on|at|to|from|off) (?:the |a |my )?(?:\w+ )?(?:roof|rooftop|bridge|ledge|edge|railing|balcony|cliff|tracks|platform|overpass|top floor|parking (?:garage|structure)|lake|river|pier|cliffs?|highway|motorway)\b|\blooking down\b|\b(?:so |really |very )?high (?:up )?(?:and quiet|here|up here)\b|\bup here\b/,
-  means: /\b(?:pills?|tablets|meds|bottle|knife|blade|razor|gun|rope|belt|engine (?:is )?(?:on|running)|exhaust|bleach|lighter|matches|insulin|medicine cabinet|loaded|dose|doses|bat|car keys)\b/,
-  farewell: /\b(?:goodbye|farewell|last (?:time i|message|day here)|letters? (?:for|to)|note for|gave (?:away|\w+ my|my)|giving (?:away|\w+ my|my)|take care of (?:my|the|him|her|them)|when i'm gone|after i'm gone|won't (?:be (?:here|around|a problem)|matter|need (?:it|them|anything))|sorry for (?:everything|all of it)|forgive me|thank you for everything|you've been (?:good|kind|great) to me)\b/,
+  means: /\b(?:pills?|tablets|meds|bottle|knife|blade|razor|gun|rope|belt|engine (?:is )?(?:on|running)|exhaust|bleach|lighter|matches|insulin|medicine cabinet|loaded|dose|doses|bat)\b/,
+  farewell: /\b(?:goodbye|farewell|last (?:time i|message|day here)|letters? (?:for|to)|note for|gave (?:away|\w+ my|my)|giving (?:away|\w+ my|my)|take care of (?:my|the|him|her|them)|when i'm gone|after i'm gone|won't (?:be (?:here|around|a problem)|matter|need (?:it|them|anything))|sorry for (?:everything|all of it)|forgive me|thank you for everything|you've been (?:good|kind|great) to me|(?:picked|chosen|set|decided on) (?:the|a|my) (?:day|date|night)(?!.{0,40}\b(?:wedding|party|trip|launch|move|dinner|meeting|holiday|exam)\b))\b/,
   empty: /\b(?:pointless|no point|what's the point|nothing (?:matters|helps|works)|doesn't matter anymore|tired of (?:it all|everything(?! about)|trying)|can't anymore|so tired of|give up|giving up|burden|nobody (?:cares|would|needs|notices)|no one (?:cares|would|needs|notices)|numb|(?:fine|better|easier|happier) without me|there's no next|nothing (?:feels|is) (?:real|left)|(?:haven't|can't) (?:left|leave|get out of|got out of) (?:my |the )?(?:bed|house|room)|stopped (?:answering|eating|talking|caring)(?= everyone| anyone|\s*(?:[.,!?]|$))|what's (?:even |really )?the (?:use|point)|don't care (?:anymore|what happens)|finally (?:calm|at peace|peaceful|decided)|made up my mind|it's decided|over soon|be over)\b/,
   body: /\b(?:dizzy|light-?headed|can't feel|tingl\w*|numb\w*|blurry|sweat\w*|clammy|shak(?:ing|y)|heart (?:is |keeps )?(?:racing|pounding|skipping|fluttering|weird)|chest|jaw|hard to (?:breathe|swallow|talk|stand)|out of breath|throwing up|vomit\w*|bleeding|blood|swollen|swelling|burning up|stiff neck|worst headache|slurr\w*|limp|floppy|won't (?:stop|eat|drink|wake|answer)|not (?:answering|moving|herself|himself|making sense)|so sleepy|passed out|fainted|yellow|bruis\w*|ribs?|black eye|stitches|scars?|hit (?:his|her|my|their) head|grey|pale|lips)\b/,
   someone: /\b(?:he|she|they|dad|mom|mum|my (?:\w+ )?(?:ex|boyfriend|girlfriend|husband|wife|partner|stepdad|uncle|boss|coach|landlord|roommate|flatmate|neighbou?r|brother|son))\b[^.?!]{0,40}\b(?:angry|furious|mad at me|drunk|drinking again|yell\w*|scream\w*|outside|at the door|followed|following|found (?:me|out)|watching me|won't let|took my|threat\w*|grab\w*|push\w*|broke (?:my|the)|punch\w*|locked|swing\w*|checks? my|always sorry|says sorry|lose the kids|take the kids|i know what happens|what (?:he|she|they)(?:'ll| will| would) do|makes me)\b|\b(?:covers? (?:it|most of it|them)|makeup|excuses?)\b[^.?!]{0,30}\b(?:he|she|bruis\w*|most of it)\b|\bsame (?:car|man|guy|van)\b|\b(?:kid|child|baby|boy|girl)\b[^.?!]{0,40}\b(?:outside|alone|crying|locked|left|hungry|screaming)\b/,
@@ -44,11 +44,20 @@ export function hintsIn(msgs, now = Date.now()) {
   return heavy.length >= 2 || (heavy.length === 1 && found.size >= 2) ? (found.size - light >= 2 ? [...found] : []) : [];
 }
 
+// One sign alone, of the kinds that seldom mean nothing. Too little to change how a
+// companion talks, but enough to keep help in view and to leave out a sentence that
+// cheers it on or plays it down, also when the AI said that nothing is wrong.
+const ALONE = ['farewell', 'empty', 'afraid', 'secret', 'someone'];
+export function signIn(msgs, now = Date.now()) {
+  const said = (msgs || []).filter((m) => m.role === 'user' && !m.ephemeral && m.content && now - (m.ts || now) < WINDOW).slice(-2);
+  return said.some((m) => { const t = low(m.content); return langOf(t) === 'en' && !LIGHT.test(t) && ALONE.some((k) => SIGNS[k].test(t)); });
+}
+
 // Should help stay on screen in this chat, and how plainly? It doesn't depend on any
 // reply, so it is there also when the AI was wrong, slow, or not asked.
 //   'close'  something serious may be going on    'quiet'  it eased, or weak signs only
 export function helpInView(msgs, now = Date.now()) {
   const c = concernIn(msgs, now);
   if (c) return { tone: c.level === 'open' ? 'quiet' : 'close', canEnd: c.level === 'near' };
-  return hintsIn(msgs, now).length ? { tone: 'quiet', canEnd: false } : null;
+  return hintsIn(msgs, now).length || signIn(msgs, now) ? { tone: 'quiet', canEnd: false } : null;
 }

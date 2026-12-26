@@ -4,10 +4,11 @@
 import { changed } from './work.js';
 import { fineToKeep } from './memoryrules.js';
 import { sensitive } from './subjects.js';
+import { harmful } from './actiongate.js';
 const DAY = 86400000;
 // Not every goal is for saying out loud: something personal or about danger is never
 // brought up by a companion on their own.
-export const quiet = (text) => fineToKeep(text) && !sensitive(text);
+export const quiet = (text) => fineToKeep(text) && !sensitive(text) && !harmful(text);
 
 export function newGoal(text, ts = Date.now()) {
   return { id: Math.random().toString(36).slice(2, 9), text: String(text || '').trim().slice(0, 160), ts, done: false, doneAt: 0, nudgedAt: 0 };

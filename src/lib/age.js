@@ -26,6 +26,11 @@ export function ageTier(dob) {
   return 'adult';
 }
 
+// The day someone with this birthday turns 18, as YYYY-MM-DD, or null.
+export function adultDate(dob) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dob || '')); if (!m || ageFromDob(dob) === null) return null;
+  return new Date(Date.UTC(Number(m[1]) + 18, Number(m[2]) - 1, Number(m[3]))).toISOString().slice(0, 10);
+}
 export const ageGroupForDob = (dob) => (ageTier(dob) === 'adult' ? '18+' : 'under18');
 
 // Lock a profile's age group to its DOB and mark it verified. Used at the end of
@@ -35,7 +40,9 @@ export function withAgeVerification(profile) {
   if (!profile) return profile;
   const tier = ageTier(profile.dob);
   if (!tier) return profile; // no usable DOB — leave whatever was declared
-  return { ...profile, ageGroup: tier === 'adult' ? '18+' : 'under18', ageVerified: true };
+  // Another copy of this account had a birthday that makes them younger (choices.js).
+  const held = !!profile.minorUntil && profile.minorUntil > new Date().toISOString().slice(0, 10);
+  return { ...profile, ageGroup: tier === 'adult' && !held ? '18+' : 'under18', ageVerified: true };
 }
 
 // Mature/explicit content is available only to verified adults and, per ToS

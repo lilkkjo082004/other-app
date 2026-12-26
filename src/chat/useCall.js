@@ -5,7 +5,7 @@ import { GROUP, dmId, stamp, messagesIn } from '../lib/conversations.js';
 import { helpKinds } from '../lib/crisis.js';
 import { concernIn } from '../lib/concern.js';
 
-export function useCall({ onDone, active, post, bumpCloseness, streamReply, msgsRef, careRef }) {
+export function useCall({ onDone, active, post, bumpCloseness, streamReply, msgsRef, careRef, hasChat = () => true }) {
 
   // ── Voice call mode: a hands-free, continuous conversation with one
   // companion OR all of them (group call). The loop is listen → reply(ies)
@@ -72,6 +72,7 @@ export function useCall({ onDone, active, post, bumpCloseness, streamReply, msgs
     setCallTranscript(text);
     setCallState('thinking');
     const conv = group ? GROUP : dmId(comps[0].id);
+    if (!hasChat(conv)) { endCall(); return; }
     const um = stamp({ role: 'user', content: text }, conv);
     post(um);
     if (helpKinds(text).length) post({ role: 'system', kind: 'crisis', topic: helpKinds(text).join('+') }, conv);

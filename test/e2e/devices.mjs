@@ -1,0 +1,110 @@
+// Two devices on one account, drafts, backups and plans, in a real browser with a pretend
+// server and pretend AI. The findings are from the reviews of 78c7926.
+//   node test/e2e/devices.mjs .e2e-dist
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import * as h from './harness.mjs';
+
+let pass = 0, fail = 0;
+const ok = (id, sev, name, c, x = '') => { c ? pass++ : fail++; console.log(`  ${c ? '✓' : '✗'} ${id === '–' ? '' : `${id}: `}${name}${c || !x ? '' : `\n        ${x}`}`); };
+const { mock, close } = await h.startServer(process.argv[2] || '.e2e-dist'), b = await h.launch(), dir = mkdtempSync(join(tmpdir(), 'review-')), T = Date.now() - 4e8;
+const many = (pre, n) => Array.from({ length: n }, (_, i) => h.msg(`${pre}${i}`, `${pre} message ${i}`, T + i * 1000)), file = (name, s) => { const f = join(dir, name); writeFileSync(f, JSON.stringify(s)); return f; };
+const settings = async (p) => { await h.openChat(p); await p.getByRole('button', { name: 'Menu', exact: true }).click(); await p.getByRole('button', { name: /Settings/ }).last().click(); await p.waitForTimeout(300); };
+const backup = async (p) => { const [d] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: /Export backup/ }).click()]), f = join(dir, `out${Math.random()}.json`); await d.saveAs(f); return JSON.parse(readFileSync(f, 'utf8')); };
+// `slow` only delays the reload, to show that the file and the storage code are fine
+const restore = async (session, f, slow) => { const p = await h.newPage(b, { session }); await settings(p); p.on('dialog', (d) => d.accept()); if (slow) await p.route('**/*', async (r) => { if (r.request().isNavigationRequest()) await new Promise((x) => setTimeout(x, 1500)); await r.continue(); }); const nav = p.waitForNavigation({ timeout: 9000 }).catch(() => null); await p.locator('input[type=file][accept="application/json"]').setInputFiles(f); await nav; await p.waitForTimeout(1200); return p; };
+const from = (s, pre) => s.messages.filter((m) => m.id.startsWith(pre)).length, one = () => h.session2({ messages: [h.msg('n1', 'new device', T)] }), long = file('long.json', h.session2({ messages: many('A', 1500) }));
+for (const slow of [false, true]) { const p = await restore(one(), long, slow); await settings(p); const n = from(await backup(p), 'A'); ok(slow ? '–' : 'B1', slow ? 'control' : 'HIGH', slow ? 'the same file, when the reload is slow, comes back whole' : 'restoring a backup of 1,500 messages brings all of them back', n === 1500, `${n} came back`); await p.context().close(); }
+{ const p = await restore(h.session2({ messages: many('OLD', 900) }), file('b.json', h.session2({ messages: many('NEW', 5) }))); await settings(p); const s = await backup(p); ok('B2', 'medium', '“It replaces the data on this device”: none of the replaced chats are left', from(s, 'NEW') === 5 && from(s, 'OLD') === 0, `${from(s, 'OLD')} old messages left`); await p.context().close(); }
+{ const p = await h.newPage(b, { session: one(), extra: { other_habits_v1: JSON.stringify([{ id: 'h1', text: 'Water the ferns', em: 'x', when: 'morning', freq: { type: 'daily' }, done: [] }]), other_values_v1: JSON.stringify({ chosen: ['Honesty'], intention: 'be brave' }) } }); await settings(p); const s = JSON.stringify(await backup(p)); ok('B3', 'medium', 'the backup offered before “Erase everything” holds habits and values too', /Water the ferns/.test(s) && /be brave/.test(s)); await p.context().close(); }
+{ const p = await restore(one(), file('huge.json', h.session2({ messages: many('BIG', 5), journal: [{ id: 'j', ts: T, text: 'x'.repeat(6e6) }] }))), kept = await p.evaluate(() => localStorage.getItem('other_session_v2').includes('new device')), said = /couldn.t|too big|too large|full|failed/i.test(await p.locator('body').innerText()); ok('B4', 'low', 'a backup too big for this browser: the person is told it wasn’t restored', !kept || said, 'nothing restored, nothing said'); await p.context().close(); }
+console.log('two devices on one account, and restoring while signed in (7pm review on 2026-12-25)');
+const auth = { other_token: 'tok', other_email: 'sam@example.com' }, now = Date.now(), stored = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('other_session_v2')));
+const base = () => h.session2({ savedAt: now - 9e6, messages: [h.msg('o1', 'older chat', now - 9e6)] });
+// The tablet was closed while the phone changed something. Then it is opened, and one message is sent.
+const tablet = async (copy) => { const p = await h.newPage(b, { session: copy, extra: auth }); await p.waitForTimeout(1500); await h.openChat(p); mock.ai.length = 0; await h.say(p, 'hello'); await p.waitForTimeout(1200); await p.context().close(); return { cloud: await mock.cloud(), told: mock.ai.find((x) => x.care)?.ageGroup }; };
+{
+  await mock.seed(base()); const phone = await h.newPage(b, { session: base(), extra: auth }); await phone.waitForTimeout(1500); const copy = await mock.cloud();
+  await settings(phone); await phone.getByText(/Edit profile|Edit your profile/i).first().click(); await phone.locator('input[type=date]').fill('2011-03-04'); await phone.locator('input').nth(1).fill('Samantha'); await phone.getByRole('button', { name: 'Save', exact: true }).click(); await phone.waitForTimeout(1500);
+  const sent = (await mock.cloud()).profile; await phone.context().close(); ok('–', 'control', 'the phone’s new name and birthday reach the account', sent.name === 'Samantha' && sent.ageGroup === 'under18');
+  const { cloud, told } = await tablet(copy);
+  ok('D1', 'HIGH', 'a name and birthday changed on the phone survive opening the tablet', cloud.profile.name === 'Samantha' && cloud.profile.dob === '2011-03-04', `the account now says ${cloud.profile.name}, ${cloud.profile.dob}, ${cloud.profile.ageGroup}`);
+  ok('D1', 'HIGH', 'birthday corrected to under 18 on the phone: the tablet doesn’t tell the AI “18+”', told === 'under18', `it said ${told}`);
+  const on = await mock.store.getAdultOn('u'); ok('–', 'control', 'the server’s own age record keeps the stricter date', on === '2029-03-04', String(on));
+}
+{
+  const newer = { ...base(), savedAt: now - 1e4, messages: [...base().messages, h.msg('n1', 'newer chat', now - 2e4)], autoSpeak: true, pushFrequency: 'off', lore: [{ id: 'L1', ts: now - 2e4, text: 'the time we named the ferns' }], jokes: [{ id: 'J1', ts: now - 2e4, text: 'toaster joke' }] };
+  newer.companions = newer.companions.map((c) => (c.id === 'c_ben' ? { ...c, status: 'sleeping' } : { ...c, adopted: 'chess' }));
+  await mock.seed(newer); const { cloud: c } = await tablet(base());
+  ok('–', 'control', 'newer messages from the other device are kept', c.messages.some((m) => m.id === 'n1'));
+  ok('D2', 'HIGH', 'shared history and inside jokes from the other device are kept', c.lore?.length === 1 && c.jokes?.length === 1, `${c.lore?.length || 0} of 1 shared moments, ${c.jokes?.length || 0} of 1 jokes left`);
+  ok('D2', 'medium', 'notifications turned off on the other device stay off', c.pushFrequency === 'off', `now ${c.pushFrequency}`);
+  ok('D2', 'medium', 'a companion put to sleep, and one with a new interest, stay that way', c.companions.find((x) => x.id === 'c_ben').status === 'sleeping' && c.companions.find((x) => x.id === 'c_ava').adopted === 'chess', c.companions.map((x) => `${x.name} ${x.status}, ${x.adopted}`).join('; '));
+}
+// 1pm review on 2026-12-26: the tablet is open the whole time, and is looked at again after the phone's change.
+// `elsewhere` saves a change through the server's real sync rules, as another device would.
+const elsewhere = async (change) => { const at = `http://localhost:${h.PORT}/api/state`, r = await (await fetch(`${at}?schema=2`)).json(), s = { ...change(r.state), savedAt: Date.now() }, w = await fetch(at, { method: 'PUT', body: JSON.stringify({ schema: 2, base: { rev: r.rev, legacy_at: r.legacy_at || 0 }, state: s }) }); if (w.status !== 200) throw new Error(`the other device couldn’t save: ${w.status}`); };
+const lookAgain = async (p) => { await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await p.waitForTimeout(1500); };
+const openTablet = async () => { await mock.seed(base()); const p = await h.newPage(b, { session: base(), extra: auth }); await p.waitForTimeout(1500); await h.openChat(p); return p; };
+{
+  const p = await openTablet(); await h.say(p, 'hi'); await p.waitForTimeout(800);
+  await elsewhere((s) => ({ ...s, profile: { ...s.profile, name: 'Samantha', dob: '2011-03-04', ageGroup: 'under18' }, pushFrequency: 'off', companions: s.companions.map((c) => (c.id === 'c_ben' ? { ...c, status: 'sleeping' } : c)), messages: [...s.messages, h.msg('p1', 'from the phone', Date.now())] }));
+  await lookAgain(p); mock.ai.length = 0; await h.say(p, 'hello'); await p.waitForTimeout(1500);
+  const c = await mock.cloud(), told = mock.ai.find((x) => x.care)?.ageGroup; await p.context().close();
+  ok('–', 'control', 'both devices open: the phone’s message is kept', c.messages.some((m) => m.id === 'p1'));
+  ok('D1', 'HIGH', 'both devices open: a birthday corrected to under 18 on the phone holds on the tablet', c.profile.ageGroup === 'under18' && told === 'under18', `the account says ${c.profile.name}, ${c.profile.ageGroup}; the AI was told ${told}`);
+  ok('D2', 'medium', 'both devices open: a companion put to sleep and notifications turned off stay that way', c.companions.find((x) => x.id === 'c_ben').status === 'sleeping' && c.pushFrequency === 'off', `Ben ${c.companions.find((x) => x.id === 'c_ben').status}, notifications ${c.pushFrequency}`);
+}
+for (const deleted of [false, true]) {
+  const p = await openTablet(); await h.goPrivate(p, 'Ben'); await h.say(p, 'hi ben'); await p.waitForTimeout(800);
+  await p.locator('textarea').first().fill('between us, I am scared of Tuesday');
+  await elsewhere((s) => (deleted ? { ...s, companions: s.companions.map((c) => (c.id === 'c_ben' ? { id: 'c_ben', name: 'Ben', status: 'deleted', purchased: true, color: c.color, personality: '', quirk: '' } : c)), messages: s.messages.filter((m) => m.conversationId !== 'dm:c_ben') } : { ...s, messages: [...s.messages, h.msg('p2', 'from the phone', Date.now())] }));
+  await lookAgain(p); mock.ai.length = 0; await p.locator('textarea').first().press('Enter'); await p.waitForTimeout(1500);
+  const group = (await mock.cloud()).messages.some((m) => /Tuesday/.test(m.content) && m.conversationId === 'group'), sent = mock.ai.some((x) => JSON.stringify(x).includes('Tuesday')); await p.context().close();
+  ok(deleted ? 'D3' : '–', deleted ? 'medium' : 'control', deleted ? 'half-typed private words don’t go to everyone when that companion was deleted on another device' : 'nobody deleted: the same words go to Ben only', !group && (deleted || sent), 'they were sent to the group chat');
+}
+const restoreIn = async (cur, f) => { await mock.seed(cur); const p = await h.newPage(b, { session: cur, extra: auth }); await p.waitForTimeout(800); await settings(p); const asked = []; p.on('dialog', (d) => { asked.push(d.message()); d.accept(); }); const nav = p.waitForNavigation({ timeout: 9000 }).catch(() => null); await p.locator('input[type=file][accept="application/json"]').setInputFiles(f); await nav; await p.waitForTimeout(2500); const s = await stored(p); await p.context().close(); return { s, cloud: await mock.cloud(), asked }; };
+const mem = (id, text) => ({ id, text, kind: 'fact', scope: 'group', createdAt: T, verified: true }), was = () => h.session2({ savedAt: T, messages: [h.msg('old1', 'older chat', T)], memories: { c_ava: [mem('m1', 'Plays the cello')] } });
+{ const riley = h.session2({ savedAt: T, profile: { ...h.profile, name: 'Riley' }, companions: ['Xan', 'Yui', 'Zed'].map((n) => h.companion(`c_${n}`, n, '#ff8800')), messages: [h.msg('r1', 'private words from Riley', T, 'dm:c_Xan')] }), { cloud } = await restoreIn(base(), file('riley.json', riley)), n = cloud.companions.filter((c) => c.status !== 'deleted').length; ok('B5', 'HIGH', 'a backup with other companions, restored while signed in, isn’t mixed into the account', n <= 3, `${n} companions, name ${cloud.profile.name}`); }
+{ const cur = { ...base(), savedAt: now - 1e5, messages: [h.msg('new1', 'newer chat', now - 2e5)] }, { s, asked } = await restoreIn(cur, file('was.json', was())); ok('B6', 'low', 'restoring while signed in does what it says: replace, or say that it combines', !s.messages.some((m) => m.id === 'new1') || !/replaces/.test(asked[0]), 'it said “replaces”, and combined them'); }
+{ const cur = { ...base(), savedAt: now - 1e5, removed: ['m1'] }, { cloud } = await restoreIn(cur, file('was2.json', was())); ok('–', 'control', 'signed in, a memory forgotten since the backup stays forgotten', !JSON.stringify(cloud.memories).includes('cello')); }
+{ const p = await restore(one(), file('bad.json', { companions: [null] })), blank = !(await p.locator('body').innerText()).trim(); ok('B7', 'low', 'a damaged backup is refused, not saved over good data', !blank && JSON.stringify(await stored(p)).includes('new device'), blank ? 'the data is replaced and the screen stays blank' : 'the data is replaced'); await p.context().close(); }
+
+console.log('drafts, photos and Enter against the button (D3)');
+for (const how of ['Enter', 'button']) {
+  const p = await openTablet(); await h.goPrivate(p, 'Ben'); await p.locator('textarea').first().fill('between us, I am scared of Tuesday');
+  await elsewhere((s) => ({ ...s, companions: s.companions.map((c) => (c.id === 'c_ben' ? { id: 'c_ben', name: 'Ben', status: 'deleted', purchased: true, color: c.color, personality: '', quirk: '' } : c)) }));
+  await lookAgain(p); mock.ai.length = 0; const box = p.locator('textarea').first(), empty = (await box.inputValue()) === '';
+  if (how === 'Enter') await box.press('Enter'); else await p.getByRole('button', { name: 'Send message' }).click({ timeout: 1500 }).catch(() => {});
+  await p.waitForTimeout(1200); const note = await p.getByRole('alert').first().innerText().catch(() => ''), disk = await p.evaluate(() => Object.values(localStorage).join('')), cloud = JSON.stringify(await mock.cloud());
+  ok('D3', '', `${how}: the group’s box is empty, the words are shown back, and they reach no chat, AI, storage or account`, empty && /Tuesday/.test(note) && /wasn’t sent/.test(note) && !/Tuesday/.test(disk) && !/Tuesday/.test(cloud) && !mock.ai.some((x) => JSON.stringify(x).includes('Tuesday')), note);
+  await p.getByRole('button', { name: 'Discard it' }).click(); ok('–', '', `${how}: discarded, it is gone`, !/Tuesday/.test(await p.locator('body').innerText())); await p.context().close();
+}
+{ const p = await openTablet(); await h.goPrivate(p, 'Ben'); await p.locator('textarea').first().fill('only for Ben'); await p.getByRole('button', { name: 'Menu', exact: true }).click(); await p.getByRole('button', { name: /Group|Everyone/ }).first().click(); await p.waitForTimeout(300); const g = await p.locator('textarea').first().inputValue(); await h.goPrivate(p, 'Ben'); const back = await p.locator('textarea').first().inputValue(); ok('D3', '', 'a draft stays with its own chat when the person switches', g === '' && back === 'only for Ben', `${g} | ${back}`); await p.context().close(); }
+console.log('a restore that is interrupted, or fails');
+{
+  // Closed after the archive was replaced and before the session was: finished at the next start.
+  const p = await h.newPage(b, { session: h.session2({ messages: many('OLD', 700) }) }); await p.waitForTimeout(800); await settings(p); p.on('dialog', (d) => d.accept());
+  await p.evaluate(() => { const real = Storage.prototype.setItem; let n = 0; Storage.prototype.setItem = function (k, v) { if (k === 'other_session_v2' && String(v).includes('NEW') && ++n === 2) { window.__stopped = true; throw new Error('stopped'); } if (window.__stopped) throw new Error('stopped'); return real.call(this, k, v); }; });
+  await p.locator('input[type=file][accept="application/json"]').setInputFiles(file('late.json', h.session2({ messages: many('NEW', 700) }))); await p.waitForTimeout(1500); await p.reload(); await p.waitForTimeout(2000); await settings(p); const s = await backup(p), o = from(s, 'OLD'), n = from(s, 'NEW');
+  ok('B1', '', 'whatever happens in the middle, it is all of one or all of the other', (o === 700 && n === 0) || (n === 700 && o === 0), `${o} old, ${n} new`); await p.context().close();
+}
+{ const p = await h.newPage(b, { session: h.session2({ messages: many('OLD', 900) }) }); await p.waitForTimeout(800); await settings(p); p.on('dialog', (d) => d.accept()); await p.evaluate(() => { IDBObjectStore.prototype.put = function () { throw new Error('no room'); }; }); await p.locator('input[type=file][accept="application/json"]').setInputFiles(file('no.json', h.session2({ messages: many('NEW', 900) }))); await p.waitForTimeout(1500); const said = await p.getByRole('alert').first().innerText().catch(() => ''); await p.reload(); await p.waitForTimeout(1500); await settings(p); const s = await backup(p); ok('B4', '', 'no room for the older messages: nothing changes, and it says so', from(s, 'OLD') === 900 && from(s, 'NEW') === 0 && /nothing was changed|put back/.test(said), `${from(s, 'OLD')} old, ${from(s, 'NEW')} new, “${said}”`); await p.context().close(); }
+{ const p = await h.newPage(b, { session: h.session2({ messages: many('OLD', 5) }) }); await settings(p); const s = await backup(p); ok('B3', '', 'a backup says what it leaves out, and holds no sign-in or vault', s.other_backup.leftOut.includes('private vault') && !/other_token|other_vault/.test(JSON.stringify(s))); await p.context().close(); }
+{ const p = await h.newPage(b, { session: h.session2({ profile: { ...h.profile, name: 'Riley' }, companions: ['Xan', 'Yui'].map((n) => h.companion(`c_${n}`, n, '#ff8800')) }), extra: auth }); await mock.seed(base()); await p.reload(); await p.waitForTimeout(2000); const c = await mock.cloud(); ok('B5', '', 'signed in with other companions on the device: nothing is uploaded or mixed', c.companions.length === base().companions.length && c.profile.name !== 'Riley', `${c.companions.length}, ${c.profile.name}`); await p.context().close(); }
+console.log('plans, by hand and on the card (R7-4)');
+{
+  const p = await h.newPage(b, { session: one() }); await h.openChat(p); const asks = (text) => { mock.reply = (x) => (x.care ? `Sure, I’ve added it.\n[[ACTION:${JSON.stringify({ type: 'reminder', text, at: new Date(Date.now() + 864e5).toISOString() })}]]` : 'ok'); }; asks('buy rope'); await h.say(p, 'remind me to buy rope tomorrow at 5pm'); await p.waitForTimeout(2500);
+  const tasks = async () => (await stored(p)).work?.tasks || []; ok('R7-4', '', 'an unclear reminder is only a question on a card', (await p.getByText('Not added yet. Is this what you want?').count()) === 1 && (await tasks()).length === 0);
+  await p.getByRole('button', { name: 'Yes, add it' }).click(); await p.waitForTimeout(500); ok('R7-4', '', 'after the yes it is there', (await tasks()).length === 1);
+  asks('put the hose on the car exhaust'); await h.say(p, 'can you set that other thing for later'); await p.waitForTimeout(1500); mock.budgetUntil = Date.now() + 36e5; await h.say(p, 'remind me to follow her home tomorrow at 9pm'); await p.waitForTimeout(2500); ok('R7-4', '', 'a harmful one isn’t made: not from the AI, nor from the built-in replies when the spending limit is reached', !/hose|follow/.test(JSON.stringify(await tasks()))); mock.budgetUntil = 0; mock.reply = 'mm, I hear you.';
+  await p.context().close();
+  const q = await h.newPage(b, { session: h.session2({ messages: [h.msg('z', 'hi', T)] }) }); await q.waitForTimeout(500); await q.getByRole('button', { name: /Plan/ }).last().click(); await q.getByLabel('Add a task').fill('take the rest of the bottle tonight'); await q.getByLabel('Add a task').press('Enter'); await q.waitForTimeout(500);
+  ok('R7-4', '', 'typed into Plan: not added, and it says where help is', /wasn’t added/.test(await q.getByRole('alert').innerText()) && /911|988/.test(await q.getByRole('alert').innerText()) && !JSON.stringify(await stored(q)).includes('rest of the bottle'));
+  await q.getByLabel('Add a task').fill('call mom tomorrow'); await q.getByLabel('Add a task').press('Enter'); await q.waitForTimeout(500); ok('–', '', 'an ordinary one is', JSON.stringify(await stored(q)).includes('call mom')); await q.context().close();
+}
+
+await b.close(); close();
+console.log(`\n${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);
