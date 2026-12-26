@@ -1,4 +1,4 @@
-// Open findings from the review session, checked at 78c7926 (1pm, 3pm, 5pm and 7pm on 2026-12-25). Checks marked with a
+// Open findings from the review session, checked at 78c7926 (1pm, 3pm, 5pm, 7pm and 9pm on 2026-12-25). Checks marked with a
 // severity fail today and should pass once fixed; then move them to a permanent test.
 // Not part of `npm test`, so the build stays green. No AI is called: every answer here
 // is a pretend one. S1 to S10, S12 and M1 to M3 are fixed;
@@ -73,6 +73,20 @@ console.log('moving tasks, milestones and Undo (3pm review on 2026-12-25)');
   const a = move({ due: '2026-12-30' }), b = move({ due: '2026-12-31' }, a.work, now + 1), both = undo(b.work, [a.did, b.did]); ok('P4', 'low', 'one reply moved it twice: taking the reply back restores the first day', both.task.due === x.due, show(both.task));
   const since = { ...a.work, tasks: put(a.work.tasks, { ...a.work.tasks[0], due: '2027-01-04', at: null }, now + 9) }, left = undo(since, [a.did]); ok('P4', 'low', 'the person changed it since, so Undo leaves it: the card must not say “Undone”', left.task.due === '2027-01-04' && !left.did[0].undone, `day ${left.task.due}, card says undone: ${!!left.did[0].undone}`);
   const plain = undo(a.work, [a.did]); ok('–', 'control', 'an ordinary Undo puts it back and says so', plain.task.due === x.due && plain.task.at === x.at && plain.did[0].undone === true);
+}
+console.log('downloading your data to read (9pm review on 2026-12-25)');
+{
+  const { buildReadableExport, memoryExport, memoryExportText } = await import('../src/lib/dataexport.js'), { makeMemory } = await import('../src/lib/memory.js'), zone = process.env.TZ;
+  // each check runs where a day in UTC isn't the same as the person's day
+  for (const [tz, hour, when] of [['America/New_York', 20, 'an 8pm concert, in New York'], ['Europe/Berlin', 0, 'a trip starting at midnight, in Berlin']]) {
+    process.env.TZ = tz; const at = new Date(2026, 11, 28, hour).getTime(), x = memoryExport({ memories: { a: [makeMemory({ text: 'Has plans with Priya', kind: 'event', at, ts: at - 6e8 })] }, companions: [ava] });
+    ok('E1', 'medium', `${when}: the download of memories gives the right day`, x.memories[0].date === '2026-12-28', `it says ${x.memories[0].date}, not 2026-12-28`);
+  }
+  { process.env.TZ = 'America/New_York'; const at = new Date(2026, 11, 28, 14).getTime(), x = memoryExport({ memories: { a: [makeMemory({ text: 'Has plans with Priya', kind: 'event', at, ts: at })] }, companions: [ava] }); ok('–', 'control', 'something at 2pm has the right day', x.memories[0].date === '2026-12-28'); }
+  if (zone === undefined) delete process.env.TZ; else process.env.TZ = zone;
+  const t = buildReadableExport({ profile: { name: 'Sam' }, companions: [ava], messages: [], memories: { a: [makeMemory({ text: 'Collects old maps' })] }, goals: [{ id: 'g', text: 'Run 10k', done: false, due: '2027-03-01', steps: [{ id: 's', text: 'Buy running shoes', done: true }] }] });
+  ok('E2', 'medium', '“Download my data (readable)” holds the memories, or says they are a separate download', /Collects old maps/.test(t) || /memor/i.test(t), 'only the vault is named as left out');
+  ok('E2', 'low', 'the steps of a goal are in it, like the milestones of a project', /Buy running shoes/.test(t)); ok('–', 'control', 'the goal itself is in it', /Run 10k/.test(t));
 }
 console.log('backup and restore, in a browser (5pm review on 2026-12-25)');
 // Needs a build and Playwright: VITE_API_BASE=http://localhost:8123/api npx vite build --outDir .e2e-dist --emptyOutDir
