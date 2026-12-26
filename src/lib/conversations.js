@@ -243,6 +243,10 @@ export function mergeSpace(newer, older) {
   return { ...newer, _room: room };
 }
 // Help cards are shown, never kept: whether someone was in danger is not saved.
+// A whole chat that was cleared: everything in it up to a moment, on every device and in
+// every older copy, also messages the clearing device had long put in its archive.
+export const wipedOf = (...sets) => { const out = {}; for (const w of sets) for (const [k, t] of Object.entries(w || {})) out[k] = Math.max(out[k] || 0, t || 0); return out; };
+export const isWiped = (wiped, m) => !!wiped?.[m?.conversationId] && (m.ts || 0) <= wiped[m.conversationId];
 export const withoutCards = (msgs) => (msgs || []).filter((m) => m.kind !== 'crisis');
 export function mergeSessions(newer, older) {
   if (!older) return newer;
@@ -254,6 +258,7 @@ export function mergeSessions(newer, older) {
   const have = new Set(companions.map((c) => c.id));
   companions.push(...(older.companions || []).filter((c) => !have.has(c.id)));
 
+  const wiped = wipedOf(newer.wiped, older.wiped);
   const byId = new Map();
   for (const m of older.messages || []) byId.set(m.id, m);
   for (const m of newer.messages || []) {
@@ -262,7 +267,7 @@ export function mergeSessions(newer, older) {
     const a = m.sharedAt || 0, b = o.sharedAt || 0, x = m.sharedWith || [], y = o.sharedWith || [];
     byId.set(m.id, { ...m, ...(o.noMemory ? { noMemory: true } : {}), ...(m.sharedWith || o.sharedWith ? { sharedWith: a > b ? x : b > a ? y : x.filter((k) => y.includes(k)) } : {}), ...(a || b ? { sharedAt: Math.max(a, b) } : {}) });
   }
-  const messages = [...byId.values()].filter((m) => !gone.has(m.id) && m.kind !== 'crisis').map((m, i) => [m, i]).sort((a, b) => (a[0].ts || 0) - (b[0].ts || 0) || a[1] - b[1]).map(([m]) => m);
+  const messages = [...byId.values()].filter((m) => !gone.has(m.id) && !isWiped(wiped, m) && m.kind !== 'crisis').map((m, i) => [m, i]).sort((a, b) => (a[0].ts || 0) - (b[0].ts || 0) || a[1] - b[1]).map(([m]) => m);
 
   let memoryRules = newer.memoryRules || older.memoryRules ? mergeRules(newer.memoryRules, older.memoryRules, removed) : undefined;
   let memories = {};
@@ -281,9 +286,9 @@ export function mergeSessions(newer, older) {
   // What the person wrote or logged is never settled by who saved last.
   const byKey = (k, id) => { if (!newer[k] && !older[k]) return undefined; const m = new Map(); for (const x of [...(older[k] || []), ...(newer[k] || [])]) if (x && !gone.has(id(x))) { const had = m.get(id(x)); m.set(id(x), had && JSON.stringify(had) > JSON.stringify(x) ? had : x); } return [...m.values()].sort((x, y) => (y.ts || 0) - (x.ts || 0) || (id(x) < id(y) ? 1 : -1)); };
   const journal = byKey('journal', (x) => x.id || `${x.ts}`), days = [...new Map([...(older.checkins?.history || []), ...(newer.checkins?.history || [])].map((h) => [h.d, h])).values()].sort((x, y) => (x.d < y.d ? 1 : -1)).slice(0, 60), lead = (older.checkins?.last || '') > (newer.checkins?.last || '') ? older.checkins : newer.checkins || older.checkins, checkins = lead ? { ...lead, streak: Math.max(lead.streak || 0, (older.checkins?.last === newer.checkins?.last && Math.max(older.checkins?.streak || 0, newer.checkins?.streak || 0)) || 0), history: days } : undefined;
-  const mine = (x) => !forgottenText(memoryRules, x.text), lore = mergeMoments(newer.lore, older.lore, gone, mine, 20), jokes = mergeMoments(newer.jokes, older.jokes, gone, mine, 12), reads = newer.reads || older.reads ? Object.fromEntries([...new Set([...Object.keys(newer.reads || {}), ...Object.keys(older.reads || {})])].map((k) => [k, Math.max(newer.reads?.[k] || 0, older.reads?.[k] || 0)])) : undefined, bonds = newer.bonds || older.bonds ? { ...(older.bonds || {}), ...(newer.bonds || {}) } : undefined, profile = mergeProfile(newer.profile, older.profile);
-  const work = mergeWork(newer.work, older.work, gone), goals = newer.goals || older.goals ? mergeItems(newer.goals, older.goals, gone) : undefined, summaries = newer.summaries || older.summaries ? mergeSegments(newer.summaries, older.summaries, gone) : undefined;
-  return companions.filter((c) => c.status === 'deleted').reduce((s, c) => eraseCompanion(s, c.id), { ...newer, ...settings, ...(Object.keys(setAt).length ? { setAt } : {}), ...(profile ? { profile } : {}), ...(lore ? { lore } : {}), ...(jokes ? { jokes } : {}), ...(reads ? { reads } : {}), ...(bonds ? { bonds } : {}), removed, companions, messages, memories, ...(journal ? { journal } : {}), ...(checkins ? { checkins } : {}), ...(work ? { work } : {}), ...(goals ? { goals } : {}), ...(summaries ? { summaries } : {}), ...(memoryRules ? { memoryRules } : {}), ...(newer.spacePos || older.spacePos ? { spacePos: mergeSpace(newer.spacePos, older.spacePos) } : {}) });
+  const mine = (x) => !forgottenText(memoryRules, x.text), lore = mergeMoments(newer.lore, older.lore, gone, mine, 20), jokes = mergeMoments(newer.jokes, older.jokes, gone, mine, 12), reads = newer.reads || older.reads ? Object.fromEntries([...new Set([...Object.keys(newer.reads || {}), ...Object.keys(older.reads || {})])].map((k) => [k, Math.max(newer.reads?.[k] || 0, older.reads?.[k] || 0)])) : undefined, bonds = newer.bonds || older.bonds ? Object.fromEntries([...new Set([...Object.keys(older.bonds || {}), ...Object.keys(newer.bonds || {})])].sort().map((k) => [k, (newer.bonds?.[k]?.n || 0) >= (older.bonds?.[k]?.n || 0) ? newer.bonds?.[k] || older.bonds[k] : older.bonds[k]])) : undefined, profile = mergeProfile(newer.profile, older.profile);
+  const work = mergeWork(newer.work, older.work, gone), goals = newer.goals || older.goals ? mergeItems(newer.goals, older.goals, gone) : undefined, summaries = newer.summaries || older.summaries ? mergeSegments(newer.summaries, older.summaries, gone).filter((x) => !(wiped[x.conv] && x.from <= wiped[x.conv])) : undefined;
+  return companions.filter((c) => c.status === 'deleted').reduce((s, c) => eraseCompanion(s, c.id), { ...newer, ...settings, ...(Object.keys(wiped).length ? { wiped } : {}), ...(Object.keys(setAt).length ? { setAt } : {}), ...(profile ? { profile } : {}), ...(lore ? { lore } : {}), ...(jokes ? { jokes } : {}), ...(reads ? { reads } : {}), ...(bonds ? { bonds } : {}), removed, companions, messages, memories, ...(journal ? { journal } : {}), ...(checkins ? { checkins } : {}), ...(work ? { work } : {}), ...(goals ? { goals } : {}), ...(summaries ? { summaries } : {}), ...(memoryRules ? { memoryRules } : {}), ...(newer.spacePos || older.spacePos ? { spacePos: mergeSpace(newer.spacePos, older.spacePos) } : {}) });
 }
 
 // Delete a companion for good: their private chat, everything they said, their

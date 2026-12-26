@@ -4,7 +4,7 @@ import { getUserAstro, pickSigns } from './lib/zodiac.js';
 import { genComp } from './lib/companions.js';
 import { finishRestore, loadSession, saveSession, backupSession, STORAGE_SOFT_LIMIT } from './lib/storage.js';
 import { cloudEnabled } from './config.js';
-import { withAgeVerification } from './lib/age.js';
+import { withAgeVerification, adultDate } from './lib/age.js';
 import { fromScreen, editProfile, mergeProfile } from './lib/choices.js';
 import { habitPushSpec } from './lib/habits.js';
 import { Sync } from './lib/sync.js';
@@ -27,6 +27,8 @@ const hasLiving = (s) => s && Array.isArray(s.companions) && s.companions.some((
 // Resume from local storage if there's a session with at least one living companion.
 const saved = loadSession();
 const resumable = hasLiving(saved);
+// What the chat starts from. It reads this once, each time it opens.
+const forChat = (s) => ({ messages: s.messages || [], chatMode: s.chatMode || 'group', autoSpeak: !!s.autoSpeak, bonds: s.bonds || {}, voiceCall: s.voiceCall, pushFrequency: s.pushFrequency, pushSchedule: s.pushSchedule, memories: s.memories || [], spacePos: s.spacePos || {}, ambientAlerts: s.ambientAlerts, lore: s.lore || [], jokes: s.jokes || [], journal: s.journal || [], goals: s.goals || [], checkins: s.checkins, reads: s.reads || {}, removed: s.removed || [], memoryRules: s.memoryRules, work: s.work, summaries: s.summaries, wiped: s.wiped });
 const opened = cloudEnabled() ? api.takeEmailLink() : null;   // arrived from an account email
 
 export default function App() {
@@ -42,9 +44,7 @@ export default function App() {
   const [wI, setWI] = useState(0);
   const [selC, setSelC] = useState(resumable ? saved.companions : []);
   const [trialStart, setTrialStart] = useState(resumable ? (saved.trialStart || null) : null);
-  const [restored, setRestored] = useState(
-    resumable ? { messages: saved.messages, chatMode: saved.chatMode, autoSpeak: saved.autoSpeak, bonds: saved.bonds, voiceCall: saved.voiceCall, pushFrequency: saved.pushFrequency, pushSchedule: saved.pushSchedule, memories: saved.memories, spacePos: saved.spacePos, ambientAlerts: saved.ambientAlerts, lore: saved.lore, jokes: saved.jokes, journal: saved.journal, goals: saved.goals, checkins: saved.checkins, reads: saved.reads, removed: saved.removed, memoryRules: saved.memoryRules, work: saved.work, summaries: saved.summaries } : null
-  );
+  const [restored, setRestored] = useState(resumable ? forChat(saved) : null);
   const [authed, setAuthed] = useState(api.isAuthed());
   const [email, setEmailState] = useState(api.getEmail());
   const [storageWarn, setStorageWarn] = useState(null);   // 'full' | 'near' | null
@@ -105,7 +105,7 @@ export default function App() {
     setProfile(withAgeVerification(s.profile));
     setSelC(s.companions || []);
     setTrialStart(s.trialStart || null);
-    setRestored({ messages: s.messages || [], chatMode: s.chatMode || 'group', autoSpeak: !!s.autoSpeak, bonds: s.bonds || {}, voiceCall: s.voiceCall, pushFrequency: s.pushFrequency, pushSchedule: s.pushSchedule, memories: s.memories || [], spacePos: s.spacePos || {}, ambientAlerts: s.ambientAlerts, lore: s.lore || [], jokes: s.jokes || [], journal: s.journal || [], goals: s.goals || [], checkins: s.checkins, reads: s.reads || {}, removed: s.removed || [], memoryRules: s.memoryRules, work: s.work, summaries: s.summaries });
+    setRestored(forChat(s));
     setEpoch((n) => n + 1);   // Chat reads its props once, so give it a fresh start
     setScreen('chat');
   }
@@ -149,7 +149,7 @@ export default function App() {
   function updateProfile(updates) {
     const old = prof.current;
     let np = editProfile(old, updates);
-    if (updates.dob && updates.dob !== old?.dob) { if (!api.isAuthed()) delete np.minorUntil; }
+    if (updates.dob && updates.dob !== old?.dob) { np.minorUntil = [old?.minorUntil, adultDate(old?.dob)].filter(Boolean).sort().at(-1); if (!(np.minorUntil > new Date().toISOString().slice(0, 10))) delete np.minorUntil; }      // stays the later of the two: age protection is never edited away
     if (updates.dob && updates.dob !== old?.dob) np.astrology = getUserAstro(updates.dob);
     np = withAgeVerification(np);
     prof.current = np; setProfile(np);
@@ -252,7 +252,11 @@ export default function App() {
     return <Recover key={link.token} link={link} onSignIn={() => toAuth('login')} onForgot={() => toAuth('forgot')} onAuthed={(st) => { setLink(null); onAuthed(st); }} onContinue={leave} />;
   }
   if (screen === 'auth') return <Auth start={authStart} onAuthed={onAuthed} onBack={() => setScreen(profile ? 'chat' : 'welcome')} />;
-  if (screen === 'chat') return <Chat key={epoch} companions={selC} profile={profile} trialStart={trialStart} restored={restored} onPersist={persist} onReset={reset} onUpdateProfile={updateProfile} storageWarn={storageWarn} onDismissStorageWarn={() => setStorageWarn(null)} {...accountProps} />;
+  // The chat closes for the sign-in screen or an email link and opens again after it.
+  // Then it starts from what is stored now, never from what the app was opened with:
+  // that would put back deleted things and drop everything said since.
+  const live = reported.current && kept.current ? kept.current : null;
+  if (screen === 'chat') return <Chat key={epoch} companions={live ? live.companions : selC} profile={profile} trialStart={live ? live.trialStart || null : trialStart} restored={live ? forChat(live) : restored} onPersist={persist} onReset={reset} onUpdateProfile={updateProfile} storageWarn={storageWarn} onDismissStorageWarn={() => setStorageWarn(null)} {...accountProps} />;
   if (screen === 'welcome') return <Welcome onStart={() => setScreen('onboarding')} onSignIn={cloudEnabled() ? () => setScreen('auth') : undefined} />;
   if (screen === 'onboarding') return <Onboarding onComplete={handleOB} />;
   if (screen === 'zodiac') return <ZodiacReveal profile={profile} onContinue={() => setScreen('preference')} />;

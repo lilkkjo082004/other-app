@@ -56,6 +56,11 @@ owner decisions in `docs/MASTER_ROADMAP.md`.
 - **Old words reach the AI only through the gate** (`visibleMessages`, `visibleText`, `learnable` in `lib/memoryrules.js`). Never cap or expire a rule, and never send a blocked subject's name.
 - **Nothing a companion says is shown, spoken or carried out before `lib/replygate.js` has checked the whole of it.** Don't bring back showing replies as they arrive. New ways of getting a reply go through `finish()` or `replyGate()`. **A reply with no safety line is never used.**
 - **New facts go through `settle()`** (`lib/memorychange.js`). Never overwrite something the person confirmed.
+- **Anything that becomes a plan goes through `mayMake()`; anything typed or notified through `harmful()`** (`lib/actiongate.js`). Asked when proposed and again before saving. 'ask' is never made silently.
+- **Settings, status and profile are choices with a time** (`lib/choices.js`). Change the profile only with `editProfile()`, sending only what was changed. Never loosen `minorUntil`.
+- **What is written for one chat never goes to another.** Pass the conversation along; if it is gone, show it back (`astray`).
+- **Restore only through `lib/backup.js`**, and never combine two sets of companions that share nobody.
+- **Days are the person's own** (`dayOf()`), never `toISOString()`.
 - **Quote costs only from `test/cost.mjs`.**
 - **Companion, memory, chat and sync work starts from `integration/companion-intelligence`.**
 - **Never punish absence** or use guilt, jealousy or pressure in any copy, prompt or notification.

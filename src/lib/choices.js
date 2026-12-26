@@ -74,6 +74,7 @@ export function fromScreen(before, now, kept, ts = Date.now()) {
   });
   // Brought in from elsewhere and not on this screen yet.
   const have = new Set(out.companions.map((c) => c.id)); out.companions.push(...(kept.companions || []).filter((c) => !have.has(c.id) && !was.has(c.id)));
+  if (now.wiped || kept.wiped) { out.wiped = { ...(kept.wiped || {}) }; for (const [k, t] of Object.entries(now.wiped || {})) out.wiped[k] = Math.max(t, out.wiped[k] || 0); }
   for (const k of ['lore', 'jokes']) { const seen = new Set([...(before[k] || []), ...(now[k] || [])].map(keyOf)), more = (kept[k] || []).filter((x) => !seen.has(keyOf(x))); if (more.length) out[k] = [...(now[k] || []), ...more].sort((x, y) => (y.ts || 0) - (x.ts || 0)); }
   return Object.keys(setAt).length ? { ...out, setAt } : out;
 }

@@ -15,7 +15,7 @@ import { helpInView } from '../lib/hints.js';
 import { placeOf, regionNow } from '../lib/help.js';
 import { cleanSegments } from '../lib/summaries.js';
 import { settle, sourceOf } from '../lib/memorychange.js';
-import { SCHEMA_VERSION, GROUP, LEGACY, dmId, isDm, dmCompanion, convOfMode, modeOfConv, stamp, messagesIn, scopeOf, newId, addRemoved, eraseCompanion, mergeCustom, mergeSessions, mergeSpace, withoutCards } from '../lib/conversations.js';
+import { SCHEMA_VERSION, GROUP, LEGACY, dmId, isDm, dmCompanion, convOfMode, modeOfConv, stamp, messagesIn, scopeOf, newId, addRemoved, eraseCompanion, mergeCustom, mergeSessions, mergeSpace, withoutCards, wipedOf, isWiped } from '../lib/conversations.js';
 import { SERIOUS, lately } from '../lib/crisis.js';
 import { profileFor } from '../lib/context.js';
 import { subscribe as onAiStatus, aiPause, isLocalText } from '../lib/aistatus.js';
@@ -99,10 +99,11 @@ export default function Chat({ onRestoring, companions: init, profile, trialStar
   // copy or drop. It is never sent, saved, synced or moved to another chat.
   const [astray, setAstray] = useState(null);
   function leaveChat(id, name) {
-    const left = inputRef.current?.take?.(dmId(id)) || ''; abortRef.current?.abort?.(); photoFor.current = null;
+    const left = inputRef.current?.take?.(dmId(id)) || draftsRef.current[dmId(id)] || ''; delete draftsRef.current[dmId(id)]; abortRef.current?.abort?.(); photoFor.current = null;
     setAstray({ name: name || comps.find((c) => c.id === id)?.name || 'They', text: left }); setChatMode('group');
   }
-  const photoFor = useRef(null);
+  const photoFor = useRef(null), draftsRef = useRef({});     // half-typed words, by chat, while the app is open
+  const [wiped, setWiped] = useState(restored?.wiped);                  // chats cleared as a whole: conversation -> up to when
   const [removed, setRemoved] = useState(restored?.removed || []);   // ids another device must not bring back
   const [memRules, setMemRules] = useState(restored?.memoryRules);    // what not to remember (lib/memoryrules.js)
   const [reads, setReads] = useState(restored?.reads || {});   // conversation -> last read ts
@@ -489,15 +490,13 @@ export default function Chat({ onRestoring, companions: init, profile, trialStar
   const buildPersistState = () => ({
     companions: comps, messages: withoutCards(msgs).map((m) => (m.kind === 'photo' ? { ...m, img: m.thumb || undefined } : m)),
     chatMode, autoSpeak, trialStart, bonds, voiceCall, pushFrequency: pushFreq, pushSchedule: pushSched,
-    memories: memStore, spacePos, ambientAlerts, lore, jokes, journal, goals, checkins, reads, removed, memoryRules: memRules, ...(work ? { work } : {}), ...(summaries?.length ? { summaries } : {}), schema: SCHEMA_VERSION,
+    memories: memStore, spacePos, ambientAlerts, lore, jokes, journal, goals, checkins, reads, removed, ...(wiped ? { wiped } : {}), memoryRules: memRules, ...(work ? { work } : {}), ...(summaries?.length ? { summaries } : {}), schema: SCHEMA_VERSION,
   });
   useEffect(() => {
-    // Don't persist on every streamed token — the final setMsgs (after
-    // streamingRef flips false) saves the completed turn once.
-    if (streamingRef.current) return;
+    // Also while a reply is on its way: what was just said mustn't be lost if the app closes.
     onPersist?.(buildPersistState());
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [comps, msgs, chatMode, autoSpeak, bonds, voiceCall, pushFreq, pushSched, memStore, spacePos, ambientAlerts, lore, jokes, journal, goals, checkins, reads, removed, memRules, work, summaries]);
+  }, [comps, msgs, chatMode, autoSpeak, bonds, voiceCall, pushFreq, pushSched, memStore, spacePos, ambientAlerts, lore, jokes, journal, goals, checkins, reads, removed, wiped, memRules, work, summaries]);
 
   // Mark the open conversation read, and find private chats with something new —
   // needed now that a companion can write to you where you aren't looking.
@@ -517,7 +516,7 @@ export default function Chat({ onRestoring, companions: init, profile, trialStar
     const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     const known = new Set(msgsRef.current.map((x) => x.id)), keep = new Set(m.messages.map((x) => x.id));
     if (m.messages.some((x) => !known.has(x.id)) || withoutCards(msgsRef.current).some((x) => !keep.has(x.id)) || m.messages.some((x) => { const y = msgsRef.current.find((k) => k.id === x.id); return y && (x.sharedAt || 0) !== (y.sharedAt || 0); }) || m.messages.some((x) => x.noMemory && msgsRef.current.some((y) => y.id === x.id && !y.noMemory))) {
-      setMsgs((p) => [...mergeSessions({ messages: p, removed: m.removed, companions: m.companions }, { messages: m.messages }).messages, ...p.filter((x) => x.kind === 'crisis')].sort((a, b) => (a.ts || 0) - (b.ts || 0)));   // cards stay on this screen
+      setMsgs((p) => [...mergeSessions({ messages: p, removed: m.removed, wiped: m.wiped, companions: m.companions }, { messages: m.messages }).messages, ...p.filter((x) => x.kind === 'crisis')].sort((a, b) => (a.ts || 0) - (b.ts || 0)));   // cards stay on this screen
     }
     if (!same(m.companions.map((c) => [c.id, c.status === 'deleted']), comps.map((c) => [c.id, c.status === 'deleted']))) {
       setComps((p) => m.companions.map((c) => (c.status !== 'deleted' && p.find((x) => x.id === c.id)) || c));
@@ -535,6 +534,7 @@ export default function Chat({ onRestoring, companions: init, profile, trialStar
     if (!same(m.memories, memStore)) setMemStore(m.memories);
     if (!same(m.memoryRules, memRules)) setMemRules(m.memoryRules);
     if (!same(m.removed, removed)) setRemoved(m.removed);
+    if (!same(m.wiped, wiped)) { setWiped(m.wiped); dropOldCopies((x) => isWiped(m.wiped, x), { keepOriginal: true }).catch(() => {}); }
     if (m.journal && !same(m.journal, journal)) setJournal(m.journal);
     if (m.checkins && !same(m.checkins, checkins)) setCheckins(m.checkins);
     // Deleted on another device: gone from this one's older store as well.
@@ -599,7 +599,7 @@ export default function Chat({ onRestoring, companions: init, profile, trialStar
     setComps(next.companions); setMemStore(next.memories); setBonds(next.bonds);
     setMsgs((p) => eraseCompanion({ messages: p }, dl.id).messages);
     setAmbient([]);
-    inputRef.current?.take?.(dmId(dl.id));               // a draft to them goes too
+    inputRef.current?.take?.(dmId(dl.id)); delete draftsRef.current[dmId(dl.id)];               // a draft to them goes too
     if (chatMode === dl.id) setChatMode('group');
     setConfirmDel(null);
     // A plain acknowledgment. No grief, no guilt (docs/OWNER_DECISIONS.md).
@@ -610,20 +610,20 @@ export default function Chat({ onRestoring, companions: init, profile, trialStar
   // Delete chosen messages here and, through `removed`, on every synced device.
   // The device archive goes first: if that fails, nothing is deleted.
   const [reporting, setReporting] = useState(null);
-  async function removeMessages(gone, question) {
+  async function removeMessages(gone, question, done) {
     const ids = msgsRef.current.filter(gone).map((m) => m.id);
     const old = msgsRef.current.some((m) => gone(m) && String(m.id).startsWith('l_'));
     if (!window.confirm(`${question}${old ? '\n\nThe locked backup from before the last big update may keep a copy until that backup is removed. Companions never see it.' : ''}`)) return;
     try { await dropOldCopies(gone, { keepOriginal: true }); }
     catch (e) { window.alert('Some stored messages couldn’t be erased, so nothing was deleted. Close other tabs with Other open and try again.'); return; }
     setRemoved((r) => addRemoved(r, ids));
-    setMsgs((p) => p.filter((m) => !gone(m)));
+    done?.(); setMsgs((p) => p.filter((m) => !gone(m)));
   }
   const removeOne = (m) => removeMessages((x) => x.id === m.id, 'Delete this message? It goes from this chat and your synced copy. Deleting a message isn’t the same as forgetting: what companions already remember stays until you remove it in Memories.');
   function clearChat() {
     setShowMenu(false);
     const conv = convOfMode(chatMode);
-    removeMessages((m) => m.conversationId === conv, `Delete every message in ${priv ? `your private chat with ${priv.name}` : 'the group chat'}? It can’t be undone. What companions already remember stays until you remove it in Memories.`);
+    removeMessages((m) => m.conversationId === conv, `Delete every message in ${priv ? `your private chat with ${priv.name}` : 'the group chat'}? It can’t be undone. What companions already remember stays until you remove it in Memories.`, () => { const upTo = msgsRef.current.reduce((t, m) => (m.conversationId === conv ? Math.max(t, m.ts || 0) : t), 1); setWiped((w) => wipedOf(w, { [conv]: upTo })); setSummaries((s) => s?.filter((x) => x.conv !== conv)); });
   }
 
   function markPurchased(id) {
@@ -745,7 +745,7 @@ export default function Chat({ onRestoring, companions: init, profile, trialStar
         )}
       </div>
 
-      <Composer {...{ astray, setAstray, conv: convOfMode(chatMode), hintSeen, active, msgs, dismissHint, chatMode, directTo, setDirectTo, photoInputRef, onPhotoChosen, inputRef, priv, loading, send, askRoom, stopGenerating, pickPhoto, scrollRef, atBottomRef }} />
+      <Composer {...{ draftsRef, astray, setAstray, conv: convOfMode(chatMode), hintSeen, active, msgs, dismissHint, chatMode, directTo, setDirectTo, photoInputRef, onPhotoChosen, inputRef, priv, loading, send, askRoom, stopGenerating, pickPhoto, scrollRef, atBottomRef }} />
 
       <TabBar at="chat" onGo={(k) => (k === 'chat' ? null : openPanel(k))} />
 

@@ -1,5 +1,5 @@
 import { isGone } from './memoryrules.js';
-import { migrateSession, stampLegacy, verifyMigration } from './conversations.js';
+import { migrateSession, stampLegacy, verifyMigration, isWiped } from './conversations.js';
 
 // Local-first persistence. The whole session is one JSON blob in localStorage,
 // so the app resumes straight into chat on the next visit.
@@ -39,17 +39,20 @@ function openArchive() {
     r.onerror = () => reject(r.error);
   });
 }
-const archived = new Set(), asked = new Set();   // confirmed as written this session, and on their way
+// What the archive has confirmed this session, and what is on its way there. Kept by
+// what matters about each message, so "don't remember" or a change of who it is shared
+// with is written to the archived copy too.
+const archived = new Map(), asked = new Map(), mark = (m) => `${m.noMemory ? 1 : 0}|${m.sharedAt || 0}|${(m.sharedWith || []).join()}|${m.conversationId}|${m.content?.length || 0}|${m.did ? JSON.stringify(m.did).length : 0}`, isIn = (set, m) => set.get(m.id) === mark(m);
 function archiveMessages(msgs) {
-  const fresh = msgs.filter((m) => m.id && !archived.has(m.id) && !asked.has(m.id));
+  const fresh = msgs.filter((m) => m.id && !isIn(archived, m) && !isIn(asked, m));
   if (!fresh.length) return;
-  for (const m of fresh) asked.add(m.id);
+  for (const m of fresh) asked.set(m.id, mark(m));
   openArchive().then((db) => new Promise((res, rej) => {
     const t = db.transaction(ASTORE, 'readwrite');
     for (const m of fresh) t.objectStore(ASTORE).put(m);
-    t.oncomplete = () => { db.close(); for (const m of fresh) { archived.add(m.id); asked.delete(m.id); } res(); };
+    t.oncomplete = () => { db.close(); for (const m of fresh) { archived.set(m.id, mark(m)); if (isIn(asked, m)) asked.delete(m.id); } res(); };
     t.onerror = t.onabort = () => { db.close(); rej(t.error); };
-  })).catch(() => { for (const m of fresh) asked.delete(m.id); });   // retried on the next save
+  })).catch(() => { for (const m of fresh) if (isIn(asked, m)) asked.delete(m.id); });   // retried on the next save
 }
 // `strict`: fail instead of returning nothing, so a backup is never quietly incomplete.
 export async function loadArchivedMessages({ strict = false } = {}) {
@@ -74,7 +77,7 @@ export async function loadFullSession(o) {
   const s = loadSession() || {};
   const have = new Set((s.messages || []).map((m) => m.id));
   const gone = isGone(s.removed), erased = new Set((s.companions || []).filter((c) => c.status === 'deleted').map((c) => c.id));      // deleted, perhaps on another device
-  const keep = (m) => !have.has(m.id) && !gone.has(m.id) && !erased.has(m.companionId || m.companion?.id) && !(String(m.conversationId).startsWith('dm:') && erased.has(m.conversationId.slice(3)));
+  const keep = (m) => !isWiped(s.wiped, m) && !have.has(m.id) && !gone.has(m.id) && !erased.has(m.companionId || m.companion?.id) && !(String(m.conversationId).startsWith('dm:') && erased.has(m.conversationId.slice(3)));
   return { ...s, messages: [...(await loadArchivedMessages(o)).filter(keep), ...(s.messages || [])] };
 }
 
@@ -94,7 +97,7 @@ export function saveSession(session) {
       // Older messages leave this copy only once the archive has confirmed them. Until
       // then both are kept, unless there is no room.
       const cut = msgs.length - KEEP_RECENT, trimmed = { ...session, messages: msgs.slice(cut) };
-      if (overflow.every((m) => archived.has(m.id))) toStore = trimmed;
+      if (overflow.every((m) => isIn(archived, m))) toStore = trimmed;
       else { try { const all = JSON.stringify(session); localStorage.setItem(KEY, all); return { ok: true, bytes: all.length }; } catch (e) { toStore = trimmed; } }
     }
     const s = JSON.stringify(toStore);

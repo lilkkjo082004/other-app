@@ -50,9 +50,13 @@ export function sameOne(clause, danger, mine) {
   }
   const who = [...d.people.keys()][0], sex = who ? d.people.get(who) || (d.he ? 'm' : d.she ? 'f' : null) : d.he ? 'm' : d.she ? 'f' : null;
   if (c.many) return 'unclear';
+  if (c.people.size && who && qualified(danger, who) !== qualified(clause, who) && [...c.people.keys()].includes(who)) return 'unclear';      // "my bonus dad" isn't "my dad"
   if (c.people.size) return [...c.people.keys()].every((w) => w === who) ? 'yes' : who && kindOf(who) && [...c.people.values()][0] === kindOf(who) && sameWord(who, [...c.people.keys()][0]) ? 'yes' : 'no';
   if (c.he) return sex === 'f' ? 'no' : 'yes'; if (c.she) return sex === 'm' ? 'no' : 'yes';
   return 'yes';                                            // "all good now", "it was a panic attack", "they're okay"
 }
+// What comes before the word, when it says which one: bonus, step, in-law, "friend's".
+const MILD = /^(?:my|our|the|a|an|his|her|their|this|that|little|big|older|younger|old|young|poor|sweet|dear|best|elderly|own|lovely|beloved|and|with|is|was|now|so|but|then|when|because|think|says?|said)$/;
+const qualified = (t, w) => { const m = low(t).toLowerCase().match(new RegExp(`([\\p{L}'-]+) ${w}(?:'s)?(?![\\p{L}-])(?:-?( ?in-law))?`, 'u')); return m ? `${MILD.test(m[1]) ? '' : m[1]}${m[2] || ''}` : ''; };
 const FAMILY = [['mom', 'mum', 'mama', 'mother'], ['dad', 'papa', 'father'], ['grandma', 'grandmother', 'nana', 'nan', 'granny'], ['grandpa', 'grandfather', 'grandad', 'granddad', 'gramps'], ['wife', 'partner'], ['husband', 'partner']];
 const sameWord = (a, b) => FAMILY.some((l) => l.includes(a) && l.includes(b));

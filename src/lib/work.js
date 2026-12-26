@@ -151,9 +151,9 @@ export function carryOut(work, a, { comp, mode, living = [], msgId, conv, rules,
   }
   // A milestone for a project they are planning together.
   if (a.type === 'step' && can(w, 'projects') && project && clip(a.text, 160)) {
-    const real = w.projects.find((x) => x.id === project.id), text = clip(a.text, 160), twin = (project.steps || []).find((x) => x.text.toLowerCase() === text.toLowerCase()); if (only || (real.steps || []).length >= 60) return null;
+    const real = w.projects.find((x) => x.id === project.id), text = clip(a.text, 160), twin = (project.steps || []).find((x) => x.text.toLowerCase() === text.toLowerCase()); if ((real.steps || []).length >= 60) return null;
     if (twin) return { work: w, did: { kind: 'already', projectId: real.id, project: real.name, text: twin.text } };
-    if (gate === 'ask' && !sure) return held(); const s = { ...newStep(text, String(a.due || '').slice(0, 10), now), by: comp.id, ...(who === 'all' ? {} : { with: who }) }; return { work: { ...w, projects: put(w.projects, { ...real, steps: [...(real.steps || []), s] }, now) }, did: { kind: 'step', projectId: real.id, project: real.name, step: s.id, text: s.text, ...(who !== 'all' ? { mine: true } : {}) } };
+    if (gate === 'ask' && !sure) return held(); const s = { ...newStep(text, String(a.due || '').slice(0, 10), now), by: comp.id, ...(who === 'all' ? {} : { with: who }) }; return { work: { ...w, projects: put(w.projects, { ...real, steps: [...(real.steps || []), s] }, now) }, did: { kind: 'step', projectId: real.id, project: real.name, step: s.id, text: s.text, ...(only ? { only } : who !== 'all' ? { mine: true } : {}) } };
   }
   if (a.type === 'note' && can(w, 'projects') && project && clip(a.text, 400)) { if (gate === 'ask' && !sure) return held(); const real = w.projects.find((x) => x.id === project.id), n = newNote(a.text, comp.id, now, who); return { work: { ...w, projects: put(w.projects, { ...real, notes: [n, ...(real.notes || [])] }, now) }, did: { kind: 'note', projectId: project.id, project: project.name, note: n.id, text: n.text, ...(only ? { only } : {}) } }; }
   return null;

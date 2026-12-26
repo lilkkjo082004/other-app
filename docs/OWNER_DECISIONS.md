@@ -191,8 +191,14 @@ How it works and how to set it up: `AI_BUDGET.md`.
 - **New companions** can't see or change projects and tasks from before they joined, unless the person shares them again.
 - **Pull requests 14, 15 and 16** can be closed. Their branches stay.
 
+## 2026-12-26: Protection after an emergency, and backups
+
+- **The six-hour rule is approved as an interim safeguard for development**, subject to professional clinical review. Typed messages must not end protection early, and newly detected danger overrides any calmer state at once.
+- **Restoring a backup leaves out what was forgotten or deleted since**, by default. It respects later privacy choices and never silently brings forgotten information back.
+- All four release blockers stay open. No merge, deployment, model change, billing or paid live AI test.
+
 ## Still open
 
-- **For the owner and a clinician:** how long protection lasts after an emergency (now six hours), whether a chat should go back to normal sooner, and what "This isn't an emergency" should do when the danger was suicide. The careful interim rule is in `SAFETY.md`.
+- **For the owner and a clinician:** how long protection should last in the released app (six hours is interim), whether a chat should go back to normal sooner, and what "This isn't an emergency" should do when the danger was suicide. The careful interim rule is in `SAFETY.md`.
 - Which domain sends account emails, and whether the owner controls `other-app.com`. **Release blocker** (`release-blockers.json`).
 - Which model answers free replies, once the comparison has run.

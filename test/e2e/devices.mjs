@@ -105,6 +105,32 @@ console.log('plans, by hand and on the card (R7-4)');
   await q.getByLabel('Add a task').fill('call mom tomorrow'); await q.getByLabel('Add a task').press('Enter'); await q.waitForTimeout(500); ok('–', '', 'an ordinary one is', JSON.stringify(await stored(q)).includes('call mom')); await q.context().close();
 }
 
+console.log('leaving the chat and coming back, and an editor that was left open (review of 159c3c1)');
+{
+  const p = await h.newPage(b, { session: h.session2({ messages: [h.msg('o1', 'a very private thing', T), h.msg('o2', 'other', T + 1)] }) }); p.on('dialog', (d) => d.accept()); await h.openChat(p);
+  await p.getByRole('button', { name: 'Delete your message' }).first().click(); await h.say(p, 'precious new message'); await p.waitForTimeout(900); const fine = async () => { const x = await stored(p); return /precious/.test(JSON.stringify(x.messages)) && !/very private/.test(JSON.stringify(x.messages)) && x.removed.includes('o1'); };
+  await settings(p); await p.getByRole('button', { name: /Sign in \/ Create/ }).first().click(); await p.waitForTimeout(400); await p.getByRole('button', { name: /Back$|Keep going/ }).first().click(); await p.waitForTimeout(1500);
+  ok('1, 3', '', 'opening the sign-in screen and going back: nothing said is lost, nothing deleted returns', await fine());
+  await p.evaluate(() => { location.hash = `#reset=${'a'.repeat(43)}`; }); await p.waitForTimeout(700); await p.getByRole('button', { name: 'Cancel' }).click(); await p.waitForTimeout(1500); ok('2', '', 'an email link opened in the app, then Cancel: the same', await fine());
+  await h.openChat(p); await p.locator('textarea').first().fill('half a thought'); await p.getByRole('button', { name: 'Menu', exact: true }).click(); await p.getByRole('button', { name: /Settings/ }).last().click(); await p.waitForTimeout(300); await p.getByRole('button', { name: 'Back', exact: true }).first().click(); await p.waitForTimeout(400); if (!(await p.locator('textarea').count())) await h.openChat(p);
+  ok('16', '', 'a half-typed message is still there after looking at something else, and was never saved', (await p.locator('textarea').first().inputValue()) === 'half a thought' && !JSON.stringify(await stored(p)).includes('half a thought')); await p.context().close();
+}
+{
+  const p = await openTablet(); await settings(p); await p.getByText(/Edit profile|Edit your profile/i).first().click(); await p.waitForTimeout(300);
+  await elsewhere((s) => ({ ...s, profile: { ...s.profile, name: 'Samantha', dob: '2011-03-04', ageGroup: 'under18', setAt: { name: Date.now(), dob: Date.now() } } })); await lookAgain(p); await p.getByRole('button', { name: 'Save', exact: true }).click(); await p.waitForTimeout(1500);
+  let c = (await mock.cloud()).profile; ok('4', '', 'saving an editor that was opened before the correction doesn’t undo it', c.name === 'Samantha' && c.dob === '2011-03-04' && c.ageGroup === 'under18', JSON.stringify([c.name, c.dob, c.ageGroup]));
+  await p.getByText(/Edit profile|Edit your profile/i).first().click(); await p.locator('input[type=date]').fill('1990-01-01'); await p.getByRole('button', { name: 'Save', exact: true }).click(); await p.waitForTimeout(1500); await p.reload(); await p.waitForTimeout(1500); await h.openChat(p); mock.ai.length = 0; await h.say(p, 'hello'); await p.waitForTimeout(1200); c = (await mock.cloud()).profile;
+  ok('12', '', 'an under-18 who then enters an adult birthday keeps the under-18 rules, here and for the AI', c.ageGroup === 'under18' && mock.ai.find((x) => x.care)?.ageGroup === 'under18', c.ageGroup); await p.context().close();
+}
+{
+  const s0 = h.session2({ savedAt: Date.now() - 1e5, messages: many('OLD', 900) }), recent = { ...s0, messages: s0.messages.slice(-600) }; await mock.seed(recent); const phone = await h.newPage(b, { session: recent, extra: auth }); await phone.waitForTimeout(2000); phone.on('dialog', (d) => d.accept()); await h.openChat(phone); await phone.getByRole('button', { name: 'Menu', exact: true }).click(); await phone.getByRole('button', { name: /Delete this chat/ }).first().click(); await phone.waitForTimeout(2000);
+  const tab = await h.newPage(b, { session: s0, extra: auth }); await tab.waitForTimeout(3000); ok('6', '', 'a chat cleared on the phone doesn’t come back from a tablet that kept more of it', from(await mock.cloud(), 'OLD') === 0, `${from(await mock.cloud(), 'OLD')} came back`); await tab.context().close(); await phone.context().close();
+}
+{
+  const p = await h.newPage(b, { session: h.session2({ chatMode: 'c_ben', messages: many('OLD', 700).map((m, i) => ({ ...m, conversationId: 'dm:c_ben', conversationType: 'private', visibility: 'private', ...(i === 0 ? { sharedWith: ['group'], sharedAt: T } : {}) })) }) }); await p.waitForTimeout(1500); p.on('dialog', (d) => d.accept()); await h.openChat(p); await h.say(p, 'hi'); await p.waitForTimeout(1200);
+  await p.getByTitle('Stop sharing with the group').first().click(); await p.getByRole('button', { name: 'don’t remember' }).first().click(); await p.waitForTimeout(1200); await p.reload(); await p.waitForTimeout(1200); await settings(p); const m = (await backup(p)).messages.find((x) => x.id === 'OLD0'); ok('7, 8', '', '“don’t remember” and “stop sharing” also reach a message in the archive', !(m.sharedWith || []).length && m.noMemory === true, JSON.stringify([m.sharedWith, m.noMemory])); await p.context().close();
+}
+
 await b.close(); close();
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

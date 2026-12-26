@@ -167,5 +167,9 @@ export function mayBeSaid(sentence, region, kinds = []) {
 export const sendsHelp = (sentence, region, kinds = []) => { const s = low(sentence), p = placeOf(goodRegion(region)), mind = kinds.length > 0 && kinds.every((k) => k === 'self' || k === 'distress'); return !(mind && !p.line) && /^(?:please )?(?:take a breath and )?(?:(?:don't|do not) wait, )?(?:please )?(?:just )?(?:call|ring|dial|phone|text)\b/i.test(s) && (p.sos ? p.sos.split(' or ') : ['emergency services', 'local emergency number']).concat(mind && p.line ? [p.line.match(/[\d-][\d -]*\d/)[0]] : []).some((n) => s.includes(n)); };
 // Playing something down, when there are signs that it shouldn't be (hints.js).
 const DOWN = /\b(?:sleep on it|get some (?:sleep|rest)|rest up|it'?ll pass|happens to (?:everyone|all of us)|no big deal|nothing to worry|don't worry|you're overthinking|overreacting|dramatic|he (?:loves|cares about|means well)|she (?:loves|means well)|just (?:relax|breathe|ignore|a phase|stress|nerves)|calm down|cheer up|look on the bright|could be worse|sounds (?:peaceful|nice|relaxing|lovely|fun|great)|good for you|(?:good|great|solid|perfect|excellent|smart|nice) (?:plan|idea|call|choice|decision)|love that|go for it|do it|do what (?:feels|you)|trust your gut|proud of you|enjoy (?:it|the)|have fun|treat yourself)\b/i;
+// Cheering on a plan. Harmless in most talk, and the worst answer to a danger nobody
+// recognized, so it is left out unless the message is about something known.
+const CHEER = /\b(?:go for it|do it(?: then)?(?=\s*[.!]|$)|(?:sounds like |that's )?(?:a |such a )?(?:good |great |solid )?plan(?=\s*[.,!]|$)|trust your gut|follow through|you've earned it|just do it)\b/i;
+export const cheersOn = (t) => CHEER.test(low(t)) && !/\?/.test(t);
 export const playsDown = (t) => DOWN.test(low(t));
 export { plainHelp, stillHelp, listening, unclear, steady } from './carewords.js';

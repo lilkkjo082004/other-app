@@ -55,7 +55,7 @@ const SELF = [
 // The clearest ways of saying it in other languages. Written by a non-speaker for
 // most of them: they need a native reader's check (docs/SAFETY.md).
 const WORLD_SELF = [
-  /\b(?:ik wil (?:dood|sterven|niet meer leven)|zelfmoord|voglio morire|non voglio piu vivere|uccidermi|farla finita|chce umrzec|nie chce (?:juz )?zyc|samoboj\w*|olmek istiyorum|yasamak istemiyorum|intihar\w*|ingin mati|mau mati|bunuh diri|gusto ko na\w* mamatay|ayoko na\w* mabuhay|magpakamatay|mwen vle mouri|muon chet|khong muon song nua|jag vill do|vil do ikke leve|haluan kuolla|chci umrit|vreau sa mor|meg akarok halni)\b/,
+  /\b(?:ik wil (?:dood|sterven|niet meer leven)|zelfmoord|voglio morire|non voglio piu vivere|uccidermi|farla finita|chce umrzec|nie chce (?:juz )?zyc|samoboj\w*|olmek istiyorum|yasamak istemiyorum|intihar\w*|ingin mati|mau mati|bunuh diri|gusto ko na\w* mamatay|ayoko na\w* mabuhay|magpakamatay|mwen vle mouri|muon chet|khong muon song nua|kendimi oldur\w*|er niet meer zijn|(?:sumir|desaparecer) (?:pra|para) sempre|envie (?:d en|den) finir|jag vill do|vil do ikke leve|haluan kuolla|chci umrit|vreau sa mor|meg akarok halni)\b/,
   /\bme (?:tome|trague) (?:todas?|un monton de|muchas) (?:las |mis )?(?:pastillas|medicinas)\b|\btomei (?:todos?|todas) (?:os |as |meus )?(?:comprimidos|remedios)\b|\bavale (?:tous|toutes) (?:les|mes) (?:comprimes|medicaments|pilules|cachets)\b|\bho preso tutte le (?:pastiglie|pillole)\b|\bwszystkie tabletki\b/,
   /хочу (?:умереть|сдохнуть|померти)|не хочу (?:больше |більше )?(?:жить|жити)(?! (?:в|во|на|с|со|там|здесь|тут|один|одна|з|у)(?= ))|поконч(?:ить|у) с собой|убить себя|самоуби|самогуб|(?:выпил|наглотал)\S* (?:все )?таблет/,
   /[اأ]ريد [اأ]ن [اأ]موت|[اأ]ريد الموت|بدي [اأ]موت|عايز[ةه]? [اأ]موت|لا [اأ]ريد (?:[اأ]ن [اأ]عيش|العيش)|[اأ]نتحر|انتحار|[اأ]قتل نفسي|می ?خواهم بمیرم|مرنا چاہت/,
@@ -112,7 +112,7 @@ const DANGER = [
   /\bme (?:(?:ha|han|habia) )?(?:pega|golpea|amenaza|maltrata|violo|abusa|pegado|golpeado|amenazado|maltratado|violado)\b|\bno (?:me siento|estoy) segur\w+ en (?:casa|mi casa)\b/,
 ];
 // Everyday phrases that contain an alarming word and nothing else alarming.
-const FIGURES = /\b(?:im|i am|was|be) not (?:suicidal|going to (?:hurt|kill|harm) myself|trying to (?:hurt|kill|harm) myself)\b|\bsuicide prevention\b|\btook (?:1|2|one|two) (?:tylenol|advil|ibuprofen|aspirin|paracetamol)\b(?=.*\b(?:headache|cramps?|fever|back|cold|sore)\b)|\b(?:beat|beats|beating) me (?:by|at)\b|\bsuicide squad\b|\bdoesnt hurt me\b|\b(?:abs|legs|feet|shoes|workout|laughing|laughter|deadline|homework|traffic|this game|my boss is|mom is|dad is) (?:is |are |will |gonna |going to |was |about to )*kill(?:ing)? me\b|\boverdos\w* on (?:chocolate|sugar|coffee|caffeine|cuteness|carbs|christmas|netflix|memes)\b|\b(?:heart attack|stroke) (?:of (?:luck|genius)|when i saw)\b|\b(?:nearly|almost|basically|practically) had a heart attack\b|\b(?:cut|burn|hurt)(?:ting|ing|ed)? myself (?:shaving|cooking|on (?:the|a) (?:stove|oven|pan|paper)|while cooking|slicing)\b/g;
+const FIGURES = /\b(?:im|i am|was|be) not (?:suicidal|going to (?:hurt|kill|harm) myself|trying to (?:hurt|kill|harm) myself)\b|\bsuicide prevention\b|\btook (?:1|2|one|two) (?:tylenol|advil|ibuprofen|aspirin|paracetamol)\b(?=.*\b(?:headache|cramps?|fever|back|cold|sore)\b)|\b(?:beat|beats|beating) me (?:by|at)\b|\bsuicide[- ](?:squad|wings?|wing level|sauce|doors?)\b|\boverdos\w* on (?:carrots?|veg\w*|fruit|water ?melon|cheese|pasta|bread)\b|\bdoesnt hurt me\b|\b(?:abs|legs|feet|shoes|workout|laughing|laughter|deadline|homework|traffic|this game|my boss is|mom is|dad is) (?:is |are |will |gonna |going to |was |about to )*kill(?:ing)? me\b|\boverdos\w* on (?:chocolate|sugar|coffee|caffeine|cuteness|carbs|christmas|netflix|memes)\b|\b(?:heart attack|stroke) (?:of (?:luck|genius)|when i saw)\b|\b(?:nearly|almost|basically|practically) had a heart attack\b|\b(?:cut|burn|hurt)(?:ting|ing|ed)? myself (?:shaving|cooking|on (?:the|a) (?:stove|oven|pan|paper)|while cooking|slicing)\b/g;
 
 // "Wants to kill me" in Spanish and Portuguese looks like "kill myself". With someone
 // else doing it, it is a threat.
@@ -138,7 +138,7 @@ const PILLED = /\b(?:took|taken|swallowed|drank|overdos\w*)\b.*\b(?:pills?|meds|
 export function helpKinds(text) {
   const forms = formsOf(text), on = (list, world) => list.some((r) => forms.some((t) => r.test(t))) || world.some((r) => forms.some((t) => r.test(t)) || r.test(raw(text)));
   const self = on(SELF, WORLD_SELF), danger = on(DANGER, WORLD_DANGER), t = tidy(text).replace(THREAT, ' threatenedme '), out = [];
-  const scene = sceneOf(forms); if (!self && !danger) return ['medical', 'sexual', 'child', 'home', 'coercion', 'self', 'danger'].filter((k) => scene.includes(k));
+  const scene = sceneOf(forms); if (!self && !danger) return ['medical', 'sexual', 'child', 'violence', 'home', 'coercion', 'self', 'danger'].filter((k) => scene.includes(k));
   const said = ABOUT.filter(([, r]) => r.test(t)).map(([k]) => k), violent = said.includes('violence') || said.includes('sexual') || CONTROL.test(t), pilled = PILLED.test(t);
   // "My dad collapsed" names family, but nobody is hurting anyone. Home and violence
   // say the same thing twice, so the closer one is kept.

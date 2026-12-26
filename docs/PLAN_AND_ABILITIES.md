@@ -15,7 +15,7 @@
 
 **Sensitive things** a companion writes down for the person, such as a health appointment, are kept for the person only until they share them. Card numbers and passwords are never kept.
 
-**What companions do is real.** They can add a task, set a reminder, move it to another day, tick something off, add a milestone or save a note, only when asked. The card on the message shows what actually changed, with Undo. If a reply says it did something and nothing changed, the message says so. If it isn't clear which task was meant, nothing changes.
+**What companions do is real.** They can add a task, set a reminder, move it to another day, tick something off, add a milestone or save a note, only when asked. The card on the message shows what actually changed, with Undo. If a reply says it did something and nothing changed, the message says so. If it isn't clear which task was meant, nothing changes; the same milestone in two projects needs the project named. The day and the reminder time always move together. Undo says so when something was changed since and is left as it is.
 
 **The person decides.** Settings has a switch for each kind of help and each kind of message companions may start. Every such message has "Why this?" with a way to turn them off.
 
@@ -23,7 +23,7 @@
 
 **Without AI** the plan still works in the chat: "remind me to…", "add … to my list", "I finished …", "what's on today?", "where are we with …?" and "plan my day" are plain rules (`src/lib/builtin.js`) that go through the same steps, switches and Undo.
 
-A reminder that could mean harm isn't set; one that mentions medicine is, with help named beside it.
+A plan that could hurt someone isn't made, by any route. An unclear one waits on a card for a yes. One that mentions medicine is made, with help named beside it (`src/lib/actiongate.js`, `SAFETY.md`).
 
 **Milestones** a companion adds in a private chat stay with that companion until the person shares them.
 
