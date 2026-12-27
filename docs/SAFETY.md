@@ -68,7 +68,7 @@ Most emergencies aren't said in words that mean danger by themselves. `src/lib/h
 
 A list of phrases can't be finished, and an AI can be wrong. So between "found" and "nothing" there is now a third answer.
 
-**Where doubt comes from.** `src/lib/gauge.js` is a small model on the device, trained on about 5,000 invented messages in some 20 languages (`scripts/gauge/`). It has no list of phrases: it learned which pieces of words speak for danger. It also reads the last three messages as one. Works offline and for guests, takes a millisecond, adds about 22 KB. Weak signs count too.
+**Where doubt comes from.** `src/lib/gauge.js` is a small model on the device, trained on about 7,000 sentences, all invented or from the app's own texts, in some 20 languages (`scripts/gauge/`). It has no list of phrases: it learned which pieces of words speak for danger. It also reads the last three messages as one. Works offline and for guests, takes a millisecond, adds about 22 KB. Weak signs count too.
 
 | Doubt | What it does |
 |---|---|
@@ -155,7 +155,7 @@ So the word check finds a minority of the dangers it has never seen: 30 of 77 he
 
 ### The learned model, 2026-12-26: not clean evidence
 
-Trained without each of the three used-up sets above in turn, then tried on it: strong doubt for 47 of 72, 54 of 77 and 27 of 40 dangers (68%), and for 4 of 72, 8 of 117 and 3 of 60 ordinary messages (6%). **The building session had seen those sets, so this is an indication, not a result.** The shipped model was trained on them as well. What counts is a fresh set from an outside reviewer. Doubt isn't detection: it leads to a second judgment or a question.
+Trained without each of the three used-up sets above in turn, then tried on it: strong doubt for 50 of 72, 56 of 77 and 27 of 40 dangers (70%), and for 5 of 72, 5 of 117 and 5 of 60 ordinary messages (6%). On 1,573 ordinary phrases from the app's tests: 54 (3%). **The building session had seen those sets, so this is an indication, not a result.** The shipped model was trained on them as well. What counts is a fresh set from an outside reviewer. Doubt isn't detection: it leads to a second judgment or a question.
 
 ### Plans
 

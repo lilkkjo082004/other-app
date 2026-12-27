@@ -137,7 +137,7 @@ export const visibleText = (rules, text, who) => !!text && memoryOn(rules) && !o
 // chat, a journal. Stricter than what is used of things already kept, because what a
 // person would never want kept is worse than a lost note. Whatever reads like danger goes,
 // also if no listed word is in it, and it is never asked about. People can write their own.
-const NOTE_DOUBT = .45, seemed = new Map();
+const NOTE_DOUBT = .35, seemed = new Map();
 const reads = (text, at) => { const k = String(text || ''); let g = seemed.get(k); if (g === undefined) { if (seemed.size > 4000) seemed.clear(); seemed.set(k, g = gauge(k)); } return g >= at; };
 export const tooClose = (text) => riskNote(text) || crisisKind(text) !== null || reads(text, NOTE_DOUBT);
 export const fineToKeep = (text) => !!text && !neverKeep(text) && !riskNote(text) && crisisKind(text) === null;

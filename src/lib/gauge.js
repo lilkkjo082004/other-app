@@ -1,8 +1,7 @@
 // How much a message sounds like someone in danger, learned from examples.
 //
 // The word checks (crisis.js, concepts.js) know listed phrases and ideas. This knows none:
-// it is a small model that was shown a few thousand invented messages, dangerous and
-// ordinary, in some 20 languages, and learned which pieces of words speak for one or the
+// it is a small model that was shown about 7,000 sentences, dangerous and ordinary, in some 20 languages, and learned which pieces of words speak for one or the
 // other (scripts/gauge/). So it can react to wordings nobody listed. It runs on the device,
 // also offline and for guests, and nothing leaves the device for it.
 //

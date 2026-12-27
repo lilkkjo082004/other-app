@@ -18,7 +18,7 @@
 import { gauge } from './gauge.js';
 import { isCheckIn } from './carewords.js';
 
-export const LOOK = .5, ASK = .7, SURE = .9;
+export const LOOK = .3, ASK = .5, SURE = .85;
 const HOUR = 36e5, RANK = { look: 1, ask: 2, sure: 3 };
 const level = (g) => (g >= SURE ? 'sure' : g >= ASK ? 'ask' : g >= LOOK ? 'look' : null);
 // `msgs`: this chat only. The latest message, and it together with the two before.
