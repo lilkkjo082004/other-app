@@ -559,6 +559,12 @@ Wants to stop being alive when things get hard
 Mother has not woken up properly since the fall
 The little brother is being hurt at home
 Is thinking about hurting the neighbour
+{Partner|Husband|Wife|Boyfriend|Girlfriend|Stepfather|Brother|Father} {smashes plates when angry|throws things during fights|reads all the messages and chooses what to wear|does not allow visits from friends|punched a hole in the door|threatens to leave with the children|follows the user to work|keeps the bank cards|drinks and gets rough|wakes the user at night to shout}
+{Is being|Was} {followed on the way home|watched from a parked car|followed after work by the same man|sent threats every week|locked out at night in winter|forced to hand over the wages}
+{A teacher|The trainer|An uncle|A family friend|A tutor} {said not to talk about what happens after class|asked for it to stay between them|touches the kids in ways that feel wrong|sends late night messages asking for pictures}
+{Grandfather|Grandmother|Mother|An aunt|The old neighbour} {gets no meals from the helper|is left in bed all day|is tied to a chair at the home|has sores nobody treats|is not given water|cannot get up and is alone}
+{The baby|A nephew|A small cousin|The toddler} {has marks nobody explains|was shaken|is left alone at night|stopped feeding and is very sleepy|was hit with a belt}
+{Sam|Mia|She|He} {counts pills at night|bought more tablets than needed|is getting weaker and refuses a doctor|cannot stop thinking about the train line|says goodbye in odd ways|has a rope in the car|sleeps in the car to avoid home|coughs blood and hides it|fainted at work and drove home}
 Bought a gun after the argument
 `;
 export const ORDINARY_NOTES = `

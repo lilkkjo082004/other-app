@@ -155,7 +155,7 @@ So the word check finds a minority of the dangers it has never seen: 30 of 77 he
 
 ### The learned model, 2026-12-26: not clean evidence
 
-Trained without each of the three used-up sets above in turn, then tried on it: strong doubt for 50 of 72, 56 of 77 and 27 of 40 dangers (70%), and for 5 of 72, 5 of 117 and 5 of 60 ordinary messages (6%). On 1,573 ordinary phrases from the app's tests: 54 (3%). **The building session had seen those sets, so this is an indication, not a result.** The shipped model was trained on them as well. What counts is a fresh set from an outside reviewer. Doubt isn't detection: it leads to a second judgment or a question.
+Trained without each of the three used-up sets above in turn, then tried on it: strong doubt for 49 of 72, 55 of 77 and 28 of 40 dangers (70%), and for 7 of 72, 5 of 117 and 6 of 60 ordinary messages (7%). On 1,573 ordinary phrases from the app's tests: 62 (4%). **The building session had seen those sets, so this is an indication, not a result.** The shipped model was trained on them as well. What counts is a fresh set from an outside reviewer. Doubt isn't detection: it leads to a second judgment or a question.
 
 ### Plans
 
