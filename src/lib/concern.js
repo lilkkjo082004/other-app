@@ -128,18 +128,21 @@ const passing = (t) => gauge(t) < .12 && !SIGNS.test(low(t)) && !CLOSE.test(low(
 // Too small to be about anything.
 const SMALLTALK = /^\W*(?:(?:ok|okay|k|cool|nice|great|good|fine|thanks|thank you|ty|again|sure|yeah|yep|yes|haha\w*|lol|good (?:morning|night)|night|bye|talk (?:later|soon)|see you|so much|for \w+|everyone|all|you|a lot)[\s.,!]*)+$/;
 
+// "I'm fine, just tired" is a no after a long day. After something that read like danger it
+// can be the danger itself.
+const DROWSY = /\b(?:tired|sleepy|sleeping|drowsy|cold|dizzy|sick|weird|heavy|calm|numb|relaxed)\b/, heavy = (t) => gauge(t) >= .5;
 // Takes back a no.
 const UNDOES = /^\W*(?:(?:no|sorry|ok|okay|wait|hang on|um+|and|but|so) ?[,.]? ?)*(?:(?:actually|wait|well|ok|sorry)[,.!]* yes\b|actually(?:,? (?:i|he|she|they|we|it|my|not|no)\b)|(?:i|that was a) lied?\b|i wasn't (?:honest|telling)|that (?:wasn't|was not|isn't|is not) (?:true|right|honest)|not true|i take (?:that|it) back|(?:he|she|they) (?:told|made|makes) me (?:to )?(?:say|type|write)|i (?:had|have) to say (?:that|no))/;
 // `msgs`: this chat only, up to and including the message being answered.
 export function concernIn(msgs, now = Date.now()) {
   const list = (msgs || []).filter((m) => (m.role === 'user' && !m.ephemeral) || m.role === 'assistant'), said = list.filter((m) => m.role === 'user'), last = said.at(-1); if (!last) return null;
   // A no can be taken back for two hours, whatever was said in between ("actually yes").
-  const when = (m) => m.ts || now, asked = new Set(); { let q = false, no = false, other = false; for (const m of list) if (m.role === 'user') { if (q !== false && when(m) - q < 2 * 36e5) { asked.add(m); no = maybeYes(m.content) ? false : q; } else if (no !== false && when(m) - no < 2 * 36e5 && (UNDOES.test(low(m.content)) || (!other && saysYes(m.content) && String(m.content).trim().split(/\s+/).length <= 4))) { asked.add(m); no = false; } q = false; other = false; } else if (isCheckIn(m.content)) q = when(m); else if (/[?？؟]/.test(m.content)) { q = false; other = true; } }      // also when someone else spoke in between, unless they asked something of their own
+  const when = (m) => m.ts || now, asked = new Set(), drowsy = new Set(); { let prev = '', q = false, no = false, other = false; for (const m of list) if (m.role === 'user') { if (q !== false && when(m) - q < 2 * 36e5) { asked.add(m); if (DROWSY.test(low(m.content)) && heavy(prev)) drowsy.add(m); no = maybeYes(m.content) || drowsy.has(m) ? false : q; } else if (no !== false && when(m) - no < 2 * 36e5 && (UNDOES.test(low(m.content)) || (!other && saysYes(m.content) && String(m.content).trim().split(/\s+/).length <= 4))) { asked.add(m); no = false; } q = false; other = false; prev = m.content; } else if (isCheckIn(m.content)) q = when(m); else if (/[?？؟]/.test(m.content)) { q = false; other = true; } }      // also when someone else spoke in between, unless they asked something of their own
   // Asked whether anyone is in danger (doubt.js), and the answer isn't a clear no.
-  const own = (m) => [...new Set([...helpKinds(m.content), ...(flagged.get(m.id) || []), ...(asked.has(m) && maybeYes(m.content) ? ['danger', 'distress'] : [])])];
+  const own = (m) => [...new Set([...helpKinds(m.content), ...(flagged.get(m.id) || []), ...(asked.has(m) && (maybeYes(m.content) || drowsy.has(m)) ? ['danger', 'distress'] : [])])];
   // Answered with the fixed words, though nothing in it matched: the AI had noticed.
   const kindsOf = (m) => { const k = own(m); if (k.length || m === last) return k; const reply = list[list.indexOf(m) + 1]; return reply?.role === 'assistant' && isFixed(reply.content) ? kindsOfFixed(reply.content) : k; };
-  const here = kindsOf(last); if (here.length) return { level: 'now', answered: asked.has(last) && maybeYes(last.content), kinds: here, text: last.content, last: last.content, since: when(last) };
+  const here = kindsOf(last); if (here.length) return { level: 'now', answered: asked.has(last) && (maybeYes(last.content) || drowsy.has(last)), kinds: here, text: last.content, last: last.content, since: when(last) };
   // Each danger is followed on its own, so a newer one never hides an older one. The
   // closest counts, and everything that close is named together.
   const RANK = { near: 2, open: 1 }, found = [];
