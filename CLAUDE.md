@@ -18,6 +18,7 @@ owner decisions in `docs/MASTER_ROADMAP.md`.
 | AI spending limits | `docs/AI_BUDGET.md` |
 | Account emails, sign-up, changing an address | `docs/EMAIL_SETUP.md`, `docs/SECURITY_AND_PRIVACY.md` |
 | Choosing a model | `docs/MODEL_COMPARISON.md` |
+| Correcting a birthday (design only) | `docs/BIRTHDAY_CORRECTION.md` |
 | Data, vault, privacy | `docs/SECURITY_AND_PRIVACY.md` |
 | **Someone in danger: the two safety checks** | `docs/SAFETY.md` |
 | Tasks, projects, notes of chats, abilities | `docs/PLAN_AND_ABILITIES.md` |
@@ -55,8 +56,10 @@ owner decisions in `docs/MASTER_ROADMAP.md`.
 - **What a companion writes** is kept or used only through `fineToKeep()`/`mayUseWriting()`. Only confirming a note approves it.
 - **Old words reach the AI only through the gate** (`visibleMessages`, `visibleText`, `learnable` in `lib/memoryrules.js`). Never cap or expire a rule, and never send a blocked subject's name.
 - **Nothing a companion says is shown, spoken or carried out before `lib/replygate.js` has checked the whole of it.** Don't bring back showing replies as they arrive. New ways of getting a reply go through `finish()` or `replyGate()`. **A reply with no safety line is never used.**
+- **Doubt is not detection** (`lib/gauge.js`, `lib/doubt.js`). It starts a second judgment or a question, never a card, and is never saved, sent or logged. Don't edit `gauge-model.js`: change `scripts/gauge/data.mjs` and retrain. Never train on or read `server/evals/heldout/`.
+- **Anything written down automatically passes `tooClose()`** (`lib/memoryrules.js`).
 - **New facts go through `settle()`** (`lib/memorychange.js`). Never overwrite something the person confirmed.
-- **Anything that becomes a plan goes through `mayMake()`; anything typed or notified through `harmful()`** (`lib/actiongate.js`). Asked when proposed and again before saving. 'ask' is never made silently.
+- **Anything that becomes a plan goes through `mayMake()`; anything typed or notified through `harmful()`** (`lib/actiongate.js`). Asked when proposed and again before saving. 'ask' is never made silently, and a yes never allows 'no'. An exception must understand the whole part (`lib/requests.js`), never only how it begins. Never drop a saved reminder silently: pause it and say so.
 - **Settings, status and profile are choices with a time** (`lib/choices.js`). Change the profile only with `editProfile()`, sending only what was changed. Never loosen `minorUntil`.
 - **What is written for one chat never goes to another.** Pass the conversation along; if it is gone, show it back (`astray`).
 - **Restore only through `lib/backup.js`**, and never combine two sets of companions that share nobody.

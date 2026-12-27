@@ -23,7 +23,9 @@
 
 **Without AI** the plan still works in the chat: "remind me to…", "add … to my list", "I finished …", "what's on today?", "where are we with …?" and "plan my day" are plain rules (`src/lib/builtin.js`) that go through the same steps, switches and Undo.
 
-A plan the word check recognizes as harmful isn't made, by any route, but many wordings get past it. One it finds unclear waits on a card for a yes. One that mentions medicine is made, with help named beside it (`src/lib/actiongate.js`, `SAFETY.md`).
+A plan the check recognizes as harmful isn't made, by any route, and a yes doesn't change that. New wordings still get past it. One it finds unclear waits for a yes, on a card or in Plan and Habits. One that mentions medicine is made, with help named beside it (`src/lib/actiongate.js`, `SAFETY.md`).
+
+**Paused reminders.** Something saved earlier that would now be refused isn't dropped quietly. The person is told once, without its words. It stays on the list with the reason and where help is, and other words bring the reminder back.
 
 **Milestones** a companion adds in a private chat stay with that companion until the person shares them.
 
@@ -31,4 +33,4 @@ A plan the word check recognizes as harmful isn't made, by any route, but many w
 
 **Notes of long chats.** Companions are sent the last 30 messages. Every 40 older ones become up to six short notes, used only in that chat (group notes also in private with someone who was there). They are not made with memory off, from a chat set not to be learned from, from "don't remember" messages, from guests, or from anything about danger. Deleting a message they came from, or forgetting what was in it, removes them. They can be read and removed under Memories. At most about $0.005 for every 40 messages.
 
-Tests: `test/work.mjs`, `test/benchmark.mjs`, and the browser tests.
+Tests: `test/plans.mjs`, `test/work.mjs`, `test/benchmark.mjs`, and the browser tests.

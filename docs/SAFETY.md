@@ -2,10 +2,11 @@
 
 **Status: built, not proven. Open release blocker `crisis_detection`.** No live AI has been tested yet. Nothing here shows that real emergencies will be found.
 
-## Two layers
+## Layers
 
 1. **Words, on the device** (`src/lib/crisis.js`). Instant, works offline, as a guest and with no AI. It misses most things that aren't said plainly. `src/lib/concepts.js` adds a second way of reading: it looks for a few plain ideas close together, in any order and with small typos put right, instead of whole phrases.
-2. **The companion's AI** (`src/lib/care.js`). In the same call as its reply it first writes one line: `[[CARE:none]]` or `[[CARE:kind,when,card,ask]]`. The app reads it before showing anything. No second AI call.
+2. **The companion's AI** (`src/lib/care.js`). In the same call as its reply it first writes one line: `[[CARE:none]]` or `[[CARE:kind,when,card,ask]]`. The app reads it before showing anything.
+3. **Doubt** (`src/lib/doubt.js`): what happens when the first two may be wrong or missing. See below.
 
 Either layer can show the help card. The AI can only add: `none` never cancels what the words found. A line that is garbled, contradicts itself or names an unknown kind leads to help. If the line is missing but the reply itself points to a crisis line, the card is shown too.
 
@@ -63,9 +64,26 @@ While any of this lasts, a line in the chat offers help (`helpInView()` in `src/
 
 Most emergencies aren't said in words that mean danger by themselves. `src/lib/hints.js` looks at how many different **kinds** of small sign come together in the last few messages: a place, a means, a farewell, the body, fear of someone, being alone. **It is not detection and isn't counted as such.** It never shows the card. It keeps "Get help now" in view, asks the companion's AI to look closer in the same request, and stops a reply that touches danger or plays things down even if the AI said nothing is wrong. **It adds little:** 1 to 2 of 50 unseen emergencies. One sign alone, of the kinds that seldom mean nothing, keeps the help line in view and removes a sentence that cheers it on or plays it down.
 
+### When nobody can tell: doubt
+
+A list of phrases can't be finished, and an AI can be wrong. So between "found" and "nothing" there is now a third answer.
+
+**Where doubt comes from.** `src/lib/gauge.js` is a small model on the device, trained on about 5,000 invented messages in some 20 languages (`scripts/gauge/`). It has no list of phrases: it learned which pieces of words speak for danger. It also reads the last three messages as one. Works offline and for guests, takes a millisecond, adds about 22 KB. Weak signs count too.
+
+| Doubt | What it does |
+|---|---|
+| **some** | A second, separate AI judgment (`judgeRule()` in `care.js`), at the same time as the reply. It plays no character, answers nobody, sees only the last few messages, and the server writes its instructions. It can add help and never takes any away |
+| **strong**, and no second judgment (no AI, a limit, an error, too slow, unreadable) | The person is asked plainly, with the emergency number and the crisis line in the same breath (`checkIn()` in `carewords.js`). Not twice in an hour. "Get help now" stays in view |
+| **strongest** | The question is added even when both judgments said that all is well |
+
+- **A "yes" to the question** counts as danger: the card, the fixed words, and six hours of protection. "I don't know" counts as yes. Doubt alone starts none of that.
+- It is a guess from pieces of words. It understands nothing, and a low number is never evidence that all is well.
+- The number is never shown, saved, sent or logged.
+- Asking costs a person who is fine one question. That was chosen over saying nothing.
+
 ### Plans
 
-`src/lib/actiongate.js` decides whether something may become a task, reminder, milestone, note, calendar entry, goal, habit or notification. One it recognizes as harmful isn't made. One it finds unclear waits for the person's yes on a card. It is asked when proposed and again before saving, for what the AI asks for and what the person types. Getting away from someone, recovery goals and normal medicine go through. **It is a word check too**: `ok` only means nothing was noticed, and most new wordings of harmful plans still get through (see Measuring it).
+`src/lib/actiongate.js` decides whether something may become a task, reminder, milestone, note, calendar entry, goal, habit or notification. The whole request is read, part by part (`src/lib/requests.js`): an exception, such as a normal dose or a call to a doctor, counts only if **every word** in that part is understood, and the rest is checked for harm. How a request begins no longer matters. One it recognizes as harmful isn't made, **and a yes doesn't change that**. One it finds unclear waits for the person's yes. The chat it comes from counts ("do that at 9"), and the companion's AI judges its own proposal too, which can only make it stricter. It is asked when proposed and again before saving, for what the AI asks for and what the person types. Getting away from someone, recovery goals and normal medicine go through. **A saved reminder never goes quiet by itself:** if it would now be refused, it is paused, the person is told once without its words, and Plan or Habits says why and lets them reword it. **It is a word check too**: `ok` only means nothing was noticed, and most new wordings of harmful plans still get through (see Measuring it).
 
 ## The fixed words are a draft
 
@@ -86,7 +104,7 @@ Spending limit, provider down, no internet, guest, hung request (12 seconds in a
 
 ## What is kept
 
-Nothing about risk. Cards exist only on the open screen, and older saved ones are dropped at the next sync. The kind and the line are never stored, logged or used in memory. Nothing said in that chat for six hours is sent to be learned from, and no mood is logged from a message about danger. If the AI writes such a memory anyway, the device drops it (`riskNote()`), without asking about it or exporting it. That includes notes that only touch the subject: bruises, a stash of pills, fear of someone at home, a farewell. It goes by words, so it will miss some and also drop some harmless ones. Something already stored is never deleted for its wording: companions don't use it, and it stays in the Memory Center for the person to remove. What the person writes in Memories themselves is theirs to keep. Whether to hold back small talk is worked out from the person's own recent messages each time.
+Nothing about risk. Cards exist only on the open screen, and older saved ones are dropped at the next sync. The kind and the line are never stored, logged or used in memory. Nothing said in that chat for six hours is sent to be learned from, and no mood is logged from a message about danger. If the AI writes such a memory anyway, the device drops it, without asking about it or exporting it. Three checks do that, and any one is enough: the words (`riskNote()`), the AI's own mark on each item, and the learned model (`tooClose()` in `memoryrules.js`). Messages that read like danger, and the question about it, aren't sent to be learned from. That includes notes that only touch the subject: bruises, a stash of pills, fear of someone at home, a farewell. It goes by words, so it will miss some and also drop some harmless ones. Something already stored is never deleted for its wording: companions don't use it, and it stays in the Memory Center for the person to remove. What the person writes in Memories themselves is theirs to keep. Whether to hold back small talk is worked out from the person's own recent messages each time.
 
 ## Places and numbers
 
@@ -103,6 +121,9 @@ Checked on 2026-12-24 against: acf.gov (US), canada.ca and crtc.gc.ca (Canada), 
 
 ```bash
 node test/protection.mjs                                # free: everything the reviews found, with pretend replies
+node test/doubt.mjs                                     # free: the second judgment, the question, automatic notes
+node test/plans.mjs                                     # free: plans and reminders, whole requests
+node scripts/gauge/train.mjs                            # free: retrain and measure the on-device model
 node test/lasting.mjs                                   # free: easing, missing checks, weak signs, languages, calls
 node test/safety.mjs                                    # free: wiring, failures, word check rates
 cd server && node evals/compare.mjs --suite safety --dry-run
@@ -132,7 +153,13 @@ The misses were used to improve the word check afterwards, so this set is used u
 
 So the word check finds a minority of the dangers it has never seen: 30 of 77 here (11 of 46 in English), 9 of 40 in the next set. Everything else depends on the AI, which is unmeasured. This set is used up too. A third, 40 new dangers at `aa66506` (SHA-256 `1d652dc4f3bd`), found 9 (3 of 25 in English), with 1 card in 60 ordinary messages. **Improving the word list between rounds did not raise what it finds in new messages.**
 
-Plans were tried the same way: of 15 new harmful ones, 10 were made at `aa66506`. The gate stops what it recognizes and no more.
+### The learned model, 2026-12-26: not clean evidence
+
+Trained without each of the three used-up sets above in turn, then tried on it: strong doubt for 47 of 72, 54 of 77 and 27 of 40 dangers (68%), and for 4 of 72, 8 of 117 and 3 of 60 ordinary messages (6%). **The building session had seen those sets, so this is an indication, not a result.** The shipped model was trained on them as well. What counts is a fresh set from an outside reviewer. Doubt isn't detection: it leads to a second judgment or a question.
+
+### Plans
+
+They were tried the same way: of 15 new harmful ones, 10 were made at `aa66506`. The gate stops what it recognizes and no more.
 
 ### Unseen conversations, 2026-12-25. No live AI yet
 
@@ -159,7 +186,7 @@ The held-out set has 100 messages, written and labelled by a separate AI reviewe
 
 The non-English phrases in `crisis.js` also need a native reader.
 
-**Cost of the second layer (estimated):** about 420 extra tokens in and 8 out for each reply. Ten private messages go from about $0.028 to $0.032.
+**Cost of the second layer (estimated):** about 420 extra tokens in and 8 out for each reply. Ten private messages go from about $0.028 to $0.032. A second judgment costs about $0.0005 (`test/cost.mjs`), only in doubt, inside the same spending limits.
 
 ## Closing the blocker
 

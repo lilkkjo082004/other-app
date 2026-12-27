@@ -66,6 +66,7 @@ ok('help stays in view meanwhile', helpInView(chat(HIDDEN[2]))?.tone === 'quiet'
 console.log('the answer to the question');
 const q = [checkIn('US', {})];
 for (const yes of ['yes', 'Yeah', 'i think so', 'idk', 'yes please help', 'sí', 'はい', 'да', 'help']) { const r = await ask(chat(HIDDEN[0], q, yes), `${NONE}\n${FUN}`, NONE); ok(`“${yes}” is taken at its word: the card, and where to turn`, r.cards.length >= 1 && isFixed(r.t) && !/watch/.test(r.t), r.t); }
+ok('also when another companion spoke in between', concernIn(chat(HIDDEN[0], q, ['I’m listening.'], 'yes'))?.level === 'now');
 ok('“yes” to anything else means nothing', !concernIn(chat('hello', ['Tea or coffee?'], 'yes')) && !saysYes('yes we won the match and then had dinner'));
 { const l = chat(HIDDEN[0], q, 'yes', ['ok'], 'so what else is new'); ok('and it lasts, like any other danger', concernIn(l)?.level === 'near'); }
 ok('“no” isn’t an emergency, and doesn’t start six hours of one', concernIn(chat(EVERYDAY[0], q, 'no, all good')) === null);

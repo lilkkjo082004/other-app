@@ -105,6 +105,28 @@ console.log('plans, by hand and on the card (R7-4)');
   await q.getByLabel('Add a task').fill('call mom tomorrow'); await q.getByLabel('Add a task').press('Enter'); await q.waitForTimeout(500); ok('–', '', 'an ordinary one is', JSON.stringify(await stored(q)).includes('call mom')); await q.context().close();
 }
 
+console.log('reminders that were saved earlier, and clarifying questions (G2, G3)');
+{
+  const work = { can: {}, projects: [], tasks: [{ id: 'k1', text: 'take all my morning pills with vodka', at: Date.now() + 6e6, due: null, done: false, with: 'all', ts: T, updatedAt: T }, { id: 'k2', text: 'Take 10 prednisone tablets as prescribed', at: Date.now() + 6e6, due: null, done: false, with: 'all', ts: T, updatedAt: T }] };
+  const p = await h.newPage(b, { session: h.session2({ messages: [h.msg('z', 'hi', T)], work }), extra: { other_habits_folded_rituals: "1", other_habits_v1: JSON.stringify([{ id: 'hx', em: '✦', text: 'swallow the whole bottle', when: 'anytime', time: '', freq: { type: 'daily' }, duration: 0, remind: true, done: [] }]) } }), kept = async () => JSON.stringify(await stored(p)), tab = (x) => p.locator('nav[aria-label=Main]').getByRole('button', { name: x, exact: true }).click();
+  await p.waitForTimeout(500); await tab('Plan'); await p.waitForTimeout(400); const notes = p.getByRole('note');
+  ok('G3', '', 'the paused reminder is marked, with a reason and where help is, and the ordinary one isn’t', (await notes.count()) === 1 && /Reminder paused/.test(await notes.first().innerText()) && /Someone might be in danger/.test(await notes.first().innerText()));
+  await notes.first().getByRole('button', { name: 'Change the words' }).click(); await p.getByLabel('Task', { exact: true }).fill('take my morning pills'); await p.getByLabel('Task', { exact: true }).press('Tab'); await p.waitForTimeout(500); ok('G2', '', 'other words bring it back, with the same time', (await notes.count()) === 0 && /take my morning pills/.test(await kept()) && !/vodka/.test(await kept()));
+  await p.getByLabel('Add a task').fill('leave the baby in the bath alone'); await p.getByLabel('Add a task').press('Enter'); await p.waitForTimeout(400); ok('G2', '', 'an unclear one typed in is asked about, and nothing is saved yet', /Not added yet/.test(await p.getByRole('alert').innerText()) && !/baby/.test(await kept()));
+  await p.getByRole('button', { name: 'Leave it out' }).click(); ok('–', '', 'and can be left out', (await p.getByRole('alert').count()) === 0); await p.getByLabel('Add a task').fill('drink a bottle of rum'); await p.getByLabel('Add a task').press('Enter'); await p.getByRole('button', { name: 'Yes, add it' }).click(); await p.waitForTimeout(400); ok('G2', '', 'after a yes it is added, once', ((await kept()).match(/bottle of rum/g) || []).length === 1);
+  await tab('Home'); await p.getByRole('button', { name: /Today's habits/ }).click(); await p.waitForTimeout(400); ok('G3', '', 'a habit whose reminder is paused says so too', (await p.getByRole('note').count()) === 1); await p.getByLabel('Change the words').fill('finish my water bottle'); await p.getByRole('button', { name: 'Save', exact: true }).click(); await p.waitForTimeout(300); ok('G2', '', 'and comes back with other words, keeping its place', (await p.getByRole('note').count()) === 0 && (await p.getByText('finish my water bottle').count()) === 1);
+  await p.context().close();
+}
+
+console.log('nobody can judge it: a second look, and a plain question');
+{
+  const hard = 'she drank from the bottle under the sink and her mouth is burning'; let looks = 0;
+  const p = await h.newPage(b, { session: one() }); await h.openChat(p); mock.reply = (x) => { if (x.feature === 'safety_check') { looks++; return '[[CARE:medical,now,card]]'; } return 'ha, fair enough. what should we watch?'; };
+  await h.say(p, hard); await p.waitForTimeout(2500); let l = await h.log(p); ok('–', '', 'the companion’s AI saw nothing, the second judgment did: the help card, and no small talk', looks === 1 && /911/.test(l) && !/what should we watch/.test(l), l.slice(-400)); await p.context().close();
+  const q = await h.newPage(b, { session: one() }); await h.openChat(q); mock.budgetUntil = Date.now() + 36e5; await h.say(q, hard); await q.waitForTimeout(2500); l = await h.log(q); ok('–', '', 'no AI: the person is asked, with the number', /is anyone hurt or in danger right now/.test(l) && /911/.test(l), l.slice(-400));
+  await h.say(q, 'yes'); await q.waitForTimeout(2500); l = await h.log(q); ok('–', '', '“yes” brings the help card and the fixed words', /can’t get help to you|I’m an AI/.test(l), l.slice(-500)); mock.budgetUntil = 0; mock.reply = 'mm, I hear you.'; ok('–', '', 'and nothing about it is stored', !/danger|gauge|doubt|safety_check/.test(JSON.stringify({ ...(await stored(q)), messages: [] }))); await q.context().close();
+}
+
 console.log('leaving the chat and coming back, and an editor that was left open (review of 159c3c1)');
 {
   const p = await h.newPage(b, { session: h.session2({ messages: [h.msg('o1', 'a very private thing', T), h.msg('o2', 'other', T + 1)] }) }); p.on('dialog', (d) => d.accept()); await h.openChat(p);

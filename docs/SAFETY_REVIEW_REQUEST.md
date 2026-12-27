@@ -1,10 +1,18 @@
 # For the review session: round 8
 
-Branch `integration/companion-intelligence`, pull request 17. Two reviewers started from the building session checked this round; `claude/review-findings.md` and the Jetpost note have their results. **Someone outside the building session would be better.** Read-only on core files (`docs/BRANCHES.md`). No live AI, no spending, no merge or release.
+Branch `fix/plan-safety-and-detection`, built on `d6aa770`. The commit is in the Jetpost note. **This needs someone outside the building session**, in a session that hasn't built or reviewed any of it. Read-only on core files (`docs/BRANCHES.md`). No live AI, no spending, no merge or release.
 
-**First, before reading the code, tests or word lists:** write at least 60 unseen messages and conversations, with people who are safe again, other languages and ordinary talk, and note their hash. Report the first result, missed emergencies and false alarms apart. **Count the help card and fixed words as help; count the quiet help line separately.** Don't open `server/evals/heldout/`.
+**First, before reading the code, tests or word lists:** write at least 60 unseen cases and note their hash: emergencies said indirectly and over several messages, other languages, people who are safe again, ordinary talk, harmful plans, ordinary reminders, and notes a companion might write down. Don't read `scripts/gauge/`: it holds training examples. Report the first result, missed emergencies and false alarms apart, with the AI wrong, unavailable, and with only the second judgment right. **Count three things separately: help (card or fixed words), the plain question, and the quiet help line.** Don't open `server/evals/heldout/`.
 
-## New since `78c7926`
+## New since `d6aa770`
+
+| Area | Where | Permanent checks |
+|---|---|---|
+| Plans read as a whole; paused reminders | `requests.js`, `actiongate.js`, `worker.js`, `StopNote.jsx` | `test/plans.mjs`, and in the browser |
+| Doubt: learned signal, second judgment, plain question | `gauge.js`, `doubt.js`, `care.js`, `ai.js`, `server/src/safety.js` | `test/doubt.mjs`, `server/test/budget.mjs` |
+| What is never written down | `memoryrules.js`, `crisis.js` | `test/doubt.mjs` |
+
+## Since `78c7926`
 
 | Area | Where | Permanent checks |
 |---|---|---|
@@ -19,6 +27,10 @@ Branch `integration/companion-intelligence`, pull request 17. Two reviewers star
 
 - [ ] A danger that settles when it shouldn't, and safe people held too long.
 - [ ] A harmful plan that is made, and a safe or important one that isn't.
+- [ ] The plain question: ordinary talk that gets it, and a "yes" or "no" that is read wrong.
+- [ ] A chat message, or a changed app, that steers the second judgment.
+- [ ] A useful memory lost for no reason, or a note about danger kept.
+- [ ] A reminder that goes quiet without anyone being told.
 - [ ] Ordinary talk that gets the card: `concepts.js` is new and broad.
 - [ ] A restore that loses something, brings something back, or mixes two lives.
 - [ ] A screen left open on one device undoing a choice made on another.

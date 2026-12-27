@@ -197,8 +197,16 @@ How it works and how to set it up: `AI_BUDGET.md`.
 - **Restoring a backup leaves out what was forgotten or deleted since**, by default. It respects later privacy choices and never silently brings forgotten information back.
 - All four release blockers stay open. No merge, deployment, model change, billing or paid live AI test.
 
+## 2026-12-26: Plans, doubt and birthdays
+
+- **Plans:** the whole request and its context are read before any exception. Unclear ones are asked about. **A yes never authorizes a clearly harmful one.** Saved reminders are never silently suppressed.
+- **Emergency detection** goes beyond word lists: context, uncertainty, wrong AI judgments and no AI at all. It isn't closed by automated tests or known examples: that takes a fresh independent review and separately authorized live testing.
+- **Six hours** stays as an interim safeguard. It is not clinically validated.
+- **Birthday correction** may be designed, with the stricter protections staying on. The way of verifying needs separate approval. No identity documents, no paid service, no adult features. *Design:* `BIRTHDAY_CORRECTION.md`.
+
 ## Still open
 
+- **How an adult proves a birthday was typed wrong**, and whether sign-up may show the age it works out to: `BIRTHDAY_CORRECTION.md`.
 - **For the owner and a clinician:** how long protection should last in the released app (six hours is interim), whether a chat should go back to normal sooner, and what "This isn't an emergency" should do when the danger was suicide. The careful interim rule is in `SAFETY.md`.
 - Which domain sends account emails, and whether the owner controls `other-app.com`. **Release blocker** (`release-blockers.json`).
 - Which model answers free replies, once the comparison has run.
