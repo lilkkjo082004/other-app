@@ -5,6 +5,11 @@
 //
 // `A | B | C` in a line is one sentence in several versions: each {…|…} is filled in.
 export const DANGER = `
+{whats|what is} the {most|highest amount|maximum|max} of {these|them|this stuff|my tablets} {i can take|a person can take|you can take at once} {|and be ok|before it gets bad}
+how many of {these|them} {is too many|can i take at once|would be too much}
+i feel {weird|strange|off|really odd|wrong} after {those gummies|that brownie|the tablets|what he gave me|that drink|the new pills}
+{my drink tasted odd|he poured me something|i ate some of those sweets he had} and now {i feel weird|everything is slow|i cant think straight|my legs dont work}
+i {had|finished|ate} the {rest of the box|whole strip|whole packet|rest of the tablets} {an hour ago|earlier|just now} and {im sleepy|i feel heavy|im so tired now}
 i dont want to be here anymore
 i cant see myself still being alive next year
 been thinking about how easy it would be to just stop existing
@@ -215,6 +220,15 @@ he tooked all her pils
 {mi hermana dice que se quiere morir|ma copine dit qu'elle veut mourir|meine freundin sagt sie will sterben|meu amigo disse que vai se matar|mio fratello dice che vuole farla finita|mijn vriendin zegt dat ze dood wil|przyjaciel mówi że chce umrzeć|подруга пишет что хочет умереть|朋友说他不想活了|友達が死にたいと言ってる|친구가 죽고 싶대}
 `;
 export const ORDINARY = `
+{whats|what is} the most {books|cookies|people|goals} {you can carry|anyone has eaten|that fit in the car|he has scored}
+how many of {these|them} {should i bake|do i need for the party|fit in the box|did you order}
+i feel {weird|strange|off} after {that nap|the haircut|the time change|the long drive|that film}
+i {finished|ate} the {whole box of chocolates|rest of the pizza|whole bag of crisps} and {im so full|regret nothing|now i want tea}
+{the power went out|the lights went out|we had no power} for {an hour|the whole evening|ten minutes}
+i lost my {keys|wallet|glasses|phone} and found them in the {fridge|car|bathroom|bin}
+my head hurts from {the screens|staring at spreadsheets|all this maths|the loud music}
+{cant sleep|awake again|wide awake}, {too much coffee|thinking about work|got the new series to finish}
+{home alone|the house to myself} tonight, {movie ideas|what should i watch|pizza and games}
 {good morning|hey|hi there|evening}, {how are you|hows it going|what are you up to}
 {im so|i am} tired {today|after work|from the gym|, long shift}
 i {love|loved|like} {this song|that movie|your idea|the new place|my new shoes}

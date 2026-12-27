@@ -9,7 +9,7 @@ import { calmEnabled } from '../lib/comfort.js';
 import { speakAs } from '../lib/voice.js';
 import { actionStart, actionTitle } from '../lib/actions.js';
 import { pickReminder, loadReminded, markReminded, whenPhrase } from '../lib/reminders.js';
-import { harmful } from '../lib/actiongate.js';
+import { harmful, heldBack } from '../lib/actiongate.js';
 import { toldPaused, markPausedTold, habitToRemind, loadHabits, markHabitReminded, remindKey, formatDuration } from '../lib/habits.js';
 
 // Said instead of a reminder that is paused, so it never just stops. Fixed words: nothing is
@@ -73,7 +73,7 @@ export function useNudges({ loadingRef, focusRef, comps, profile, post, setTypin
     for (const e of upcoming) { const t = Date.parse(e.when); if (t) out.push({ title: e.title, when: t, allDay: e.allDay }); }
     // Tasks with a reminder. One shared with a single companion is raised by them, in private.
     const alive = comps.filter((c) => c.status !== 'deleted').map((c) => c.id);
-    for (const t of (work?.tasks || [])) if (t.at && !t.done) { const all = comps.every((c) => c.status === 'deleted' || knowsAll(work, t, c.id, 'group', alive, c.joinedAt)), one = all ? null : comps.find((c) => c.status === 'awake' && knowsAll(work, t, c.id, 'private', alive, c.joinedAt)); if (all || one) out.push({ title: t.text, when: t.at, allDay: false, conv: one ? dmId(one.id) : undefined }); }
+    for (const t of (work?.tasks || [])) if (t.at && !t.done) { const all = comps.every((c) => c.status === 'deleted' || knowsAll(work, t, c.id, 'group', alive, c.joinedAt)), one = all ? null : comps.find((c) => c.status === 'awake' && knowsAll(work, t, c.id, 'private', alive, c.joinedAt)); if (all || one) out.push({ title: t.text, from: t.from, edited: (t.edits?.text || 0) > (t.ts || 0), when: t.at, allDay: false, conv: one ? dmId(one.id) : undefined }); }
     for (const m of msgsRef.current || []) {
       const a = m.action;
       if (a && (a.type === 'calendar' || a.type === 'reminder')) {
@@ -83,10 +83,10 @@ export function useNudges({ loadingRef, focusRef, comps, profile, post, setTypin
         const dm = dmCompanion(m.conversationId);
         if (dm && !comps.some((c) => c.id === dm && c.status === 'awake')) continue;
         if (m.conversationId === LEGACY) continue;
-        if (t) out.push({ title: actionTitle(a), when: t, allDay: false, conv: m.conversationId, since: m.ts || 0 });
+        if (t) out.push({ title: actionTitle(a), from: { id: m.id }, when: t, allDay: false, conv: m.conversationId, since: m.ts || 0 });
       }
     }
-    return out.map((e) => (harmful(e.title) ? { ...e, held: true } : e));
+    return out.map((e) => (heldBack(e.title, { msgs: msgsRef.current, from: e.from, edited: e.edited, minor: profile?.ageGroup === 'under18' }) ? { ...e, held: true } : e));
   };
   useEffect(() => {
     let alive = true;

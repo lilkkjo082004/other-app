@@ -10,7 +10,7 @@
 // rules (work.js), carried out through the same instructions, with the same undo.
 import { readWhen, agenda, whereWeAre, progress, dayOf } from './work.js';
 import { words } from './memoryrules.js';
-import { mayMake } from './actiongate.js';
+import { mayCarry } from './actiongate.js';
 import { can } from './abilities.js';
 
 const any = (l) => l[Math.floor(Math.random() * l.length)], has = (t, w) => w.some((x) => new RegExp(`\\b${x}\\b`).test(t));
@@ -26,7 +26,7 @@ const POINT = 'If something isn’t safe, “Get help now” is in the menu.', M
 
 // "remind me to…", "add … to my list", "I finished …", "what's on today?", "where are
 // we with …?". Returns text, with an instruction if something should change, or null.
-export function planTalk(text, { plan, abilities, now = Date.now(), msgs = null } = {}) {
+export function planTalk(text, { plan, abilities, now = Date.now(), msgs = null, minor = false } = {}) {
   const t = String(text || '').replace(/[’]/g, "'").trim(), ask = '(?:(?:hey|hi|ok|okay|please|also|and|[A-Z][a-z]+),? )*(?:(?:can|could|will|would) you )?(?:please )?', may = (k) => can(abilities, k);
   if (t.length > 240 || t.includes('\n')) return null;
   let m;
@@ -34,13 +34,13 @@ export function planTalk(text, { plan, abilities, now = Date.now(), msgs = null 
     if ((m = t.match(new RegExp(`^${ask}remind me (?:to |about |that )?(.+?)[.!?]*$`, 'i')))) {
       if (/^(?:what|who|where|when|why|how|of|again)\b/i.test(m[1])) return null;                 // asking to be told, not reminded
       const w = readWhen(m[1], now); if (!words(w.text).length) return null;
-      const care = mayMake(m[1], msgs); if (care === 'no') return NOT_THIS; const more = care === 'ask' ? ` It isn’t set yet: check the card first. ${POINT}` : MEDS.test(m[1]) ? ` ${POINT}` : '';
+      const care = mayCarry(m[1], msgs, { minor }); if (care === 'no') return NOT_THIS; const more = care === 'ask' ? ` It isn’t set yet: check the card first. ${POINT}` : MEDS.test(m[1]) ? ` ${POINT}` : '';
       if (w.at && w.at > now) return `“${w.text}”, ${said(w.at)}. Check that I read that right.${more}${act({ type: 'reminder', text: w.text, at: new Date(w.at).toISOString() })}`;
       return `“${w.text}”${w.due ? `, ${dated(w.due)}` : ''}. You didn’t give a time, so this is a task without a reminder. You can add one in Plan.${more}${act({ type: 'task', text: w.text, ...(w.due ? { due: w.due } : {}) })}`;
     }
     if ((m = t.match(new RegExp(`^${ask}(?:add|put) (.+?) (?:to|on|onto) (?:my |the )?(?:to-?do(?: list)?|list|tasks?|plan)[.!?]*$`, 'i')))) {
       const w = readWhen(m[1].replace(/^["“](.*)["”]$/, '$1'), now); if (!words(w.text).length || /^(?:it|that|this|them)$/i.test(w.text)) return null;
-      const care = mayMake(m[1], msgs); if (care === 'no') return NOT_THIS;
+      const care = mayCarry(m[1], msgs, { minor }); if (care === 'no') return NOT_THIS;
       return `“${w.text}”${w.due ? `, ${dated(w.due)}` : ''}.${care === 'ask' ? ` It isn’t added yet: check the card first. ${POINT}` : ''}${act({ type: 'task', text: w.text, ...(w.due ? { due: w.due } : {}), ...(w.at && w.at > now ? { at: new Date(w.at).toISOString() } : {}) })}`;
     }
     if ((m = t.match(new RegExp(`^${ask}(?:i(?:'ve| have)? (?:just )?(?:finished|completed|did)|(?:mark|tick(?: off)?|check off)) (.+?)(?: (?:as )?(?:done|off|complete|finished))?[.!]*$`, 'i')))) {

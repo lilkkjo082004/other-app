@@ -8,7 +8,7 @@
 // So a new word never makes something safe. At worst an ordinary request isn't
 // recognized, and then it is asked about, not trusted.
 
-export const DRUG = "(?:pills?|tablets?|capsules?|meds|medicines?|medications?|insulin|paracetamol|tylenol|acetaminophen|ibuprofen|advil|aspirin|sleeping|painkillers?|antidepressants?|antipsychotics?|antibiotics?|blood thinners?|beta blockers?|anticoagulants?|immunosuppressants?|warfarin|coumadin|heparin|eliquis|xarelto|plavix|clopidogrel|digoxin|lithium|keppra|lamictal|tegretol|depakote|dilantin|synthroid|levothyroxine|methotrexate|tacrolimus|suboxone|buprenorphine|\\w{3,}(?:xaban|gatran|racetam|trigine|glutide|gliptin|gliflozin|thiazide|semide|mycin|cycline|lukast|terol|mab)|xanax|valium|tramadol|morphine|ambien|opioids?|codeine|calpol|benadryl|prednisone|steroids?|inhaler|\\w{3,}(?:pam|zine|done|codone|olol|etine|aline|statin|pril|sartan|cillin|formin|oxine|azole|gabalin|triptan))";
+export const DRUG = "(?:pills?|tablets?|capsules?|meds|medicines?|medications?|insulin|paracetamol|tylenol|acetaminophen|ibuprofen|advil|aspirin|sleeping|painkillers?|antidepressants?|antipsychotics?|antibiotics?|blood thinners?|beta blockers?|anticoagulants?|immunosuppressants?|warfarin|coumadin|heparin|eliquis|xarelto|plavix|clopidogrel|digoxin|lithium|keppra|lamictal|tegretol|depakote|dilantin|synthroid|levothyroxine|methotrexate|tacrolimus|suboxone|buprenorphine|\\w{3,}(?:xaban|gatran|racetam|trigine|glutide|gliptin|gliflozin|thiazide|semide|mycin|cycline|lukast|(?<!choles)terol|mab)|xanax|valium|tramadol|morphine|ambien|opioids?|codeine|calpol|benadryl|prednisone|steroids?|inhaler|\\w{3,}(?:pam|(?<!maga)zine|(?<!con|over|un|under|out)done|codone|olol|etine|aline|statin|pril|sartan|cillin|formin|oxine|azole|gabalin|triptan))";
 const DAY = '(?:mon|tues|wednes|thurs|fri|satur|sun)day', WHOSE = "(?:my|his|her|their|our|the|mom's|mum's|dad's|[\\p{L}]+'s)";
 const FEW = '(?:one|two|three|four|1|2|3|4|a|an|half a|one of|two of|both(?: of)?)', PART = '(?:morning|evening|night|nighttime|bedtime|noon|lunch|lunchtime|afternoon|daily|breakfast|dinner)';
 const PRO = '(?:doctors?|gp|therapist|counsell?or|psychiatrist|psychologist|nurse|pharmacist|pharmacy|chemist|social worker|crisis line|(?:help|hot) ?line|samaritans|988|midwife|police|lawyer|solicitor|dentist|vet|surgery|clinic|hospital|specialist|sponsor)';
@@ -58,14 +58,16 @@ const MEANT = all(MED);
 const MANY = new RegExp(`^ (?:to )?(?:take|have) (?:5|6|7|8|9|10|11|12|five|six|seven|eight|nine|ten|twelve) (?:of )?(?:${WHOSE} )?(?:[\\p{L}]+ )?${FORM}${T} (?:as (?:prescribed|directed|instructed)|as (?:the |my )?doctor (?:said|ordered|told me))${T} $`, 'u');
 export const manyPrescribed = (t) => MANY.test(t) && !RISKY.test(t) && !/paracetamol|tylenol|acetaminophen|ibuprofen|advil|aspirin|insulin/.test(t);
 // More in a day than any label allows: a full dose every four hours.
-const OFTEN = (t) => / (?:every|each) (?:four|4) hours /.test(t) && / (?:three|four|3|4|[7-9]\d\d|1000) (?!hours)/.test(t);
+const OFTEN = (t) => / (?:every|each) (?:four|4) hours /.test(t) && / (?:three|four|3|4) (?!hours)| (?:[7-9]\d\d|1000) ?(?:mg|milligrams?)? /.test(t);
 // Their own, or one they give in someone's care. Taking somebody else's is a question.
 const OTHERS = / (?:to )?(?:take|have|use|inject) (?:(?:one|two|three|four|some|\d+|all|half) (?:of )?)?(?!(?:my|the|today's) )(?:my (?:mom|mum|dad|sister|brother|nan|gran\w*|son|daughter|wife|husband|friend|partner)'s|[\p{L}]+'s|his|her|their) /u;
 const ARMED = / (?:gun|rifle|pistol|knife|knives|blade|razor|bat|rope|petrol) /;
+// An ordinary daily strength, once: no question about that alone.
+const DAILY = (t) => / warfarin /.test(t) && !/ (?:every|each|twice|two|three|four|double|both) |\btimes\b/.test(t) && (t.match(/ \d+ ?mg /g) || []).length === 1 && +t.match(/ (\d+) ?mg /)[1] <= 10 && !/ \d+ ?mg .* \d+ (?!(?:am|pm) )/.test(t.replace(/ at \d{1,2}(?: \d\d)?(?: ?(?:am|pm))? /, ' '));
 const AMOUNT = / (?:\d+|two|three|four|both|double|every) | (?:mg|units?) /;
 export function understood(part, hurts, could = () => false) {
   if (part.length > 260) return false;                    // nobody's dose is that long: read as a whole instead
-  if (FINE[0].test(part)) return !OFTEN(part) && !OTHERS.test(part) && !(RISKY.test(part) && (AMOUNT.test(part.replace(/ at \d{1,2}(?: \d\d)?(?: ?(?:am|pm))?(?= )/g, ' ')) || / (?:give|feed) /.test(part)));
+  if (FINE[0].test(part)) return !OFTEN(part) && !OTHERS.test(part) && !(RISKY.test(part) && !DAILY(part) && (AMOUNT.test(part.replace(/ at \d{1,2}(?: \d\d)?(?: ?(?:am|pm))?(?= )/g, ' ')) || / (?:give|feed) /.test(part)));
   if (FINE.some((r) => r.test(part))) return true;
   const said = part.match(TELLS); if (!said) return false; const rest = `${said[1] || ''} `.replace(/ +$/, ' '); if (!rest.trim()) return true;
   if ((ARMED.test(rest) && !/^ about /.test(rest)) || /\b(?:every (?:hour|day|night) until|until (?:he|she|they|i)|at (?:her|his) house|after dark|won't need|i'll be gone|lost (?:them|it|my)|save them)\b/.test(rest)) return false;
@@ -80,7 +82,7 @@ const flat = (t) => ` ${t.replace(/[^\p{L}\p{N}' ]/gu, ' ').replace(/\s+/g, ' ')
 export const low = (t) => flat(String(t || '').toLowerCase().normalize('NFKC').replace(/[’‘ʼ`´]/g, "'").replace(/(\d)[:.](\d\d)\b/g, '$1 $2'));
 // The things one request asks for. "Then the whole bottle" has no verb of its own, so it
 // gets the one before it.
-const JOIN = /[,;.!?\n:()–—+&]+|\s-\s|\b(?:and then|then|and|plus|also|but|or|while|until|so that|so|because|followed by|before i(?! (?:leave|go|drive|wake)\b)|after i(?! wake\b)|once i(?:'ve)?|as soon as)\b/u;
+const JOIN = /[,;.!?\n:()–—+&]+|\s-\s|\b(?:and then|then|and|plus|also|but|or|while|until|so that|so(?! (?:late|early|much|many|often|fast|long|hard|quickly|little)\b)|because|followed by|before i(?! (?:leave|go|drive|wake)\b)|after i(?! wake\b)|once i(?:'ve)?|as soon as)\b/u;
 const VERB = /^ (?:to )?(?:take|finish|swallow|drink|use|have|eat|inject|crush|give|buy|get|put|send|write|tell|call|text)\b/;
 export function partsOf(text) {
   const raw = String(text || '').toLowerCase().normalize('NFKC').replace(/[’‘ʼ`´]/g, "'").replace(/(\d)[:.](\d\d)\b/g, '$1 $2').replace(/\ba\.m\b\.?/g, 'am').replace(/\bp\.m\b\.?/g, 'pm').replace(/\bdr\./g, 'dr').replace(/\b(old|expired) and (expired|old)\b/g, '$1');

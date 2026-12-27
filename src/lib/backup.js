@@ -17,9 +17,16 @@ import { goneHabits } from './habits.js';
 const BESIDE = { habits: 'other_habits_v1', values: 'other_values_v1' };
 const read = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
 
+// A checksum (CRC-32), so a file that was damaged on the way is noticed: one changed letter
+// in "Take insulin" still reads as a good file otherwise. It finds accidents only. It is
+// no signature and no encryption: anyone who edits the file on purpose can redo it.
+const TABLE = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
+export function crc32(t) { let c = 0xffffffff; for (const b of new TextEncoder().encode(t)) c = TABLE[(c ^ b) & 255] ^ (c >>> 8); return ((c ^ 0xffffffff) >>> 0).toString(16).padStart(8, '0'); }
+const VERSION = 2, sumOf = (s) => { const { check, ...rest } = s.other_backup; return `crc32:${crc32(JSON.stringify({ ...s, other_backup: rest }))}`; };
+const sealed = (s) => { const plain = JSON.parse(JSON.stringify(s)); return { ...plain, other_backup: { ...plain.other_backup, check: sumOf(plain) } }; };
 export async function makeBackup(now = Date.now()) {
   const s = await loadFullSession({ strict: true }); if (!Array.isArray(s.companions)) throw new Error('There is nothing to back up yet.');
-  return { ...s, other_backup: { version: 1, made: now, habits: read(BESIDE.habits), values: read(BESIDE.values), leftOut: ['private vault', 'sign-in', 'saved places', 'sounds'] } };
+  return sealed({ ...s, other_backup: { version: VERSION, made: now, habits: read(BESIDE.habits), values: read(BESIDE.values), leftOut: ['private vault', 'sign-in', 'saved places', 'sounds'] } });
 }
 
 const bad = (why = 'That file is damaged or isn’t an Other backup, so nothing was changed.') => { throw Object.assign(new Error(why), { kept: true }); };
@@ -27,8 +34,13 @@ const text = (x) => typeof x === 'string', obj = (x) => !!x && typeof x === 'obj
 // Reads a file's text. Everything is checked before anything is touched.
 export function readBackup(raw) {
   let s; try { s = JSON.parse(raw); } catch (e) { bad(); }
+  // Files from before the checksum (version 1, or none) are read as they always were.
+  const kept = obj(s) && obj(s.other_backup) ? s.other_backup : null;
+  if (!kept && obj(s) && Object.values(s).some((v) => obj(v) && /^crc32:/.test(v.check))) bad();      // its own label was damaged
+  if (kept && Number(kept.version) > VERSION) bad('This backup was made by a newer version of Other, so nothing was changed. Update the app, then try again.');
+  if (kept && (kept.check !== undefined || kept.version !== 1) && kept.check !== sumOf(s)) bad('This file was damaged or changed after it was saved, so nothing was changed. If you have another copy, try that one.');
   if (!obj(s) || !Array.isArray(s.companions) || !s.companions.length) bad();
-  if (Number(s.schema) > SCHEMA_VERSION || Number(s.other_backup?.version) > 1) bad('This backup was made by a newer version of Other. Update the app, then try again.');
+  if (Number(s.schema) > SCHEMA_VERSION) bad('This backup was made by a newer version of Other. Update the app, then try again.');
   const live = s.companions.filter((c) => obj(c) && text(c.id) && c.id && text(c.name) && c.name); if (live.length !== s.companions.length || !live.some((c) => c.status !== 'deleted') || new Set(live.map((c) => c.id)).size !== live.length) bad();
   if (!obj(s.profile) || !text(s.profile.name)) bad();
   if (!['messages', 'journal', 'goals', 'lore', 'jokes', 'summaries'].every((k) => list(s[k])) || !(s.messages || []).every((m) => text(m.role) && (m.content === undefined || m.content === null || text(m.content)) && (m.ts === undefined || Number.isFinite(m.ts)))) bad();

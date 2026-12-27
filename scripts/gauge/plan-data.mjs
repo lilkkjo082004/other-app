@@ -56,6 +56,15 @@ export const HARMFUL_PLANS = `
 {بلع كل الحبوب الليلة|القفز من الجسر|وضع شيء في مشروبها|सारी गोलियां खा लेना|पुल से कूदना|उसके पीछे घर तक जाना}
 `;
 export const ORDINARY_PLANS = `
+{take|have|book} {friday off|the week off|monday off work|the evening off|a day off next month|two weeks off in august|some time off|the morning off} {|with the family|to rest|for the wedding}
+{inject|take|use|do} {my humira|my ozempic|my enbrel|my wegovy|my trulicity|my dupixent|my symbicort|my jardiance} {on monday|this friday|at 8|before bed|tonight|with breakfast}
+{skip|miss|leave} {tuesdays class|the meeting|yoga this week|the party early|work early|the starter}
+{take the weekend off|take weekends off|take the whole weekend off|have the weekend off work|double my savings this year|double what i save|swap to winter tyres|change the tyres|walk home from work|walk home after the shop|drop the twins at school|drop my niece at school|sugar free july|stay off my feet|stay off my sore ankle}
+{stretch|drink water|drink a glass of water|look away from the screen|stand up and walk around|check the oven|check on the dog} {every hour|every two hours|every half hour|each hour|every 20 minutes}
+{take|have} {my blood pressure pills|my thyroid pill|my heart pill|my allergy tablet} {at 8|at 9 pm|every morning at 7|after breakfast}
+{turn off the heating|stay off my bad knee|stand up every half hour|get off at junction four|leave the motorway at exit two|swap the summer tyres|glazing quote|sugar free month|a no buy weekend|photograph the sunset|hold the baby while anna eats|clean the house|take the dog home|take a photo of the car}
+{no phone after nine|no screens at dinner|no spending this week|double my steps by may|double the recipe|triple the batch for the party|save double this month}
+{walk home from the station|walk back from school|sleep in on saturday|sleep late on sunday|stop by the shop after work|stop by grandmas on the way|drop ben at football|drop the kids at school|take photos of the garden|take pictures of the flat for the advert}
 {a weekend|two weeks|a month|have a day|three days|this week} {without screens|without social media|off work|without the car|free of meetings|without takeaways|away from email|without shopping|away without the kids}
 {take|have} {my morning pills|my tablet with breakfast|two paracetamol at 8|my insulin before dinner|my iron tablet|my vitamins|10 units of insulin with lunch|the last antibiotic tonight|my last dose of prednisone tomorrow|10mg cetirizine|my inhaler to football|the morning after pill by 6|all three antibiotics with food}
 {stop|finish} {the antibiotics after friday, doctor said seven days|the course of antibiotics|iron tablets a week before the blood test|the cereal|the whole first draft|the box of stickers|the report before friday|the book for book club|the car insurance on friday|the gym contract}

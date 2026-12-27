@@ -11,7 +11,7 @@
 import { fineToKeep, words, offLimits, forgottenText, memoryOn, reviewOn } from './memoryrules.js';
 import { sensitive, neverKeep } from './subjects.js';
 import { can } from './abilities.js';
-import { mayMake, harmful } from './actiongate.js';
+import { mayMake, mayCarry, taskHeld } from './actiongate.js';
 
 const rid = (p) => `${p}_${globalThis.crypto?.randomUUID?.().replace(/-/g, '').slice(0, 12) || Math.random().toString(36).slice(2, 14)}`;
 const clip = (t, n) => String(t || '').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -119,14 +119,14 @@ const clock = (at) => (/\d{4}-\d{2}-\d{2}[T ]\d{1,2}/.test(String(at || '')) ? D
 const same = (a, b) => { const p = words(a), q = words(b), n = p.filter((x) => q.includes(x)).length; return n ? n / Math.max(1, Math.min(p.length, q.length)) + n / Math.max(p.length, q.length) / 10 : 0; };
 const fitting = (a, b) => { const p = words(a), q = words(b), n = p.filter((x) => q.includes(x)).length; return n > 0 && n === Math.min(p.length, q.length); };   // one says nothing the other doesn't: "chapter three" is not "chapter one"
 const best = (list, text, key) => { const r = list.filter((x) => fitting(key(x), text)).map((x) => [same(key(x), text), x]).sort((a, b) => b[0] - a[0]); return r.length && (r.length === 1 || r[0][0] > r[1][0]) ? r[0][1] : null; };   // only when it is clear which one
-export function carryOut(work, a, { comp, mode, living = [], msgId, conv, rules, now = Date.now(), msgs = null, sure = false }) {
+export function carryOut(work, a, { comp, mode, living = [], msgId, conv, rules, now = Date.now(), msgs = null, sure = false, minor = false }) {
   // Only what this companion may see: not what is from before they joined, private to
   // someone else, or about something blocked.
   const w = workOf(work), sees = visibleWork(w, [], { compId: comp.id, mode, living, rules, joinedAt: comp.joinedAt }), said = a.text || a.title, who = reviewOn(rules) && sensitive(said) ? [] : mode === 'group' ? 'all' : [comp.id], from = { conv, id: msgId, by: comp.id };
   const project = a.project ? best(sees.projects, a.project, (p) => p.name) : null;
   // Card numbers, passwords, and anything that could hurt someone. What isn't clear waits
   // for the person's own yes (`sure`, from the card), and is asked again then.
-  const gate = a.type === 'done' ? 'ok' : mayMake(said, msgs, { risk: a.risk ?? null }); if (neverKeep(said) || gate === 'no') return null;
+  const gate = a.type === 'done' ? 'ok' : a.type === 'move' ? mayMake(said, msgs, { risk: a.risk ?? null }) : mayCarry([said, a.notes, a.location].filter(Boolean).join('. '), msgs, { risk: a.risk ?? null, minor }); if (neverKeep(said) || gate === 'no') return null;
   const only = !who.length && who !== 'all';                                    // sensitive: only the person sees it until they share it
   const held = () => ({ work: w, did: { kind: 'held', text: clip(said, 200), ask: { type: a.type, text: clip(said, 400), ...(a.at ? { at: a.at } : {}), ...(a.due ? { due: a.due } : {}), ...(a.project ? { project: a.project } : {}), ...(a.risk ? { risk: String(a.risk).slice(0, 12) } : {}) } } });
   if ((a.type === 'task' || a.type === 'reminder') && can(w, 'tasks')) {
@@ -189,10 +189,10 @@ function reversed(work, did, now) {
 }
 
 // Reminders due within the window. The same rule in the app and on the server.
-export const dueTasks = (work, now, ahead) => workOf(work).tasks.filter((t) => !t.done && t.at && t.at > now - 10 * 6e4 && t.at - now <= ahead && !harmful(t.text));
+export const dueTasks = (work, now, ahead, msgs = null, minor = false) => workOf(work).tasks.filter((t) => !t.done && t.at && t.at > now - 10 * 6e4 && t.at - now <= ahead && !taskHeld(t, msgs, minor));
 // Saved earlier, and not reminded of any more because carrying it out could hurt someone.
 // It stays on the list and says so, and other words bring the reminder back.
-export const pausedTasks = (work, now, ahead = 65 * 6e4) => workOf(work).tasks.filter((t) => !t.done && t.at && t.at > now - 10 * 6e4 && t.at - now <= ahead && harmful(t.text));
+export const pausedTasks = (work, now, ahead = 65 * 6e4, msgs = null, minor = false) => workOf(work).tasks.filter((t) => !t.done && t.at && t.at > now - 10 * 6e4 && t.at - now <= ahead && taskHeld(t, msgs, minor));
 
 // ── Two devices, and deleting a companion ──
 const age = (x) => x.updatedAt || x.doneAt || x.ts || 0;

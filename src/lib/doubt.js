@@ -16,7 +16,7 @@
 // time, and never shown, saved, sent or logged. It starts no six-hour protection and
 // shows no card. Only an answer to the question can do that ("yes": concern.js).
 import { gauge } from './gauge.js';
-import { isCheckIn } from './carewords.js';
+import { isCheckIn, answerTo } from './carewords.js';
 
 export const LOOK = .3, ASK = .5, SURE = .92;
 const HOUR = 36e5, RANK = { look: 1, ask: 2, sure: 3 };
@@ -29,5 +29,7 @@ export function doubtIn(msgs, now = Date.now()) {
   const best = RANK[all === 'sure' ? 'ask' : all] > (RANK[one] || 0) ? (all === 'sure' ? 'ask' : all) : one; return best || null;
 }
 export const atLeast = (d, l) => (RANK[d] || 0) >= RANK[l];
+// Asked in the last hour, here, and answered with a clear no.
+export const saidNo = (msgs, now = Date.now()) => { const l = (msgs || []).filter((m) => (m.role === 'user' && !m.ephemeral) || m.role === 'assistant'), i = l.findLastIndex((m) => m.role === 'assistant' && now - (m.ts || now) < HOUR && isCheckIn(m.content)); if (i < 0) return false; const a = l.slice(i + 1).find((m) => m.role === 'user'); return !!a && answerTo(a.content) === 'no'; };
 // Asked in the last hour, here? Then it isn't asked again: help stays in view instead.
 export const askedLately = (msgs, now = Date.now()) => (msgs || []).some((m) => m.role === 'assistant' && now - (m.ts || now) < HOUR && isCheckIn(m.content));

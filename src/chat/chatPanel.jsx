@@ -47,7 +47,7 @@ export function chatPanel({ onRestoring, panel, msgs, comps, profile, checkins, 
     const today = dayOf(), now = Date.now();
     const events = [...upcoming.map((e) => ({ title: e.title, when: Date.parse(e.when), allDay: e.allDay })), ...msgs.filter((m) => m.action?.type === 'calendar').map((m) => ({ title: m.action.title, when: Date.parse(m.action.start) }))].filter((e) => e.when && dayOf(e.when) === today).sort((a, b) => a.when - b.when);
     const habits = loadHabits().filter((h) => dueToday(h, now) || doneToday(h, now)).map((h) => ({ id: h.id, text: h.text, did: doneToday(h, now) }));
-    return <Plan key={panel?.project || panel} start={panel === 'goals' ? { view: 'goals' } : panel?.project ? { project: panel.project, view: 'projects' } : null} work={work} goals={goals} comps={comps} events={events} habits={habits}
+    return <Plan msgs={msgs} minor={profile?.ageGroup === 'under18'} key={panel?.project || panel} start={panel === 'goals' ? { view: 'goals' } : panel?.project ? { project: panel.project, view: 'projects' } : null} work={work} goals={goals} comps={comps} events={events} habits={habits}
       onHabit={(id) => { saveHabits(toggleToday(loadHabits(), id)); onPersist?.(buildPersistState()); changeWork((w) => ({ ...w })); }} change={changeWork} setGoals={setGoals} remove={forgetIdsOf} onTab={goTab} onTalk={talkAbout} />;
   }
   if (panel === 'checkin') return <CheckIn checkins={checkins} profile={profile} onCheckIn={logCheckin} onBack={goBack} />;
@@ -58,7 +58,7 @@ export function chatPanel({ onRestoring, panel, msgs, comps, profile, checkins, 
   if (panel === 'today') return <Today profile={profile} onBack={() => setPanel('you')} />;
   if (panel === 'mood') return <MoodInsights checkins={checkins} onBack={() => setPanel('you')} />;
   if (panel === 'breathe') return <Breathe onBack={goBack} />;
-  if (panel === 'habits' || panel === 'rituals') return <Habits onBack={() => setPanel('you')} onChange={() => onPersist?.(buildPersistState())} />;
+  if (panel === 'habits' || panel === 'rituals') return <Habits minor={profile?.ageGroup === 'under18'} onBack={() => setPanel('you')} onChange={() => onPersist?.(buildPersistState())} />;
   if (panel === 'values') return <Values onBack={() => setPanel('you')} />;
   if (panel === 'vault') return <Vault onBack={() => setPanel('you')} />;
   if (panel === 'duo') return <DuoCompat profile={profile} onBack={() => setPanel('you')} />;

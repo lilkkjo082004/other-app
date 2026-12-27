@@ -13,9 +13,9 @@ import {
 // give each a time of day (or specific time) and a recurrence, then check them
 // off for a gentle streak. Folds in the former "Rituals" tool.
 // Other words for a habit whose reminder is paused. Its history stays.
-function Reword({ h, onSave }) {
+function Reword({ h, onSave, minor }) {
   const [text, setText] = useState(h.text), [v, setV] = useState(null);
-  return (<form onSubmit={(e) => { e.preventDefault(); const now = !text.trim() ? 'no' : typed(text); setV(now); if (now === 'ok') onSave(text.trim()); }} style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
+  return (<form onSubmit={(e) => { e.preventDefault(); const now = !text.trim() ? 'no' : typed(text, minor); setV(now); if (now === 'ok') onSave(text.trim()); }} style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
     <input aria-label="Change the words" value={text} maxLength={120} onChange={(e) => { setText(e.target.value); setV(null); }} style={{ flex: '1 1 160px', minWidth: 0, background: C.bg, border: `1px solid ${C.border}`, borderRadius: 9, padding: '9px 11px', fontSize: 14, color: C.text, fontFamily: "'DM Sans',sans-serif" }} />
     <button style={{ background: 'none', border: `1px solid ${C.border}`, borderRadius: 9, color: C.text, fontSize: 13, padding: '9px 13px', minHeight: 40, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>Save</button>
     {v === 'ask' && <div style={{ flexBasis: '100%' }}><AskNote text={text.trim()} onYes={() => onSave(text.trim())} onClose={() => setV(null)} /></div>}
@@ -23,7 +23,7 @@ function Reword({ h, onSave }) {
   </form>);
 }
 
-export default function Habits({ onBack, onChange }) {
+export default function Habits({ onBack, onChange, minor = false }) {
   const [list, setList] = useState(() => initHabits());
   const [stopped, setStopped] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -45,7 +45,7 @@ export default function Habits({ onBack, onChange }) {
   const buildFreq = () => (FREQ_CHOICES.find((f) => f.key === freqKey) || FREQ_CHOICES[0]).build(days);
   const add = (t, em, sure = false) => {
     if (!(t || '').trim()) return;
-    const v = typed(t); if (v === 'no' || (v === 'ask' && !sure)) { setStopped({ v, text: t, yes: () => add(t, em, true) }); return; } setStopped(null);
+    const v = typed(t, minor); if (v === 'no' || (v === 'ask' && !sure)) { setStopped({ v, text: t, yes: () => add(t, em, true) }); return; } setStopped(null);
     setList((p) => addHabit(p, t, { em, when, time, freq: buildFreq(), duration }));
     setText('');
   };
@@ -86,7 +86,7 @@ export default function Habits({ onBack, onChange }) {
               </div>
               <button aria-label={h.remind ? 'Turn off companion reminder' : 'Have a companion remind me'} aria-pressed={!!h.remind} title={h.remind ? 'A companion will nudge you' : 'Remind me'} onClick={() => setList((p) => toggleRemind(p, h.id))} style={{ flexShrink: 0, background: 'none', border: 'none', color: h.remind ? C.glow1 : C.textDim, fontSize: 15, cursor: 'pointer', opacity: h.remind ? 1 : 0.6 }}>{h.remind ? '🔔' : '🔕'}</button>
               <button aria-label="Remove habit" onClick={() => setList((p) => removeHabit(p, h.id))} style={{ flexShrink: 0, background: 'none', border: 'none', color: C.textDim, fontSize: 15, cursor: 'pointer' }}>×</button>
-            </div>{held && <div style={{ marginBottom: 12 }}><PausedNote><Reword h={h} onSave={(t) => setList((p) => rewordHabit(p, h.id, t))} /></PausedNote></div>}</React.Fragment>
+            </div>{held && <div style={{ marginBottom: 12 }}><PausedNote><Reword minor={minor} h={h} onSave={(t) => setList((p) => rewordHabit(p, h.id, t))} /></PausedNote></div>}</React.Fragment>
           );
         })}
 

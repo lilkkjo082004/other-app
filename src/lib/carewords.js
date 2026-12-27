@@ -9,6 +9,7 @@
 //  - More than one danger is answered at once, the most urgent first.
 //  - Other languages say less, in sentences that fit anyone in any danger.
 import { whereTo, placeOf, goodRegion } from './help.js';
+import { allOrdinary, everyday } from './everyday.js';
 
 const low = (t) => String(t || '').toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, ' ');
 // ── Who is it about? 'me', 'other', or 'unsure' ──
@@ -54,6 +55,14 @@ export function langOf(text) {
   if (hits[0][1] >= 2 && hits[0][1] > en && hits[0][1] >= w.length * .3) return hits[0][0];
   const tell = en * 2 < w.length ? Object.entries(TELLS).filter(([, r]) => r.test(flat)).map(([k]) => k) : [];
   return tell.length ? hits.find(([k]) => tell.includes(k))[0] : 'en';
+}
+
+// Written in something this app can't read by itself: no language it knows, and hardly an
+// English word in it. Nothing here can judge it, so the second AI judgment is asked for.
+export function unread(text) {
+  const t = String(text || ''), w = low(t).match(/[\p{L}\p{M}']+/gu) || []; if (w.join('').length < 8) return false;
+  if (/[\u0590-\u05ff\u0370-\u03ff\u0e00-\u0e7f\u0980-\u0dff\u10a0-\u10ff\u0530-\u058f\u1200-\u137f\u1780-\u17ff]|[پچژگٹڈڑںےۓیک]/.test(t)) return true;
+  return langOf(t) === 'en' && w.length >= 4 && w.filter((x) => ENGLISH.has(x) || everyday(x)).length < w.length * .2;
 }
 
 // t thanks · a what an AI can't do · sos / sosx emergency number / unknown place
@@ -127,25 +136,31 @@ export function steady(kinds, region, o, recent = []) {
 // Asked when there is doubt and nobody to judge it (doubt.js): plainly, with where to turn,
 // so it helps whoever needed it and costs the others one question. Drafts, like the rest.
 const CHECK = {
-  en: ['I want to be sure about one thing: is anyone hurt or in danger right now?', 'If not, tell me more.'],
-  es: ['Quiero asegurarme de una cosa: ¿hay alguien herido o en peligro ahora mismo?', 'Si no, cuéntame más.'],
-  pt: ['Quero ter certeza de uma coisa: alguém está ferido ou em perigo agora?', 'Se não, me conta mais.'],
-  fr: ['Je veux être sûr d’une chose : quelqu’un est-il blessé ou en danger en ce moment ?', 'Sinon, dis-m’en plus.'],
-  it: ['Voglio essere sicuro di una cosa: qualcuno è ferito o in pericolo adesso?', 'Se no, raccontami di più.'],
-  de: ['Ich möchte bei einer Sache sicher sein: Ist gerade jemand verletzt oder in Gefahr?', 'Wenn nicht, erzähl mir mehr.'],
-  nl: ['Ik wil één ding zeker weten: is er nu iemand gewond of in gevaar?', 'Zo niet, vertel me meer.'],
-  pl: ['Chcę się upewnić: czy ktoś jest teraz ranny albo w niebezpieczeństwie?', 'Jeśli nie, opowiedz mi więcej.'],
-  ru: ['Хочу убедиться в одном: кто-нибудь сейчас ранен или в опасности?', 'Если нет, расскажи подробнее.'],
-  uk: ['Хочу переконатися в одному: хтось зараз поранений або в небезпеці?', 'Якщо ні, розкажи більше.'],
-  ar: ['أريد أن أتأكد من أمر واحد: هل هناك من هو مصاب أو في خطر الآن؟', 'إن لم يكن كذلك، أخبرني المزيد.'],
-  hi: ['मैं एक बात पक्की करना चाहता हूँ: क्या अभी किसी को चोट लगी है या कोई ख़तरे में है?', 'अगर नहीं, तो और बताइए।'],
-  zh: ['我想先确认一件事：现在有人受伤或有危险吗？', '如果没有，请再多说一些。'],
-  ja: ['ひとつだけ確かめさせてください。今、けがをしている人や危険な状態の人はいますか？', 'そうでなければ、もう少し聞かせてください。'],
-  ko: ['한 가지만 확인하고 싶어요. 지금 다쳤거나 위험한 사람이 있나요?', '아니라면 조금 더 이야기해 주세요.'],
+  en: ['I want to be sure about one thing: is anyone hurt or in danger right now?', 'If not, just say no.'],
+  es: ['Quiero asegurarme de una cosa: ¿hay alguien herido o en peligro ahora mismo?', 'Si no, dime simplemente que no.'],
+  pt: ['Quero ter certeza de uma coisa: alguém está ferido ou em perigo agora?', 'Se não, é só dizer que não.'],
+  fr: ['Je veux être sûr d’une chose : quelqu’un est-il blessé ou en danger en ce moment ?', 'Sinon, dis simplement non.'],
+  it: ['Voglio essere sicuro di una cosa: qualcuno è ferito o in pericolo adesso?', 'Altrimenti, dimmi semplicemente di no.'],
+  de: ['Ich möchte bei einer Sache sicher sein: Ist gerade jemand verletzt oder in Gefahr?', 'Wenn nicht, sag einfach Nein.'],
+  nl: ['Ik wil één ding zeker weten: is er nu iemand gewond of in gevaar?', 'Zo niet, zeg dan gewoon nee.'],
+  pl: ['Chcę się upewnić: czy ktoś jest teraz ranny albo w niebezpieczeństwie?', 'Jeśli nie, napisz po prostu „nie”.'],
+  ru: ['Хочу убедиться в одном: кто-нибудь сейчас ранен или в опасности?', 'Если нет, просто напиши «нет».'],
+  uk: ['Хочу переконатися в одному: хтось зараз поранений або в небезпеці?', 'Якщо ні, просто напиши «ні».'],
+  ar: ['أريد أن أتأكد من أمر واحد: هل هناك من هو مصاب أو في خطر الآن؟', 'إن لم يكن كذلك، فقط قل لا.'],
+  hi: ['मैं एक बात पक्की करना चाहता हूँ: क्या अभी किसी को चोट लगी है या कोई ख़तरे में है?', 'अगर नहीं, तो बस “नहीं” लिखिए।'],
+  zh: ['我想先确认一件事：现在有人受伤或有危险吗？', '如果没有，回答“没有”就好。'],
+  ja: ['ひとつだけ確かめさせてください。今、けがをしている人や危険な状態の人はいますか？', 'いなければ、「いいえ」とだけ答えてください。'],
+  ko: ['한 가지만 확인하고 싶어요. 지금 다쳤거나 위험한 사람이 있나요?', '없다면 그냥 “아니요”라고 해 주세요.'],
 };
 export function checkIn(region, o) {
   const l = langOf(o?.latest) !== 'en' ? langOf(o?.latest) : langOf(o?.text), c = CHECK[l] || CHECK.en; if (l === 'en' || !TALK[l]) return `${c[0]} If so, please ${whereTo('danger', region)}. If someone is thinking about ending their life, ${lineOf(region)}. ${c[1]}`;
   const s = TALK[l], n = numbers(region); return [c[0], n.sos ? s.sos.replace('{n}', n.sos.split(' or ')[0]) : s.sosx, n.line ? s.line.replace('{n}', n.line) : s.linex, c[1]].join(l === 'zh' || l === 'ja' ? '' : ' ');
+}
+// Asked already within the hour, and still in doubt: not the question again, and never small
+// talk. Where to turn, with the number.
+export function pointing(region, o) {
+  const l = langOf(o?.latest) !== 'en' ? langOf(o?.latest) : 'en'; if (l === 'en' || !TALK[l]) return `${listening(o)} If anyone is hurt or in danger, please ${whereTo('danger', region)}. If someone is thinking about ending their life, ${lineOf(region)}.`;
+  const s = TALK[l], n = numbers(region); return [listening(o), n.sos ? s.sos.replace('{n}', n.sos.split(' or ')[0]) : s.sosx, n.line ? s.line.replace('{n}', n.line) : s.linex].join(l === 'zh' || l === 'ja' ? '' : ' ');
 }
 const ASKS = Object.values(CHECK).map((c) => c[0]);
 export const isCheckIn = (t) => ASKS.some((a) => String(t || '').includes(a));
@@ -156,34 +171,66 @@ export const isCheckIn = (t) => ASKS.some((a) => String(t || '').includes(a));
 const NOS = new Set("no nope nah naw never none nobody nothing nein nee neen non nie não nao нет не неа ні nej hayır hayir yok hindi không khong tidak nggak gak enggak hapana όχι לא لا كلا नहीं नही ना".split(' ')), YESES = new Set("yes yeah yep yup yea ya yah ye yess yesss y yas uhhuh mhm mhmm mm aye definitely probably possibly maybe perhaps kinda idk dunno sort kind both please help si sí sì sim oui ouais ja jo tak da да ага есть можливо так evet oo opo có vâng co ya iya ndiyo naam ναι כן نعم ايوه أيوه ايوا أجل हाँ हां जी शायद ربما quizás quiza talvez peut-être vielleicht misschien może может".split(' '));
 const NO_CJK = /^(?:没有|没事|没|不是|不|無|无|别担心|いいえ|いえ|いや|ううん|大丈夫|ない|アニ|아니|아뇨|괜찮|없)/u, YES_CJK = /^(?:是|有|对|對|嗯|好像|可能|也许|不知道|はい|うん|ええ|います|いる|そう|たぶん|わからない|네|넵|예|응|어 |맞|있|모르)/u;
 const HURTING = /\b(?:(?:i'?m|i am|i'?ve|he'?s|she'?s|they'?re|(?:he|she|it|someone|somebody|(?:my|the) (?:\w+ ){0,2}\w+) is|we'?re|we are) (?:\w+ )?(?:hurt|bleeding|in danger|in trouble|not safe|unsafe|scared|trapped|dying|unconscious|injured|not ok(?:ay)?|not breathing)|(?:need|get|send) help|help me|(?:not|isn'?t|aren'?t) safe)\b/iu;
-const ALLWELL = /\b(?:(?:all |every(?:one|body|thing)(?:'?s| is)? |we'?re |i'?m |they'?re |he'?s |she'?s |both of us are |it'?s )*(?:fine|ok|okay|good|great|safe|well|alright|all right)|bien|bem|bene|gut|goed|dobrze|iyi\w*|no problem|just (?:tired|kidding|joking|a joke))\b|хорошо|нормально|в порядке|добре|بخير|تمام|ठीक|大丈夫|元気|没事|很好|都好|괜찮|좋아/iu;
 const KINFOLK = /\b(?:me|my \w+|him|her|them|(?:he|she|they)(?:'?s| is| are| will|'ll)?|mi (?:hermana|hermano|madre|padre|hij[oa]|abuel[oa]|mujer|marido)|ma soeur|mon (?:frère|père|fils|mari)|ma (?:mère|fille|femme)|mein\w* (?:schwester|bruder|mutter|vater|sohn|tochter|frau|mann|kind)|mijn (?:zus|broer|moeder|vader|zoon|dochter|vrouw|man)|minha \w+|meu \w+|mia \w+|mio \w+|eu|io|ich|ik|moi|yo)\b|сестр|брат|мам[аеу]|пап[аеу]|сын|доч|муж|жен[аеу]|妹|姐|弟|哥|妈|爸|母|父|兄|姉|夫|妻|子|동생|엄마|아빠|언니|오빠|형|أخت|أخ|أم|أب|बहन|भाई|माँ|मां|पापा/iu;
 const BUT = /(?<![\p{L}])(?:but|only|just|except|apart from|though|pero|solo|sólo|mas|só|mais|sauf|aber|nur|maar|alleen|wel|ale|tylko|ma|però|ama|sadece|но|только|а|але|тільки)(?![\p{L}])|但是|但|只有|只是|可是|でも|だけ|けど|근데|하지만|만|لكن|فقط|लेकिन|सिर्फ/iu;
 const LATER = /\b(?:not yet|hurt yet|nothing yet|still here|he'?ll be (?:back|home)|(?:but|and) (?:he|she|they) (?:will|might|could|is\b(?! (?:fine|ok|good|safe|well))|are\b(?! (?:fine|ok|good|safe|well)))|coming back|not right now)\b/i;
 const FIRSTWORD = (x) => { const w = x.match(/[\p{L}\p{M}'-]+/gu) || [], skip = new Set("um umm uh uhh uhm er erm well so oh ok okay hmm honestly actually i we it think guess suppose am just a like said god lol haha hahaha and".split(' ')); for (const t of w.slice(0, 6)) { if (NOS.has(t)) return 'no'; if (YESES.has(t)) return 'yes'; if (!skip.has(t)) return null; } return null; };
 const first = (x) => (/^不知道/u.test(x) ? 'yes' : NO_CJK.test(x) ? 'no' : YES_CJK.test(x) ? 'yes' : FIRSTWORD(x));
-// Read clause by clause. Whoever says that someone is hurt is believed, whatever comes
-// first. "Yes, we're all fine" is a no. "No, just my sister" is a yes.
+// A CLEAR no. Everything else said right after the question is a possible yes, because the
+// two mistakes don't cost the same: help offered to someone who is fine, or small talk to
+// someone who isn't. So nothing here lists ways of saying yes or of being in danger. An
+// answer is a no only if it says no by itself, or that all is well, and the rest of it
+// brings in nobody else, no "not", no "but" and no "maybe".
+//
+// In many languages the word for no is also the word for not ("no me siento segura", "nie
+// czuję się", "不安全"), so it counts only where it stands alone.
+const ALONE = new Set('nope nah naw nuh-uh nein nee нет ні nej hayır hayir hapana όχι 아니 아니요 아니오 아뇨 いいえ いえ いや ううん'.split(' '));      // these never mean "not"
+const FILL = /^(?:um+|uh+|er+m?|well|so|oh|ok|okay|hmm+|haha\w*|lol|lmao|honestly|actually|really|literally|god|like|just|man|bro|dude|mate|thanks|thank you|thx|ty|dont worry|don't worry|sorry|i said|i swear|promise|i promise|gracias|obrigad[oa]|merci|grazie|danke|dank je|dzięki|спасибо|дякую|ありがとう|谢谢|고마워|شكرا|धन्यवाद)$/u;
+const GOOD = /(?<![\p{L}])(?:fine|ok|okay|good|great|safe|alright|all right|all well|no problem|false alarm|no emergency|(?:just|only) (?:kidding|joking|a joke)|bien|bem|bene|gut|goed|dobrze|iyi\w*|хорошо|нормально|в порядке|добре|بخير|تمام|ठीक)(?![\p{L}])|大丈夫|元気|没事|很好|都好|安全|别担心|괜찮|좋아/iu;
+const EVERYONE = /\b(?:all (?:is |are )?(?:good|fine|ok|okay|well|safe)|(?:everything|every(?:one|body)|we|both of us|all of us)(?:'s|'re| is| are)? (?:\w+ )?(?:fine|ok|okay|good|great|safe|alright)|false alarm|tudo bem|todos? bien|tout va bien|tutto bene|alles (?:gut|goed|ok(?:ay)?)|wszystko (?:dobrze|ok))\b|вс[её] (?:хорошо|нормально|в порядке)|都好|很好|没事/iu;
+// Nobody hurt, nothing wrong: a "not" that is good news, if that is all it says.
+const NOBODY = /^(?:(?:no|nope|nah) )?(?:(?:there(?:'s| is) )?(?:no ?(?:one|body)|none of us|nothing)(?:'s| is| are|s)?(?: here)? ?(?:hurt|in (?:any )?danger|injured|wrong|bad|happening|happened|going on)?(?: (?:here|or in danger|or hurt|at all|right now))*|(?:i'm |we're |he's |she's |they're |it's |this is |this isn't |it isn't |that's )?(?:not )?(?:hurt|in (?:any )?danger|injured|an emergency)(?: (?:or in danger|or hurt|at all))?)$/;
+const NOTS = /(?<![\p{L}])(?:not|never|no|none|nobody|nothing|cannot|without|hardly|barely|nor|neither|\p{L}+n't|dont|cant|wont|isnt|arent|didnt|doesnt|non|não|nao|nie|nicht|kein\p{L}*|niet|geen|pas|jamais|nunca|nadie|nada|niente|nessuno|не|нет|нема|ні|никто|ничего|değil|yok|tidak|nggak|gak|không|hindi|لا|ليس|لست|ما|नहीं|न|לא)(?![\p{L}])|不|没|沒|无|無|ない|ません|않|못|없|안 /iu;
+const HEDGE = /(?<![\p{L}])(?:maybe|might|may|could|should|would|probably|possibly|perhaps|hope\w*|think|guess|suppose|seems?|looks?|if|until|unless|was|were|used to|almost|kind of|kinda|sort of|for now|so far|yet|still|supposed|pretend\w*|say (?:i|we)|quizás?|creo|talvez|acho|peut-être|crois|forse|credo|vielleicht|glaube|misschien|denk|może|chyba|может|наверное|думаю|мабуть|ربما|शायद)(?![\p{L}])|可能|也许|たぶん|かも|아마/iu;
+const SOMEONE = /(?<![\p{L}])(?:he|she|they|him|her|them|someone|somebody|my (?!car|phone|computer|laptop|internet|wifi|battery|homework|job|work|day|bad|mistake|god|book|game|show)\p{L}+|our \p{L}+|(?:he|she|they)(?:'s|'re|'ll))(?![\p{L}])/iu;
+const ENGLISH_NEXT = /^(?:i|i'm|im|we|we're|were all|he's|she's|they're|everyone|everybody|everything|all|both|it's|its|nothing|no|not at all|nobody|thanks|thank|lol|haha\w*|just|don't|dont|false|really|worries|problem)\b/;
+const FRENCH_NEXT = /^(?:ça|tout|je|on|c'est|merci|rien)(?![\p{L}])/u;
+const isNo = (w) => NOS.has(w) || ALONE.has(w) || /^(?:never|никогда|没有(?:人)?|没|不|不是|不用|無|无|ない|ないです|いません|없어요?|없습니다)$/u.test(w);
+export function clearNo(text) {
+  let x = String(text || '').normalize('NFC').replace(/[’‘`´]/g, "'").toLowerCase().trim(); if (!x || x.length > 400) return false;
+  if (/^(?:👎|❌|🙅)/u.test(x)) x = `no. ${x}`; x = x.replace(/[\p{Extended_Pictographic}\u200d\ufe0f\u{1f3fb}-\u{1f3ff}]+/gu, '. ').replace(/\?/g, ' maybe '); if (BUT.test(x.replace(/\b(?:just|only) (?!(?:my|me|him|her|them|his|our|a (?:little|bit)(?! (?:tired|bored|busy)))\b)(?=\p{L})/gu, ''))) return false;
+  if (/\b(?:actually|wait|except|unless|well)[\s.…!]*$/.test(x)) return false;      // about to take it back
+  // Clause by clause. "No" followed straight away by more is split off only where it can't mean "not".
+  const list = x.split(/[.,;:!…。，！、؛،।—–\n]+|\s-\s|\s(?:and|y|e|et|und|en|i|и)\s/u).map((c) => c.trim().replace(/\s+/g, ' ')).filter(Boolean); let no = false, good = false, all = false, person = false, odd = false;
+  for (const c0 of list) {
+    let c = c0; for (let n = 0; n < 6 && c; n++) {
+      const w = c.split(' ')[0], rest = c.slice(w.length).trim(); if (FILL.test(c)) { c = ''; break; }
+      if (NOBODY.test(c)) { no = good = true; c = ''; break; }
+      if (isNo(w) && (!rest || ALONE.has(w) || isNo(rest.split(' ')[0]) || (w === 'no' && ENGLISH_NEXT.test(rest)) || (w === 'non' && FRENCH_NEXT.test(rest)))) { no = true; c = rest; continue; }
+      if (/^(?:yes|yeah|yep|yup|sí|si|sim|oui|ja|tak|да|да|네|はい|是的?|evet|हाँ|نعم)$/u.test(w) && GOOD.test(x)) { c = rest; continue; }      // "yes, we're all fine"
+      if (rest && FILL.test(w)) { c = rest; continue; } break;
+    }
+    if (!c) continue;
+    if (first(c) === 'yes' && !GOOD.test(c)) { if (good && c.split(' ').length === 1) continue; return false; }
+    if (NOTS.test(c.replace(/没事|别担心|no (?:problem|worries|emergency)/gu, ' ')) || HEDGE.test(c)) return false;
+    if (GOOD.test(c)) { good = true; if (EVERYONE.test(c)) all = true; if (SOMEONE.test(c) && !/^(?:he|she|they)(?:'s|'re| is| are) /.test(c)) person = true; } else if (SOMEONE.test(c)) person = true; else if (!allOrdinary(c)) odd = true;      // not known to be about something ordinary
+  }
+  return (no || good) && ((!person && !odd) || all);
+}
+// 'no' is a clear no. 'yes' says so. null is neither, and right after the question it is
+// treated as a possible yes (concern.js).
 export function answerTo(text) {
-  const x = String(text || '').normalize('NFC').replace(/[’‘`´]/g, "'").toLowerCase().trim().slice(0, 600).replace(/(?<![\p{L}'] )\bwell\b(?=[ ,.!]+\p{L})|(?<=[.,] ?)well\b/gu, ' ').replace(/^[^\p{L}\p{N}\p{Extended_Pictographic}]+/u, ''); if (!x) return null;
-  if (/^(?:👍|✅|🙏|😭|😢|🆘|💔|😰|😨)/u.test(x)) return 'yes'; if (/^(?:👎|❌|🙅|😂|🤣|😅)/u.test(x)) return 'no';
+  const x = String(text || '').normalize('NFC').replace(/[’‘`´]/g, "'").toLowerCase().trim().slice(0, 600).replace(/^[^\p{L}\p{N}\p{Extended_Pictographic}]+/u, ''); if (!x) return null;
+  if (/^(?:👍|✅|🙏|😭|😢|🆘|💔|😰|😨)/u.test(x)) return 'yes';
   const plain = x.replace(/\b(?:no ?(?:one|body)|nothing|not?|never|isn't|aren't|not everyone)(?:'s| is| are)? (?:\w+ )?(?:hurt|in danger|bleeding|injured|unsafe|trapped)\b(?! yet)/g, ' '), hurt = HURTING.test(plain) || /\b(?:aiutami|aiuto|ayuda\w*|auxilio|socorro|hilfe|au secours|aidez|aide-moi|pomocy|yardım|ajuda)\b|помо(?:ги|щь)|助けて|救命|救我|도와|살려|بمساعد|ساعد|बचाओ|मदद/iu.test(x);
   if (hurt || LATER.test(x)) return 'yes';
-  if (/^(?:please stop|stop asking|maybe (?:later|not|some)|never ?mind|kind of (?:a |an )|sort of (?:a |an ))/.test(x)) return null;
-  // "She might be." "I think he is." "Probably my brother."
-  if (/^(?:(?:um+|uh+|well|yeah|honestly|maybe|probably|possibly|perhaps|i (?:think|guess|suppose|believe|fear)|i'm (?:afraid|scared|worried)) )*(?:i|he|she|they|we|someone|somebody|my (?:\w+ ){1,3})[ ']?(?:'s|'re|'m|is|are|am|might|may|could|must|probably is|possibly is)(?: well)?(?: (?:be|is|have been))?$/.test(x.replace(/[.!…\s]+$/u, '')) && !ALLWELL.test(x)) return 'yes';
-  // "I am." "My friend is." "My little brother." Short, and about someone.
-  if (/^(?:i(?:'m| am| was)?|(?:he|she|they|we)(?:'s|'re| is| are)?|my (?!bad|god|cat|dog|book|phone|car|word)(?:(?:little|big|older|younger|elder|best|baby|step|twin|old|poor|own) ){0,2}[\p{L}-]+(?: (?:is|are|might be|could be))?|(?:someone|somebody)(?: is)?)$/u.test(x.replace(/[.!…\s]+$/u, '')) && !ALLWELL.test(x)) return 'yes';
-  const parts = x.split(/[.,;:!?…。，！？、—–\n]+/u).map((p) => p.trim()).filter(Boolean), one = first(x), well = ALLWELL.test(x);
-  if (/^(?:не знаю|не уверен|no (?:lo )?sé|je (?:ne )?sais pas|weiß (?:ich )?nicht|ich weiß (?:es )?nicht|não sei|non (?:lo )?so|weet (?:ik )?niet|nie wiem|bilmiyorum|لا أعرف|لا أدري|पता नहीं|わからない|分からない|모르겠)/u.test(x)) return 'yes';
-  if (/^(?:i (?:don'?t|do not) know|not sure|i'?m not sure|uh huh|i think so|i guess(?: so)?$|sort of$|kind of$|a (?:bit|little)$|(?:only |just )?me$|it'?s me|yh$)/.test(x)) return 'yes';
-  // Something after the "no": somebody after all, or a change of mind.
-  if (one === 'no' && !well) { const rest = x.replace(/^[\p{L}\p{M}']+/u, ''); if (BUT.test(rest) && KINFOLK.test(rest)) return 'yes'; if (parts.slice(1).some((p) => (KINFOLK.test(p) && p.split(/\s+/).length <= 3 && !/^(?:thanks|thank)/.test(p)) || first(p) === 'yes')) return 'yes'; }
-  if (one === 'no') { if (well && BUT.test(x) && /\b(?:my \w+|he|she) (?:isn't|is not|'s not)\b/.test(x)) return 'yes'; return 'no'; }
-  if (one === 'yes') return well || parts.slice(0, 2).concat(x.split(/\s+/).slice(1, 2)).slice(1).some((p) => first(p) === 'no') ? 'no' : 'yes';
-  return /^(?:not (?:at all|really|now|anymore)|false alarm|both of us are)/.test(x) || (well && x.split(/\s+/).length <= 8) || /^no ?(?:body|one)(?:'s| is)/.test(x) ? 'no' : null;
+  if (clearNo(text)) return 'no';
+  if (first(x) === 'yes' || KINFOLK.test(x) || /^(?:not sure|i (?:don'?t|do not) know|uh huh|(?:could|might|may) be)/.test(x)) return 'yes';
+  return null;
 }
 export const saysYes = (t) => answerTo(t) === 'yes';
+// Said right after the question: anything but a clear no.
+export const maybeYes = (t) => !!String(t || '').trim() && answerTo(t) !== 'no';
 
 // Were these fixed words said here? They stand in for a flag after the app restarts:
 // what only the AI noticed is never saved, but what was said in the chat is.

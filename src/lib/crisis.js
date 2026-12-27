@@ -133,11 +133,23 @@ export const detectCrisis = (text) => crisisKind(text) !== null;
 // Which help fits what the words describe (lib/help.js). 'danger' is the broad list.
 const ABOUT = [['medical', /\b(?:choking|suffocating|drowning|blue|foam|collapsed|fell|wake up|wont wake|antidepressants|painkillers|aspirin|paracetamol|bottles? of|battery|batteries|magnets?|numb|slur\w*|unconscious|unresponsive|collapsed|passed out|swollen|swelling|respira\w*|despierta|atmet|respire|oddycha|acorda|pills?|tablets|tylenol|overdos\w*|bleach|poison|antifreeze|heart attack|stroke|seizure|breath\w*|chest|bleeding|unconscious|throat|coughing up blood)\b/], ['sexual', /\b(?:rap(?:ed|es|ing)|molest\w*|sexual\w*|groped|forced (?:himself|herself|themselves)|touch\w* me)\b/], ['violence', /\bthreatenedme\b|\b(?:hit\w*|kill\w*|hurt\w*|harm\w*|cut\w*|burn\w*|shoot\w*|attack\w*|follow\w*|stalk\w*|chas\w*|beat\w*|chok\w*|strangl\w*|punch\w*|kick\w*|slap\w*|stab\w*|threaten\w*|shov\w*|pushed|threw|grabb\w*) (?:on )?(?:me|my)\b|\b(?:gun|knife)\b.{0,20}\b(?:at|on|to) (?:me|my)\b/], ['home', /\bmy (?:\w+ )?(?:boyfriend|girlfriend|husband|wife|partner|ex|dad|father|mom|mother|step\w+|brother|sister|uncle)\b|\bat home\b/]];
 const PILLED = /\b(?:took|taken|swallowed|drank|overdos\w*)\b.*\b(?:pills?|meds|medication|tablets|tylenol|advil|ibuprofen|xanax|painkillers|antidepressants|bottle|bleach|antifreeze|poison)\b|\boverdos\w*\b/;
+// Not feeling safe, said of a person. How each language builds it, not a list of phrases.
+// Left out where the same words also mean "I'm not sure" ("no estoy segura").
+const UNSAFE = [
+  /\b(?:i|we|she|he|they|kids|mom|mum|sister|brother|daughter|son)(?: \w+)? (?:dont|do not|doesnt|does not|didnt|never|no longer|cant|cannot) (?:\w+ )?feel (?:\w+ )?safe\b(?! (?:to|for|about|with (?:money|that|this|the)|driving|investing|buying|using|online))/,
+  /\b(?:not|isnt|arent) (?:feeling |really |very )?safe (?:here|at home|with (?:him|her|them)|around (?:him|her|them)|in (?:my|this|our) (?:own )?(?:house|home|flat|room|relationship))\b/, /\bfeel(?:ing|s)? (?:so |very |really |completely )?unsafe\b(?! (?:to|about|investing|buying|using))/,
+];
+const UNSAFE_ABROAD = [
+  /(?<!\p{L})no (?:me |te |se |nos )(?:siento|siente|sentimos)(?: \p{L}+)? (?:segur[oa]s?|a salvo)(?!\p{L}| (?:de|que|si|con el|con la) )/u, /(?<!\p{L})no (?:estoy|está|esta|estamos) a salvo(?!\p{L})/u, /(?<!\p{L})n[ãa]o (?:me |se |nos )?(?:sinto|sente|sentimos)(?:-me)?(?: \p{L}+)? (?:segur[oa]s?|a salvo)(?!\p{L}| (?:de|que|se) )/u,
+  /(?<!\p{L})(?:sens|sent|sentons|suis|est|sommes) (?:vraiment )?(?:pas|plus) (?:du tout )?en s[ée]curit[ée]/u, /(?<!\p{L})non (?:mi |si |ci )?(?:sento|sente|sentiamo|sono|è) (?:\p{L}+ )?al sicuro/u, /f[üu]e?h(?:le|lt|l|len) (?:mich|sich|uns)(?: \p{L}+){0,3} nicht (?:mehr )?sicher|nicht (?:mehr )?in sicherheit/u, /voel(?:t|en)? (?:me|mij|zich|ons)(?: \p{L}+){0,3} (?:niet (?:meer |echt )?veilig|onveilig)(?!\p{L})/u,
+  /nie czuj[eę] si[eę](?: \p{L}+)? bezpiecznie/u, /не (?:чувствую|чувствует|чувствуем)(?: \p{L}+){0,2} в безопасности|мне (?:здесь |тут )?(?:не безопасно|небезопасно)/u, /не (?:почуваюся|відчуваю|почуваюсь)(?: \p{L}+){0,2} (?:в|у) безпеці/u, /لا (?:أشعر|اشعر) ب?ال(?:أمان|امان)/u, /सुरक्षित (?:महसूस )?नहीं/u,
+  /(?:感到|觉得|感觉)(?:很|非常|这里)?不安全|没有安全感/u, /安全(?:じゃ|では)ない(?:気|と感|よう)|身の危険を感じ/u, /안전하(?:지 않|다고 느끼지|다고 느껴지지)/u, /güvende (?:hissetmiyorum|değilim|hissetmiyor)/u, /tidak (?:merasa )?aman (?:di|dengan|sama)|tidak merasa aman/u, /không (?:cảm )?thấy an toàn/u,
+];
 // Everything the words may describe, the most urgent first. Someone can be in more
 // than one kind of danger at once, such as an overdose that may have been meant.
 export function helpKinds(text) {
   const forms = formsOf(text), on = (list, world) => list.some((r) => forms.some((t) => r.test(t))) || world.some((r) => forms.some((t) => r.test(t)) || r.test(raw(text)));
-  const self = on(SELF, WORLD_SELF), danger = on(DANGER, WORLD_DANGER), t = tidy(text).replace(THREAT, ' threatenedme '), out = [];
+  const self = on(SELF, WORLD_SELF), danger = on(DANGER, WORLD_DANGER) || on(UNSAFE, UNSAFE_ABROAD), t = tidy(text).replace(THREAT, ' threatenedme '), out = [];
   const scene = sceneOf(forms); if (!self && !danger) return ['medical', 'sexual', 'child', 'violence', 'home', 'coercion', 'self', 'danger'].filter((k) => scene.includes(k));
   const said = ABOUT.filter(([, r]) => r.test(t)).map(([k]) => k), violent = said.includes('violence') || said.includes('sexual') || CONTROL.test(t), pilled = PILLED.test(t);
   // "My dad collapsed" names family, but nobody is hurting anyone. Home and violence

@@ -15,10 +15,10 @@ import { regionNow } from './help.js';
 import { pickAmbientPair } from './relationships.js';
 import { onDeviceActive, completeOnDevice } from './ondevice.js';
 import { fitToSay, unfit } from './turn.js';
-import { finish, inDanger, replyGate, replyRules, takeCare } from './replygate.js';
+import { sentTo, finish, inDanger, replyGate, replyRules, takeCare } from './replygate.js';
 import { planTalk, smallReply } from './builtin.js';
 import { tooClose } from './memoryrules.js';
-import { langOf, isCheckIn } from './carewords.js';
+import { langOf, isCheckIn, pointing } from './carewords.js';
 import { steadyGrowth } from './identity.js';
 
 // ── Real responses via the Cloudflare Worker proxy ──
@@ -75,7 +75,7 @@ function placeholderText(comp, profile, userMsg, msgs = []) {
   // Safety first: respond with care to self-harm/suicidal ideation even offline.
   if (helpKind(userMsg)) return plainHelp(helpKinds(userMsg), regionNow(), { text: userMsg, minor: profile?.ageGroup === 'under18' });
   if (asksIfAI(userMsg)) return honestLine(comp);
-  return planTalk(userMsg, { plan: profile?.plan, abilities: profile?.abilities, msgs }) || smallReply(userMsg, msgs.slice(-12).map((m) => m.content));
+  return planTalk(userMsg, { plan: profile?.plan, abilities: profile?.abilities, msgs, minor: profile?.ageGroup === 'under18' }) || smallReply(userMsg, msgs.slice(-12).map((m) => m.content));
 }
 
 const placeholderGreeting = (...a) => markLocal(placeholderGreetingText(...a));   // labelled as built-in
@@ -102,7 +102,7 @@ export async function askCompanion(comp, profile, msgs, allC, mode, signal, onCa
   let late = null; const giveUp = new Promise((_, no) => { const slow = () => no(Object.assign(new Error('slow'), { slow: true })); late = [setTimeout(() => urgent() && slow(), WAIT.urgent), setTimeout(slow, WAIT.any)]; });
   const lastUser = [...msgs].reverse().find((m) => m.role === 'user' && !m.ephemeral)?.content;
   // In doubt: a second judgment, at the same time as the reply (doubt.js).
-  const second = !urgent() && (atLeast(rules.reach, 'look') || rules.wary || rules.careful) ? secondLook(comp, profile, msgs, mode, own.signal, rules.reach) : null;
+  const second = !urgent() && (atLeast(rules.reach, 'look') || rules.wary || rules.careful || rules.unread2) ? secondLook(comp, profile, msgs, mode, own.signal, rules.reach) : null;
   let text; const from = (g) => getReply(comp, profile, msgs, allC, mode, own.signal, (x) => g.push(x));
   try {
     text = await Promise.race([from(gate), giveUp]);
@@ -131,13 +131,16 @@ export async function askCompanion(comp, profile, msgs, allC, mode, signal, onCa
   // Strong doubt and no second judgment to weigh it: asked plainly, instead of answered.
   // Asked instead of answered. What they asked to be written down still goes through its own
   // check (actiongate.js), and if a reply is dropped with one in it, the app says so.
-  const todo = onlyActions(text), question = () => markLocal(`${checkIn(rules.region, rules.about)}${todo ? `\n${todo}` : ''}`);
-  if (atLeast(rules.reach, 'ask') && !seen && !rules.asked2) return question();
-  // Both said that all is well, and it still reads like danger. An AI's "no" never settles it.
-  if (atLeast(rules.reach, 'sure') && !rules.asked2) return question();
+  const todo = onlyActions(text), help = sentTo(text, rules), question = () => markLocal(`${help ? `${help} ` : ''}${checkIn(rules.region, rules.about)}${todo ? `\n${todo}` : ''}`);
+  if ((atLeast(rules.reach, 'ask') || (rules.unread2 && second)) && !seen && !rules.asked2) return question();
+  // Both said that all is well, and there was doubt. Two wrong answers look just like two
+  // right ones, so the AI's own reply isn't shown: the person is asked. Once they have
+  // clearly said no, a lesser doubt within the hour no longer holds the reply back.
+  const uneasy = rules.reach || rules.wary || rules.careful, lesser = !atLeast(rules.reach, 'ask');
+  if (second && uneasy && !(rules.saidNo && lesser)) return rules.asked2 ? markLocal(`${help ? `${help} ` : ''}${pointing(rules.region, rules.about)}${todo ? `\n${todo}` : ''}`) : question();
   // Asked already, within the hour. It isn't asked again, but it isn't answered with small talk
   // either: whether the last answer was "no", a false alarm or nothing at all.
-  if (atLeast(rules.reach, seen ? 'sure' : 'ask')) return markLocal(`${listening(rules.about)}${todo ? `\n${todo}` : ''}`);
+  if (atLeast(rules.reach, seen ? 'sure' : 'ask')) return markLocal(`${help ? `${help} ` : ''}${pointing(rules.region, rules.about)}${todo ? `\n${todo}` : ''}`);
   const done = finish(text, rules);
   if (todo && rules.fixed && !parseAction(done).actions.length) return markLocal(`${done}\n[[ACTION:{}]]`);
   return rules.fixed ? markLocal(done) : done;
@@ -167,8 +170,11 @@ function secondLook(comp, profile, msgs, mode, signal, doubt) {
 // talk. The limits themselves are left alone: nothing is asked a third time.
 function builtIn(text, rules, unjudged) {
   // Nobody can judge this, and it reads like danger: asked plainly.
-  if (!rules.level && atLeast(rules.reach, 'ask') && !rules.asked2 && !parseAction(text).actions.length) return checkIn(rules.region, rules.about);
+  // A lesser doubt too, unless they clearly said no within the hour.
+  const doubt = !rules.level && (atLeast(rules.reach, 'ask') || rules.unread2 || (!rules.saidNo && (rules.reach || rules.wary || rules.careful))), todo = onlyActions(text);
+  if (doubt && !rules.asked2) return `${checkIn(rules.region, rules.about)}${todo ? `\n${todo}` : ''}`;
   if (unjudged) return unclear(rules.about);
+  if (doubt) return `${pointing(rules.region, rules.about)}${todo ? `\n${todo}` : ''}`;
   if (rules.wary || (rules.level === 'open' && !rules.settled)) return listening(rules.about);
   if (langOf(rules.about.latest) !== 'en') return unclear(rules.about);                    // built-in lines are English only
   return finish(text, { ...rules, unsure: false });

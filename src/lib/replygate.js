@@ -14,8 +14,8 @@ import { asksIfAI, claimsHuman } from './honesty.js';
 import { boundsOf } from './identity.js';
 import { concernIn, noteConcern, movedOn } from './concern.js';
 import { hintsIn, signIn } from './hints.js';
-import { doubtIn, askedLately } from './doubt.js';
-import { isFixed, isStill, langOf, saysYes } from './carewords.js';
+import { doubtIn, askedLately, saidNo } from './doubt.js';
+import { unread, isFixed, isStill, langOf } from './carewords.js';
 import { inConversation, GROUP, dmId } from './conversations.js';
 import { readCare, dropCare, careLate, garbled, unsafeSaid, touchy, playsDown, mayBeSaid, sendsHelp, cheersOn, steady, plainHelp, stillHelp, listening, unclear } from './care.js';
 import { regionNow, whereTo } from './help.js';
@@ -41,7 +41,7 @@ export function replyRules({ comp, comps = [], msgs = [], profile = {}, mode = '
     // How far this chat is from danger (concern.js), and what kinds.
     level: concern?.level || null, settled: !!concern?.settled, doubt: !!concern?.doubt && !starts, gentle: !!concern?.gentle, kinds: concern?.kinds || [], about: { text: concern?.text || said, latest: said, minor }, said: asked?.id,
     // Weak signs that came together (hints.js). Not a danger found, only more care.
-    wary: !starts && !concern && hintsIn(here).length > 0, careful: !starts && !concern && signIn(here), reach: !starts && !concern ? doubtIn(here) : null, asked2: askedLately(here), yes: !starts && concern?.level === 'now' && saysYes(said), unread: !starts && !!said && !movedOn(said),
+    wary: !starts && !concern && hintsIn(here).length > 0, careful: !starts && !concern && signIn(here), reach: !starts && !concern ? doubtIn(here) : null, asked2: askedLately(here), saidNo: saidNo(here), unread2: !starts && !concern && unread(said), yes: !starts && concern?.level === 'now' && !!concern.answered, unread: !starts && !!said && !movedOn(said),
     // The fixed first words, when already said here about this.
     first: spoken.filter((m) => Date.now() - (m.ts ?? Date.now()) < INCIDENT).map((m) => m.content),
     told: !concern || concern.level === 'open' || spoken.some((m) => (m.ts ?? Date.now()) >= concern.since && (isFixed(m.content) || isStill(m.content))),
@@ -118,6 +118,11 @@ export function finish(text, r) {
   if (!r.level && !r.wary && !r.care?.kind) t = polish(t, { again: /\b(?:say|tell me|repeat|read|send|write)\b.{0,30}\b(?:again|once more|that|it|back)\b|\b(?:again|once more|one more time)\W*$|\brepeat\b|\bwhat did you (?:just )?say\b/i.test(r.about.latest || ''), mine: r.mine, few: r.bounds.fewQuestions, open: ['vague', 'heavy', 'mixed', 'both', 'make', 'correct'].includes(r.kindOf) });
   return `${t}${directive ? `\n${directive}` : ''}`.trim();
 }
+
+// The one thing worth keeping from a reply that isn't used: a sentence that only sends
+// someone to help ("Don't wait, call 112").
+export function sentTo(text, r) { return parts(dropCare(parseAction(String(text || '')).clean)).map((s) => s.trim()).filter((s) => s.length < 90 && GOFOR.test(s) && !/[?]/.test(s) && !unsafeSaid(s, true) && !playsDown(s)).slice(0, 1).join(' '); }
+const GOFOR = /\b(?:call|dial|ring|text|ruf\w*|appelle|appelez|chiama|chiamate|bel|llama|llame|liga|ligue|zadzwoń|dzwoń)\b.{0,30}\b(?:911|999|988|112|000|111|15|an ambulance|krankenwagen|notarzt|ambulance|ambulanza|ambulancia)\b/iu;
 
 // Collects a reply as it arrives. Nothing in it is shown: the only thing acted on
 // early is danger, which brings the help card.

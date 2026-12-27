@@ -1,10 +1,10 @@
-import React, { useRef, useState } from 'react';
+import React, { createContext, useContext, useMemo, useRef, useState } from 'react';
 import { C } from '../theme.js';
 import { Shell } from '../components/ui.jsx';
 import TabBar from '../components/TabBar.jsx';
 import { workOf, agenda, newTask, newProject, newStep, newNote, put, changed, tick, readWhen, progress, whereWeAre, dayOf } from '../lib/work.js';
 import { newGoal, addGoal } from '../lib/goals.js';
-import { harmful, typed } from '../lib/actiongate.js';
+import { taskHeld, typed } from '../lib/actiongate.js';
 import StopNote, { AskNote, PausedNote } from '../components/StopNote.jsx';
 
 // Tasks, projects and goals in one place. Everything here works without AI;
@@ -16,11 +16,14 @@ const btn = (color = C.textSoft, on = false) => ({ background: on ? `${color}22`
 const chip = (on) => ({ background: on ? `${C.glow1}26` : 'transparent', border: `1px solid ${on ? C.glow1 : C.border}`, borderRadius: 50, color: on ? C.text : C.textSoft, fontSize: 13, padding: '8px 13px', minHeight: 40, cursor: 'pointer', fontFamily: font });
 const h2 = { fontSize: 15, fontWeight: 700, margin: '20px 0 8px' };
 const names = (l) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} and ${l.at(-1)}`);
+// The chats a task came from, and whether the person is known to be under 18.
+const Known = createContext({ msgs: null, minor: false });
 // Everything written in here passes this first, whichever box it came from. Returns the
 // check and what to show when it stopped something. What isn't clear is asked about once;
 // `again` runs after a yes, which covers those exact words only.
 function useStop() {
-  const [on, setOn] = useState(null), yes = useRef(null), check = (text, again) => { const v = typed(text), ok = v === 'ok' || (v === 'ask' && yes.current === text); setOn(ok ? null : { v, text, again }); return ok; };
+  const { minor } = useContext(Known);
+  const [on, setOn] = useState(null), yes = useRef(null), check = (text, again) => { const v = typed(text, minor), ok = v === 'ok' || (v === 'ask' && yes.current === text); setOn(ok ? null : { v, text, again }); return ok; };
   return [check, !on ? null : on.v === 'no' ? <StopNote onClose={() => setOn(null)} /> : <AskNote text={on.text} onClose={() => setOn(null)} onYes={() => { yes.current = on.text; setOn(null); on.again?.(); }} />];
 }
 const day = (d) => { const t = dayOf(); if (d === t) return 'today'; try { return new Date(`${d}T12:00:00`).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }); } catch (e) { return d; } };
@@ -45,7 +48,7 @@ function Who({ comps, value, onChange, label = 'Who knows about this' }) {
 
 function Task({ t, w, comps, open, onOpen, change, remove, onProject }) {
   const p = t.projectId ? w.projects.find((x) => x.id === t.projectId) : null, save = (o) => change((x) => ({ ...x, tasks: put(x.tasks, { ...x.tasks.find((y) => y.id === t.id), ...o }) })), late = !t.done && t.due && t.due < dayOf();
-  const [text, setText] = useState(t.text), [fine, note] = useStop(), rename = () => { if (text.trim() && text.trim() !== t.text && fine(text, rename)) save({ text: text.trim() }); }, held = !!t.at && !t.done && harmful(t.text);
+  const [text, setText] = useState(t.text), [fine, note] = useStop(), rename = () => { if (text.trim() && text.trim() !== t.text && fine(text, rename)) save({ text: text.trim() }); }, known = useContext(Known), held = !!t.at && !t.done && taskHeld(t, known.msgs, known.minor);
   return (
     <li style={{ ...box, listStyle: 'none', borderColor: open ? C.borderLit : C.border }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -122,7 +125,10 @@ function Goal({ g, onChange, onRemove }) {
   return (<li style={{ ...box, listStyle: 'none' }}><div style={{ display: 'flex', alignItems: 'center', gap: 6 }}><Check on={g.done} label={`${g.done ? 'Not done' : 'Done'}: ${g.text}`} onClick={() => onChange(tick(g))} /><button aria-expanded={open} onClick={() => setOpen(!open)} style={{ flex: 1, minWidth: 0, minHeight: 40, background: 'none', border: 'none', padding: 0, textAlign: 'left', color: g.done ? C.textSoft : C.text, cursor: 'pointer', fontSize: 15, lineHeight: 1.4, fontFamily: font, overflowWrap: 'anywhere' }}>{g.text}{p.of > 0 && <span style={{ display: 'block', fontSize: 12.5, color: C.textSoft }}>{p.done} of {p.of} milestones</span>}</button></div><Bar p={p} />{open && <><Steps item={g} onChange={onChange} /><button onClick={onRemove} style={{ ...btn(C.danger), marginTop: 12 }}>Delete goal</button></>}</li>);
 }
 
-export default function Plan({ work, goals = [], comps: all, events = [], habits = [], onHabit, change, setGoals, remove, start, onTab, onTalk }) {
+export default function Plan({ msgs = null, minor = false, ...rest }) {
+  const known = useMemo(() => ({ msgs, minor }), [msgs, minor]); return <Known.Provider value={known}><PlanView {...rest} /></Known.Provider>;
+}
+function PlanView({ work, goals = [], comps: all, events = [], habits = [], onHabit, change, setGoals, remove, start, onTab, onTalk }) {
   const w = workOf(work), comps = all.filter((c) => c.status !== 'deleted'), [view, setView] = useState(start?.view || 'today'), [project, setProject] = useState(start?.project || null), [open, setOpen] = useState(null), [name, setName] = useState(''), [who, setWho] = useState('all'), [goal, setGoal] = useState(''), [showDone, setShowDone] = useState(false), [fine, stopped] = useStop();
   const addProject = () => { if (!name.trim() || !fine(name, addProject)) return; const q = newProject(name, { with: who }); change((x) => ({ ...x, projects: [q, ...x.projects] })); setName(''); setProject(q.id); }, addOne = () => { if (goal.trim() && fine(goal, addOne)) { setGoals(addGoal(goals, newGoal(goal))); setGoal(''); } };
   const p = w.projects.find((x) => x.id === project), a = agenda(w, goals), tick2 = (t) => (t.kind === 'project' ? change((x) => { const q = x.projects.find((y) => y.id === t.parent); return { ...x, projects: put(x.projects, { ...q, steps: q.steps.map((s) => (s.id === t.id ? tick(s) : s)) }) }; }) : setGoals(goals.map((q) => (q.id === t.parent ? changed(q, { ...q, steps: q.steps.map((s) => (s.id === t.id ? tick(s) : s)) }) : q))));
