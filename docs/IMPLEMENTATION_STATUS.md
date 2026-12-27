@@ -2,7 +2,7 @@
 
 Statuses: Not started, In progress, Implemented, Testing, Verified, Blocked, Deferred. "Verified" here means by automated tests; nothing has been tested on physical phones yet.
 
-Baseline `6ee5216`. Updated 2026-12-26.
+Baseline `6ee5216`. Updated 2026-12-27.
 
 | Directive section | Status | Notes |
 |---|---|---|

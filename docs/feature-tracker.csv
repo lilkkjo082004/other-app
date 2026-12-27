@@ -302,3 +302,5 @@ Safety,Doubt,"A learned on-device signal starts a second AI judgment, or a plain
 Plan,Paused reminders,"A saved reminder that would now be refused says so and can be reworded, never silent",Testing,P0,NEW; components/StopNote.jsx; server/src/worker.js
 Data/Privacy,No notes about danger,"Automatic memories, notes and journals about danger are dropped by three checks",Testing,P0,CHANGED; lib/memoryrules.js
 Account,Birthday correction,"Design only: stricter protection stays until a method is approved",Blocked,P1,NEW; docs/BIRTHDAY_CORRECTION.md
+Safety,Request check,"The person's own request counts as well as the title a companion gives a plan, also before a reminder is sent",Testing,P0,NEW; lib/actiongate.js; lib/everyday.js; test/round8.mjs
+Privacy,Backup checksum,"A damaged backup is noticed before anything is restored; older files are still read",Testing,P2,NEW; lib/backup.js; test/round8.mjs
