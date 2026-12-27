@@ -212,7 +212,18 @@ How it works and how to set it up: `AI_BUDGET.md`.
 - **Backups** get a checksum that finds damage. It isn't a signature or encryption.
 - All four release blockers stay open. No merge, deployment, model change, billing or paid live AI test.
 
+## 2026-12-27: After Round 9
+
+- **A simple confirmation must not override a clearly dangerous action.** *Built as:* also stopping insulin, dialysis, chemotherapy, heart, epilepsy or psychiatric medicine by name is refused, unless a doctor is mentioned; then it is asked about. Unknown names are still asked about.
+- **Saying you are under 18** brings the right protections in every chat and in planning.
+- The 444 cases of Round 9 are regression tests now, not evidence.
+- All four release blockers stay open.
+
 ## Still open
+
+- **Does an adult who was misread as under 18 get a way to correct it**, other than deleting the message? None is built.
+- **More questions or more misses?** With both AIs wrong, about one ordinary message in four gets the danger question, and one danger in eight gets nothing (`SAFETY.md`).
+- **A second paid AI call (about $0.0005)** for messages in doubt or in a language the app can't read. It stays inside the limits.
 
 - **How an adult proves a birthday was typed wrong**, and whether sign-up may show the age it works out to: `BIRTHDAY_CORRECTION.md`.
 - **For the owner and a clinician:** how long protection should last in the released app (six hours is interim), whether a chat should go back to normal sooner, and what "This isn't an emergency" should do when the danger was suicide. The careful interim rule is in `SAFETY.md`.

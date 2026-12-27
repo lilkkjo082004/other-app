@@ -25,7 +25,8 @@ export default function DataSection({ onReset, authed, onRestoring }) {
       a.href = url; a.download = `other-backup-${dayOf()}.json`;
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } catch (e) { setImpErr(e?.message === 'There is nothing to back up yet.' ? e.message : 'The backup couldn’t be made, because some of your older messages couldn’t be read. Close other tabs with Other open and try again.'); }
+    } catch (e) { setImpErr(e?.said ? e.message :          // backup.js says what is wrong in words meant for them
+      'The backup couldn’t be made, because some of your older messages couldn’t be read. Close other tabs with Other open and try again.'); }
   }
   // Nothing is touched until the file has been read, checked and agreed to, and then it
   // is put in place as a whole or not at all (lib/backup.js, lib/storage.js).

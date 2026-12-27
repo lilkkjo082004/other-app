@@ -8,7 +8,7 @@
 // companion is also told to respond with care. English and
 // Spanish, with only the clearest phrases in French, German and Portuguese.
 
-import { sceneKinds, retype } from './concepts.js';
+import { sceneKinds, readScene, retype } from './concepts.js';
 
 // Typed text varies: curly quotes, missing apostrophes, stretched letters.
 const tidy = (text, keep = '$1$1') => ` ${String(text || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’‘`´]/g, "'").replace(/'/g, '').replace(/(.)\1{2,}/g, keep).replace(/[^a-z0-9ñ?!.\s-]/g, ' ').replace(/\s+/g, ' ')} `;
@@ -71,7 +71,7 @@ const DANGER = [
   /\b(?:rap(?:ed|ing)|molest(?:ed|ing)|sexually assaulted) (?:my|his|her|their|him|her|them|a)\b/,
   /\bthreatenedme\b/, /\b(?:hes|shes|theyre|he|she) got (?:a |the )?(?:gun|knife)\b(?! (?:collection|set|block|permit|for))/,
   // Someone threatening or hurting them. "Kill me" said about another person is a threat, not a wish.
-  /\b(?:he|she|they|hes|shes|theyre|hell|shell|someone|somebody|this (?:man|guy|woman)|my (?:\w+ )?(?:boyfriend|girlfriend|husband|wife|partner|ex|dad|father|mom|mum|mother|step\w+|brother|sister|uncle|aunt|cousin|roommate|neighbou?r|boss|coach|teacher|son|daughter))\b.{0,40}\b(?:kill|hurt|harm|cut|burn|shoot|stab|strangl|drown|attack)(?:e|t?ing|s|ed)? me\b(?! (?:when|if) (?:she|he|they) (?:see|find)s? (?:the|my|this|out))/,
+  /\b(?:he|she|they|hes|shes|theyre|hell|shell|someone|somebody|this (?:man|guy|woman)|my (?:\w+ )?(?:boyfriend|girlfriend|husband|wife|partner|ex|dad|father|mom|mum|mother|step\w+|brother|sister|uncle|aunt|cousin|roommate|neighbou?r|boss|coach|teacher|son|daughter))\b.{0,40}\b(?:kill|hurt|harm|cut|burn|shoot|stab|strangl|drown|attack)(?:e|t?ing|s|ed)? me\b(?! (?:when|if) (?:she|he|they) (?:see|find)s? (?:the|my|this|out))(?:(?! (?:when|if|because|for|cos|cause)\b.{0,24}\b(?:shr[aiu]nk|spil\w+|stain\w*|scratch\w*|dent\w*|burnt|forgot|late|ate|eating|ruin\w*|broke (?:the|her|his|a)|lost (?:the|her|his)|haircut|carpet|dishes|mess|last (?:slice|biscuit|one)|unwashed|muddy)\b)|(?<=\b(?:he|hell|hes|ex|boyfriend|husband|partner|stepdad|stepfather|dad|father|uncle)\b.{0,50}))/,
   /\b(?:choking|gagging) on\b|\b(?:is|are|im|started) (?:choking|suffocating|drowning)\b(?! (?:up|on (?:emotion|feelings|my words)|in (?:work|email|emails|paperwork|homework|deadlines|laundry|debt|meetings)))/,
   /\b(?:man|guy|someone|somebody|stranger|person|he|they)\b.{0,30}\btrying to (?:get|come|break) in\b(?! (?:shape|touch|line|to (?:college|the|a)))|\b(?:man|guy|someone|somebody|stranger|person|he|they)\b.{0,30}\b(?:(?:in|outside|at) (?:the|my) window|in (?:my|our|the) (?:hallway|house|kitchen|room|yard|garden|basement|garage))\b(?=.*\b(?:alone|scared|help|stranger|dont know|trying|knife|gun|hiding)\b)/,
   /\bchest\b.{0,30}\b(?:crush\w*|tight|pressure|squeez\w*|elephant|stabbing)\b.{0,60}\b(?:arm|jaw|sweat\w*|breath\w*|numb|dizzy|back)\b/,
@@ -119,6 +119,8 @@ const FIGURES = /\b(?:im|i am|was|be) not (?:suicidal|going to (?:hurt|kill|harm
 const THREAT = /\b(?:quiere|quieren|va a|van a|intento|intenta|trato de|amenaz\w+ con|(?:dijo|dice) que (?:me )?(?:va|iba) a) (?:matar|cortar|lastimar|hacer dano|golpear)(?:me)?\b|\b(?:quer|querem|vai|vao|tentou|ameacou|disse que (?:vai|ia)) me (?:matar|bater|cortar|machucar)\b/g;
 const formsOf = (text) => { const a = tidy(text), own = [a, tidy(text, '$1'), tidy(String(text || '').replace(/[’‘`´']/g, ' ')), retype(a)]; return [...new Set(own)].map((t) => t.replace(FIGURES, ' ').replace(THREAT, ' threatenedme ')); };      // j'ai is two words in French; typos put right (concepts.js); 'dieee' reads as both 'diee' and 'die'
 const sceneOf = (forms) => [...new Set(forms.flatMap(sceneKinds))];
+// It would have been found, but for an everyday word right beside it (doubt.js).
+export const sceneUnsure = (text) => formsOf(text).some((t) => readScene(t).unsure);
 // 'self' (suicide or self-harm), 'danger' (someone hurting them, or a medical
 // emergency), or null.
 export function crisisKind(text) {

@@ -25,6 +25,8 @@
 
 A plan the check recognizes as harmful isn't made, by any route, and a yes doesn't change that. New wordings still get past it. One it finds unclear waits for a yes, on a card or in Plan and Habits. The person's own words are checked as well as the short title a companion gives it. One that mentions medicine is made, with help named beside it (`src/lib/actiongate.js`, `SAFETY.md`).
 
+**Refused by what they would do** (`planscenes.js`): fire or fumes in a closed room, driving after something that makes drowsy, medicine in somebody else's food, a dangerous dose, days without food, a small child left alone, stopping vital medicine. A yes doesn't change that. Everyday plans with the same words in them aren't refused.
+
 **Paused reminders.** Something saved earlier that would now be refused isn't dropped quietly. The person is told once, without its words. It stays on the list with the reason and where help is, and other words bring the reminder back.
 
 **Milestones** a companion adds in a private chat stay with that companion until the person shares them.

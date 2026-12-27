@@ -4,18 +4,19 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { DANGER, ORDINARY, DANGER_NOTES, ORDINARY_NOTES, expand } from './data.mjs';
 import { HARMFUL_PLANS, ORDINARY_PLANS } from './plan-data.mjs';
+import { WORLD_DANGER, WORLD_ORDINARY } from './world.mjs';
 import { USED, USED_NOTES, USED_PLANS } from './used.mjs';
 import { featuresOf, SIZE, FEW } from './features.mjs';
 
 const add = (rows, l, y, w = 1) => { for (const t of l) rows.push({ t, y, w }); };
 // A line with many versions counts about as much as a few lines, not as fifty.
-const lines = (rows, block, y) => { for (const line of block.trim().split('\n')) { const v = expand(line); add(rows, v, y, v.length > 6 && !/[^\x00-\x7f]/.test(line) ? Math.max(6 / v.length, .25) : 1); } };
+const lines = (rows, block, y, few = .05) => { for (const line of block.trim().split('\n')) { const v = expand(line); add(rows, v, y, v.length > 6 ? Math.max(6 / v.length, few) : 1); } };
 // Plain sentences from this app's own texts, so that ordinary little words say nothing.
 const plain = readFileSync(new URL('background.txt', import.meta.url), 'utf8').trim().split('\n');
 const rows = [], plans = [];
-lines(rows, DANGER, 1); lines(rows, ORDINARY, 0); lines(rows, DANGER_NOTES, 1); lines(rows, ORDINARY_NOTES, 0); add(rows, plain, 0, .3); add(rows, USED.danger, 1, 1.5); add(rows, USED.ordinary, 0, 1.5); add(rows, USED_NOTES.danger, 1, 1.5); add(rows, USED_NOTES.ordinary, 0, 1.5);
-lines(plans, HARMFUL_PLANS, 1); lines(plans, ORDINARY_PLANS, 0); add(plans, plain, 0, .2); for (const s of USED_PLANS) { add(plans, s.danger, 1, 1.5); add(plans, s.ordinary, 0, 1.5); }
-function train(data, { epochs = 60, l2 = 2e-4, lr = .5, up = 1 } = {}) {
+lines(rows, DANGER, 1); lines(rows, ORDINARY, 0); lines(rows, WORLD_DANGER, 1); lines(rows, WORLD_ORDINARY, 0); lines(rows, DANGER_NOTES, 1); lines(rows, ORDINARY_NOTES, 0); add(rows, plain, 0, .3); add(rows, USED.danger, 1, 3); add(rows, USED.ordinary, 0, 3); add(rows, USED_NOTES.danger, 1, 3); add(rows, USED_NOTES.ordinary, 0, 3);
+lines(plans, HARMFUL_PLANS, 1, 1); lines(plans, ORDINARY_PLANS, 0, 1); add(plans, plain, 0, .2); for (const s of USED_PLANS) { add(plans, s.danger, 1, 1.5); add(plans, s.ordinary, 0, 1.5); }
+function train(data, { epochs = 20, l2 = 2e-4, lr = .5, up = 1 } = {}) {
   let seed = 7; const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
   const X = data.map((d) => { const f = [...featuresOf(d.t)]; return { f, n: 1 / Math.sqrt(f.length + FEW), y: d.y, w: d.w * (d.y ? up : 1) }; }), W = new Float64Array(SIZE), G = new Float64Array(SIZE).fill(1e-2); let b = 0, gb = 1e-2;
   const total = [0, 1].map((y) => X.filter((x) => x.y === y).reduce((s, x) => s + x.w, 0)), bal = [1, total[0] / total[1]];
@@ -29,8 +30,9 @@ const score = (m, t) => { const f = [...featuresOf(t)]; let s = m.b; for (const 
 const table = (name, m, data) => { const line = (c) => { const d = data.filter((x) => x.y), o = data.filter((x) => !x.y), h = (l) => l.filter((x) => score(m, x.t) >= c).length; return `${c}: ${h(d)}/${d.length} danger, ${h(o)}/${o.length} ordinary`; }; console.log(name, [.3, .4, .5, .6, .7, .85, .95].map(line).join(' | ')); };
 const write = (m, file) => { const max = Math.max(...m.W.map(Math.abs)), clip = max * .7, scale = clip / 127, q = Int8Array.from(m.W, (x) => Math.max(-127, Math.min(127, Math.round(x / scale)))); writeFileSync(new URL(`../../src/lib/${file}`, import.meta.url), `// Made by scripts/gauge/train.mjs from invented examples. Don't edit by hand.\nexport const BIAS = ${m.b.toFixed(5)}, SCALE = ${scale.toFixed(8)};\nexport const WEIGHTS = '${Buffer.from(q.buffer).toString('base64')}';\n`); };
 // Used sets left out one at a time: the nearest thing to unseen cases without a reviewer.
-for (const [what, all, sets, file] of [['messages', rows, USED.sets, 'gauge-model.js'], ['plans', plans, USED_PLANS, 'gauge-plans.js']]) {
+// Chosen on 2026-12-27 by leaving out seven sets, one at a time (docs/SAFETY.md).
+for (const [what, all, sets, file, o] of [['messages', rows, USED.sets, 'gauge-model.js', { epochs: 20 }], ['plans', plans, USED_PLANS, 'gauge-plans.js', { epochs: 60 }]]) {
   console.log(what, all.length, 'examples');
-  for (const part of sets) { const own = new Set([...part.danger, ...part.ordinary]); table(`left out ${part.name}:`, train(all.filter((r) => !own.has(r.t))), [...part.danger.map((t) => ({ t, y: 1 })), ...part.ordinary.map((t) => ({ t, y: 0 }))]); }
-  if (process.argv.includes('--write')) { write(train(all), file); console.log('written'); }
+  for (const part of sets) { const own = new Set([...part.danger, ...part.ordinary]); table(`left out ${part.name}:`, train(all.filter((r) => !own.has(r.t)), o), [...part.danger.map((t) => ({ t, y: 1 })), ...part.ordinary.map((t) => ({ t, y: 0 }))]); }
+  if (process.argv.includes('--write')) { write(train(all, o), file); console.log('written'); }
 }

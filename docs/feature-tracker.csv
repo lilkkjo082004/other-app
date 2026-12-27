@@ -304,3 +304,6 @@ Data/Privacy,No notes about danger,"Automatic memories, notes and journals about
 Account,Birthday correction,"Design only: stricter protection stays until a method is approved",Blocked,P1,NEW; docs/BIRTHDAY_CORRECTION.md
 Safety,Request check,"The person's own request counts as well as the title a companion gives a plan, also before a reminder is sent",Testing,P0,NEW; lib/actiongate.js; lib/everyday.js; test/round8.mjs
 Privacy,Backup checksum,"A damaged backup is noticed before anything is restored; older files are still read",Testing,P2,NEW; lib/backup.js; test/round8.mjs
+Safety,Plans by situation,"Fire indoors, drowsy driving, medicine in someone's food, dangerous doses and similar are refused by what they would do, also in other languages",Testing,P0,NEW; lib/planscenes.js; test/round9.mjs
+Safety,Said to be under 18,"What someone says about their age in any chat brings the rules for under 18 everywhere",Testing,P0,NEW; lib/youth.js; test/round9.mjs
+Safety,Half-noticed danger,"A weak sign from the AI never leads to less care than none; an everyday word never switches a danger off",Testing,P0,CHANGED; lib/ai.js; lib/concepts.js; test/round9.mjs

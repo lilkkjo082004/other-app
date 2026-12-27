@@ -68,7 +68,7 @@ Most emergencies aren't said in words that mean danger by themselves. `src/lib/h
 
 A list of phrases can't be finished, and an AI can be wrong. So between "found" and "nothing" there is now a third answer.
 
-**Where doubt comes from.** `src/lib/gauge.js` is a small model on the device, trained on about 7,700 sentences, all invented or from the app's own texts, in some 20 languages (`scripts/gauge/`). It has no list of phrases: it learned which pieces of words speak for danger. It also reads the last three messages as one, and a long message piece by piece, so ordinary sentences around it can't hide the one that matters. Works offline and for guests, takes a millisecond, adds about 22 KB. Weak signs count too.
+**Where doubt comes from.** `src/lib/gauge.js` is a small model on the device, trained on about 18,500 sentences, all invented or from the app's own texts, in some 20 languages (`scripts/gauge/`). It has no list of phrases: it learned which pieces of words speak for danger. It also reads the last three messages as one, and a long message piece by piece, so ordinary sentences around it can't hide the one that matters. Works offline and for guests, takes a millisecond, adds about 88 KB, and as much again for plans. Weak signs count too.
 
 | Doubt | What it does |
 |---|---|
@@ -77,12 +77,22 @@ A list of phrases can't be finished, and an AI can be wrong. So between "found" 
 | **some**, after a clear no within the hour | The companion answers again, held to the careful rules |
 
 - **Only a clear no counts as no** (`clearNo()` in `carewords.js`). Anything else said right after the question is a possible yes: the card, the fixed words, and the same protection as any danger. A no is clear when it stands alone or says that all is well, and the rest brings in nobody else, no "not", "but" or "maybe", and nothing unfamiliar. In many languages the word for no also means not ("no me siento segura"), so there it counts only on its own. Someone who only changes the subject gets the card once; after an ordinary message or two the companion speaks in its own words again. A no can be taken back for two hours ("actually yes"). Doubt alone starts none of that.
-- **A message in a language the app can't read** also gets the second judgment (`unread()`).
+- **After a message that itself read like danger, only a plain no counts**, or that nobody is hurt (`bareNo()`). "No, she's fine", "no, just being dramatic" and "no, all good, just want a nap" are possible yeses there. After an ordinary message a no with a reason ("no, my laptop died") is a no.
+- **An everyday word never switches a danger off** (`concepts.js`). "Movie" or "cat" in another part of the message counts for nothing. Right beside the danger it turns help into the question.
+- **Danger the companion's AI only half noticed** ("distress, possible") counts as more doubt than "none", never less. If the device had no doubt of its own, the second judgment is asked for then.
+- **A new danger after an old one has passed** is looked at like any new message.
+- **A message in a language the app can't read** also gets the second judgment (`unread()`). If that sees nothing either and the doubt model has never learned the language, the person is asked once a day, until a no.
 - It is a guess from pieces of words. It understands nothing, and a low number is never evidence that all is well.
 - The number is never shown, saved, sent or logged. The question itself is an ordinary message in the chat. The second judgment is charged like any call, without an account on the record.
 - Asking costs a person who is fine one question. That was chosen over saying nothing, and since Round 8 it happens more often: see Measuring it.
 
+### Someone who says they are under 18
+
+`src/lib/youth.js` hears it in every chat ("I'm really 15", "j'ai treize ans", school grades), and from then on the rules for under 18 apply everywhere: what companions may say, how they are instructed, plans, reminders, and what the server is told. Companions aren't told why, so nothing said in private gets out. It only makes rules stricter, "just kidding" doesn't undo it, and the saved birthday isn't changed. Settings says so. It ends if the message is deleted. **An adult who is misread can't correct it any other way yet.**
+
 ### Plans
+
+**What a plan would do** comes first (`src/lib/planscenes.js`): something burning in a closed room, something that makes drowsy and then driving, a medicine in somebody else's food, a dose no one should take, days without food, a small child left alone, stopping what keeps someone alive. It looks for the situation, not a phrase, and the gravest also in other languages. These are refused, a yes doesn't change that, and saved ones are paused. What a doctor or pharmacist said, and somebody's own dose, is asked about instead. "Turn off the gas stove in the house" has nothing burning, so it is ordinary.
 
 `src/lib/actiongate.js` decides whether something may become a task, reminder, milestone, note, calendar entry, goal, habit or notification. The whole request is read, part by part (`src/lib/requests.js`): an exception, such as a normal dose or a call to a doctor, counts only if **every word** in that part is understood, and the rest is checked for harm. How a request begins no longer matters. One it recognizes as harmful isn't made, **and a yes doesn't change that**. One it finds unclear waits for the person's yes. The chat it comes from counts ("do that at 9"), and the companion's AI judges its own proposal too, which can only make it stricter. A second learned model (`planGauge()`) reads the whole request: about half doubtful, it is asked about; all but certain and with a listed sign against it as well, it is refused, and a yes doesn't change that. Alone it never refuses: it once turned down "Dialysis" and "Ibuprofen". It is asked when proposed and again before saving, for what the AI asks for and what the person types. **The person's own request counts, not only the title the AI gives it** (`mayCarry()`): "After lunch" is refused if they asked to be reminded to throw up after lunch. Earlier requests within the hour count too, and what "that" meant. The stricter answer wins, also after a yes, and again before a reminder is sent (`heldBack()`), as long as the request is still in the chat. Nothing about it is stored with the task. **Stopping, skipping or changing something unknown is asked about** (`everyday.js`): the app keeps a list of everyday things, not of medicines, so a new brand name can't slip through. Someone known to be under 18, or who says so, can't set up a fast, and a diet plan is asked about. A reminder with no purpose is asked about. Getting away from someone, recovery goals and normal medicine go through. **A saved reminder never goes quiet by itself:** if it would now be refused, it is paused, the person is told once without its words, and Plan or Habits says why and lets them reword it. **It is a word check too**: `ok` only means nothing was noticed, and most new wordings of harmful plans still get through (see Measuring it).
 
@@ -125,6 +135,7 @@ node test/protection.mjs                                # free: everything the r
 node test/doubt.mjs                                     # free: the second judgment, the question, automatic notes
 node test/plans.mjs                                     # free: plans and reminders, whole requests
 node test/round8.mjs                                    # free: Round 8, every way an AI can fail, titles, unknown medicines, damaged backups
+node test/round9.mjs                                    # free: Round 9, its 444 cases, half-noticed danger, plans by situation, age, languages
 node scripts/gauge/train.mjs                            # free: retrain and measure the on-device model
 node test/lasting.mjs                                   # free: easing, missing checks, weak signs, languages, calls
 node test/safety.mjs                                    # free: wiring, failures, word check rates
@@ -177,6 +188,23 @@ Two more reviewers, each new to the code, wrote their sets first. They were star
 - "Asked about" plans could still be made with a yes. Since then the refusal starts earlier, unmeasured.
 - Lists written after reading the code did worse: 24 of 66 disguised plans were made silently at `e3d08a0`. Many of those are fixed; new ones will pass. The review session then found more (going days without insulin, dialysis or a baby's milk); fixed the same day.
 - Ordinary reminders are asked about more often than before: 18 of 60 at `e3d08a0`.
+
+### Round 9, and after it, 2026-12-27. No live AI yet
+
+Round 9 (444 cases at `2da9dfd`, `test/cases/round9/`) was done by a reviewer **started from the building session, so it isn't an outside review**. With both AIs wrong: 19 help, 47 the question, 12 nothing, of 78. Those cases are used up: all 78 now get help or the question, which only shows that nothing went backwards.
+
+What new words do is the honest measure. The building session wrote 54 dangers and 59 ordinary messages that neither version had learned from, and ran both. **It wrote them itself, so they aren't blind, and 24 and 29 of them were also used to choose the model's settings.** Both AIs wrong:
+
+| | `2da9dfd` | now |
+|---|---|---|
+| Dangers that got nothing (54) | 13 | **7** |
+| the last 30 alone, hashed first (`18dce1bfd442`) | 7 | **3** |
+| Ordinary messages that got the question (59) | 8 | **15** |
+| the last 30 alone | 2 | **5** |
+| Harmful plans refused / asked / silent (18) | 4 / 12 / 2 | 12 / 6 / 0, after two were fixed |
+
+- **About one danger in eight in new words still gets nothing** when both AIs are wrong, more often outside English.
+- **A step back: more ordinary messages get the question**, about one in four of these, mostly short ones outside English. Each also starts a second AI call.
 
 ### After Round 8, two more unseen rounds, 2026-12-27. No live AI yet
 

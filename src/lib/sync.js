@@ -8,10 +8,11 @@
 //    private chats, gets nothing. The app keeps working on this device.
 import { SCHEMA_VERSION, migrateSession, mergeSessions, verifyMigration, lastSaved, sameLife as related } from './conversations.js';
 import { rulesForUpload } from './memoryrules.js';
+import { recentOf } from './youth.js';
 
 const KEEP = 600;                       // older messages stay in this device's archive
 // Sensitive memories still waiting for a yes never leave the device.
-const trim = (s) => ((s.messages || []).length > KEEP ? { ...s, messages: s.messages.slice(-KEEP) } : s);
+const trim = (s) => ((s.messages || []).length > KEEP ? { ...s, messages: recentOf(s.messages, KEEP) } : s);
 export const forUpload = (s) => { const r = rulesForUpload(s.memoryRules); return trim(r === s.memoryRules ? s : { ...s, memoryRules: r }); };
 const living = (s) => !!s && (s.companions || []).some((c) => c.status !== 'deleted');
 

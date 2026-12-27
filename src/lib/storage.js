@@ -1,3 +1,4 @@
+import { recentOf } from './youth.js';
 import { isGone } from './memoryrules.js';
 import { migrateSession, stampLegacy, verifyMigration, isWiped } from './conversations.js';
 
@@ -122,7 +123,7 @@ export function saveSession(session) {
       archiveMessages(overflow);
       // Older messages leave this copy only once the archive has confirmed them. Until
       // then both are kept, unless there is no room.
-      const cut = msgs.length - KEEP_RECENT, trimmed = { ...session, messages: msgs.slice(cut) };
+      const trimmed = { ...session, messages: recentOf(msgs, KEEP_RECENT) };
       if (overflow.every((m) => isIn(archived, m))) toStore = trimmed;
       else { try { const all = JSON.stringify(session); localStorage.setItem(KEY, all); leaveMark(); return { ok: true, bytes: all.length }; } catch (e) { toStore = trimmed; } }
     }
@@ -244,6 +245,8 @@ export async function restoreSession({ session, extra = {} }) {
 // Closed in the middle of a restore: the archive is already the new one, so finish it.
 // If that isn't possible, everything goes back. Returns true if the app should reload.
 export async function finishRestore() {
+  // The filler that tries whether a backup fits, left behind if the app was closed just then.
+  try { localStorage.removeItem('other_room'); } catch (e) { /* no storage at all */ }
   if (typeof indexedDB === 'undefined') return false;
   let db; try { db = await openArchive(); } catch (e) { return false; }
   try {

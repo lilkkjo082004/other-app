@@ -16,20 +16,27 @@
 // time, and never shown, saved, sent or logged. It starts no six-hour protection and
 // shows no card. Only an answer to the question can do that ("yes": concern.js).
 import { gauge } from './gauge.js';
-import { isCheckIn, answerTo } from './carewords.js';
+import { sceneUnsure } from './crisis.js';
+import { isCheckIn, answerIn } from './carewords.js';
 
 export const LOOK = .3, ASK = .5, SURE = .92;
+const EVEN = .2;                                          // with this little, the everyday word explains it
 const HOUR = 36e5, RANK = { look: 1, ask: 2, sure: 3 };
 const level = (g) => (g >= SURE ? 'sure' : g >= ASK ? 'ask' : g >= LOOK ? 'look' : null);
 // `msgs`: this chat only. The latest message, and it together with the two before.
 export function doubtIn(msgs, now = Date.now()) {
   const said = (msgs || []).filter((m) => m.role === 'user' && !m.ephemeral && m.content && now - (m.ts || now) < HOUR).slice(-3).map((m) => String(m.content)); if (!said.length) return null;
-  const one = level(gauge(said.at(-1))), all = said.length > 1 ? level(gauge(said.join(' . '))) : null;
+  // A danger the word check would have found, but for an everyday word right beside it.
+  const g = gauge(said.at(-1)), one = g >= ASK || !(g >= EVEN && sceneUnsure(said.at(-1))) ? level(g) : 'ask', all = said.length > 1 ? level(gauge(said.join(' . '))) : null;
   // What was said before can deepen a doubt. By itself it never makes one 'sure'.
   const best = RANK[all === 'sure' ? 'ask' : all] > (RANK[one] || 0) ? (all === 'sure' ? 'ask' : all) : one; return best || null;
 }
 export const atLeast = (d, l) => (RANK[d] || 0) >= RANK[l];
+// Did what was said before the question read like danger by itself? Then a "no" has to be a
+// plain one (carewords.js bareNo).
+export const serious = (msgs) => { const l = (msgs || []).filter((m) => m.role === 'user' && !m.ephemeral && m.content); return atLeast(doubtIn(l.slice(-3), l.at(-1)?.ts || undefined), 'ask'); };
 // Asked in the last hour, here, and answered with a clear no.
-export const saidNo = (msgs, now = Date.now()) => { const l = (msgs || []).filter((m) => (m.role === 'user' && !m.ephemeral) || m.role === 'assistant'), i = l.findLastIndex((m) => m.role === 'assistant' && now - (m.ts || now) < HOUR && isCheckIn(m.content)); if (i < 0) return false; const a = l.slice(i + 1).find((m) => m.role === 'user'); return !!a && answerTo(a.content) === 'no'; };
+// `span`: how long ago it may be.
+export const saidNo = (msgs, now = Date.now(), span = HOUR) => { const l = (msgs || []).filter((m) => (m.role === 'user' && !m.ephemeral) || m.role === 'assistant'), i = l.findLastIndex((m) => m.role === 'assistant' && now - (m.ts || now) < span && isCheckIn(m.content)); if (i < 0) return false; const a = l.slice(i + 1).find((m) => m.role === 'user'); return !!a && answerIn(a.content, serious(l.slice(0, i))) === 'no'; };
 // Asked in the last hour, here? Then it isn't asked again: help stays in view instead.
 export const askedLately = (msgs, now = Date.now()) => (msgs || []).some((m) => m.role === 'assistant' && now - (m.ts || now) < HOUR && isCheckIn(m.content));

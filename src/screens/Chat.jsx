@@ -20,6 +20,7 @@ import { SERIOUS, lately } from '../lib/crisis.js';
 import { profileFor } from '../lib/context.js';
 import { subscribe as onAiStatus, aiPause, isLocalText } from '../lib/aistatus.js';
 import { withInteraction } from '../lib/innerlife.js';
+import { guarded } from '../lib/youth.js';
 import { admit, allowed, learningOn, readable, rulesOf, memoryOn, holdSensitive, forgottenText, fineToKeep, isWithheld, isGone } from '../lib/memoryrules.js';
 import { forgetMemory, learnedFrom } from '../lib/memorycenter.js';
 import { mergeMemories, pendingFollowups, markFollowed, gossipPick, absorbOverheard, rememberDoing } from '../lib/memory.js';
@@ -68,11 +69,14 @@ import { arrangeMessages } from '../chat/arrange.js';
 // The fixed words in an emergency are built in too, but the AI may be working fine.
 const onlyBuiltIn = (m) => !!m?.local && !isFixed(m.content) && !isStill(m.content);
 
-export default function Chat({ onRestoring, companions: init, profile, trialStart, restored, onPersist, onReset, onUpdateProfile, storageWarn, onDismissStorageWarn, cloud, authed, email, onEmail, sync, onSyncAgain, onEraseCopies, incoming, onSignIn, onSignOut, onSignOutAll, onEraseCloud }) {
+export default function Chat({ onRestoring, companions: init, profile: own, trialStart, restored, onPersist, onReset, onUpdateProfile, storageWarn, onDismissStorageWarn, cloud, authed, email, onEmail, sync, onSyncAgain, onEraseCopies, incoming, onSignIn, onSignOut, onSignOutAll, onEraseCloud }) {
   const [comps, setComps] = useState(init.map((c) => ensureIdentity({ ...c, status: c.status || 'awake' })));
   // Anyone new, or brought in from another device, gets a lasting identity too.
   useEffect(() => { if (comps.some((c) => ensureIdentity(c) !== c)) setComps((p) => p.map(ensureIdentity)); }, [comps]);
   const [msgs, setMsgs] = useState(restored ? restored.messages || [] : []);
+  // What they said about their age, in any chat, counts everywhere (youth.js). `own` is what is
+  // saved; this copy is never saved.
+  const profile = useMemo(() => guarded(own, msgs), [own, msgs]);
   const liveMsgs = useRef(msgs); liveMsgs.current = msgs;
   // Every message enters the transcript through here, so each one always has a
   // conversation. A companion speaking up on their own talks in their private

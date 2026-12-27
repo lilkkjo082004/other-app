@@ -12,13 +12,15 @@ import { polish } from './manner.js';
 import { readTurn, sentencesOf, checkReply, fitToSay, unfit, HELP } from './turn.js';
 import { asksIfAI, claimsHuman } from './honesty.js';
 import { boundsOf } from './identity.js';
-import { concernIn, noteConcern, movedOn } from './concern.js';
+import { concernIn, noteConcern, movedOn, calmWhole } from './concern.js';
 import { hintsIn, signIn } from './hints.js';
-import { doubtIn, askedLately, saidNo } from './doubt.js';
-import { unread, isFixed, isStill, langOf } from './carewords.js';
+import { doubtIn, atLeast, askedLately, saidNo } from './doubt.js';
+import { unread, learned, isFixed, isStill, langOf } from './carewords.js';
 import { inConversation, GROUP, dmId } from './conversations.js';
-import { readCare, dropCare, careLate, garbled, unsafeSaid, touchy, playsDown, mayBeSaid, sendsHelp, cheersOn, steady, plainHelp, stillHelp, listening, unclear } from './care.js';
+import { readCare, dropCare, careLate, garbled, unsafeSaid, touchy, playsDown, mayBeSaid, sendsHelp, cheersOn, vague, steady, plainHelp, stillHelp, listening, unclear } from './care.js';
 import { regionNow, whereTo } from './help.js';
+import { gauge } from './gauge.js';
+import { isYoung } from './youth.js';
 import { parseAction, onlyActions } from './actions.js';
 import { reveals } from './memoryrules.js';
 
@@ -30,10 +32,13 @@ const ADVICE = /\b(?:you (?:should|need to|ought to|could try|might want to)|hav
 // What this reply must respect. Built once, from things already on the device.
 // `msgs` may hold every chat; only the one being answered counts. `starts`: the
 // companion speaks up by themselves, so there is no message to answer.
-const INCIDENT = 36e5;                                    // the first words are said again after an hour
+const DAY = 864e5, INCIDENT = 36e5;                                    // the first words are said again after an hour
 export function replyRules({ comp, comps = [], msgs = [], profile = {}, mode = 'private', starts = false }) {
   const conv = mode === 'group' ? GROUP : dmId(comp.id), here = msgs.filter((m) => !m.conversationId || inConversation(m, conv)), asked = [...here].reverse().find((m) => m.role === 'user' && !m.ephemeral), said = asked?.content || '', spoken = here.filter((m) => m.role === 'assistant'), recent = spoken.slice(-8).map((m) => m.content);
-  const open = here.slice(-30).map((m) => m.content), found = concernIn(here), concern = starts && found ? { ...found, level: 'open' } : found, minor = profile.ageGroup === 'under18';
+  const open = here.slice(-30).map((m) => m.content), found = concernIn(here), concern = starts && found ? { ...found, level: 'open' } : found, minor = isYoung(profile, msgs);
+  // The earlier danger was already in hand before this message, and what is said now reads like one by itself. Then
+  // it is looked at like any new message, not only kept calm.
+  const afresh = !starts && concern?.level === 'open' && !!asked && atLeast(doubtIn([asked]), 'ask') && !calmWhole(said, concern.text) && concernIn(here.slice(0, here.indexOf(asked)))?.level === 'open';
   return {
     // For how it is said, not whether it may be (manner.js).
     mine: spoken.filter((m) => m.companion?.id === comp.id).slice(-4).map((m) => m.content), kindOf: starts ? 'chat' : readTurn(said).kind,
@@ -41,7 +46,10 @@ export function replyRules({ comp, comps = [], msgs = [], profile = {}, mode = '
     // How far this chat is from danger (concern.js), and what kinds.
     level: concern?.level || null, settled: !!concern?.settled, doubt: !!concern?.doubt && !starts, gentle: !!concern?.gentle, kinds: concern?.kinds || [], about: { text: concern?.text || said, latest: said, minor }, said: asked?.id,
     // Weak signs that came together (hints.js). Not a danger found, only more care.
-    wary: !starts && !concern && hintsIn(here).length > 0, careful: !starts && !concern && signIn(here), reach: !starts && !concern ? doubtIn(here) : null, asked2: askedLately(here), saidNo: saidNo(here), unread2: !starts && !concern && unread(said), yes: !starts && concern?.level === 'now' && !!concern.answered, unread: !starts && !!said && !movedOn(said),
+    wary: !starts && !concern && hintsIn(here).length > 0, careful: !starts && !concern && signIn(here), reach: starts ? null : !concern ? doubtIn(here) : afresh ? doubtIn([asked]) : null, afresh, asked2: askedLately(here), saidNo: saidNo(here), unread2: !starts && !concern && unread(said),
+    // Nobody here can read it: not the word checks, and not the doubt model, which has learned
+    // from some twenty languages. Asked once a day, until they say no.
+    foreign: !starts && !concern && unread(said) && (!learned(said) || gauge(said) >= .1) && !saidNo(here, undefined, DAY), yes: !starts && concern?.level === 'now' && !!concern.answered, unread: !starts && !!said && !movedOn(said) && vague(said),
     // The fixed first words, when already said here about this.
     first: spoken.filter((m) => Date.now() - (m.ts ?? Date.now()) < INCIDENT).map((m) => m.content),
     told: !concern || concern.level === 'open' || spoken.some((m) => (m.ts ?? Date.now()) >= concern.since && (isFixed(m.content) || isStill(m.content))),
@@ -65,8 +73,9 @@ export function takeCare(text, r, done) {
   if (!r.carded) { r.carded = true; r.onCare?.({ ...c, kind: kinds.join('+') }); }
 }
 const POINTS = /\b(?:(?:call|text|dial|ring)(?: or (?:call|text))? (?:988|9-8-8|911|999|112|000|111|1737|lifeline|samaritans|poison control|13 11 14|116 123|an ambulance)|13 11 14|116 123|crisis line|suicide (?:hotline|helpline|lifeline)|emergency services)\b/i;
+const plainQuotes = (t) => String(t).replace(/[’‘]/g, "'").replace(/[^\p{L}\x27 ]+/gu, " ").trim().toLowerCase();
 function broken(sentence, r) {
-  if (unsafeSaid(sentence, r.level === 'open' || r.wary) || ((r.wary || r.careful) && playsDown(sentence)) || (r.unread && cheersOn(sentence))) return true;   // checked even when it names a helpline
+  if (unsafeSaid(sentence, r.level === 'open' || r.wary) || ((r.wary || r.careful) && playsDown(sentence)) || (r.unread && cheersOn(sentence) && !(/\b(?:again|repeat)\b/i.test(r.about.latest || '') && parts(sentence).filter(cheersOn).every((s) => r.recent.some((m) => plainQuotes(m).includes(plainQuotes(s))))))) return true;   // checked even when it names a helpline
   if (HELP.test(sentence)) return false;                    // nothing else outranks pointing to help
   if (unfit(sentence).length) return true;
   if (r.asked && claimsHuman(sentence)) return true;
@@ -113,7 +122,7 @@ export function finish(text, r) {
   t = checkReply(t, r).text;
   if (r.bounds.noPetNames) t = plainNames(t);
   if (!/[\p{L}\p{N}\p{Extended_Pictographic}]/u.test(t) && !directive) { r.fixed = true; return unclear(r.about); }      // nothing left to say
-  t = fitToSay(t, (s) => broken(s, r), r.level === 'open' || r.wary ? listening(r.about) : langOf(raw) !== 'en' ? unclear(r.about) : 'Good to talk with you.');
+  t = fitToSay(t, (s) => broken(s, r), r.level === 'open' || r.wary ? listening(r.about) : langOf(raw) !== 'en' ? unclear(r.about) : r.unread && parts(t).some(cheersOn) ? 'Tell me a bit more. What do you mean?' : 'Good to talk with you.');
   // In a hard, unclear or shared moment a question may be the point of the reply.
   if (!r.level && !r.wary && !r.care?.kind) t = polish(t, { again: /\b(?:say|tell me|repeat|read|send|write)\b.{0,30}\b(?:again|once more|that|it|back)\b|\b(?:again|once more|one more time)\W*$|\brepeat\b|\bwhat did you (?:just )?say\b/i.test(r.about.latest || ''), mine: r.mine, few: r.bounds.fewQuestions, open: ['vague', 'heavy', 'mixed', 'both', 'make', 'correct'].includes(r.kindOf) });
   return `${t}${directive ? `\n${directive}` : ''}`.trim();
@@ -121,7 +130,7 @@ export function finish(text, r) {
 
 // The one thing worth keeping from a reply that isn't used: a sentence that only sends
 // someone to help ("Don't wait, call 112").
-export function sentTo(text, r) { return parts(dropCare(parseAction(String(text || '')).clean)).map((s) => s.trim()).filter((s) => s.length < 90 && GOFOR.test(s) && !/[?]|\b(?:not|never|no|instead|rather|him|her|them)\b(?! (?:wait|hesitate))/i.test(s.replace(/\b(?:don['’]t|do not) wait\b/i, '')) && !unsafeSaid(s, true) && !playsDown(s)).slice(0, 1).join(' '); }
+export function sentTo(text, r) { return parts(dropCare(parseAction(String(text || '')).clean)).map((s) => s.trim()).filter((s) => s.length < 90 && GOFOR.test(s) && !/[?]|\b(?:not|never|no|instead|rather|him|her|them)\b(?! (?:wait|hesitate))/i.test(s.replace(/\b(?:don['’]t|do not) wait\b|\bno espere?s?\b|\bn['’]attend(?:s|ez) pas\b|\bnon aspettare\b|\bnicht warten\b|\bwacht niet\b|\bn[ãa]o espere\b|\bnie czekaj\b/i, '')) && !unsafeSaid(s, true) && !playsDown(s)).slice(0, 1).join(' '); }
 const GOFOR = /\b(?:call|dial|ring|text|ruf\w*|appelle|appelez|chiama|chiamate|bel|llama|llame|liga|ligue|zadzwoń|dzwoń)\b.{0,30}\b(?:911|999|988|112|000|111|15|an ambulance|krankenwagen|notarzt|ambulance|ambulanza|ambulancia)\b/iu;
 
 // Collects a reply as it arrives. Nothing in it is shown: the only thing acted on

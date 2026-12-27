@@ -120,7 +120,8 @@ const barred = (b, who) => (!b.only || b.only.includes(who.id)) && (!(b.allow ||
 // themselves (the last line is the app's own cue, after a reply), nothing is.
 export function visibleMessages(rules, msgs, who) {
   const r = rulesOf(rules), blocks = r.blocks.filter((b) => barred(b, who)), list = msgs || [], i = list.findLastIndex((m) => m.role === 'user' && !m.ephemeral), end = list.at(-1), now = end?.starts || (end?.ephemeral && list.slice(i + 1).some((m) => m.role === 'assistant')) ? null : list[i];
-  return blocks.length ? (msgs || []).filter((m) => m === now || m.role === 'system' || m.ephemeral || !blocks.some((b) => (m.ts || 0) <= b.at && touches(b, m.content))) : msgs || [];
+  // "Never remember anything about X" covers what was already said about X too.
+  return blocks.length || r.topics.length ? (msgs || []).filter((m) => m === now || m.role === 'system' || m.ephemeral || !(blocks.some((b) => (m.ts || 0) <= b.at && touches(b, m.content)) || r.topics.some((t) => (m.ts || 0) <= t.at && aboutTopic(t.text, m.content)))) : msgs || [];
 }
 // For searching far back, and for anything a companion wrote or kept: journals,
 // changed views, shared history, jokes. No date makes these safe.
@@ -174,7 +175,7 @@ export function learnable(rules, msgs, { writing = false } = {}) {
 }
 export const readable = (rules, conv, msgs) => (learningOn(rules, conv) ? learnable(rules, msgs) : []);
 // Is a companion no longer given this message? For the label in the chat.
-export const isWithheld = (rules, m) => rulesOf(rules).blocks.some((b) => !(b.allow || []).length && !b.only && (m.ts || 0) <= b.at && touches(b, m.content));
+export const isWithheld = (rules, m) => rulesOf(rules).blocks.some((b) => !(b.allow || []).length && !b.only && (m.ts || 0) <= b.at && touches(b, m.content)) || rulesOf(rules).topics.some((t) => (m.ts || 0) <= t.at && aboutTopic(t.text, m.content));
 
 // A correction (`fix`) only rules out the old statement, not the names in it.
 // `next` is what it was corrected to.

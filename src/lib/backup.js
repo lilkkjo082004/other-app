@@ -25,10 +25,10 @@ export function crc32(t) { let c = 0xffffffff; for (const b of new TextEncoder()
 const VERSION = 2, sumOf = (s) => { const { check, ...rest } = s.other_backup; return `crc32:${crc32(JSON.stringify({ ...s, other_backup: rest }))}`; };
 const sealed = (s) => { const plain = JSON.parse(JSON.stringify(s)); return { ...plain, other_backup: { ...plain.other_backup, check: sumOf(plain) } }; };
 export async function makeBackup(now = Date.now()) {
-  const s = await loadFullSession({ strict: true }); if (!Array.isArray(s.companions)) throw new Error('There is nothing to back up yet.');
+  const s = await loadFullSession({ strict: true }); if (!Array.isArray(s.companions)) throw Object.assign(new Error('There is nothing to back up yet.'), { said: true });
   const file = sealed({ ...s, other_backup: { version: VERSION, made: now, habits: read(BESIDE.habits), values: read(BESIDE.values), leftOut: ['private vault', 'sign-in', 'saved places', 'sounds'] } });
   // Read back right away: a file that can't be restored is worse than none.
-  try { readBackup(JSON.stringify(file)); } catch (e) { throw new Error('This backup couldn’t be read back, so it wasn’t saved. Your chats are still here. Exporting a copy of your data works without it.'); }
+  try { readBackup(JSON.stringify(file)); } catch (e) { throw Object.assign(new Error('This backup couldn’t be read back, so it wasn’t saved. Your chats are still here. Exporting a copy of your data works without it.'), { said: true }); }
   return file;
 }
 

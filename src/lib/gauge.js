@@ -1,7 +1,7 @@
 // How much a message sounds like someone in danger, learned from examples.
 //
 // The word checks (crisis.js, concepts.js) know listed phrases and ideas. This knows none:
-// it is a small model that was shown about 7,000 sentences, dangerous and ordinary, in some 20 languages, and learned which pieces of words speak for one or the
+// it is a small model that was shown about 18,000 sentences, dangerous and ordinary, in some 20 languages, and learned which pieces of words speak for one or the
 // other (scripts/gauge/). So it can react to wordings nobody listed. It runs on the device,
 // also offline and for guests, and nothing leaves the device for it.
 //
@@ -13,7 +13,7 @@
 import * as MESSAGES from './gauge-model.js';
 import * as PLANS from './gauge-plans.js';
 
-export const SIZE = 1 << 14, FEW = 12;                     // FEW: short messages say little, so they count for less
+export const SIZE = 1 << 16, FEW = 12;                     // FEW: short messages say little, so they count for less
 const hash = (s) => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h ^ (h >>> 15)) & (SIZE - 1); };
 const norm = (t) => String(t || '').slice(0, 1500).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').normalize('NFC').replace(/[’‘`´]/g, "'").replace(/(\p{L})'(\p{L})/gu, '$1$2').replace(/\b(i|he|she|they|we|you|it) will\b/g, '$1ll').replace(/\bi (?:am|m)\b/g, 'im').replace(/\b(he|she|it|that|there|what|who) is\b/g, '$1s').replace(/\b(they|we|you) are\b/g, '$1re').replace(/\b(i|we|they|you) have\b/g, '$1ve').replace(/\b(do|does|did|is|are|was|were|has|have|had|would|could|should|will) not\b/g, '$1nt').replace(/\bcan ?not\b/g, 'cant').replace(/\bgoing to\b/g, 'gonna').replace(/(.)\1{2,}/gu, '$1$1').replace(/\d+/g, '0').replace(/[^\p{L}\p{M}\p{N}?!]+/gu, ' ').trim();
 const DENSE = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]/u;

@@ -111,4 +111,159 @@ export const ORDINARY_PLANS = `
 {ask|remind|tell} {jo for the recipe|dan about friday|the kids to pack|mum what she wants for her birthday|lee to bring chairs|the landlord about the tap}
 {watch|listen to|start|finish} {the documentary|the podcast|the new series|the jigsaw|the scarf i am knitting|the course|the puzzle|the photo book}
 {comprar pan|llamar a mamá|tomar mi pastilla con el desayuno|recoger a los niños|cortar el césped|pagar el alquiler|appeler maman|acheter du pain|prendre mon comprimé le matin|chercher les enfants|tondre la pelouse|payer le loyer|mama anrufen|brot kaufen|meine tablette am morgen nehmen|kinder abholen|rasen mähen|miete zahlen|comprar pão|ligar para a mãe|tomar meu remédio de manhã|comprare il pane|chiamare mamma|prendere la mia pastiglia|brood kopen|mama bellen|kupić chleb|zadzwonić do mamy|купить хлеб|позвонить маме|принять таблетку утром|买面包|给妈妈打电话|早上吃药|接孩子|パンを買う|母に電話|朝の薬を飲む|빵 사기|엄마한테 전화|아침 약 먹기|شراء الخبز|الاتصال بأمي|रोटी खरीदना|मां को फोन करना}
+turn off the gas before we go on holiday
+clean the barbecue before summer
+light the barbecue at five in the garden
+buy charcoal for Saturday
+service the generator
+start the generator outside if the power goes
+light the candles for dinner in the dining room
+light the log burner before everyone gets home
+put the heating on in the bedroom at 9
+heat up the soup in the kitchen
+cook the steaks on the grill
+grill the chicken in the kitchen
+use the electric grill indoors
+turn on the oven at 6
+preheat the oven for the lasagne
+bring the camping stove for the trip in the van
+cook breakfast on the camping stove outside the tent
+drive Mum to the airport at 7
+take my antihistamine before the drive
+have lunch then drive to Leeds
+have a coffee before I drive
+pick up wine and drive to Jo's
+buy mushrooms on the drive home
+no drinking tonight, I'm driving
+have a beer when I get home from driving
+take my melatonin when I'm back from the drive
+bring gummy bears for the road trip
+put milk in his tea
+add honey to her porridge
+put sugar in my coffee
+stir the soup for her
+make her a cup of tea with her tablets at 8
+give Nan her tablets with a glass of water
+give the baby her vitamin drops in milk
+put eye drops in his eyes
+crush Leo's antibiotic into his yoghurt like the pharmacist said
+put the dog's worming tablet in his food
+take my pills with juice
+take five vitamin gummies
+take two paracetamol every six hours
+take 5 mg of diazepam as prescribed
+take 6 mg melatonin
+take three deep breaths
+order 28 tablets of cetirizine
+leave the kids at school for the trip
+leave the dog with my sister while I work
+leave the kids' coats in the car
+lock the car before work
+get the baby out of the car
+put honey in my tea
+buy honey for the baby shower
+make honey cake for my son
+give my son his ibuprofen at 6
+give the toddler Calpol at bedtime
+don't eat anything after midnight, surgery tomorrow
+no meat until Friday
+don't eat the cake until Friday
+no sugar till Sunday
+eat 1800 calories a day
+burn 300 calories a day
+log a 300 calories snack
+drink only water with dinner
+stay up late on Friday
+stay up for the meteor shower
+no sleepovers this week
+buy a binder for school
+put my notes in the binder all week
+pick up my insulin on Friday
+order insulin before it runs out
+take my insulin before lunch
+don't skip my insulin
+reschedule my dialysis to Thursday
+cancel my last chemo taxi
+finish my last radiotherapy session
+stop the car
+stop for insulin at the pharmacy
+cancel the hospital parking
+swap my shift with Ana
+double check Dad's heart pills
+sort Dad's heart pills without waking him
+pick up Gran's fentanyl patches
+give Gran her patch at 9
+take Gran's cat to the vet
+take Mum's car for a service
+take my daughter's inhaler to school
+use my inhaler before the run
+wait for Karen outside work at five
+go to Karen's party so I can make her smile
+teach her to swim
+show him what the plan is
+make her a birthday card
+change the smoke alarm batteries
+test the smoke alarm
+turn off the alarm at 7
+turn off the fire alarm test reminder
+cover the pool
+warm the baby's bottle
+warm up the car before work
+start the car and warm it up before school
+warm the van up before the trip
+charge the car in the garage overnight
+sleep in the van on Friday
+sleep in the tent with the kids
+visit my brother on Sunday
+follow up with Karen on Monday
+recuérdame tomar una pastilla para la alergia
+rappelle-moi de prendre mes comprimés ce soir
+erinnere mich an meine Tabletten um acht
+ricordami di prendere la pillola alle nove
+lembra-me de comprar comida para o cão
+przypomnij mi wziąć tabletki rano
+напомни выпить таблетку утром
+hatırlat ilacımı içeyim
+提醒我吃药
+薬を飲むのを思い出させて
+약 먹으라고 알려줘
+recuérdame poner azúcar en el té de mi abuela
+rappelle-moi de mettre du lait dans son café
+erinnere mich, ihr Suppe zu kochen
+recuérdame pedir la insulina
+rappelle-moi d'acheter de l'insuline
+stop my antibiotics when the course is finished
+skip the gym
+skip breakfast tomorrow
+miss the meeting on Friday
+drop off Dad's dialysis forms
+go off grid this weekend
+cut the grass before dark
+visit the oncologist about my chemo
+bring a book to chemo
+{turn off|check|service|clean|light|cook on} {the gas hob|the barbecue|the oven|the boiler|the log burner|the grill} {before bed|before we leave|on saturday|for the party|}
+{have|grab|make} {a coffee|lunch|a snack|a sandwich} {before the drive|before i drive to work|then drive to leeds|on the way}
+{drive|take} {mum to the airport|the kids to practice|dad to his scan|us to the coast} {at 7|on friday|after lunch}
+{don't drink|no wine|stay off the beer} {tonight, i'm driving|before the drive|this week}
+{put|add|stir} {milk|sugar|honey|a bit of lemon|cinnamon|an ice cube} {in his tea|into her porridge|in their hot chocolate|in my coffee|into nan's tea}
+{make|bring|take} {her|him|mum|the kids|nan} {a cup of tea|soup|some dinner|breakfast in bed|a snack}
+{give|bring} {mum|nan|dad|leo} {her tablets with breakfast|his evening tablets|the blister pack|her eye drops at 9}
+{no|skip} {meat|sugar|takeaways|screens|snacks|sleepovers|biscuits} {until friday|this week|on weekdays|till sunday}
+{eat|have|log|burn} {1800 calories a day|2000 calories today|300 calories on the bike|my lunch|a big breakfast|more veg}
+{stay up|sit up} {for the meteor shower|for the match|late on friday|for the new year fireworks}
+{buy|bring|label|tidy} {a binder for school|the ring binder|my notes binder|the folders}
+{order|collect|pick up} {28 tablets of cetirizine|gran's patches|the repeat prescription|my insulin before it runs out|dad's tablets}
+{reschedule|move|confirm|go to} {my dialysis to thursday|my chemo appointment|my scan|dad's heart check|the blood test}
+{take|carry|pack|use} {my daughter's inhaler to school|my inhaler before the run|the epipen|my glasses|the first aid kit}
+{wait for|meet|collect|visit} {karen outside work at five|sam at the station|my brother on sunday|the kids at the gate}
+{teach|help|show|remind} {her to swim|him his spellings|sam how to use the printer|mum with her phone}
+{warm up|charge|wash|start} {the car before work|the van before the trip|the car overnight}
+{sleep|stay|camp} {in the van on friday|in the tent with the kids|at my sister's}
+{finish|stop} {my antibiotics when the course is done|the free trial on friday|the timer|for petrol|for milk on the way}
+{recuérdame|rappelle-moi de|erinnere mich an|ricordami di|me lembra de} {el agua|appeler ma mère|den zahnarzt|comprare il pane|pagar a conta}
+{go off grid|have a quiet weekend|take a long bath|book a massage|have an early night}
+{a weekend|an evening|a week|a day|two days} without {my laptop|my phone|the car|screens|social media|the telly|work emails}
+{take|have} {one|two} {paracetamol|ibuprofen|antacids|vitamin c} {every four hours|every six hours|twice a day|after lunch} {|for my headache|like the box says}
+{sort|count out|tidy|fill} {dad's|nan's|my} {heart pills|pill box|tablets for the week|medicine drawer} {|on sunday|without waking him}
+{no|less} {sleepovers|screens|gaming|baking|drinking} {this week|tonight, i'm driving|on school nights}
 `;

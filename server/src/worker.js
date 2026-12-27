@@ -1,3 +1,4 @@
+import { isYoung } from '../../src/lib/youth.js';
 import { handle } from './handlers.js';
 import { d1Store } from './store-d1.js';
 import { importVapid, sendPush } from './webpush.js';
@@ -129,7 +130,7 @@ const quietLine = (mins) => `You have a reminder ${mins < 60 ? `in ${mins} min` 
 // What was already sent is remembered by the item's own random id, never by its words.
 const opaque = (kind, id, start) => { let a = 0x811c9dc5, b = 0x1000193; for (const ch of `${kind}|${id}`) { const c = ch.codePointAt(0); a = Math.imul(a ^ c, 16777619); b = Math.imul(b ^ c, 0x5bd1e995) ^ (b >>> 13); } return `ev-${Math.round(start / 60000)}-${(a >>> 0).toString(36)}${(b >>> 0).toString(36)}`; };
 
-const young = (blob) => blob?.profile?.ageGroup === 'under18';
+const young = (blob) => isYoung(blob?.profile, blob?.messages);       // the birthday, or what they said themselves (src/lib/youth.js)
 export function dueEventReminders(blob, now) {
   const out = [];
   if (!mayBring(blob.work, 'reminders')) return out;

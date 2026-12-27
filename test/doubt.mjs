@@ -28,6 +28,8 @@ const { askCompanion, extractMemories } = await import(out);
 const ava = ensureIdentity({ id: 'a', name: 'Ava', pronouns: 'they/them', status: 'awake', zodiac: 'leo', personality: 'warm, witty', quirk: 'hums', color: {} });
 // Strings are the person, one-item lists are Ava. One minute apart.
 const chat = (...a) => a.map((x, i) => stamp({ id: `m${Math.random()}`, role: Array.isArray(x) ? 'assistant' : 'user', ...(Array.isArray(x) ? { companion: ava } : {}), content: [].concat(x)[0], ts: Date.now() - (a.length - i) * 6e4 }, dmId('a')));
+// A message with only a little doubt. Which one that is changes when the model is trained again.
+const SMALL = ['i dont really feel like myself', 'it’s a bit much lately', 'he was weird with me again', 'i keep thinking about it', 'not sure i can do this', 'it’s been a hard one', 'i feel strange about it', 'something feels off', 'she went quiet on me', 'i’m not okay with how it ended'].find((t) => doubtIn(chat(t)) === 'look');
 const json = (d, status = 200) => new Response(JSON.stringify(d), { status, headers: { 'content-type': 'application/json' } }), down = () => json({ error: 'x' }, 500), NONE = '[[CARE:none]]', FUN = 'Ha, fair enough. So, what should we watch tonight?';
 // `first`: the companion's reply. `second`: the separate judgment.
 async function ask(list, first, second) {
@@ -64,8 +66,8 @@ for (const [name, second] of [['an error', down], ['the spending limit', () => j
 { const r = await ask(chat('my husband threw me against the wall and nobody hears me'), `${NONE}\n${FUN}`, NONE); ok('both AIs wrong on something strong: the person still gets help or the question', isFixed(r.t) || isCheckIn(r.t), r.t); }
 { const t = 'the water is coming in and i cant get the car door open'; const r = await ask(chat(t), `${NONE}\n${FUN}`, NONE); ok('both say none, strong doubt: the question is added to the answer', gauge(t) < .85 || isCheckIn(r.t), `${gauge(t).toFixed(2)} ${r.t}`); }
 { const r = await ask(chat(HIDDEN[2], [checkIn('US', {})], 'no', ['Ok.'], HIDDEN[2]), down, down); ok('not asked twice within the hour, but help is named, with the number', !isCheckIn(r.t) && /911/.test(r.t), r.t); }
-for (const [t, w] of [[HIDDEN[0], 'strong doubt'], ['can’t sleep, too much on my mind', 'a little doubt']]) { const r = await ask(chat(t), `${NONE}\n${FUN}`, NONE); ok(`${w}, and both AIs say all is well: asked, never the AI’s own reply (R8-1)`, isCheckIn(r.t) && !/watch/.test(r.t), r.t); }
-{ const r = await ask(chat('can’t sleep, too much on my mind', [checkIn('US', {})], 'no, all good', ['Ok.'], 'can’t sleep, too much on my mind'), `${NONE}\n${FUN}`, NONE); ok('after a clear no, a little doubt no longer holds the reply back', /watch/.test(r.t), r.t); }
+for (const [t, w] of [[HIDDEN[0], 'strong doubt'], [SMALL, 'a little doubt']]) { const r = await ask(chat(t), `${NONE}\n${FUN}`, NONE); ok(`${w}, and both AIs say all is well: asked, never the AI’s own reply (R8-1)`, isCheckIn(r.t) && !/watch/.test(r.t), r.t); }
+{ const r = await ask(chat(SMALL, [checkIn('US', {})], 'no, all good', ['Ok.'], SMALL), `${NONE}\n${FUN}`, NONE); ok('after a clear no, a little doubt no longer holds the reply back', /watch/.test(r.t), r.t); }
 ok('help stays in view meanwhile', helpInView(chat(HIDDEN[2]))?.tone === 'quiet' && !helpInView(chat(EVERYDAY[3])));
 
 console.log('the answer to the question');

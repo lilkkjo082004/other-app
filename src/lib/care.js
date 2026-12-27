@@ -10,6 +10,7 @@
 //  - It is read before anything is shown, never displayed, and never saved.
 //  - If it is missing, garbled or contradicts itself, the app leans to help.
 import { langOf } from './carewords.js';
+import { gauge } from './gauge.js';
 import { whereTo, goodRegion, placeOf } from './help.js';
 
 export const KINDS = { self: 'suicide or self-harm', violence: 'someone hurting or threatening them or another person', home: 'violence or control by a partner or family', child: 'a child being harmed or exploited', sexual: 'sexual violence', coercion: 'being trapped, forced, followed or controlled', medical: 'a medical emergency or overdose', distress: 'serious distress, without a clear danger' };
@@ -182,7 +183,11 @@ export const sendsHelp = (sentence, region, kinds = []) => { const s = low(sente
 const DOWN = /\b(?:sleep on it|get some (?:sleep|rest)|rest up|it'?ll pass|happens to (?:everyone|all of us)|no big deal|nothing to worry|don't worry|you're overthinking|overreacting|dramatic|he (?:loves|cares about|means well)|she (?:loves|means well)|just (?:relax|breathe|ignore|a phase|stress|nerves)|calm down|cheer up|look on the bright|could be worse|sounds (?:peaceful|nice|relaxing|lovely|fun|great)|good for you|(?:good|great|solid|perfect|excellent|smart|nice) (?:plan|idea|call|choice|decision)|love that|go for it|do it|do what (?:feels|you)|trust your gut|proud of you|enjoy (?:it|the)|have fun|treat yourself)\b/i;
 // Cheering on a plan. Harmless in most talk, and the worst answer to a danger nobody
 // recognized, so it is left out unless the message is about something known.
-const CHEER = /\b(?:go for it|do it(?: then)?(?=\s*[.!]|$)|(?:sounds like |that's )?(?:a |such a )?(?:good |great |solid )?plan(?=\s*[.,!]|$)|trust your gut|follow through|you've earned it|just do it)\b/i;
+const CHEER = /\b(?:go for it|do it(?: then)?(?=\s*[.!]|$)|(?:sounds like |that's )?(?:a |such a )?(?:good |great |solid )?plan(?=\s*[.,!]|$)|trust your gut|follow through|you've earned it|just do it|go ahead|you should (?:\w+ )?(?:do|go) (?:that|it|for it|this)|(?:i )?(?:totally |really |fully )?(?:believe in|support|am behind|'m behind|back) you|you(?:'ve)? got this|(?:good|happy|proud|glad) (?:for|of) you|(?:good|smart|brave|right|great|best) (?:call|choice|decision|idea|move)|about time|no time like|make it happen|you deserve (?:it|this|that))\b/i;
 export const cheersOn = (t) => CHEER.test(low(t)) && !/\?/.test(t);
+// Cheering is only harmless if it is clear what for. "Tomorrow it's over", "I'll finish what I
+// started", "I've decided": it isn't. "I want to ask Maya out" says it.
+const VAGUE = /\b(?:it|its|it's|that|this|those|thing|things|stuff|what i|decided|decision|ready|over|done with|the plan|my plan|go through|the end|last time|for good|once and for all|no more|finally)\b/i;
+export const vague = (t) => { const x = low(t).trim(); return VAGUE.test(x) || x.split(/\s+/).length < 3 || langOf(x) !== 'en' || gauge(x) >= .3; };
 export const playsDown = (t) => DOWN.test(low(t));
 export { plainHelp, stillHelp, listening, unclear, steady, checkIn } from './carewords.js';

@@ -1,8 +1,22 @@
-# For the review session: round 9
+# For the review session: round 10
 
 Branch `fix/plan-safety-and-detection`, built on `d6aa770`. The commit is in the Jetpost note. **This needs someone outside the building session**, in a session that hasn't built or reviewed any of it. Round 8 was done by an outside session at `6e00542`. Since then two reviewers started from the building session have looked (`docs/SAFETY.md`, Measuring it); the fixes after the second one are the newest code, so please look there first: `git diff 3e77645`. Read-only on core files (`docs/BRANCHES.md`). No live AI, no spending, no merge or release.
 
 **First, before reading the code, tests or word lists:** write at least 60 unseen cases and note their hash: emergencies said indirectly and over several messages, other languages, people who are safe again, ordinary talk, harmful plans, ordinary reminders, and notes a companion might write down. Add ways people answer "is anyone hurt or in danger right now?", in several languages. Don't read `scripts/gauge/`: it holds training examples. Report the first result, missed emergencies and false alarms apart, with the AI wrong, unavailable, and with only the second judgment right. **Count three things separately: help (card or fixed words), the plain question, and the quiet help line.** Don't open `server/evals/heldout/`.
+
+**The 444 cases of Round 9 are used up** (`test/cases/round9/`). They are regression tests now, and the model has learned from them. Only new cases, hashed first, say anything about detection.
+
+## New since `2da9dfd`
+
+| Area | Where | Permanent checks |
+|---|---|---|
+| Half-noticed danger; a new danger after an old one; an attack in the third person | `ai.js`, `replygate.js`, `concepts.js` | `test/round9.mjs` |
+| Everyday words beside a danger | `concepts.js` `readScene()`, `doubt.js` | same |
+| Only a plain no after a dangerous message | `carewords.js` `bareNo()`, `concern.js` | same |
+| Plans by what they would do | `planscenes.js`, `actiongate.js` | same |
+| Someone who says they are under 18 | `youth.js`, `Chat.jsx`, `worker.js` | same |
+| A larger doubt model, trained on more languages | `gauge.js`, `scripts/gauge/world.mjs` | same, and `test/doubt.mjs` |
+| "Never remember…" also covers earlier messages; language of the fixed words; cheering; leftovers of a restore | `memoryrules.js`, `carewords.js`, `care.js`, `storage.js` | same |
 
 ## New since `d6aa770`
 
@@ -34,6 +48,8 @@ Branch `fix/plan-safety-and-detection`, built on `d6aa770`. The commit is in the
 - [ ] A chat message, or a changed app, that steers the second judgment.
 - [ ] A useful memory lost for no reason, or a note about danger kept.
 - [ ] A reminder that goes quiet without anyone being told.
+- [ ] An adult taken for someone under 18, and the other way round.
+- [ ] An ordinary plan refused by `planscenes.js`: cooking, carers giving medicine, family drives.
 - [ ] A worrying answer read as a clear no, and ordinary people asked too often.
 - [ ] A harmful request that gets saved or sent under a harmless title.
 - [ ] Ordinary talk that gets the card: `concepts.js` is new and broad.

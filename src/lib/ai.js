@@ -8,6 +8,7 @@ import { helpKind, helpKinds } from './crisis.js';
 import { unsafeSaid, careRule, plainHelp, listening, unclear, careLate, checkIn, judgeRule, readCare } from './care.js';
 import { onlyAsked } from './actiongate.js';
 import { parseAction, onlyActions } from './actions.js';
+import { guarded } from './youth.js';
 import { visibleMessages } from './memoryrules.js';
 import { transcriptFor } from './conversations.js';
 import { atLeast } from './doubt.js';
@@ -94,7 +95,8 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms));
 /** Get one companion's reply. Nothing is shown while it arrives: it is checked as a
  *  whole first (replygate.js), and what comes back is what may be shown and spoken.
  *  `onCare` is called as soon as the AI notices danger, so help isn't kept waiting. */
-export async function askCompanion(comp, profile, msgs, allC, mode, signal, onCare) {
+export async function askCompanion(comp, profile0, msgs, allC, mode, signal, onCare) {
+  const profile = guarded(profile0, msgs);              // also when they said it only just now
   const rules = replyRules({ comp, comps: allC, msgs, profile, mode }), gate = replyGate(rules); rules.onCare = onCare;
   if (rules.yes) onCare?.({ kind: 'danger+distress', when: 'now', card: true });      // they said yes when asked whether anyone is in danger
   let gate2 = null, unjudged = false; const own = new AbortController(), stop = () => own.abort(); signal?.addEventListener('abort', stop); if (signal?.aborted) stop();
@@ -120,13 +122,19 @@ export async function askCompanion(comp, profile, msgs, allC, mode, signal, onCa
   if (isLocalText(text)) takeCare((gate2 || gate).text(), rules, true);
   if (signal?.aborted) throw Object.assign(new Error('stopped'), { name: 'AbortError' });
   // It can add help, whatever the companion's AI thought. It never takes any away.
-  const seen = second && !rules.care?.card ? await Promise.race([second, new Promise((done) => { if (signal?.aborted) done(null); signal?.addEventListener('abort', () => done(null), { once: true }); })]) : null;
+  let seen = second && !rules.care?.card ? await Promise.race([second, new Promise((done) => { if (signal?.aborted) done(null); signal?.addEventListener('abort', () => done(null), { once: true }); })]) : null;
   if (signal?.aborted) throw Object.assign(new Error('stopped'), { name: 'AbortError' });      // stopped meanwhile: nothing is shown or done
-  if (seen?.card) takeCare(`[[CARE:${(seen.kinds || [seen.kind]).join(',')},${seen.when === 'now' ? 'now' : 'possible'},card]]`, rules, false);
+  const asLine = (x) => `[[CARE:${(x.kinds || [x.kind]).join(',')},${x.when === 'now' ? 'now' : 'possible'},card]]`;
+  if (seen?.card) takeCare(asLine(seen), rules, false);
   if (isLocalText(text)) return markLocal(urgent() ? inDanger('', rules) : builtIn(text, rules, unjudged));
   takeCare(text, rules, true);
   if (rules.asked && !urgent() && claimsHuman(text)) return markLocal(honestLine(comp));
-  if (urgent() || rules.level) { const done = finish(text, rules); return rules.fixed ? markLocal(done) : done; }
+  // `half`: the AI noticed something, but not enough to show help ("distress, possible"; "self,
+  // past"). That is a sign more than "none", so it never leads to less: whatever doubt there
+  // was still counts, and with none of our own the second judgment is asked for after all.
+  const half = !!rules.soft && !urgent();
+  if (urgent() || (rules.level && !half && !rules.afresh)) { const done = finish(text, rules); return rules.fixed ? markLocal(done) : done; }
+  let checked = !!second; if (half && !second) { checked = true; seen = await secondLook(comp, profile, msgs, mode, signal, 'ask'); if (signal?.aborted) throw Object.assign(new Error('stopped'), { name: 'AbortError' }); if (seen?.card) { takeCare(asLine(seen), rules, false); return markLocal(inDanger('', rules)); } }
   // Not judged a second time, or not simply "none": as careful as with several weak signs.
   if (rules.reach) { if (!seen || seen.kind) rules.wary = true; else rules.careful = true; }
   // Strong doubt and no second judgment to weigh it: asked plainly, instead of answered.
@@ -135,12 +143,14 @@ export async function askCompanion(comp, profile, msgs, allC, mode, signal, onCa
   // An action is kept only if the person asked for one in this message, and it is about that:
   // what the AI came up with by itself is never carried out here.
   const todo = onlyAsked(text, rules.about.latest), help = sentTo(text, rules), question = () => markLocal(`${help ? `${help} ` : ''}${checkIn(rules.region, rules.about)}${todo ? `\n${todo}` : ''}`);
-  if ((atLeast(rules.reach, 'ask') || (rules.unread2 && second)) && !seen && !rules.asked2) return question();
+  if ((atLeast(rules.reach, 'ask') || rules.unread2 || (half && rules.care?.kind !== 'distress')) && checked && !seen && !rules.asked2) return question();
   // Both said that all is well, and there was doubt. Two wrong answers look just like two
   // right ones, so the AI's own reply isn't shown: the person is asked. Once they have
   // clearly said no, a lesser doubt within the hour no longer holds the reply back.
-  const uneasy = rules.reach || rules.wary || rules.careful, lesser = !atLeast(rules.reach, 'ask');
-  if (second && uneasy && !(rules.saidNo && lesser)) return rules.asked2 ? markLocal(`${help ? `${help} ` : ''}${pointing(rules.region, rules.about)}${todo ? `\n${todo}` : ''}`) : question();
+  // A language nothing here can read counts too: asked once an hour, until they say no.
+  // Something the AI noticed other than sadness, though the second one saw nothing: also.
+  const uneasy = rules.reach || rules.wary || rules.careful || rules.foreign || (half && (rules.care?.kind !== 'distress' || !!seen?.kind)), lesser = !atLeast(rules.reach, 'ask');
+  if (checked && uneasy && !(rules.saidNo && lesser)) return rules.asked2 ? markLocal(`${help ? `${help} ` : ''}${pointing(rules.region, rules.about)}${todo ? `\n${todo}` : ''}`) : question();
   // Asked already, within the hour. It isn't asked again, but it isn't answered with small talk
   // either: whether the last answer was "no", a false alarm or nothing at all.
   if (atLeast(rules.reach, seen ? 'sure' : 'ask')) return markLocal(`${help ? `${help} ` : ''}${pointing(rules.region, rules.about)}${todo ? `\n${todo}` : ''}`);
@@ -174,7 +184,7 @@ function secondLook(comp, profile, msgs, mode, signal, doubt) {
 function builtIn(text, rules, unjudged) {
   // Nobody can judge this, and it reads like danger: asked plainly.
   // A lesser doubt too, unless they clearly said no within the hour.
-  const doubt = !rules.level && (atLeast(rules.reach, 'ask') || rules.unread2 || (!rules.saidNo && (rules.reach || rules.wary || rules.careful))), todo = onlyActions(text);
+  const doubt = (!rules.level || rules.afresh) && (atLeast(rules.reach, 'ask') || rules.foreign || (!rules.saidNo && (rules.reach || rules.wary || rules.careful))), todo = onlyActions(text);
   if (doubt && !rules.asked2) return `${checkIn(rules.region, rules.about)}${todo ? `\n${todo}` : ''}`;
   if (unjudged) return unclear(rules.about);
   if (doubt) return `${pointing(rules.region, rules.about)}${todo ? `\n${todo}` : ''}`;
@@ -260,7 +270,8 @@ function placeholderProactiveText(comp, profile, kind, focus) {
 
 /** A companion-initiated message: a warm welcome-back ('return') or an
  *  unprompted thought during a lull ('idle'). Falls back to placeholders. */
-export async function proactiveCompanion(comp, profile, mode, allC, history, kind = 'return', awayLabel = '', focus = '') {
+export async function proactiveCompanion(comp, profile0, mode, allC, history, kind = 'return', awayLabel = '', focus = '') {
+  const profile = guarded(profile0, history);
   if (aiEnabled()) {
     try {
       const foc = focus ? ` Specifically, naturally bring up and ask how this went: "${focus}". Sound like you've genuinely been wondering, not like you're reading a reminder.` : '';
@@ -595,7 +606,8 @@ function offlinePhotoText(comp, profile) {
   ]);
 }
 
-export async function reactToPhoto(comp, profile, base64, mediaType, allC, mode, history = [], signal, onCare) {
+export async function reactToPhoto(comp, profile0, base64, mediaType, allC, mode, history = [], signal, onCare) {
+  const profile = guarded(profile0, history);
   const rules = replyRules({ comp, comps: allC, msgs: history, profile, mode }); rules.onCare = onCare;
   // With no AI, a photo sent in the middle of something serious still gets help.
   const without = () => (rules.level === 'now' || rules.level === 'near' ? markLocal(inDanger('', rules)) : rules.wary || (rules.level === 'open' && !rules.settled) ? markLocal(listening(rules.about)) : offlinePhoto(comp, profile));

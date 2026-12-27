@@ -653,5 +653,8 @@ Is {scared of needles|afraid of heights|scared of spiders|nervous around dogs}
 {Has trouble sleeping before exams|Sleeps badly in summer|Lost a job in March and is looking|Started therapy in spring and likes it|Takes an antidepressant every morning|Practises judo and has a black belt|Boxes twice a week|Carries an EpiPen because of bees|Has a black cat|Is afraid of the dark|Used to have panic attacks|Broke up last year and is over it|Had a hard childhood and talks about it openly|Grieves for a dog|Cares for a mother with dementia}
 {Lives with|Shares a flat with|Is close to} {two roommates|a partner of six years|a brother|elderly parents}
 {Partner|Sister|Best friend} {is moving abroad|is pregnant|works nights|is allergic to nuts|gets on their nerves sometimes}
+{Hasn't|Hasn’t|Has never} {been to|visited|seen} {Paris|Japan|the sea|New York|a musical|snow} {|yet|but wants to}
+{Hasn't|Has not|Didn't} {finished|started|watched|read|tried} {the book|the series|the course|sushi|the new restaurant} {|yet}
+{Wants to|Would like to|Hopes to} {see the northern lights|visit Rome|learn to surf|move closer to family|adopt a dog} {|next year|one day}
 `;
 export const expand = (block) => block.trim().split('\n').flatMap((line) => { let out = [line]; while (out.some((x) => /\{[^{}]*\|[^{}]*\}/.test(x))) out = out.flatMap((x) => { const m = x.match(/\{([^{}]*\|[^{}]*)\}/); return m ? m[1].split('|').map((o) => x.replace(m[0], o)) : [x]; }); return out.map((x) => x.replace(/\s+/g, ' ').trim()).filter(Boolean); });

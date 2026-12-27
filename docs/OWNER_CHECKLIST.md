@@ -34,6 +34,10 @@ Never share these in chat or put them in the repository.
 - [ ] The in-app safety page, reworded for the second check, and the helpline numbers (`SAFETY.md`)
 - [ ] Terms and Privacy Policy wording (`TECHNICAL_AUDIT.md`), including forgetting versus deleting (`MEMORY_CENTER.md`)
 
+## Reviews
+
+- [ ] **An outside review of pull request 21**, by someone who never built or reviewed the app: `SAFETY_REVIEW_REQUEST.md`. Every reviewer since Round 8 was started from the building session
+
 ## Release day
 
 - [ ] A sealed, checked backup of the live database that day (`ROLLBACK_PLAN.md`)
