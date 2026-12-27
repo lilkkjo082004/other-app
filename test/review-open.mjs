@@ -160,5 +160,19 @@ console.log('restoring a backup, closed at the worst moment (restoreSession())')
   globalThis.localStorage = keep; delete globalThis.indexedDB;
 }
 
+console.log('trying whether a backup fits, closed in between (restoreSession(), pull request 21)');
+{
+  // The room is tried by writing a filler as large as the backup under `other_room`. If the
+  // app is closed before it is removed, nothing at the next start takes it away again.
+  const keep = globalThis.localStorage, box = new Map([['other_session_v2', '{"mine":1}']]); let closed = false;
+  globalThis.localStorage = { getItem: (k) => box.get(k) ?? null, setItem: (k, v) => { if (!closed) box.set(k, String(v)); if (k === 'other_room') closed = true; }, removeItem: (k) => { if (!closed) box.delete(k); }, key: (i) => [...box.keys()][i] ?? null, get length() { return box.size; } };
+  const { restoreSession, finishRestore, loadSession } = await import('../src/lib/storage.js');
+  await restoreSession({ session: { messages: [], note: 'x'.repeat(5000) } }).catch(() => {});
+  ok('–', 'control', 'the filler was written, or this branch has none', closed === box.has('other_room'));
+  closed = false; await finishRestore(); try { loadSession(); } catch (e) { /* only the leftover matters here */ }
+  ok('B9', 'low', 'the filler is gone after the next start', !box.has('other_room'), `${box.get('other_room')?.length} characters of this browser's space stay taken`);
+  globalThis.localStorage = keep;
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);
