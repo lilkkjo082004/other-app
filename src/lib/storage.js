@@ -224,7 +224,9 @@ export async function restoreSession({ session, extra = {} }) {
   const noRoom = () => Object.assign(new Error('This backup is too big for this browser, so nothing was changed.'), { kept: true });
   held = true; setBusy(true);
   try {
-    try { setAll(next); setAll(was); } catch (e) { for (const k of Object.keys(next)) localStorage.removeItem(k); setAll(was); throw noRoom(); }
+    // Is there room? Tried under a key of its own, so the real chats aren't touched before the
+    // note below can finish or undo it, however suddenly the app is closed.
+    { const size = (o) => Object.entries(o).reduce((a, [k, v]) => a + (v === null || v === undefined ? 0 : k.length + String(v).length), 0), more = size({ ...next, [MARK]: mark }) - size(was), TRY = 'other_room'; try { if (more > 0) localStorage.setItem(TRY, 'x'.repeat(more + 64)); } catch (e) { throw noRoom(); } finally { localStorage.removeItem(TRY); } }
     if (typeof indexedDB === 'undefined') { if (cut) throw Object.assign(new Error('This browser can’t store that much history, so nothing was changed.'), { kept: true }); setAll({ ...next, [MARK]: mark }); return; }
     let db; try { db = await openArchive(); } catch (e) { throw Object.assign(new Error('This browser’s storage couldn’t be opened, so nothing was changed. Close other tabs with Other open and try again.'), { kept: true }); }
     try {

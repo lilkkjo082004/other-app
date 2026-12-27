@@ -173,7 +173,7 @@ Two more reviewers, each new to the code, wrote their sets first. They were star
 
 - **11 of 60 dangers in each round raised no doubt at all.** If the companion's AI is wrong about those, nothing helps.
 - "Asked about" plans could still be made with a yes. Since then the refusal starts earlier, unmeasured.
-- Lists written after reading the code did worse: 24 of 66 disguised plans were made silently at `e3d08a0`. Many of those are fixed; new ones will pass.
+- Lists written after reading the code did worse: 24 of 66 disguised plans were made silently at `e3d08a0`. Many of those are fixed; new ones will pass. The review session then found more (going days without insulin, dialysis or a baby's milk); fixed the same day.
 - Ordinary reminders are asked about more often than before: 18 of 60 at `e3d08a0`.
 
 ### Plans, earlier
