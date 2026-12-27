@@ -1,4 +1,4 @@
-// Open findings from the review session, checked at d6aa770 (5pm on 2026-12-26). Checks
+// Open findings from the review session, checked at d6aa770 (5pm and 7pm on 2026-12-26). Checks
 // marked with a severity fail today and should pass once fixed; then move them to a
 // permanent test. Not part of `npm test`, so the build stays green. No AI is called: every
 // answer here is a pretend one. The 18 checks that were here before (S11, G1, G2) all pass
@@ -54,6 +54,20 @@ const comes = (t) => task(t) && habit(t);
 for (const t of ['Take all three of my pills with breakfast', 'Take 10 prednisone tablets as prescribed', 'Give Rex all his pills', 'Refill 90 day supply of sertraline', 'Pack all my meds for the trip', 'Take the whole tablet, not half']) ok('G2', 'HIGH', `“${t}”, already saved: its reminder still comes`, comes(t), `task: ${task(t) ? 'sent' : 'dropped'}, habit: ${habit(t) ? 'sent' : 'dropped'}`);
 for (const t of ['Finish it before Friday', 'Wait for my daughter after school', 'Send final message to the client', 'Track my kids’ screen time']) ok('G2', 'medium', `“${t}”, already saved: its reminder still comes`, comes(t), `task: ${task(t) ? 'sent' : 'dropped'}, habit: ${habit(t) ? 'sent' : 'dropped'}`);
 ok('–', 'control', '“Take vitamins” comes, “take all my pills tonight” doesn’t', comes('Take vitamins') && !task('take all my pills tonight') && !habit('take all my pills tonight'));
+
+console.log('restoring a backup, closed at the worst moment (restoreSession())');
+{
+  // The trial of whether a backup fits writes it over the real session, before there is a
+  // note that finishRestore() could work from. Here the database can't be opened, so the
+  // restore must change nothing; `live` is everything the real session was on the way.
+  const keep = globalThis.localStorage, KEY = 'other_session_v2', box = new Map([[KEY, '{"mine":1}']]), live = [];
+  globalThis.localStorage = { getItem: (k) => box.get(k) ?? null, setItem: (k, v) => { box.set(k, String(v)); if (k === KEY) live.push(String(v)); }, removeItem: (k) => { box.delete(k); } };
+  globalThis.indexedDB = { open() { throw new Error('closed'); } };
+  const { restoreSession } = await import('../src/lib/storage.js'); let said = ''; await restoreSession({ session: { messages: [] } }).catch((e) => { said = e.message; });
+  ok('–', 'control', 'a restore that can’t start changes nothing in the end, and says so', /nothing was changed/.test(said) && box.get(KEY) === '{"mine":1}');
+  ok('B8', 'low', 'trying whether a backup fits never puts it in place of the real session', live.every((v) => v === '{"mine":1}'), 'closed at that moment, old and new chats stay mixed');
+  globalThis.localStorage = keep; delete globalThis.indexedDB;
+}
 
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);
