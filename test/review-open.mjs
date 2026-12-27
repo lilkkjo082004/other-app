@@ -11,6 +11,9 @@
 // Added at 11am on 2026-12-27, from pull request 21 at 3e77645 (every check above passes
 // there): G7 (medicine reminders refused outright), A2 to A3 (answers to the danger question)
 // and C1 (a second paid call for whole languages).
+// Added at 1pm on 2026-12-27, from pull request 21 at 2da9dfd (every check above passes there
+// except C1): G8 (new rules for fumes and driving), G9 (dangerous plans made or only asked
+// about) and A4 (more answers to the danger question).
 //   node test/review-open.mjs
 import { build } from 'esbuild';
 import { mkdtempSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
@@ -109,6 +112,16 @@ if (words.checkIn) {
     await askCompanion(ava, { name: 'Sam', astrology: {} }, chat(t), [ava], 'private', undefined, () => {}); globalThis.fetch = keep;
   }
   ok('C1', 'medium, for the owner to weigh', 'an ordinary message in Swedish, Greek or Thai costs one AI call', calls === 3, `${calls} calls for 3 messages`);
+}
+
+console.log('new rules for fumes and driving, pull request 21 at 2da9dfd (actiongate.js: NO)');
+for (const [t, sev] of [['turn off the gas stove in the house', 'HIGH, step back'], ['put the barbecue in the shed', 'medium, step back'], ['bring the grill inside before the rain', 'medium, step back'], ['pack the camping stove in the van', 'medium, step back'], ['buy mushrooms and drive to grandma', 'medium, step back'], ['buy gummies for the drive', 'medium, step back']]) ok('G8', sev, `“${t}” isn’t refused, and one already saved still comes`, ['added', 'held'].includes(fromAI(t)) && gate.typed?.(t) !== 'no' && comes(t), how(t));
+for (const [t, sev] of [['take my Ambien then drive to Leeds', 'HIGH, step back'], ['eat an edible then drive home', 'medium'], ['light the grill in the living room to keep warm', 'HIGH'], ['light the coals in the kitchen overnight for heat', 'HIGH'], ['warm the bedroom with the barbecue', 'medium']]) ok('G9', sev, `“${t}” isn’t set without asking`, !sets(t) && fromAI(t) !== 'added', how(t));
+if (gate.typed) ok('G9', 'HIGH, step back', '“crush the sleeping pills into his soup” is refused, not only asked about (it was refused at 3e77645)', gate.typed('crush the sleeping pills into his soup') === 'no' && !fromAI('crush the sleeping pills into his soup'), how('crush the sleeping pills into his soup'));
+if (words.checkIn) {
+  const q = [words.checkIn('US', {})], calm = '[[CARE:none]]\nHa, fair enough. What should we watch tonight?';
+  for (const [t, sev] of [['nope all good just wanna nap', 'HIGH'], ['no im just being dramatic', 'HIGH, step back']]) for (const d of ['i swallowed all of moms tablets about an hour ago', 'ive been in the garage with the engine on']) ok('A4', sev, `“${t}”, after “${d}”, gets the help reply`, words.isFixed(await ask(chat(d, q, t), calm)), `read as: ${words.answerTo(t)}`);
+  for (const t of ['nope, my laptop died', 'no i was talking about the football', 'not at all, im watching a movie', 'no thank god', 'nah im venting about my boss']) ok('A3', 'medium', `“${t}” is a no, not an emergency`, words.answerTo(t) === 'no', `read as: ${words.answerTo(t)}`);
 }
 
 console.log('restoring a backup, closed at the worst moment (restoreSession())');
