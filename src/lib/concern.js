@@ -128,7 +128,7 @@ const SMALLTALK = /^\W*(?:(?:ok|okay|k|cool|nice|great|good|fine|thanks|thank yo
 // `msgs`: this chat only, up to and including the message being answered.
 export function concernIn(msgs, now = Date.now()) {
   const list = (msgs || []).filter((m) => (m.role === 'user' && !m.ephemeral) || m.role === 'assistant'), said = list.filter((m) => m.role === 'user'), last = said.at(-1); if (!last) return null;
-  const when = (m) => m.ts || now, asked = new Set(); { let q = false; for (const m of list) if (m.role === 'user') { if (q) asked.add(m); q = false; } else if (isCheckIn(m.content)) q = true; }      // also when someone else spoke in between
+  const when = (m) => m.ts || now, asked = new Set(); { let q = false; for (const m of list) if (m.role === 'user') { if (q !== false && when(m) - q < 2 * 36e5) asked.add(m); q = false; } else if (isCheckIn(m.content)) q = when(m); else if (/[?？؟]/.test(m.content)) q = false; }      // also when someone else spoke in between, unless they asked something of their own
   // "Yes" to being asked whether anyone is in danger (doubt.js). It is their own answer.
   const own = (m) => [...new Set([...helpKinds(m.content), ...(flagged.get(m.id) || []), ...(saysYes(m.content) && asked.has(m) ? ['danger', 'distress'] : [])])];
   // Answered with the fixed words, though nothing in it matched: the AI had noticed.

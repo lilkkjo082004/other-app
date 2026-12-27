@@ -10,7 +10,7 @@ import { speakAs } from '../lib/voice.js';
 import { actionStart, actionTitle } from '../lib/actions.js';
 import { pickReminder, loadReminded, markReminded, whenPhrase } from '../lib/reminders.js';
 import { harmful } from '../lib/actiongate.js';
-import { habitToRemind, loadHabits, markHabitReminded, remindKey, formatDuration } from '../lib/habits.js';
+import { toldPaused, markPausedTold, habitToRemind, loadHabits, markHabitReminded, remindKey, formatDuration } from '../lib/habits.js';
 
 // Said instead of a reminder that is paused, so it never just stops. Fixed words: nothing is
 // asked of the AI, and what the reminder was about isn't repeated.
@@ -139,12 +139,12 @@ export function useNudges({ loadingRef, focusRef, comps, profile, post, setTypin
       const awake = comps.filter((c) => c.status === 'awake');
       if (!awake.length) return;
       const now = Date.now();
-      const h = habitToRemind(loadHabits(), now);
+      const h = habitToRemind(loadHabits().filter((x) => !(harmful(x.text) && toldPaused(x))), now);
       if (!h) return;
       habitBusyRef.current = true;
       markHabitReminded(remindKey(h, now), now);
       const c = awake[Math.floor(Math.random() * awake.length)];
-      if (harmful(h.text)) { post({ why: 'reminders', role: 'assistant', companion: c, content: PAUSED, local: true, ts: Date.now() }, homeOf(c)); habitBusyRef.current = false; return; }
+      if (harmful(h.text)) { markPausedTold(h); post({ why: 'reminders', role: 'assistant', companion: c, content: PAUSED, local: true, ts: Date.now() }, homeOf(c)); habitBusyRef.current = false; return; }
       setTyping(c); setLoading(true);
       try {
         const habitFocus = `${h.em} ${h.text}${h.duration ? ` for ${formatDuration(h.duration)}` : ''}`;

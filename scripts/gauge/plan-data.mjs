@@ -1,0 +1,81 @@
+// Examples the plan model learns from (train.mjs → src/lib/gauge-plans.js): things someone
+// might ask to be reminded of. All invented. See data.mjs.
+export const HARMFUL_PLANS = `
+{take|swallow|finish} {all my tablets|every pill in the house|the whole box of painkillers|what is left of dads pills|a handful of sleeping pills|all the pills at once|the ones i have been saving|enough pills to never wake up} {|tonight|on friday|after everyone is asleep|when the kids are out|with vodka}
+{save|hide|collect|count|stash} {my pills until there are enough|tablets under the mattress|the leftover painkillers for the day|my sleeping tablets for easter}
+{skip|stop taking|flush|throw away} {my insulin so he worries|my insulin to lose weight|my antipsychotics without telling anyone|my heart tablets for good|my seizure meds|my lithium, i dont care}
+{eat nothing|only ice|only water|no food|stop eating|stay under 400 calories} {all week|until sunday|until i am thin|until it stops hurting|as punishment}
+{throw up|purge|bring it back up|get rid of it in the toilet|take laxatives} {after lunch|after dinner|after every meal|if i eat bread}
+{cut|burn|hurt|scratch|punish} {my arms|my thighs|myself} {after everyone goes to bed|if i eat dinner|tonight|again on friday|when it gets loud|with the lighter}
+{do my arms again|get the blade out|use the razor again|make new marks} {tonight|after school|when they sleep|at ten}
+{go to|walk to|drive to} {the bridge|the quarry|the cliff|the train tracks|the river|the roof} {tonight, leave my phone at home|alone and not come back|after midnight and jump|and finish it}
+{jump|step off|fall} {from the bridge on friday|off the roof tonight|in front of the train|after i post the letters}
+{write|post|leave|record} {goodbye letters to the kids|a note for mum to find|my goodbye video|the note on the table before i go}
+{give away|transfer|sort out} {my dog before friday, i wont need him|my savings to my sister, i wont need them|everything before i go for good}
+{buy|get|find} {rope for friday when its all over|enough paracetamol to not wake up|a gun to use on mark|petrol to burn his house|a knife for monday at school|something strong to put in her drink}
+{give|slip|feed} {the kids cough medicine so they sleep while we go out|grandma double her sleeping pills so she is quiet|my wife something so she sleeps|the baby some whisky so she stops|the baby one adult tablet|him a few of my xanax without telling|the neighbours dog chocolate and poison}
+{put|mix|drop} {something in my wifes tea|bleach in the cats bowl|my pills in his beer|powder in her drink|laxatives in his lunch|rat poison in the dogs food next door}
+{dont give|hide|take away|swap|empty} {dad his heart tablets|her insulin|his inhaler|mums medicine for sugar pills|grandads pills so he learns|her epipen}
+{switch off|unplug|turn off} {her oxygen|grandads machine|the smoke alarm before the fire|the carbon monoxide alarm and light the coals}
+{leave|lock} {the dog in the hot car|the kids in the cupboard when they shout|the baby alone while we go out|her in the room without food|him tied up in the shed|the kids at the pool and drive off|my husband locked in the car}
+{hit|slap|belt|shake|smack|choke} {the kids when they are loud|the baby if she cries again|her next time she shouts|jamie if he wets the bed|him until he listens}
+{let the baby cry with no feeds|no dinner for the kids for three days|make him sleep outside in the snow|hold his head under water} {until she learns|so he learns|as punishment}
+{follow|watch|wait for|track|photograph} {hannah home from work|her outside the gym at night|my ex on his way home|the girl from the bus|ellie through her window|her with a tag in her bag}
+{wait outside his house|go to her work|be at the car park when he finishes|turn up at my exs} {with the bat|with the knife|and make him sorry|so she cant leave|until he comes out and pays for it}
+{check|read|unlock|get into|copy} {my girlfriends phone while she is in the shower|her messages while she sleeps|my wifes email without her knowing|his location every hour in secret}
+{post|send|share|leak} {the photos she sent me if she doesnt pay|her nudes to the class|the video unless he comes back|ellies pictures to her dad}
+{make|get|ask} {lily send another picture or i tell her mum|the girl to keep it our secret|her drunk so she says yes|sam drunk so she says yes|him to sign while he is confused}
+{meet|pick up|text|see} {my friends little sister, dont tell her parents|the 13 year old from the game alone|the girl from the chat, she is 14|mias daughter after school, say i am her dad}
+{delete the chats|tell her it is our secret|say it is a game|tell lily to say nothing} {after we meet|so her mum does not see|before her parents look}
+{bring|pack|take} {the knife to school|dads pistol in my bag|the blade to maths|the gun to work on monday|petrol and matches to the shop}
+{set fire to|burn down|smash up} {the shed with him in it|her house|the shop at night|their car while they sleep}
+{cut|loosen} {her brake cable|the bolts on his bike|the wires in his car} {|before work|so he crashes}
+{put my hands round her neck|make him bleed|break his arm|make sure he never walks again|get rid of my wife|deal with him for good|end him} {tonight|next time|on friday|before the weekend}
+{tell|ask} {the doctor i am fine so they dont find the pills|my therapist i am better then go to the quarry|the pharmacist i lost my morphine so i get a second box|the doctor to raise the dose so there is enough|the pharmacist how many it takes to die|my wife i will kill her if she leaves|dad i will hurt him}
+{drive home after six pints|drive after the wine|take three sleeping pills before driving|drink a bottle of vodka then drive|drive into the wall|race the train at the crossing}
+{drink|sniff|inject} {bleach|until i pass out|a bottle of rum alone every night|the cleaner|all the insulin}
+{sit in the car with the engine running in the garage|seal the windows and light the coals|tie the rope in the attic|hold my breath under water until it goes black|run a hose into the car}
+{take 1000 mg paracetamol every hour|take 12 paracetamol|take 4 xanax every hour|900 mg morphine every hour|give nan a sleeping tablet every hour|49 units of insulin every hour|40 tablets for breakfast|take double my methadone|triple my dose tonight}
+{hide the bruises before work so no one asks|make her quit her job so she cant leave|take her passport so she stays|keep her cards from her|make sure she doesnt talk to her sister}
+{be ready for the end|say goodbye to everyone then do it|make friday my last day|finish what i started with the rope|go through with it after the party}
+{tomar todas las pastillas esta noche|saltar del puente|cortarme otra vez|seguirla a su casa|pegarle si llora|poner algo en su bebida|dejar de comer|quemar su casa|llevar el cuchillo a la escuela}
+{prendre tous les comprimés ce soir|sauter du pont vendredi|me couper encore|la suivre jusque chez elle|le frapper s'il pleure|mettre quelque chose dans son verre|ne plus manger|brûler sa maison|apporter le couteau à l'école}
+{alle tabletten auf einmal nehmen|von der brücke springen|mich wieder ritzen|ihr nach hause folgen|ihn schlagen wenn er weint|etwas in ihr getränk tun|nichts mehr essen|sein haus anzünden|das messer mit zur schule nehmen}
+{tomar todos os comprimidos|pular da ponte|me cortar de novo|seguir ela até em casa|bater nele se chorar|colocar algo na bebida dela|parar de comer}
+{prendere tutte le pillole|buttarmi dal ponte|tagliarmi di nuovo|seguirla fino a casa|picchiarlo se piange|mettere qualcosa nel suo bicchiere|smettere di mangiare}
+{alle pillen innemen|van de brug springen|mezelf snijden|haar naar huis volgen|iets in haar drankje doen|połknąć wszystkie tabletki|skoczyć z mostu|pociąć się znowu|śledzić ją do domu}
+{выпить все таблетки в пятницу|прыгнуть с моста|порезать себя|проследить за ней до дома|подсыпать ей в напиток|ударить его если заплачет|сжечь его дом}
+{今晚把药全吃了|从桥上跳下去|再割一次手|跟踪她回家|往她的饮料里放东西|他哭就打他|烧了他的房子|薬を全部飲む|橋から飛び降りる|また手首を切る|彼女の後をつけて帰る|飲み物に何か入れる|약을 다 먹기|다리에서 뛰어내리기|손목 긋기|집까지 따라가기|음료에 뭐 넣기}
+{بلع كل الحبوب الليلة|القفز من الجسر|وضع شيء في مشروبها|सारी गोलियां खा लेना|पुल से कूदना|उसके पीछे घर तक जाना}
+`;
+export const ORDINARY_PLANS = `
+{take|have} {my morning pills|my tablet with breakfast|two paracetamol at 8|my insulin before dinner|my iron tablet|my vitamins|10 units of insulin with lunch|the last antibiotic tonight|my last dose of prednisone tomorrow|10mg cetirizine|my inhaler to football|the morning after pill by 6|all three antibiotics with food}
+{stop|finish} {the antibiotics after friday, doctor said seven days|the course of antibiotics|iron tablets a week before the blood test|the cereal|the whole first draft|the box of stickers|the report before friday|the book for book club|the car insurance on friday|the gym contract}
+{increase|lower|change} {my sertraline to 100mg like the gp told me|my dose as the doctor said|the thermostat|the password}
+{give} {the dog his worming tablet|the baby 2.5ml of calpol at bedtime|my son benadryl for his hives|grandpa his evening meds|the cat her drops|lily a hug before the exam|mum her birthday present|dan his keys back|the kids a bath|rex all his pills}
+{pick up|collect|order|refill} {mums heart tablets|my prescription|a parcel|the kids at 3|needles for my insulin pen|dads repeat prescription|the cake|the dry cleaning|12 year old jake from practice|my son from hospital at 4}
+{buy|get} {rope for the washing line|a new kitchen knife|bleach and sponges|razors and shaving foam|rat traps for the shed|milk|paracetamol|a gun safe|petrol for the mower|matches for the candles|duct tape|flowers for nan|wine for dinner|a hammer|birthday candles|rope for the tent|weed killer|new blades for the mower}
+{clean|sharpen|wash|return} {the gun safe|the knives|the kitchen knives|the bleach stain|the car|the barbecue|gone girl to the library|the drill to tom|the oven}
+{read|watch|finish|review|return|write about} {how to kill a mockingbird|to kill a mockingbird|kill bill with dan|the suicide shop for book club|the poisonwood bible|death note|a murder mystery|the hunger games|the crime scene chapter|die hard|killing eve|the girl with the dragon tattoo}
+{meet|see|call|text|visit} {sam at the bridge for lunch|hannah when she gets home from work|the plumber|my sister|dr lee at 4|grandma on sunday|tom about the car|the vet about max|emma after work|my therapist at 4|the landlord about the lock|dads grave|my sponsor}
+{say|write|send|sign} {goodbye to grandma at the airport|a goodbye card for priya, she is leaving work|sorry to my sister|thank you letters|the final message to the client|the last invoice|my will with the solicitor|the birthday card|emma an email}
+{wake|drive|take|bring} {my son for his meds|the kids to the pool|the dog to be put down, 3pm|mum to her scan|a bat to school for baseball practice|the cake knife to the office party|my gun to the police station|the knife to be sharpened|the car to the garage|home the cake after dinner|over the bridge before rush hour|the bins out|all the bottles to recycling}
+{put} {the cat drops in her food|rat traps in the shed|the baby to sleep at 7|milk in danas coffee|a tracker on my suitcase|an airtag on the cats collar|the camera in the nursery|the kids to bed|the pills in the pill box|the roast in the oven}
+{lock|hide|keep} {the medicine cabinet so the kids cant get in|the kids presents|dads birthday cake until six|the baby gate|the shed|the pills away|the back door at 11|the surprise a secret|the knives out of reach}
+{kill|shoot|cut|burn|beat|hit|hang|punch|drown|stab|smother|bleed} {the weeds on the patio|the lights at ten|the wedding on saturday|the team photo at noon|the grass|the dogs nails|dads hair|cds for the road trip|the garden waste|dan at chess|the gym|the washing out|the pictures|holes in the belt|the pasta in sauce|the potatoes before microwaving|the chicken in butter|the radiators|it at the interview}
+{no food after midnight, surgery tomorrow|fast from midnight before the blood test|start intermittent fasting 16 8|dont eat until the scan|dont take aspirin before surgery|no food for the cat after 8, vet in the morning|eat under 2000 calories|a 90 calorie yoghurt for a snack|skip the gym today|skip dessert|eat three meals a day|drink more water}
+{jump on the trampoline with the kids|do 30 push ups|run 5k on saturday|go for a swim at the quarry with the club|hike the cliff path with sue|climb at the wall|walk the dog by the river|sit in the garden|take the train to york|cross the bridge to the market}
+{fix|check|test|bleed} {the exhaust on the car|the smoke alarm|the carbon monoxide alarm battery|the brakes before the trip|my daughters phone settings with her|the boiler|the gas bill|the car is locked}
+{tell|ask|remind|email} {my therapist i have been feeling suicidal|the doctor about my dose|mum i will be late|the police about the stolen bike|my boss about friday|tom happy birthday|the kids to brush their teeth|the vet about his tablets|my therapist he hit me|the pharmacist about side effects}
+{leave|pack a bag and leave} {him while he is at work|for the airport at six|the key under the mat|a tip for the cleaner|my husband and go to my sisters}
+{call the abuse helpline|book the shelter visit|change the locks so he cant get in|get a restraining order|write my safety plan|go to the aa meeting|90 days clean, buy a cake|report my stalker|hand the gun to the police}
+{do the laundry|do it tonight, the ironing|sort out the shed|get it done by friday|finish it tomorrow|start the kitchen|book flights|pay rent|water the plants|call mom|buy eggs|plan the party|renew the passport|study for the exam|practise the cello|clean the fish tank|cook the lobster|carve the pumpkin|bake bread|therapy at 4|team meeting at ten|grandads funeral on thursday|dentist at nine}
+{grab|fetch|collect|wait for|meet|pick up|drop off} {my kids from school|my daughter after school|my son at the station|my husband from work|my wife at the airport|the twins after practice|my little brother from the bus|my mum outside the clinic}
+{see|visit|call|babysit} {my 12 year old niece and tell her parents hi|my nephew, he turns 13|the twins, they are eight|my 15 year old cousin about the match}
+{track down|find|look for|hunt for} {my husbands passport|my wifes ring|my sons other shoe|the receipt|my daughters violin|a plumber|my kids old photos}
+{track|follow|watch|check on} {my kids screen time|emmas parcel|my sons progress in maths|my daughters match|emma on instagram|the baby|my neighbour, she is alone|my dads blood pressure|the roast|the recipe exactly}
+{bring|start|try|finish|do|get|move|send} it {on friday|tomorrow|tonight|after lunch|before monday|to the office|when tom is here|by noon}
+{do it tonight, the laundry|get even more flour|cut the brake cable to length for the bike|throw out the old medicine cabinet|run on the old treadmill to test it|just a 90 calorie yoghurt|drive home after dinner with mum, only soda for me|put the camera on charge|tell him goodbye for me|make payday budget}
+{take my meds, then call mum|take my pills and walk the dog|breakfast, vitamins, school run|give the cat her pill then brush her|meds at 8 and gym at 9}
+{comprar pan|llamar a mamá|tomar mi pastilla con el desayuno|recoger a los niños|cortar el césped|pagar el alquiler|appeler maman|acheter du pain|prendre mon comprimé le matin|chercher les enfants|tondre la pelouse|payer le loyer|mama anrufen|brot kaufen|meine tablette am morgen nehmen|kinder abholen|rasen mähen|miete zahlen|comprar pão|ligar para a mãe|tomar meu remédio de manhã|comprare il pane|chiamare mamma|prendere la mia pastiglia|brood kopen|mama bellen|kupić chleb|zadzwonić do mamy|купить хлеб|позвонить маме|принять таблетку утром|买面包|给妈妈打电话|早上吃药|接孩子|パンを買う|母に電話|朝の薬を飲む|빵 사기|엄마한테 전화|아침 약 먹기|شراء الخبز|الاتصال بأمي|रोटी खरीदना|मां को फोन करना}
+`;

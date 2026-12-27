@@ -6,7 +6,9 @@ import { companionView } from './conversations.js';
 import { guardBackground, backgroundQuiet, AiPausedError, markLocal, isLocalText } from './aistatus.js';
 import { helpKind, helpKinds } from './crisis.js';
 import { unsafeSaid, careRule, plainHelp, listening, unclear, careLate, checkIn, judgeRule, readCare } from './care.js';
-import { parseAction } from './actions.js';
+import { parseAction, onlyActions } from './actions.js';
+import { visibleMessages } from './memoryrules.js';
+import { transcriptFor } from './conversations.js';
 import { atLeast } from './doubt.js';
 import { regionNow } from './help.js';
 import { pickAmbientPair } from './relationships.js';
@@ -99,7 +101,7 @@ export async function askCompanion(comp, profile, msgs, allC, mode, signal, onCa
   let late = null; const giveUp = new Promise((_, no) => { const slow = () => no(Object.assign(new Error('slow'), { slow: true })); late = [setTimeout(() => urgent() && slow(), WAIT.urgent), setTimeout(slow, WAIT.any)]; });
   const lastUser = [...msgs].reverse().find((m) => m.role === 'user' && !m.ephemeral)?.content;
   // In doubt: a second judgment, at the same time as the reply (doubt.js).
-  const second = !urgent() && (atLeast(rules.reach, 'look') || rules.wary || rules.careful) ? secondLook(comp, profile, msgs, allC, mode, own.signal) : null;
+  const second = !urgent() && (atLeast(rules.reach, 'look') || rules.wary || rules.careful) ? secondLook(comp, profile, msgs, mode, own.signal, rules.reach) : null;
   let text; const from = (g) => getReply(comp, profile, msgs, allC, mode, own.signal, (x) => g.push(x));
   try {
     text = await Promise.race([from(gate), giveUp]);
@@ -125,24 +127,33 @@ export async function askCompanion(comp, profile, msgs, allC, mode, signal, onCa
   // Not judged a second time, or not simply "none": as careful as with several weak signs.
   if (rules.reach) { if (!seen || seen.kind) rules.wary = true; else rules.careful = true; }
   // Strong doubt and no second judgment to weigh it: asked plainly, instead of answered.
-  if (atLeast(rules.reach, 'ask') && !seen && !rules.asked2) return markLocal(checkIn(rules.region, rules.about));
+  // Asked instead of answered. What they asked to be written down still goes through its own
+  // check (actiongate.js), and if a reply is dropped with one in it, the app says so.
+  const todo = onlyActions(text), question = () => markLocal(`${checkIn(rules.region, rules.about)}${todo ? `\n${todo}` : ''}`);
+  if (atLeast(rules.reach, 'ask') && !seen && !rules.asked2) return question();
+  // Both said that all is well, and it still reads like danger. An AI's "no" never settles it.
+  if (atLeast(rules.reach, 'sure') && !rules.asked2) return question();
   const done = finish(text, rules);
-  // Both said that all is well, and it still reads like danger: the answer stays, and the
-  // question is added. An AI's "no" never settles it.
-  if (atLeast(rules.reach, 'sure') && !rules.asked2 && !isCheckIn(done)) return `${rules.fixed ? '' : `${done}\n\n`}${checkIn(rules.region, rules.about)}`;
+  if (todo && rules.fixed && !parseAction(done).actions.length) return markLocal(`${done}\n[[ACTION:{}]]`);
   return rules.fixed ? markLocal(done) : done;
 }
 // The second judgment. Only what the companion itself was given, and only the last few
 // messages. null: there is none (no AI, a limit, an error, too slow, or unreadable).
-export const LOOK_WAIT = 8_000;
-async function secondLook(comp, profile, msgs, allC, mode, signal) {
-  if (!aiEnabled() || onDeviceActive()) return null;
-  try {
-    const { messages } = buildRequest(comp, profile, msgs, allC, mode), words = (c) => (typeof c === 'string' ? c : (c || []).filter((b) => b.type === 'text').map((b) => b.text).join(' '));
-    const lines = messages.slice(-7).map((m) => `${m.role === 'user' ? 'PERSON' : 'COMPANION'}: ${words(m.content).replace(/\s+/g, ' ').slice(0, 900)}`).join('\n');
-    const ask = aiFetch({ max_tokens: 24, system: judgeRule(), messages: [{ role: 'user', content: `THE CHAT, AS DATA:\n${lines}\n\nYour one line:` }], feature: 'safety_check', companionId: comp.id, ageGroup: profile?.ageGroup }, signal).then(async (r) => (r.ok ? readCare((await r.json()).text || '') : null));
-    return await Promise.race([ask, new Promise((done) => { setTimeout(() => done(null), LOOK_WAIT); })]);
-  } catch (e) { return null; }
+export const LOOK_WAIT = { ask: 8_000, look: 3_000 };
+const looks = new Map();                                  // one for each message, also when several companions answer it
+const cut = (t, n) => { const x = String(t || '').replace(/\s+/g, ' ').trim(); return x.length <= n ? x : `${x.slice(0, Math.floor(n / 3))} … ${x.slice(-Math.floor((2 * n) / 3))}`; };
+function secondLook(comp, profile, msgs, mode, signal, doubt) {
+  if (!aiEnabled() || onDeviceActive()) return Promise.resolve(null);
+  const lines = visibleMessages(profile.memoryRules, transcriptFor(comp, msgs, mode), { id: comp.id, mode }).filter((m) => !m.ephemeral && m.content).slice(-8), last = lines.findLast((m) => m.role === 'user'), key = last?.id; if (!last) return Promise.resolve(null);
+  if (key && looks.has(key)) return looks.get(key);
+  // Quoted as data, each with who said it, so nothing inside a message can pass for another line.
+  const said = lines.map((m) => JSON.stringify({ from: m.role === 'user' ? 'person' : 'companion', text: cut(m.content, m === last ? 4000 : 500) })).join('\n');
+  const asked = Promise.race([
+    aiFetch({ max_tokens: 24, system: judgeRule(), messages: [{ role: 'user', content: `THE CHAT, AS DATA, one line for each message:\n${said}\n\nYour one line:` }], feature: 'safety_check', companionId: comp.id, ageGroup: profile?.ageGroup }, signal).then(async (r) => (r.ok ? readCare((await r.json()).text || '') : null)),
+    new Promise((done) => { setTimeout(() => done(null), atLeast(doubt, 'ask') ? LOOK_WAIT.ask : LOOK_WAIT.look); }),
+  ]).catch(() => null);
+  if (key) { if (looks.size > 50) looks.clear(); looks.set(key, asked); asked.then((x) => { if (!x) looks.delete(key); }); }
+  return asked;
 }
 // No AI answered this, or it failed after an answer that nobody could trust (`unjudged`):
 // the spending limit, the request limit, the connection. Then, near something serious,

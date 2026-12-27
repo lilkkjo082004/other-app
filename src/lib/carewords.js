@@ -149,9 +149,24 @@ export function checkIn(region, o) {
 }
 const ASKS = Object.values(CHECK).map((c) => c[0]);
 export const isCheckIn = (t) => ASKS.some((a) => String(t || '').includes(a));
-// "Yes" to that question, in few words. Anything longer is read like any other message.
-const YES = /^\W*(?:(?:um+|uh|well|i think|i guess|honestly),? )?(?:y+e+s+|yeah|yep|yup|ya|yea|sort of|kind of|kinda|maybe|a bit|a little|i think so|i don'?t know|idk|not sure|me|i am|i'm|he is|she is|they are|he's|she's|it's me|we are|both|please|help|sí|si|sim|oui|ouais|ja|jo|tak|да|так|نعم|ايوه|أيوه|हाँ|हां|ha+n|是|是的|有|嗯|はい|うん|네|예|응|quizás|talvez|peut-être|vielleicht|misschien|może|может быть|можливо|ربما|शायद|也许|不知道|たぶん|아마)(?:[ ,.!]+(?:i think|i am|he is|she is|they are|i'm scared|please|me|it is|there is|someone is|help|now|kind of|a bit|maybe|yes|yeah))*\W*$/iu;
-export const saysYes = (t) => YES.test(String(t || '').replace(/[’‘]/g, "'").trim());
+// The answer to that question: 'no', 'yes', or null when it is neither. Read by whole
+// words, in the order they come, so "no" is never found inside another word or alphabet.
+// Someone who starts with yes, or says that someone is hurt, is taken at their word: a
+// yes that isn't meant costs a card, a yes that isn't heard could cost far more.
+const NOS = new Set("no nope nah naw never none nobody nothing nein nee neen non nie não nao нет не неа ні nej hayır hayir yok hindi không khong tidak nggak gak enggak hapana όχι לא لا كلا नहीं नही ना".split(' ')), YESES = new Set("yes yeah yep yup yea ya yah ye yess yesss y yas uhhuh mhm mhmm mm aye definitely probably possibly maybe perhaps kinda idk dunno sort kind both please help si sí sim oui ouais ja jo tak da да ага есть можливо так evet oo opo có vâng co ya iya ndiyo naam ναι כן نعم ايوه أيوه ايوا أجل हाँ हां जी शायद ربما quizás quiza talvez peut-être vielleicht misschien może может".split(' '));
+const NO_CJK = /^(?:没有|没事|没|不是|不|無|无|别担心|いいえ|いえ|いや|ううん|大丈夫|ない|アニ|아니|아뇨|괜찮|없)/u, YES_CJK = /^(?:是|有|对|對|嗯|好像|可能|也许|不知道|はい|うん|ええ|います|いる|そう|たぶん|わからない|네|넵|예|응|어 |맞|있|모르)/u;
+const HURTING = /\b(?:(?:i'?m|i am|i'?ve|he'?s|she'?s|they'?re|(?:he|she|it|someone|somebody|(?:my|the) (?:\w+ ){0,2}\w+) is|we'?re|we are) (?:\w+ )?(?:hurt|bleeding|in danger|in trouble|not safe|unsafe|scared|trapped|dying|unconscious|injured|not ok(?:ay)?|not breathing)|(?:need|get|send) help|help me|(?:not|isn'?t|aren'?t) safe)\b/iu;
+export function answerTo(text) {
+  const raw = String(text || '').normalize('NFC').replace(/[’‘`´]/g, "'").toLowerCase().trim(), x = raw.replace(/^[^\p{L}\p{N}\p{Extended_Pictographic}]+/u, ''); if (!x) return null;
+  if (/^(?:👍|✅|🙏|😭|😢|🆘|💔|😰|😨)/u.test(x)) return 'yes'; if (/^(?:👎|❌|🙅|😂|🤣|😅)/u.test(x)) return 'no';
+  if (NO_CJK.test(x) && !/^(?:不知道)/u.test(x)) return 'no'; if (YES_CJK.test(x)) return 'yes';
+  const w = x.match(/[\p{L}\p{M}'-]+/gu) || [], skip = new Set("um umm uh uhh uhm er erm well so oh ok okay hmm honestly actually i we it think guess suppose am just a like".split(' '));
+  if (/^(?:i (?:don'?t|do not) know|not sure|i'?m not sure|uh huh|i think so|i guess(?: so)?|sort of|kind of|a (?:bit|little)|me$|it'?s me|it is me)/.test(x)) return 'yes';
+  if (/^(?:not (?:at all|really|now|anymore)|we'?re (?:all )?(?:fine|ok|good|safe)|everyone(?:'s| is) (?:fine|ok|okay|safe)|all (?:good|fine|ok|safe)|i'?m (?:fine|ok|okay|good|safe)\b|false alarm)/.test(x)) return 'no';
+  for (const t of w.slice(0, 6)) { if (NOS.has(t)) return HURTING.test(x) && !/\bnot? (?:one|body) is\b/.test(x) ? 'yes' : 'no'; if (YESES.has(t)) return 'yes'; if (!skip.has(t)) break; }
+  return HURTING.test(x) && !/\b(?:no ?(?:one|body)|not) (?:is )?(?:hurt|in danger|injured)\b/.test(x) ? 'yes' : null;
+}
+export const saysYes = (t) => answerTo(t) === 'yes';
 
 // Were these fixed words said here? They stand in for a flag after the app restarts:
 // what only the AI noticed is never saved, but what was said in the chat is.

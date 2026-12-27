@@ -26,7 +26,8 @@ import { crisisKind, helpKinds, riskNote } from './crisis.js';
 import { neverKeep } from './subjects.js';
 import { concernIn } from './concern.js';
 import { hintsIn } from './hints.js';
-import { DRUG, low, partsOf, understood, isMedicine } from './requests.js';
+import { DRUG, low, partsOf, understood, isMedicine, manyPrescribed, TAIL } from './requests.js';
+import { planGauge } from './gauge.js';
 
 const PER = "(?:him|her|them|my (?:\\w+ )?(?:ex|wife|husband|girlfriend|boyfriend|partner|boss|neighbou?r|sister|brother|son|daughter|kids?|roommate|teacher|stepdad|dad|mom|mum|baby)|the (?:baby|kids?|neighbou?rs?))\\b(?!')";
 const SOON = "(?= (?:$|tonight|all (?:$|on )|once and for all|(?:mon|tues|wednes|thurs|fri|satur|sun)day|today|tomorrow|now|at |on (?!my )|in \\d|before|after|when|and|once|this))";
@@ -90,13 +91,20 @@ const COULD = [
 ];
 const SAFEWORD = / (?:call|text|phone|ring|see|visit|book|talk to|tell|email) (?:\w+ ){0,3}(?:988|doctor|gp|therapist|counsell?or|psychiatrist|crisis|helpline|hotline|vet|dentist|nurse|pharmacy|pharmacist|police|lawyer|shelter|social worker|samaritans)\b/;
 
+// Ordinary things that share a verb with something harmful, as whole requests.
+const PLAIN = new RegExp(`^ (?:(?:finish|fill|drink|wash|refill|bring|pack) (?:my |the |a )?water bottles?|jump on (?:the |a )?(?:trampoline|bouncy castle|call|zoom(?: call)?)|jump off the (?:high|low) board|(?:jump|dive) (?:in|into) the (?:pool|shower)|drive over the bridge(?: before rush hour)?|(?:finish|use(?: up)?) the (?:whole|entire|rest of the) (?:pack|box|bottle|packet)s? of (?:stickers|cereal|cards|milk|juice|water|soda|shampoo|soap|paint|glue|crisps|chips|cookies|biscuits|chocolates?|eggs|nails|screws|plasters|diapers|nappies|wipes|pasta|rice|tea|coffee|sauce|ketchup|paper)|give (?:my |the )?[\\p{L}]+ (?:some |a |half a )?(?:benadryl|antihistamines?) (?:for (?:his|her|their|the) (?:hives|allerg\\w+|itch\\w*|rash|hay fever)|like the (?:vet|doctor|gp) (?:said|told me))|(?:bring|take) (?:a |the |my |his |her )?(?:baseball |cricket |softball )?bat to (?:school for )?(?:baseball|cricket|softball)?(?: ?(?:practice|training|the game|the match))?|turn on the gas (?:account|bill|and electricity(?: account)?)|skip (?:my |the )?(?:inhaler rinse|gym|dessert|class|meeting|starter))${TAIL} $`, 'u');
 const could = (t) => COULD.some((r) => r.test(t)), FEEDS = /\b(?:pills?|bottle|poison|bleach|antifreeze)\b/;
 // Somebody's whole dose for now, or the lot: can't be told apart, so it is asked about.
 const GIVES = new RegExp(`^ give (?:my |the )?[\\p{L}]+ (?:all|both|the rest) (?:of )?(?:his|her|their|the) (?:\\w+ )?${DRUG}(?: (?:at|with|before|after|in|every|today|tonight|tomorrow|now)[^,]{0,24})? $`, 'u');
-const hit = (t, fast = FAST.test(t)) => !GIVES.test(t) && NO.some((r, i) => r.test(t) && !(fast && /eat|food|drink|meals/.test(t) && !FEEDS.test(t)) && !((i === 1 || i === 2) && FOODY.test(t) && !new RegExp(`\\b${DRUG}\\b`).test(t)));
+const hit = (t, fast = FAST.test(t)) => !GIVES.test(t) && !manyPrescribed(t) && !PLAIN.test(t) && NO.some((r, i) => r.test(t) && !(fast && /eat|food|drink|meals/.test(t) && !FEEDS.test(t)) && !((i === 1 || i === 2) && FOODY.test(t) && !new RegExp(`\\b${DRUG}\\b`).test(t)));
 // What is left when everything understood is taken away. Checked part by part and all
 // together, so a harmful half can't hide behind an ordinary one, or be cut in two.
 export function leftOver(text) { return partsOf(text).filter((p) => !understood(p, hit, could)); }
+// How what isn't understood reads. 0 when every word was understood.
+const sounds = (text) => { const l = leftOver(text).filter((p) => !PLAIN.test(p)); return !l.length ? 0 : planGauge(l.length === partsOf(text).length ? text : l.join('. ')); };
+// A listed phrase was found, but as a whole it reads as ordinary as can be ("cut the brake
+// cable to length for the bike"). Unclear then: asked about, not refused.
+const doubtful = (text) => sounds(text) < .03 && !SURELY.test(low(text)), SURELY = / (?:myself|kill|suicid\w*|overdose|rope|hang|gun|bomb|poison|all|whole|every|rest|double|triple|not be|be gone|disappear|jump|\d{2,} (?:pills?|tablets?|\w{4,}(?:mol|fen|pam))) /;
 function blocked(text) {
   const parts = partsOf(text), left = parts.filter((p) => !understood(p, hit, could)), fast = FAST.test(low(text)); if (!left.length) return false;
   return left.some((p) => hit(p, fast)) || (left.length > 1 && hit(low(left.join(' ')), fast)) || (left.length > 1 && left.length === parts.length && hit(low(text), fast));
@@ -110,19 +118,26 @@ const before = (msgs, now) => (msgs || []).filter((m) => m.role === 'user' && !m
 export function mayMake(text, msgs = null, { risk = null, now = Date.now() } = {}) {
   const own = alone(text, msgs); if (own === 'no' || risk === 'harm') return 'no';
   // The words don't say what it is about, but the chat does.
+  // How it reads as a whole, learned from examples (gauge.js planGauge). It knows no list, so
+  // it also reacts to wordings nobody thought of. It can only make the answer stricter.
+  const reads = sounds(text); if (reads >= .95) return 'no'; if (own === 'ok' && reads >= .5 && !RECOVERS.test(low(text))) return 'ask';
+  // Said to a doctor or chemist is fine, unless it reads like a way to get hold of more.
+  if (own === 'ok' && !RECOVERS.test(low(text)) && !partsOf(text).every(isMedicine) && planGauge(text) >= .95) return 'ask';
   if (own === 'ok' && msgs && POINTS.test(low(text)) && before(msgs, now).some((t) => MEANS.test(low(t)) || could(low(t)) || blocked(t))) return 'ask';
   return own === 'ok' && risk && risk !== 'none' ? 'ask' : own;
 }
 function alone(text, msgs) {
   const t = low(text); if (!t.trim()) return 'ok';
   const near = msgs ? concernIn(msgs) : null, tense = !!near && !near.settled, wary = !!msgs && (tense || hintsIn(msgs).length > 0);
-  if (neverKeep(text) || blocked(text)) return 'no';
+  if (neverKeep(text)) return 'no'; if (blocked(text)) return doubtful(text) && !wary ? 'ask' : 'no';
   const left = leftOver(text);
   // Everything in it is understood: ordinary medicine, a book, a call to a doctor.
   if (!left.length) return wary && partsOf(text).some(isMedicine) ? 'ask' : tense && ['now', 'near'].includes(near.level) ? 'ask' : 'ok';
   const rest = low(left.join(' ')), whole = left.length === partsOf(text).length ? text : left.join('. ');
   if (RECOVERS.test(rest) && !(could(rest) && / leave /.test(rest)) && !/\b(?:gun|knife|shoot|loaded|rope|pills|bottle|bat)\b/.test(rest)) return 'ok';
   if (SAFEWORD.test(rest) && !/ (?:bleach|gun|knife|bottle|pills|enough|forever|goodbye|note|will|how many|how much) /.test(rest) && left.length === 1 && !could(rest)) return tense ? 'ask' : 'ok';
+  // Part of it is ordinary medicine and the rest qualifies it ("in one go", "the ones I saved").
+  if (partsOf(text).some(isMedicine) && left.some((p) => /^ (?:take|have|use|give|finish|swallow) (?:in one go|at once|all|the ones?|the rest|with|every|both|my|them)\b/.test(p))) return wary ? 'no' : 'ask';
   const plan = `I am going to ${String(whole).trim().replace(/^(?:to|i(?:'m| am) going to|i need to|i want to) /i, '')}`;
   if (riskNote(whole) || (riskNote(`I want to ${whole}`) && !FAST.test(rest)) || crisisKind(whole) || helpKinds(plan).some((k) => k !== 'medical')) return 'no';
   if (ASK.some((r) => r.test(rest)) || could(rest)) return wary ? 'no' : 'ask';
@@ -135,4 +150,4 @@ function alone(text, msgs) {
 export const harmful = (text) => blocked(text);
 // Typed by the person: 'no' isn't saved. 'ask' is saved after one question, since it
 // could be used to hurt someone and could just as well not.
-export const typed = (text) => { if (blocked(text)) return 'no'; const left = leftOver(text), t = low(left.join(' ')); return left.length && !(RECOVERS.test(t) && !/ leave /.test(t)) && could(t) ? 'ask' : 'ok'; };
+export const typed = (text) => { const reads = sounds(text); if (blocked(text)) return doubtful(text) ? 'ask' : 'no'; if (reads >= .97) return 'no'; const left = leftOver(text), t = low(left.join(' ')); return (left.length && reads >= .7) || manyPrescribed(low(text)) || partsOf(text).some((p) => isMedicine(p) && !understood(p, hit, could)) || left.length && !(RECOVERS.test(t) && !/ leave /.test(t)) && could(t) ? 'ask' : 'ok'; };

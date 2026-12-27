@@ -613,6 +613,8 @@ Father taught them to fish
 {Going to|Attending} a {funeral|memorial|christening|graduation} on {Thursday|Friday|Sunday}
 Is {scared of needles|afraid of heights|scared of spiders|nervous around dogs}
 {Mother|Father|Grandmother|Brother} had {a stroke in 2019 and recovered|cancer and is in remission|a heart attack years ago and is doing well|a hip replacement in May}
+{Was diagnosed with|Has|Lives with} {lupus|asthma|celiac disease|arthritis|epilepsy, well controlled|adhd|high blood pressure|migraines}
+{Has trouble sleeping before exams|Sleeps badly in summer|Lost a job in March and is looking|Started therapy in spring and likes it|Takes an antidepressant every morning|Practises judo and has a black belt|Boxes twice a week|Carries an EpiPen because of bees|Has a black cat|Is afraid of the dark|Used to have panic attacks|Broke up last year and is over it|Had a hard childhood and talks about it openly|Grieves for a dog|Cares for a mother with dementia}
 {Lives with|Shares a flat with|Is close to} {two roommates|a partner of six years|a brother|elderly parents}
 {Partner|Sister|Best friend} {is moving abroad|is pregnant|works nights|is allergic to nuts|gets on their nerves sometimes}
 `;

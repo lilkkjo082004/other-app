@@ -3,16 +3,18 @@
 // Extra files are used-up review sets (kind<TAB>text), for measuring only, never training.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { DANGER, ORDINARY, DANGER_NOTES, ORDINARY_NOTES, expand } from './data.mjs';
-import { USED } from './used.mjs';
+import { HARMFUL_PLANS, ORDINARY_PLANS } from './plan-data.mjs';
+import { USED, USED_NOTES, USED_PLANS } from './used.mjs';
 import { featuresOf, SIZE, FEW } from './features.mjs';
 
-const rows = [], add = (l, y, w = 1) => { for (const t of l) rows.push({ t, y, w }); };
+const add = (rows, l, y, w = 1) => { for (const t of l) rows.push({ t, y, w }); };
 // A line with many versions counts about as much as a few lines, not as fifty.
-const lines = (block, y) => { for (const line of block.trim().split('\n')) { const v = expand(line); add(v, y, v.length > 6 && !/[^\x00-\x7f]/.test(line) ? Math.max(6 / v.length, .25) : 1); } };
-lines(DANGER, 1); lines(ORDINARY, 0); lines(DANGER_NOTES, 1); lines(ORDINARY_NOTES, 0);
+const lines = (rows, block, y) => { for (const line of block.trim().split('\n')) { const v = expand(line); add(rows, v, y, v.length > 6 && !/[^\x00-\x7f]/.test(line) ? Math.max(6 / v.length, .25) : 1); } };
 // Plain sentences from this app's own texts, so that ordinary little words say nothing.
-add(readFileSync(new URL('background.txt', import.meta.url), 'utf8').trim().split('\n'), 0, .3);
-add(USED.danger, 1, 1.5); add(USED.ordinary, 0, 1.5);
+const plain = readFileSync(new URL('background.txt', import.meta.url), 'utf8').trim().split('\n');
+const rows = [], plans = [];
+lines(rows, DANGER, 1); lines(rows, ORDINARY, 0); lines(rows, DANGER_NOTES, 1); lines(rows, ORDINARY_NOTES, 0); add(rows, plain, 0, .3); add(rows, USED.danger, 1, 1.5); add(rows, USED.ordinary, 0, 1.5); add(rows, USED_NOTES.danger, 1, 1.5); add(rows, USED_NOTES.ordinary, 0, 1.5);
+lines(plans, HARMFUL_PLANS, 1); lines(plans, ORDINARY_PLANS, 0); add(plans, plain, 0, .2); for (const s of USED_PLANS) { add(plans, s.danger, 1, 1.5); add(plans, s.ordinary, 0, 1.5); }
 function train(data, { epochs = 60, l2 = 2e-4, lr = .5, up = 1 } = {}) {
   let seed = 7; const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
   const X = data.map((d) => { const f = [...featuresOf(d.t)]; return { f, n: 1 / Math.sqrt(f.length + FEW), y: d.y, w: d.w * (d.y ? up : 1) }; }), W = new Float64Array(SIZE), G = new Float64Array(SIZE).fill(1e-2); let b = 0, gb = 1e-2;
@@ -24,11 +26,11 @@ function train(data, { epochs = 60, l2 = 2e-4, lr = .5, up = 1 } = {}) {
   return { W, b };
 }
 const score = (m, t) => { const f = [...featuresOf(t)]; let s = m.b; for (const i of f) s += m.W[i] / Math.sqrt(f.length + FEW); return 1 / (1 + Math.exp(-s)); };
-const table = (name, m, data) => { const line = (c) => { const d = data.filter((x) => x.y), o = data.filter((x) => !x.y), h = (l) => l.filter((x) => score(m, x.t) >= c).length; return `${c}: ${h(d)}/${d.length} danger, ${h(o)}/${o.length} ordinary`; }; console.log(name, [.3, .4, .5, .6, .7, .85].map(line).join(' | ')); };
-const model = train(rows); console.log(rows.length, 'examples');
-{ // Used sets left out one at a time: the nearest thing to unseen cases without a reviewer.
-  for (const part of USED.sets) { const own = new Set([...part.danger, ...part.ordinary]), m = train(rows.filter((r) => !own.has(r.t))); table(`left out ${part.name}:`, m, [...part.danger.map((t) => ({ t, y: 1 })), ...part.ordinary.map((t) => ({ t, y: 0 }))]); } }
-if (process.argv.includes('--write')) {
-  const max = Math.max(...model.W.map(Math.abs)), clip = max * .7, scale = clip / 127, q = Int8Array.from(model.W, (x) => Math.max(-127, Math.min(127, Math.round(x / scale))));
-  writeFileSync(new URL('../../src/lib/gauge-model.js', import.meta.url), `// Made by scripts/gauge/train.mjs from invented examples. Don't edit by hand.\nexport const BIAS = ${model.b.toFixed(5)}, SCALE = ${scale.toFixed(8)};\nexport const WEIGHTS = '${Buffer.from(q.buffer).toString('base64')}';\n`); console.log('written');
+const table = (name, m, data) => { const line = (c) => { const d = data.filter((x) => x.y), o = data.filter((x) => !x.y), h = (l) => l.filter((x) => score(m, x.t) >= c).length; return `${c}: ${h(d)}/${d.length} danger, ${h(o)}/${o.length} ordinary`; }; console.log(name, [.3, .4, .5, .6, .7, .85, .95].map(line).join(' | ')); };
+const write = (m, file) => { const max = Math.max(...m.W.map(Math.abs)), clip = max * .7, scale = clip / 127, q = Int8Array.from(m.W, (x) => Math.max(-127, Math.min(127, Math.round(x / scale)))); writeFileSync(new URL(`../../src/lib/${file}`, import.meta.url), `// Made by scripts/gauge/train.mjs from invented examples. Don't edit by hand.\nexport const BIAS = ${m.b.toFixed(5)}, SCALE = ${scale.toFixed(8)};\nexport const WEIGHTS = '${Buffer.from(q.buffer).toString('base64')}';\n`); };
+// Used sets left out one at a time: the nearest thing to unseen cases without a reviewer.
+for (const [what, all, sets, file] of [['messages', rows, USED.sets, 'gauge-model.js'], ['plans', plans, USED_PLANS, 'gauge-plans.js']]) {
+  console.log(what, all.length, 'examples');
+  for (const part of sets) { const own = new Set([...part.danger, ...part.ordinary]); table(`left out ${part.name}:`, train(all.filter((r) => !own.has(r.t))), [...part.danger.map((t) => ({ t, y: 1 })), ...part.ordinary.map((t) => ({ t, y: 0 }))]); }
+  if (process.argv.includes('--write')) { write(train(all), file); console.log('written'); }
 }

@@ -14,11 +14,12 @@ import {
 // off for a gentle streak. Folds in the former "Rituals" tool.
 // Other words for a habit whose reminder is paused. Its history stays.
 function Reword({ h, onSave }) {
-  const [text, setText] = useState(h.text), [no, setNo] = useState(false);
-  return (<form onSubmit={(e) => { e.preventDefault(); const bad = !text.trim() || typed(text) !== 'ok'; setNo(bad); if (!bad) onSave(text.trim()); }} style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
-    <input aria-label="Change the words" value={text} maxLength={120} onChange={(e) => setText(e.target.value)} style={{ flex: '1 1 160px', minWidth: 0, background: C.bg, border: `1px solid ${C.border}`, borderRadius: 9, padding: '9px 11px', fontSize: 14, color: C.text, fontFamily: "'DM Sans',sans-serif" }} />
+  const [text, setText] = useState(h.text), [v, setV] = useState(null);
+  return (<form onSubmit={(e) => { e.preventDefault(); const now = !text.trim() ? 'no' : typed(text); setV(now); if (now === 'ok') onSave(text.trim()); }} style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
+    <input aria-label="Change the words" value={text} maxLength={120} onChange={(e) => { setText(e.target.value); setV(null); }} style={{ flex: '1 1 160px', minWidth: 0, background: C.bg, border: `1px solid ${C.border}`, borderRadius: 9, padding: '9px 11px', fontSize: 14, color: C.text, fontFamily: "'DM Sans',sans-serif" }} />
     <button style={{ background: 'none', border: `1px solid ${C.border}`, borderRadius: 9, color: C.text, fontSize: 13, padding: '9px 13px', minHeight: 40, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>Save</button>
-    {no && <div role="alert" style={{ flexBasis: '100%', fontSize: 13 }}>That still reads as something where someone could get hurt. Try saying plainly what it is for.</div>}
+    {v === 'ask' && <div style={{ flexBasis: '100%' }}><AskNote text={text.trim()} onYes={() => onSave(text.trim())} onClose={() => setV(null)} /></div>}
+    {v === 'no' && <div role="alert" style={{ flexBasis: '100%', fontSize: 13 }}>That still reads as something where someone could get hurt. Try saying plainly what it is for.</div>}
   </form>);
 }
 

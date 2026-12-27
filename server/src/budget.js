@@ -39,7 +39,7 @@ export const PRICES = {
 export const priceOf = (model) => PRICES[String(model || '').replace(/-\d{8}$/, '')] || null;
 
 export const FEATURES = {
-  chat: 'live', photo: 'live', greeting: 'live', voice: 'live', safety_check: 'live', other: 'live',
+  chat: 'live', photo: 'live', greeting: 'live', voice: 'live', other: 'live',
   proactive: 'background', memory: 'background', ambient: 'background', inner_life: 'background', summary: 'background',
 };
 

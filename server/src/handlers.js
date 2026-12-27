@@ -609,7 +609,8 @@ async function ai(request, env) {
   req.payload = judge ? asJudge(req.payload) : withSafety(req.payload, { adult: age.adult && claimedAdult, claimedAdult, care: b.care === true && ['chat', 'photo'].includes(feature), region: typeof b.region === 'string' ? b.region.slice(0, 2) : null });
   req.bytes += SAFETY_BYTES;
   const who = {
-    uid, feature, companionId: typeof b.companionId === 'string' ? b.companionId.slice(0, 64) : null,
+    // Kept as an ordinary call: a record that someone's message was doubted says something about them.
+    uid, feature: judge ? 'chat' : feature, companionId: typeof b.companionId === 'string' ? b.companionId.slice(0, 64) : null,
     callerKey: uid || guest, guestNetwork: guest ? await networkOf(request, env) : null,
   };
   let r = await askModel(env, req, who, model, !!b.stream);

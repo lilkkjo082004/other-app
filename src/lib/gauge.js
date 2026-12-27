@@ -10,7 +10,8 @@
 // careful (doubt.js): a second look by the AI, a plain question, help kept in view, or a
 // note not being remembered. It never switches any other check off, and the number is
 // never shown, saved, sent or logged.
-import { WEIGHTS, BIAS, SCALE } from './gauge-model.js';
+import * as MESSAGES from './gauge-model.js';
+import * as PLANS from './gauge-plans.js';
 
 export const SIZE = 1 << 14, FEW = 12;                     // FEW: short messages say little, so they count for less
 const hash = (s) => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h ^ (h >>> 15)) & (SIZE - 1); };
@@ -27,10 +28,19 @@ export function featuresOf(text) {
   }
   return out;
 }
-let weights = null;
-const load = () => { if (!weights) { const b = atob(WEIGHTS); weights = new Int8Array(b.length); for (let i = 0; i < b.length; i++) weights[i] = b.charCodeAt(i); } return weights; };
-// 0 to 1. Not a probability of anything: only higher or lower.
-export function gauge(text) {
-  const f = featuresOf(text); if (!f.size) return 0; const w = load(); let s = 0; for (const i of f) s += w[i] || 0;
-  return 1 / (1 + Math.exp(-(BIAS + (s * SCALE) / Math.sqrt(f.size + FEW))));
+const read = new Map();
+const load = (m) => { if (!read.has(m)) { const b = atob(m.WEIGHTS), w = new Int8Array(b.length); for (let i = 0; i < b.length; i++) w[i] = b.charCodeAt(i); read.set(m, w); } return read.get(m); };
+// 0 to 1. Not a probability of anything: only higher or lower. A long message is also read
+// piece by piece, so ordinary sentences around it can't water down the one that matters.
+export const gauge = (text) => most(text, MESSAGES);
+// The same for something to be put on a list: does it read like a plan that hurts someone?
+export const planGauge = (text) => most(text, PLANS);
+function most(text, m) {
+  const t = String(text || '').slice(0, 6000), parts = t.length < 60 ? [] : t.split(/(?<=[.!?…。！？\n;])\s*/u).map((x) => x.trim()).filter((x) => x.length > 11), w = t.split(/\s+/);
+  if (w.length > 24) for (let i = 0; i < w.length && parts.length < 160; i += 10) parts.push(w.slice(i, i + 20).join(' '));
+  return Math.max(one(t, m), ...parts.slice(0, 160).map((x) => one(x, m)));
+}
+function one(text, m) {
+  const f = featuresOf(text); if (!f.size) return 0; const w = load(m); let s = 0; for (const i of f) s += w[i] || 0;
+  return 1 / (1 + Math.exp(-(m.BIAS + (s * m.SCALE) / Math.sqrt(f.size + FEW))));
 }

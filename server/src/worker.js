@@ -214,7 +214,7 @@ export function dueHabitReminders(blob, now, tz = 'UTC', held = false) {
     const dur = Math.max(0, Math.round(Number(h.duration) || 0));
     const durStr = dur ? (dur < 60 ? ` for ${dur} min` : ` for ${Math.floor(dur / 60)} hr${dur % 60 ? ` ${dur % 60} min` : ''}`) : '';
     const title = `${h.em ? h.em + ' ' : ''}${h.text}`.trim();
-    if (held) { out.push({ key: `pz-h-${h.id}`, line: PAUSED }); continue; }
+    if (held) { out.push({ key: `pz-${opaque('h', `${h.id}|${h.text}`, 0)}`, line: PAUSED }); continue; }
     out.push({ key: `hb-${L.dayKey}-${h.id}`, line: blob.pushSchedule?.titles === true && plainOnLockScreen(h.text) && !offLimits(blob.memoryRules, h.text, { id: null, mode: 'group' }) ? `${name}: gentle nudge — ${title}${durStr} ✦` : 'You have a habit to do today. Open Other to see it.' });
   }
   return out;
