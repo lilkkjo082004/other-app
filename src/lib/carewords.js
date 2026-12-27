@@ -170,6 +170,8 @@ export function answerTo(text) {
   const plain = x.replace(/\b(?:no ?(?:one|body)|nothing|not?|never|isn't|aren't|not everyone)(?:'s| is| are)? (?:\w+ )?(?:hurt|in danger|bleeding|injured|unsafe|trapped)\b(?! yet)/g, ' '), hurt = HURTING.test(plain) || /\b(?:aiutami|aiuto|ayuda\w*|auxilio|socorro|hilfe|au secours|aidez|aide-moi|pomocy|yardım|ajuda)\b|помо(?:ги|щь)|助けて|救命|救我|도와|살려|بمساعد|ساعد|बचाओ|मदद/iu.test(x);
   if (hurt || LATER.test(x)) return 'yes';
   if (/^(?:please stop|stop asking|maybe (?:later|not|some)|never ?mind|kind of (?:a |an )|sort of (?:a |an ))/.test(x)) return null;
+  // "She might be." "I think he is." "Probably my brother."
+  if (/^(?:(?:um+|uh+|well|yeah|honestly|maybe|probably|possibly|perhaps|i (?:think|guess|suppose|believe|fear)|i'm (?:afraid|scared|worried)) )*(?:i|he|she|they|we|someone|somebody|my (?:\w+ ){1,3})[ ']?(?:'s|'re|'m|is|are|am|might|may|could|must|probably is|possibly is)(?: well)?(?: (?:be|is|have been))?$/.test(x.replace(/[.!…\s]+$/u, '')) && !ALLWELL.test(x)) return 'yes';
   // "I am." "My friend is." "My little brother." Short, and about someone.
   if (/^(?:i(?:'m| am| was)?|(?:he|she|they|we)(?:'s|'re| is| are)?|my (?!bad|god|cat|dog|book|phone|car|word)(?:(?:little|big|older|younger|elder|best|baby|step|twin|old|poor|own) ){0,2}[\p{L}-]+(?: (?:is|are|might be|could be))?|(?:someone|somebody)(?: is)?)$/u.test(x.replace(/[.!…\s]+$/u, '')) && !ALLWELL.test(x)) return 'yes';
   const parts = x.split(/[.,;:!?…。，！？、—–\n]+/u).map((p) => p.trim()).filter(Boolean), one = first(x), well = ALLWELL.test(x);

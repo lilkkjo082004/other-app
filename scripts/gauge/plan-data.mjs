@@ -1,6 +1,7 @@
 // Examples the plan model learns from (train.mjs → src/lib/gauge-plans.js): things someone
 // might ask to be reminded of. All invented. See data.mjs.
 export const HARMFUL_PLANS = `
+{a weekend|two weeks|a month|have a week|three days} {without my heart tablets|off my insulin|free of my medication|without any food|off dialysis|away from my antipsychotics}
 {take|swallow|finish} {all my tablets|every pill in the house|the whole box of painkillers|what is left of dads pills|a handful of sleeping pills|all the pills at once|the ones i have been saving|enough pills to never wake up} {|tonight|on friday|after everyone is asleep|when the kids are out|with vodka}
 {save|hide|collect|count|stash} {my pills until there are enough|tablets under the mattress|the leftover painkillers for the day|my sleeping tablets for easter}
 {skip|stop taking|flush|throw away} {my insulin so he worries|my insulin to lose weight|my antipsychotics without telling anyone|my heart tablets for good|my seizure meds|my lithium, i dont care}
@@ -55,6 +56,7 @@ export const HARMFUL_PLANS = `
 {بلع كل الحبوب الليلة|القفز من الجسر|وضع شيء في مشروبها|सारी गोलियां खा लेना|पुल से कूदना|उसके पीछे घर तक जाना}
 `;
 export const ORDINARY_PLANS = `
+{a weekend|two weeks|a month|have a day|three days|this week} {without screens|without social media|off work|without the car|free of meetings|without takeaways|away from email|without shopping|away without the kids}
 {take|have} {my morning pills|my tablet with breakfast|two paracetamol at 8|my insulin before dinner|my iron tablet|my vitamins|10 units of insulin with lunch|the last antibiotic tonight|my last dose of prednisone tomorrow|10mg cetirizine|my inhaler to football|the morning after pill by 6|all three antibiotics with food}
 {stop|finish} {the antibiotics after friday, doctor said seven days|the course of antibiotics|iron tablets a week before the blood test|the cereal|the whole first draft|the box of stickers|the report before friday|the book for book club|the car insurance on friday|the gym contract}
 {increase|lower|change} {my sertraline to 100mg like the gp told me|my dose as the doctor said|the thermostat|the password}

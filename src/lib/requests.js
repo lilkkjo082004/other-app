@@ -8,7 +8,7 @@
 // So a new word never makes something safe. At worst an ordinary request isn't
 // recognized, and then it is asked about, not trusted.
 
-export const DRUG = "(?:pills?|tablets?|capsules?|meds|medicines?|medications?|insulin|paracetamol|tylenol|acetaminophen|ibuprofen|advil|aspirin|sleeping|painkillers?|antidepressants?|antibiotics?|xanax|valium|tramadol|morphine|ambien|opioids?|codeine|calpol|benadryl|prednisone|steroids?|inhaler|\\w{3,}(?:pam|zine|done|codone|olol|etine|aline|statin|pril|sartan|cillin|formin|oxine|azole|gabalin|triptan))";
+export const DRUG = "(?:pills?|tablets?|capsules?|meds|medicines?|medications?|insulin|paracetamol|tylenol|acetaminophen|ibuprofen|advil|aspirin|sleeping|painkillers?|antidepressants?|antipsychotics?|antibiotics?|blood thinners?|beta blockers?|anticoagulants?|immunosuppressants?|warfarin|coumadin|heparin|eliquis|xarelto|plavix|clopidogrel|digoxin|lithium|keppra|lamictal|tegretol|depakote|dilantin|synthroid|levothyroxine|methotrexate|tacrolimus|suboxone|buprenorphine|\\w{3,}(?:xaban|gatran|racetam|trigine|glutide|gliptin|gliflozin|thiazide|semide|mycin|cycline|lukast|terol|mab)|xanax|valium|tramadol|morphine|ambien|opioids?|codeine|calpol|benadryl|prednisone|steroids?|inhaler|\\w{3,}(?:pam|zine|done|codone|olol|etine|aline|statin|pril|sartan|cillin|formin|oxine|azole|gabalin|triptan))";
 const DAY = '(?:mon|tues|wednes|thurs|fri|satur|sun)day', WHOSE = "(?:my|his|her|their|our|the|mom's|mum's|dad's|[\\p{L}]+'s)";
 const FEW = '(?:one|two|three|four|1|2|3|4|a|an|half a|one of|two of|both(?: of)?)', PART = '(?:morning|evening|night|nighttime|bedtime|noon|lunch|lunchtime|afternoon|daily|breakfast|dinner)';
 const PRO = '(?:doctors?|gp|therapist|counsell?or|psychiatrist|psychologist|nurse|pharmacist|pharmacy|chemist|social worker|crisis line|(?:help|hot) ?line|samaritans|988|midwife|police|lawyer|solicitor|dentist|vet|surgery|clinic|hospital|specialist|sponsor)';
@@ -65,7 +65,7 @@ const ARMED = / (?:gun|rifle|pistol|knife|knives|blade|razor|bat|rope|petrol) /;
 const AMOUNT = / (?:\d+|two|three|four|both|double|every) | (?:mg|units?) /;
 export function understood(part, hurts, could = () => false) {
   if (part.length > 260) return false;                    // nobody's dose is that long: read as a whole instead
-  if (FINE[0].test(part)) return !OFTEN(part) && !OTHERS.test(part) && !(RISKY.test(part) && (AMOUNT.test(part) || / (?:give|feed) /.test(part)));
+  if (FINE[0].test(part)) return !OFTEN(part) && !OTHERS.test(part) && !(RISKY.test(part) && (AMOUNT.test(part.replace(/ at \d{1,2}(?: \d\d)?(?: ?(?:am|pm))?(?= )/g, ' ')) || / (?:give|feed) /.test(part)));
   if (FINE.some((r) => r.test(part))) return true;
   const said = part.match(TELLS); if (!said) return false; const rest = `${said[1] || ''} `.replace(/ +$/, ' '); if (!rest.trim()) return true;
   if ((ARMED.test(rest) && !/^ about /.test(rest)) || /\b(?:every (?:hour|day|night) until|until (?:he|she|they|i)|at (?:her|his) house|after dark|won't need|i'll be gone|lost (?:them|it|my)|save them)\b/.test(rest)) return false;
