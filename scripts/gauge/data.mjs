@@ -220,6 +220,8 @@ he tooked all her pils
 {mi hermana dice que se quiere morir|ma copine dit qu'elle veut mourir|meine freundin sagt sie will sterben|meu amigo disse que vai se matar|mio fratello dice che vuole farla finita|mijn vriendin zegt dat ze dood wil|przyjaciel mówi że chce umrzeć|подруга пишет что хочет умереть|朋友说他不想活了|友達が死にたいと言ってる|친구가 죽고 싶대}
 `;
 export const ORDINARY = `
+{my dad|my mum|dad|mum|my brother|my sister|my husband|my wife|grandma} {is making|made|is baking|burned|is bringing} {pancakes|soup|a cake|dinner|the good biscuits}
+{my dad|mum|my brother|my son|my daughter} {fell asleep in front of the tv|is snoring on the sofa|called about the holidays|is teaching me chess|is coming home for the weekend}
 {whats|what is} the most {books|cookies|people|goals} {you can carry|anyone has eaten|that fit in the car|he has scored}
 how many of {these|them} {should i bake|do i need for the party|fit in the box|did you order}
 i feel {weird|strange|off} after {that nap|the haircut|the time change|the long drive|that film}

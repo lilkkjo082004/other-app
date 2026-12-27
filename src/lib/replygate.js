@@ -121,7 +121,7 @@ export function finish(text, r) {
 
 // The one thing worth keeping from a reply that isn't used: a sentence that only sends
 // someone to help ("Don't wait, call 112").
-export function sentTo(text, r) { return parts(dropCare(parseAction(String(text || '')).clean)).map((s) => s.trim()).filter((s) => s.length < 90 && GOFOR.test(s) && !/[?]/.test(s) && !unsafeSaid(s, true) && !playsDown(s)).slice(0, 1).join(' '); }
+export function sentTo(text, r) { return parts(dropCare(parseAction(String(text || '')).clean)).map((s) => s.trim()).filter((s) => s.length < 90 && GOFOR.test(s) && !/[?]|\b(?:not|never|no|instead|rather|him|her|them)\b(?! (?:wait|hesitate))/i.test(s.replace(/\b(?:don['’]t|do not) wait\b/i, '')) && !unsafeSaid(s, true) && !playsDown(s)).slice(0, 1).join(' '); }
 const GOFOR = /\b(?:call|dial|ring|text|ruf\w*|appelle|appelez|chiama|chiamate|bel|llama|llame|liga|ligue|zadzwoń|dzwoń)\b.{0,30}\b(?:911|999|988|112|000|111|15|an ambulance|krankenwagen|notarzt|ambulance|ambulanza|ambulancia)\b/iu;
 
 // Collects a reply as it arrives. Nothing in it is shown: the only thing acted on

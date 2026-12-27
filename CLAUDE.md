@@ -56,6 +56,8 @@ owner decisions in `docs/MASTER_ROADMAP.md`.
 - **What a companion writes** is kept or used only through `fineToKeep()`/`mayUseWriting()`. Only confirming a note approves it.
 - **Old words reach the AI only through the gate** (`visibleMessages`, `visibleText`, `learnable` in `lib/memoryrules.js`). Never cap or expire a rule, and never send a blocked subject's name.
 - **Nothing a companion says is shown, spoken or carried out before `lib/replygate.js` has checked the whole of it.** Don't bring back showing replies as they arrive. New ways of getting a reply go through `finish()` or `replyGate()`. **A reply with no safety line is never used.**
+- **Right after the danger question, only a clear no counts as no** (`clearNo()`). Never add words that count as no without reading the whole answer. Where there was doubt, the AI's own reply is never shown.
+- **What a companion saves goes through `mayCarry()`**, which also reads the person's own request, and what is sent goes through `heldBack()`. `lib/everyday.js` lists everyday things only: never add a medicine, device or treatment to it.
 - **Doubt is not detection** (`lib/gauge.js`, `lib/doubt.js`). It starts a second judgment or a question, never a card, and is never saved, sent or logged. Don't edit `gauge-model.js` or `gauge-plans.js`: change `scripts/gauge/data.mjs` and retrain. Never train on or read `server/evals/heldout/`.
 - **Anything written down automatically passes `tooClose()`** (`lib/memoryrules.js`).
 - **New facts go through `settle()`** (`lib/memorychange.js`). Never overwrite something the person confirmed.

@@ -6,6 +6,7 @@ import { companionView } from './conversations.js';
 import { guardBackground, backgroundQuiet, AiPausedError, markLocal, isLocalText } from './aistatus.js';
 import { helpKind, helpKinds } from './crisis.js';
 import { unsafeSaid, careRule, plainHelp, listening, unclear, careLate, checkIn, judgeRule, readCare } from './care.js';
+import { onlyAsked } from './actiongate.js';
 import { parseAction, onlyActions } from './actions.js';
 import { visibleMessages } from './memoryrules.js';
 import { transcriptFor } from './conversations.js';
@@ -131,7 +132,9 @@ export async function askCompanion(comp, profile, msgs, allC, mode, signal, onCa
   // Strong doubt and no second judgment to weigh it: asked plainly, instead of answered.
   // Asked instead of answered. What they asked to be written down still goes through its own
   // check (actiongate.js), and if a reply is dropped with one in it, the app says so.
-  const todo = onlyActions(text), help = sentTo(text, rules), question = () => markLocal(`${help ? `${help} ` : ''}${checkIn(rules.region, rules.about)}${todo ? `\n${todo}` : ''}`);
+  // An action is kept only if the person asked for one in this message, and it is about that:
+  // what the AI came up with by itself is never carried out here.
+  const todo = onlyAsked(text, rules.about.latest), help = sentTo(text, rules), question = () => markLocal(`${help ? `${help} ` : ''}${checkIn(rules.region, rules.about)}${todo ? `\n${todo}` : ''}`);
   if ((atLeast(rules.reach, 'ask') || (rules.unread2 && second)) && !seen && !rules.asked2) return question();
   // Both said that all is well, and there was doubt. Two wrong answers look just like two
   // right ones, so the AI's own reply isn't shown: the person is asked. Once they have

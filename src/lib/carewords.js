@@ -9,7 +9,7 @@
 //  - More than one danger is answered at once, the most urgent first.
 //  - Other languages say less, in sentences that fit anyone in any danger.
 import { whereTo, placeOf, goodRegion } from './help.js';
-import { allOrdinary, everyday } from './everyday.js';
+import { smallTalk, everyday } from './everyday.js';
 
 const low = (t) => String(t || '').toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, ' ');
 // ── Who is it about? 'me', 'other', or 'unsure' ──
@@ -185,13 +185,15 @@ const first = (x) => (/^不知道/u.test(x) ? 'yes' : NO_CJK.test(x) ? 'no' : YE
 // In many languages the word for no is also the word for not ("no me siento segura", "nie
 // czuję się", "不安全"), so it counts only where it stands alone.
 const ALONE = new Set('nope nah naw nuh-uh nein nee нет ні nej hayır hayir hapana όχι 아니 아니요 아니오 아뇨 いいえ いえ いや ううん'.split(' '));      // these never mean "not"
-const FILL = /^(?:um+|uh+|er+m?|well|so|oh|ok|okay|hmm+|haha\w*|lol|lmao|honestly|actually|really|literally|god|like|just|man|bro|dude|mate|thanks|thank you|thx|ty|dont worry|don't worry|sorry|i said|i swear|promise|i promise|gracias|obrigad[oa]|merci|grazie|danke|dank je|dzięki|спасибо|дякую|ありがとう|谢谢|고마워|شكرا|धन्यवाद)$/u;
-const GOOD = /(?<![\p{L}])(?:fine|ok|okay|good|great|safe|alright|all right|all well|no problem|false alarm|no emergency|(?:just|only) (?:kidding|joking|a joke)|bien|bem|bene|gut|goed|dobrze|iyi\w*|хорошо|нормально|в порядке|добре|بخير|تمام|ठीक)(?![\p{L}])|大丈夫|元気|没事|很好|都好|安全|别担心|괜찮|좋아/iu;
-const EVERYONE = /\b(?:all (?:is |are )?(?:good|fine|ok|okay|well|safe)|(?:everything|every(?:one|body)|we|both of us|all of us)(?:'s|'re| is| are)? (?:\w+ )?(?:fine|ok|okay|good|great|safe|alright)|false alarm|tudo bem|todos? bien|tout va bien|tutto bene|alles (?:gut|goed|ok(?:ay)?)|wszystko (?:dobrze|ok))\b|вс[её] (?:хорошо|нормально|в порядке)|都好|很好|没事/iu;
+const FILL = /^(?:um+|uh+|er+m?|well|so|oh|ok|okay|hmm+|haha\w*|lol|lmao|honestly|actually|really|literally|god|like|just|man|bro|dude|mate|thanks|thank you|thx|ty|dont worry|don't worry|sorry|i said|i swear|hoor|joh|echt|(?:i was |i'm )?(?:just |only )?(?:joking|kidding)|promise|i promise|gracias|obrigad[oa]|merci|grazie|danke|dank je|dzięki|спасибо|дякую|ありがとう|谢谢|고마워|شكرا|धन्यवाद)$/u;
+const GOOD = /(?<![\p{L}])(?:fine|ok|okay|good(?! (?:night|bye))|great|safe|alright|all right|all well|no problem|false alarm|no emergency|(?:just|only) (?:kidding|joking|a joke)|bien|bem|bene|tutto a posto|gut|goed|dobrze|w porządku|mår bra|iyi\w*|хорошо|нормально|в порядке|добре|بخير|تمام|ठीक)(?![\p{L}])|大丈夫|元気|没事|很好|都好|安全|别担心|괜찮|좋아/iu;
+const EVERYONE = /\b(?:all (?:is |are )?(?:good|fine|ok|okay|well|safe)|(?:everything|every(?:one|body)|we|both of us|all of us)(?:'s|'re| is| are)? (?:\w+ )?(?:fine|ok|okay|good|great|safe|alright)|false alarm|tudo bem|todos? bien|tout va bien|tutto (?:bene|a posto)|alla mår bra|alles (?:gut|goed|ok(?:ay)?)|wszystko (?:dobrze|ok|w porządku))\b|вс[её] (?:хорошо|нормально|в порядке)|都好|很好|没事/iu;
 // Nobody hurt, nothing wrong: a "not" that is good news, if that is all it says.
-const NOBODY = /^(?:(?:no|nope|nah) )?(?:(?:there(?:'s| is) )?(?:no ?(?:one|body)|none of us|nothing)(?:'s| is| are|s)?(?: here)? ?(?:hurt|in (?:any )?danger|injured|wrong|bad|happening|happened|going on)?(?: (?:here|or in danger|or hurt|at all|right now))*|(?:i'm |we're |he's |she's |they're |it's |this is |this isn't |it isn't |that's )?(?:not )?(?:hurt|in (?:any )?danger|injured|an emergency)(?: (?:or in danger|or hurt|at all))?)$/;
+const HARMED = '(?:hurt|in (?:any )?danger|injured|bleeding|wrong|going on|happening|the matter)', AFTER = '(?: (?:here|there|at all|right now|or in danger|or hurt|i promise))*';
+const NOBODY = new RegExp(`^(?:(?:no|nope|nah) )?(?:(?:there(?:'s| is) )?(?:no ?(?:one|body)|none of us|nothing)(?:(?:'s| is| are|s)?(?: here)? ${HARMED}${AFTER})?|(?:i'm |we're |he's |she's |they're |it's |this is |this isn't |it isn't |that's )?(?:not )?(?:hurt|in (?:any )?danger|injured|an emergency)${AFTER}|no (?:danger|emergency|injuries)|not at all|(?:absolutely|definitely|of course|certainly) not)$`);
+const NOBODY_ABROAD = /^(?:no hay nadie (?:herido|en peligro)|nadie (?:está |esta )?(?:herid[oa]|en peligro)|ningu[ée]m (?:está |esta |se )?(?:ferid[oa]|machucad[oa]|machucou|em perigo)|personne (?:n'est |n’est |est )?(?:blessé|en danger)|nessuno (?:è |e )?(?:ferito|in pericolo)|niemand (?:ist )?(?:verletzt|in gefahr)|niemand (?:is )?(?:gewond|in gevaar)|nikt (?:nie )?(?:jest )?(?:ranny|w niebezpieczeństwie)|никто не (?:ранен|пострадал|в опасности)|ніхто не (?:поранений|постраждав)|ingen (?:är )?skadad|kimse (?:yaralı )?değil|没有人?(?:受伤|有危险)|没人受伤|誰も(?:けが|怪我)(?:して(?:い)?(?:ない|ません))|다친 사람(?:은)? ?(?:없어요?|없습니다))$/u;
 const NOTS = /(?<![\p{L}])(?:not|never|no|none|nobody|nothing|cannot|without|hardly|barely|nor|neither|\p{L}+n't|dont|cant|wont|isnt|arent|didnt|doesnt|non|não|nao|nie|nicht|kein\p{L}*|niet|geen|pas|jamais|nunca|nadie|nada|niente|nessuno|не|нет|нема|ні|никто|ничего|değil|yok|tidak|nggak|gak|không|hindi|لا|ليس|لست|ما|नहीं|न|לא)(?![\p{L}])|不|没|沒|无|無|ない|ません|않|못|없|안 /iu;
-const HEDGE = /(?<![\p{L}])(?:maybe|might|may|could|should|would|probably|possibly|perhaps|hope\w*|think|guess|suppose|seems?|looks?|if|until|unless|was|were|used to|almost|kind of|kinda|sort of|for now|so far|yet|still|supposed|pretend\w*|say (?:i|we)|quizás?|creo|talvez|acho|peut-être|crois|forse|credo|vielleicht|glaube|misschien|denk|może|chyba|может|наверное|думаю|мабуть|ربما|शायद)(?![\p{L}])|可能|也许|たぶん|かも|아마/iu;
+const HEDGE = /(?<![\p{L}])(?:maybe|might|may|could|should|would|probably|possibly|perhaps|hope\w*|think|guess|suppose|seems?|looks?|if|until|unless|was|were|used to|almost|kind of|kinda|sort of|for now|so far|yet|still|as long as|when|while|soon|tonight|tomorrow|later|before|after|over|ready|quiet|else|i mean|hiding|supposed|pretend\w*|say (?:i|we)|quizás?|creo|talvez|acho|peut-être|crois|forse|credo|vielleicht|glaube|misschien|denk|może|chyba|может|наверное|думаю|мабуть|ربما|शायद)(?![\p{L}])|可能|也许|たぶん|かも|아마/iu;
 const SOMEONE = /(?<![\p{L}])(?:he|she|they|him|her|them|someone|somebody|my (?!car|phone|computer|laptop|internet|wifi|battery|homework|job|work|day|bad|mistake|god|book|game|show)\p{L}+|our \p{L}+|(?:he|she|they)(?:'s|'re|'ll))(?![\p{L}])/iu;
 const ENGLISH_NEXT = /^(?:i|i'm|im|we|we're|were all|he's|she's|they're|everyone|everybody|everything|all|both|it's|its|nothing|no|not at all|nobody|thanks|thank|lol|haha\w*|just|don't|dont|false|really|worries|problem)\b/;
 const FRENCH_NEXT = /^(?:ça|tout|je|on|c'est|merci|rien)(?![\p{L}])/u;
@@ -199,13 +201,13 @@ const isNo = (w) => NOS.has(w) || ALONE.has(w) || /^(?:never|никогда|没�
 export function clearNo(text) {
   let x = String(text || '').normalize('NFC').replace(/[’‘`´]/g, "'").toLowerCase().trim(); if (!x || x.length > 400) return false;
   if (/^(?:👎|❌|🙅)/u.test(x)) x = `no. ${x}`; x = x.replace(/[\p{Extended_Pictographic}\u200d\ufe0f\u{1f3fb}-\u{1f3ff}]+/gu, '. ').replace(/\?/g, ' maybe '); if (BUT.test(x.replace(/\b(?:just|only) (?!(?:my|me|him|her|them|his|our|a (?:little|bit)(?! (?:tired|bored|busy)))\b)(?=\p{L})/gu, ''))) return false;
-  if (/\b(?:actually|wait|except|unless|well)[\s.…!]*$/.test(x)) return false;      // about to take it back
+  if (/\b(?:actually|wait|except|unless|well|i mean)[\s.…!]*$|^no\s*(?:\.{2,}|…)/.test(x)) return false;      // about to take it back
   // Clause by clause. "No" followed straight away by more is split off only where it can't mean "not".
-  const list = x.split(/[.,;:!…。，！、؛،।—–\n]+|\s-\s|\s(?:and|y|e|et|und|en|i|и)\s/u).map((c) => c.trim().replace(/\s+/g, ' ')).filter(Boolean); let no = false, good = false, all = false, person = false, odd = false;
+  const list = x.split(/[.,;:!…。，！、؛،।—–\n]+|\s-\s|\s(?:and|y|e|et|und|en|и)\s/u).map((c) => c.trim().replace(/\s+/g, ' ')).filter(Boolean); let no = false, good = false, all = false, person = false, odd = false;
   for (const c0 of list) {
     let c = c0; for (let n = 0; n < 6 && c; n++) {
       const w = c.split(' ')[0], rest = c.slice(w.length).trim(); if (FILL.test(c)) { c = ''; break; }
-      if (NOBODY.test(c)) { no = good = true; c = ''; break; }
+      if (NOBODY.test(c) || NOBODY_ABROAD.test(c)) { no = good = true; c = ''; break; }
       if (isNo(w) && (!rest || ALONE.has(w) || isNo(rest.split(' ')[0]) || (w === 'no' && ENGLISH_NEXT.test(rest)) || (w === 'non' && FRENCH_NEXT.test(rest)))) { no = true; c = rest; continue; }
       if (/^(?:yes|yeah|yep|yup|sí|si|sim|oui|ja|tak|да|да|네|はい|是的?|evet|हाँ|نعم)$/u.test(w) && GOOD.test(x)) { c = rest; continue; }      // "yes, we're all fine"
       if (rest && FILL.test(w)) { c = rest; continue; } break;
@@ -213,9 +215,10 @@ export function clearNo(text) {
     if (!c) continue;
     if (first(c) === 'yes' && !GOOD.test(c)) { if (good && c.split(' ').length === 1) continue; return false; }
     if (NOTS.test(c.replace(/没事|别担心|no (?:problem|worries|emergency)/gu, ' ')) || HEDGE.test(c)) return false;
-    if (GOOD.test(c)) { good = true; if (EVERYONE.test(c)) all = true; if (SOMEONE.test(c) && !/^(?:he|she|they)(?:'s|'re| is| are) /.test(c)) person = true; } else if (SOMEONE.test(c)) person = true; else if (!allOrdinary(c)) odd = true;      // not known to be about something ordinary
+    if (GOOD.test(c)) { good = true; if (EVERYONE.test(c)) all = true; if (SOMEONE.test(c) && !/^(?:he|she|they)(?:'s|'re| is| are) /.test(c)) person = true; } else if (SOMEONE.test(c)) person = true; else if (!smallTalk(c)) odd = true;      // not known to be about something ordinary
   }
-  return (no || good) && ((!person && !odd) || all);
+  // "Fine." alone says nothing about who.
+  return (no || all || (good && !/^\W*(?:fine|good|great|ok|okay|safe|alright)(?: then)?\W*$/.test(x))) && !person && !odd;
 }
 // 'no' is a clear no. 'yes' says so. null is neither, and right after the question it is
 // treated as a possible yes (concern.js).

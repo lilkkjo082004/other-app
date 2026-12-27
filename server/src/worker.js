@@ -157,7 +157,7 @@ export function dueEventReminders(blob, now) {
       // A plan made in a private chat isn't attributed to someone else.
       name = any && !String(m.conversationId || '').startsWith('dm:') ? any.name : 'Your companion';
     }
-    const title = a.title || a.text || 'your reminder'; if (heldBack(title, { msgs: blob.messages, from: { id: m.id }, minor: young(blob) })) continue;      // saved by an older version: never a nudge toward harm
+    const title = a.title || a.text || 'your reminder'; if (heldBack([title, a.notes].filter(Boolean).join('. '), { msgs: blob.messages, from: { id: m.id }, minor: young(blob) })) continue;      // saved by an older version: never a nudge toward harm
     const mins = Math.max(1, Math.round(dt / 60000));
     const soon = mins < 60 ? `in ${mins} min` : 'coming up';
     const known = titles && m.conversationId === 'group' && plainOnLockScreen(title) && !offLimits(blob.memoryRules, title, { id: null, mode: 'group' });
@@ -230,7 +230,7 @@ export function pausedNotices(blob, now, tz = 'UTC', types = {}) {
   const out = types.events === false ? [] : pausedTasks(blob.work, now, REMIND_LEAD_MS, blob.messages, young(blob)).filter((t) => t.at > now).map((t) => ({ key: opaque('pt', t.id, t.at), line: PAUSED }));
   if (types.events !== false) for (const m of blob.messages || []) {
     const a = m?.action; if (!a || (a.type !== 'calendar' && a.type !== 'reminder')) continue; const raw = a.start || a.at, start = typeof raw === 'number' ? raw : Date.parse(raw);
-    if (start > now && start - now <= REMIND_LEAD_MS && heldBack(a.title || a.text || '', { msgs: blob.messages, from: { id: m.id }, minor: young(blob) })) out.push({ key: opaque('pm', m.id || m.ts || 0, start), line: PAUSED });
+    if (start > now && start - now <= REMIND_LEAD_MS && heldBack([a.title || a.text, a.notes].filter(Boolean).join('. '), { msgs: blob.messages, from: { id: m.id }, minor: young(blob) })) out.push({ key: opaque('pm', m.id || m.ts || 0, start), line: PAUSED });
   }
   return types.habits === false ? out : [...out, ...dueHabitReminders(blob, now, tz, true)];
 }

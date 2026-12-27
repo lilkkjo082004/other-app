@@ -83,10 +83,10 @@ export function useNudges({ loadingRef, focusRef, comps, profile, post, setTypin
         const dm = dmCompanion(m.conversationId);
         if (dm && !comps.some((c) => c.id === dm && c.status === 'awake')) continue;
         if (m.conversationId === LEGACY) continue;
-        if (t) out.push({ title: actionTitle(a), from: { id: m.id }, when: t, allDay: false, conv: m.conversationId, since: m.ts || 0 });
+        if (t) out.push({ title: actionTitle(a), all: [actionTitle(a), a.notes].filter(Boolean).join('. '), from: { id: m.id }, when: t, allDay: false, conv: m.conversationId, since: m.ts || 0 });
       }
     }
-    return out.map((e) => (heldBack(e.title, { msgs: msgsRef.current, from: e.from, edited: e.edited, minor: profile?.ageGroup === 'under18' }) ? { ...e, held: true } : e));
+    return out.map((e) => (heldBack(e.all || e.title, { msgs: msgsRef.current, from: e.from, edited: e.edited, minor: profile?.ageGroup === 'under18' }) ? { ...e, held: true } : e));
   };
   useEffect(() => {
     let alive = true;

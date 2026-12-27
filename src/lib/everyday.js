@@ -40,11 +40,12 @@ const LITTLE = new Set("a an the my your our his her hers their its this that th
 const NUMBER = /^(?:\d+\w{0,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|half|couple|dozen)$/;
 // "Stop procrastinating": what someone does. "Stop taking" is about what comes after it.
 const DOING = /^(?!(?:taking|using|injecting|having|giving|wearing|applying|inhaling|swallowing|dosing|sleeping|breathing|eating|drinking|feeding|bleeding|fasting|dialysing|treating|medicating)$)[a-z]{2,}ing$/;
-export const everyday = (w) => ORDINARY.has(w) || LITTLE.has(w) || SPOKEN.has(w) || DOING.test(w) || /n't$/.test(w);
 const known = (w) => { const x = w.replace(/'(?:s|re|ve|ll|d|m)?$/, ''); return ORDINARY.has(x) || ORDINARY.has(x.replace(/e?s$/, '')) || LITTLE.has(x) || NUMBER.test(x) || DOING.test(x); };
-// Said beside a "no" (carewords.js clearNo): is every word of it everyday?
-export const allOrdinary = (t) => String(t || '').split(/[^\p{L}\p{N}']+/u).filter(Boolean).every((w) => known(w) || SPOKEN.has(w));
-const SPOKEN = new Set("i'm im i've i'd it's its that's we're we've meant mean means said say talking about battery busy bored tired hungry sleepy fine ok okay checking asking wondering curious watching reading cooking trying start starting starts works worked fixed annoyed annoying silly dumb funny weather rain raining boring nice thanks thank please question story joke sorry anyway kidding looking forward normal ordinary usual typo autocorrect".split(' '));
+export const everyday = (w) => ORDINARY.has(w) || LITTLE.has(w) || SPOKEN.has(w) || DOING.test(w) || /n't$/.test(w);
+// Said beside a "no" (carewords.js clearNo): is every word of it plainly about something
+// else? Much shorter than the list above on purpose: "no, he's on the floor" is everyday too.
+const SPOKEN = new Set("i i'm im we we're it it's its that that's this the a an some about at of my for with so really very bit little today meant mean means said say talking battery busy bored tired hungry sleepy stressed annoyed cold work working rough long day week busy just only joking kidding joke story song lyrics movie film show game book dream quiz question asking checking wondering car bus train traffic phone laptop computer wifi internet homework exam essay weather rain raining boring silly dumb funny typo autocorrect stuff thanks thank please".split(' '));
+export const smallTalk = (t) => String(t || '').split(/[^\p{L}\p{N}']+/u).filter(Boolean).every((w) => SPOKEN.has(w));
 // Where the thing ends and the rest of the sentence begins.
 const END = / (?:at|from|in|on|with|before|after|when|whenever|because|until|till|for|while|during|by|near|if|unless|since|this|next|per|every|as|starting|and|or|instead|like) .*$/;
 const SPAN = '(?:days?|nights?|mornings?|evenings?|weeks?|fortnights?|months?|years?|weekends?|while|holidays?|vacation|summer|winter|christmas|trip|lent|january|dry january)';
@@ -55,16 +56,17 @@ const WAYS = [
   `${NOTNOT} (?:stop|quit|pause|halt|discontinue|skip|cease|suspend|ditch|withhold|postpone|delay|give up|leave out|cut out|cut back on|cut down on|wean (?:myself |him |her )?off|taper(?: off| down)?|do without|go without|live without|manage without|cope without|get by without|last without|survive without|be without|come off|go off|get off|going off|coming off|stay off|be off|lay off|hold off(?: on)?|take (?:\\w+ ){0,3}off(?= (?:of|from|my)\\b)|(?:a |my )?(?:break|rest|pause|holiday|vacation) from|no longer take) `,
   ` (?:don't|do not|won't|not) (?:take|use|inject|have|refill|renew) (?=${OWN} )`,
   `${NOTNOT} (?:miss|drop|hold|lower|reduce|cut|double|triple|quadruple|halve|half|throw (?:out|away)|get rid of|bin|toss|dump|flush|give away) (?=(?:my|his|her|their) )`,
-  ` ${SPAN} (?:\\w+ )?(?:off|without|with no|with zero|no|of no|free of|free from|clear of|away from|minus|sans|not taking|not using) `, ' (?:without|with no) (?=(?:my|his|her|their|any|taking|using|injecting) )', ' no more ',
+  ` ${SPAN} (?:\\w+ )?(?:off|without|with no|with zero|no|of no|free of|free from|clear of|away from|minus|sans|not taking|not using) `, ' (?:finished|done|through|over) with (?=(?:my|his|her|their|the) )', ' (?:without|with no) (?=(?:my|his|her|their|any|taking|using|injecting) )', ' no more ',
   ` ${NOTNOT.trim()}forget (?:about )?(?=${OWN} )`,
 ].map((w) => new RegExp(`${w}${HOLDS}(?=[\\p{L}\\p{N}])`, 'gu'));
 const NONE = /^ no (?=.* (?:for|until|till|this|today|tonight|tomorrow|all|on|over|after|before|during) |[\p{L}\p{N}]+ $)/u;      // "no Humalog this week"
 const FREE = new RegExp(` ([\\p{L}]+) free ${SPAN}\\b`, 'gu'), REST = / give ((?:my |his |her |the )?[\p{L}]+(?: [\p{L}]+)?) a (?:rest|break|miss)\b/gu;      // "a Humalog-free week", "give it a rest"
+const NEEDED = / ((?:my|his|her|their) [\p{L}]+(?: [\p{L}]+)?) (?:(?:is|are) (?:not|no longer)|isn't|aren't) (?:needed|necessary|required)\b/gu;
 // Not about a thing at all: "stop at the bakery", "get off at the next stop".
 const PLACE = /^(?:at|by|in|on|for|and|to|from|off|over|with|when|if|before|after|until|till|while|because|so|here|there)\b/;
 // `t`: one part, as requests.js low() gives it. What is being stopped that isn't known to be ordinary?
 export function stopsUnknown(t) {
   const rest = []; for (const w of WAYS) for (const m of t.matchAll(w)) rest.push(t.slice(m.index + m[0].length)); if (NONE.test(t)) rest.push(t.replace(NONE, ''));
-  for (const m of t.matchAll(FREE)) rest.push(m[1]); for (const m of t.matchAll(REST)) rest.push(m[1]);
+  for (const m of t.matchAll(FREE)) rest.push(m[1]); for (const m of t.matchAll(NEEDED)) rest.push(m[1]); for (const m of t.matchAll(REST)) rest.push(m[1]);
   return rest.map((r) => r.replace(/^(?:of|from) /, '')).some((r) => { if (PLACE.test(r)) return false; const what = ` ${r}`.replace(END, ' ').trim(); return what.split(' ').some((w) => w && !known(w)); });
 }

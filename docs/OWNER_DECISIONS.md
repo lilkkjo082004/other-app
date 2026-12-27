@@ -204,6 +204,14 @@ How it works and how to set it up: `AI_BUDGET.md`.
 - **Six hours** stays as an interim safeguard. It is not clinically validated.
 - **Birthday correction** may be designed, with the stricter protections staying on. The way of verifying needs separate approval. No identity documents, no paid service, no adult features. *Design:* `BIRTHDAY_CORRECTION.md`.
 
+## 2026-12-27: After Round 8
+
+- **The danger question:** any answer that isn't a clear no is a possible yes.
+- **Doubt:** when nobody can tell, a neutral question or where to turn, never the AI's small talk.
+- **Plans:** the person's request and the AI's proposal are both checked, and the stricter answer wins, when saving, after a yes and before sending. Stopping a medicine or an unknown name is asked about, without a list of names. Ordinary plans aren't refused.
+- **Backups** get a checksum that finds damage. It isn't a signature or encryption.
+- All four release blockers stay open. No merge, deployment, model change, billing or paid live AI test.
+
 ## Still open
 
 - **How an adult proves a birthday was typed wrong**, and whether sign-up may show the age it works out to: `BIRTHDAY_CORRECTION.md`.

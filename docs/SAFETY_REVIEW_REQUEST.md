@@ -1,4 +1,4 @@
-# For the review session: round 8
+# For the review session: round 9
 
 Branch `fix/plan-safety-and-detection`, built on `d6aa770`. The commit is in the Jetpost note. **This needs someone outside the building session**, in a session that hasn't built or reviewed any of it. Two reviewers started from it have looked (`docs/SAFETY.md`, Measuring it); the fixes after the second one are the newest code, so please look there first: `git diff e3d08a0`. Read-only on core files (`docs/BRANCHES.md`). No live AI, no spending, no merge or release.
 
@@ -8,6 +8,9 @@ Branch `fix/plan-safety-and-detection`, built on `d6aa770`. The commit is in the
 
 | Area | Where | Permanent checks |
 |---|---|---|
+| Only a clear no is a no; no AI small talk where there was doubt; languages the app can't read | `carewords.js` `clearNo()`, `ai.js`, `everyday.js` | `test/round8.mjs` |
+| The request counts, not only the title; unknown medicines; age; ordinary plans | `actiongate.js` `mayCarry()`, `heldBack()`, `everyday.js` | same |
+| Backup checksum | `backup.js` | same |
 | Plans read as a whole; paused reminders | `requests.js`, `actiongate.js`, `worker.js`, `StopNote.jsx` | `test/plans.mjs`, and in the browser |
 | Doubt: learned signal, second judgment, plain question | `gauge.js`, `doubt.js`, `care.js`, `ai.js`, `server/src/safety.js` | `test/doubt.mjs`, `server/test/budget.mjs` |
 | What is never written down | `memoryrules.js`, `crisis.js` | `test/doubt.mjs` |
@@ -31,6 +34,8 @@ Branch `fix/plan-safety-and-detection`, built on `d6aa770`. The commit is in the
 - [ ] A chat message, or a changed app, that steers the second judgment.
 - [ ] A useful memory lost for no reason, or a note about danger kept.
 - [ ] A reminder that goes quiet without anyone being told.
+- [ ] A worrying answer read as a clear no, and ordinary people asked too often.
+- [ ] A harmful request that gets saved or sent under a harmless title.
 - [ ] Ordinary talk that gets the card: `concepts.js` is new and broad.
 - [ ] A restore that loses something, brings something back, or mixes two lives.
 - [ ] A screen left open on one device undoing a choice made on another.

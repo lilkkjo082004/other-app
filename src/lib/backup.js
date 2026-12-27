@@ -26,14 +26,17 @@ const VERSION = 2, sumOf = (s) => { const { check, ...rest } = s.other_backup; r
 const sealed = (s) => { const plain = JSON.parse(JSON.stringify(s)); return { ...plain, other_backup: { ...plain.other_backup, check: sumOf(plain) } }; };
 export async function makeBackup(now = Date.now()) {
   const s = await loadFullSession({ strict: true }); if (!Array.isArray(s.companions)) throw new Error('There is nothing to back up yet.');
-  return sealed({ ...s, other_backup: { version: VERSION, made: now, habits: read(BESIDE.habits), values: read(BESIDE.values), leftOut: ['private vault', 'sign-in', 'saved places', 'sounds'] } });
+  const file = sealed({ ...s, other_backup: { version: VERSION, made: now, habits: read(BESIDE.habits), values: read(BESIDE.values), leftOut: ['private vault', 'sign-in', 'saved places', 'sounds'] } });
+  // Read back right away: a file that can't be restored is worse than none.
+  try { readBackup(JSON.stringify(file)); } catch (e) { throw new Error('This backup couldn’t be read back, so it wasn’t saved. Your chats are still here. Exporting a copy of your data works without it.'); }
+  return file;
 }
 
 const bad = (why = 'That file is damaged or isn’t an Other backup, so nothing was changed.') => { throw Object.assign(new Error(why), { kept: true }); };
 const text = (x) => typeof x === 'string', obj = (x) => !!x && typeof x === 'object' && !Array.isArray(x), list = (x) => x === undefined || (Array.isArray(x) && x.every(obj));
 // Reads a file's text. Everything is checked before anything is touched.
 export function readBackup(raw) {
-  let s; try { s = JSON.parse(raw); } catch (e) { bad(); }
+  let s; try { s = JSON.parse(String(raw).replace(/^\ufeff/, '')); } catch (e) { bad(); }
   // Files from before the checksum (version 1, or none) are read as they always were.
   const kept = obj(s) && obj(s.other_backup) ? s.other_backup : null;
   if (!kept && obj(s) && Object.values(s).some((v) => obj(v) && /^crc32:/.test(v.check))) bad();      // its own label was damaged
@@ -102,6 +105,6 @@ export function question(p, backup) {
 }
 export async function apply(p, backup) {
   const gone = new Set(goneHabits()); if (backup.habits) backup = { ...backup, habits: backup.habits.filter((h) => !gone.has(h.id)) };
-  const extra = !backup.whole ? {} : p.kind === 'add' ? { ...(backup.habits && !(read(BESIDE.habits) || []).length ? { [BESIDE.habits]: JSON.stringify(backup.habits) } : {}), ...(backup.values && !(read(BESIDE.values)?.chosen || []).length && !read(BESIDE.values)?.intention ? { [BESIDE.values]: JSON.stringify(backup.values) } : {}) } : { [BESIDE.habits]: backup.habits ? JSON.stringify(backup.habits) : null, [BESIDE.values]: backup.values ? JSON.stringify(backup.values) : null };
+  const extra = !backup.whole ? {} : p.kind === 'add' ? { ...(backup.habits?.length ? { [BESIDE.habits]: JSON.stringify([...(read(BESIDE.habits) || []), ...backup.habits.filter((h) => !(read(BESIDE.habits) || []).some((x) => x.id === h.id))]) } : {}), ...(backup.values && !(read(BESIDE.values)?.chosen || []).length && !read(BESIDE.values)?.intention ? { [BESIDE.values]: JSON.stringify(backup.values) } : {}) } : { [BESIDE.habits]: backup.habits ? JSON.stringify(backup.habits) : null, [BESIDE.values]: backup.values ? JSON.stringify(backup.values) : null };
   await restoreSession({ session: { ...tidy(p.session), savedAt: p.kind === 'add' ? Date.now() : p.session.savedAt || backup.made || Date.now() }, extra });
 }

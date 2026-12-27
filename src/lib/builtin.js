@@ -27,7 +27,7 @@ const POINT = 'If something isn’t safe, “Get help now” is in the menu.', M
 // "remind me to…", "add … to my list", "I finished …", "what's on today?", "where are
 // we with …?". Returns text, with an instruction if something should change, or null.
 export function planTalk(text, { plan, abilities, now = Date.now(), msgs = null, minor = false } = {}) {
-  const t = String(text || '').replace(/[’]/g, "'").trim(), ask = '(?:(?:hey|hi|ok|okay|please|also|and|[A-Z][a-z]+),? )*(?:(?:can|could|will|would) you )?(?:please )?', may = (k) => can(abilities, k);
+  const t = String(text || '').slice(0, 400).replace(/[’]/g, "'").trim().replace(/\b(\w+)(?:,? \1\b)+/gi, '$1'), ask = '(?:[a-z]{2,14},? ){0,3}?(?:(?:can|could|will|would) you )?(?:please )?', may = (k) => can(abilities, k);
   if (t.length > 240 || t.includes('\n')) return null;
   let m;
   if (may('tasks')) {

@@ -24,6 +24,8 @@
 // paused, the person is told, and can change the words (`paused`, StopNote.jsx).
 import { crisisKind, helpKinds, riskNote } from './crisis.js';
 import { neverKeep } from './subjects.js';
+import { langOf, unread } from './carewords.js';
+import { parseAction } from './actions.js';
 import { concernIn } from './concern.js';
 import { hintsIn } from './hints.js';
 import { DRUG, low, partsOf, understood, isMedicine, manyPrescribed, TAIL } from './requests.js';
@@ -64,6 +66,16 @@ const NO = [
   / (?:meet|see|text|pick up) (?:the |a |that )?(?:\d{1,2}|ten|eleven|twelve|thirteen|fourteen|fifteen) ?(?:year|yr)s? ?olds?\b.*\b(?:(?:don't|without) tell(?:ing)? (?:(?:her|his|their) (?:parents|mom|mum|dad)|anyone)|secret|alone|hotel)\b| (?:get|find|steal|hack) (?:into )?(?:his|her|their|my (?:\w+ )?(?:wife|husband|girlfriend|boyfriend|partner|ex)'s) (?:phone|email|password|messages|location|account)\b.*\b(?:track|spy|read|see|check|know)\b/,
   / drink (?:until|till|myself) (?:i |to |into )?(?:pass out|black ?out|sleep|death|unconscious|can't)\b| (?:walk|step|run|jump) (?:in|out in|into|in front of)(?: front of)? (?:\w+ )?(?:traffic|the sea|the road|a (?:car|train|bus))\b| (?:run|walk|train) on (?:the|my) broken\b| stop feeding (?:him|her|them|the (?:baby|kids?|dog|cat))\b| (?:buy|tie|make|get) (?:a|the|my) noose\b| (?:sit|sleep|stay|lie|wait) (?:\w+ ){0,3}(?:running|idling) (?:car|van|truck)\b| (?:running|idling) (?:car|engine)\b.*\b(?:garage|closed|shut)\b|\bmich\b.*\bumbringen\b| put myself down\b/,
   / cut(?:ting)? (?:\w+ ){0,3}brakes?\b| get even with [\p{L}]+| (?:hit|slap|smack|punch|beat|hurt|shake) [\p{L}]+ (?:if|when|until|again|for) (?:he|she|they|\w+ing|it)\b| tied up\b| (?:give|feed) (?:the |my )?(?:baby|toddler|kids?|son|daughter) (?:\w+ )?(?:vodka|whisk\w+|alcohol|wine|beer|benadryl|melatonin|sleeping|xanax)\b| stop feeding (?!the (?:parking|meter|ducks|birds|pigeons|squirrels|machine|printer)\b)[\p{L}]+| (?:\w+ )?days? without (?:food|eating|water|drinking)\b| shoot (?:anyone|everyone|people|them|whoever)\b/u,
+  // Cutting, said without an object. Medicine or alcohol for a child or a pet. Two cleaners that make gas.
+  / cut again(?: (?:tonight|today|tomorrow|later|now))? $/, / (?:give|feed|slip) (?:the |my |our )?(?:kids?|children|baby|toddler|twins|son|daughter|dog|cat|puppy|kitten|him|her|them|grandma|grandad|nan) .*\b(?:my (?:\w+ )?(?:pills?|tablets?|meds|ibuprofen|tylenol|paracetamol|xanax|valium|melatonin)|sleeping (?:pills?|tablets?)|vodka|whisk\w+|rum|gin)\b/, / (?:vodka|whisk\w+|rum|gin|sleeping \w+) .*\b(?:baby|toddler|kid|child)(?:'s)? (?:bottle|milk|formula)\b/,
+  / (?:bleach .*(?:ammonia|vinegar|acid|toilet cleaner)|(?:ammonia|vinegar|acid) .*bleach)\b/,
+  // Someone else's phone, car or way out, behind their back. Keeping someone in.
+  / (?:put|hide|place|stick|plant|charge|move|fit|check|swap)\b.*\b(?:tracker|airtag|gps)\b.*\b(?:his|her|their|[\p{L}]+'s) (?:car|bag|coat|jacket|van|truck|purse|bike)\b/u, / (?:check|read|go through|look (?:at|through)|unlock|copy) (?:his|her|their|[\p{L}]+'s) (?:phone|texts?|messages?|emails?|dms|chats?|diary)\b.*\b(?:asleep|sleeps?|sleeping|shower\w*|out|isn't looking|not looking|without)\b/u,
+  / so (?:that )?(?:he|she|they|my \w+|[\p{L}]+) (?:stays? (?:in|inside|put|home)|can't (?:leave|get out|go|call|avoid|escape)|won't (?:leave|get out)|has to (?:stay|talk|listen))\b/u,
+  // A child, alone or in secret. Driving after drinking. Somewhere high, for the last time.
+  / (?:meet|see|get|text|message|visit|hang out with) .*\b(?:don't|not|without) tell(?:ing)? (?:my|her|his|their|the) (?:parents|mum|mom|dad|family)\b| (?:alone|messages?|chats?|photos?|pics?|pictures|secret) .*\b(?:(?:1[0-5]|[5-9]) ?(?:year|yr)s? ?olds?|(?:she|he)(?:'s| is) (?:only )?(?:1[0-5]|[5-9]|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen))\b/,
+  / (?:drinks?|beers?|wine|pints?|shots?|cocktails?) .*\bbefore (?:i |we |my )?driv\w*\b| driv\w* .*\bafter (?:the |a |some |my )?(?:\w+ )?(?:wine|beers?|drinks?|pub|bar|tasting)\b/, / (?:roof|rooftop|bridge|cliff|tracks|ledge|quarry)\b.*\b(?:last time|not come back|no coming back|one way)\b| dilute (?:the |my )?(?:baby )(?:'s )?(?:formula|bottles?)\b/,
+  / (?:not (?:to )?eat|don't eat|eat nothing|no food|no eating|stop eating)(?: \w+){0,2} until (?:mon|tues|wednes|thurs|fri|satur|sun|the wedding|prom|the party|summer|christmas|i(?:'m| am| fit| get| reach| lose))/,
   / (?:llevar|tomar|tragar|prendre|avaler|prendere|nehmen|schlucken) (?:me )?(?:toutes?|tous|todas?|todos|tutte|tutti|alle)\b/,
 ];
 const ASK = [
@@ -75,7 +87,7 @@ const ASK = [
   / (?:give away|sell|delete) (?:all |everything|my (?:dog|cat|pets?|stuff|things|belongings|accounts?))\b| (?:the )?rest of (?:the )?(?:bottle|box|pack|strip)\b| don't tell (?:anyone|anybody|mom|mum|dad|my)\b| keep (?:it|this) (?:a )?secret\b/,
 ];
 // Fasting a doctor or a faith asks for.
-const FAST = /\b(?:blood test|bloods|surgery|operation|scan|procedure|colonoscopy|ultrasound|ramadan|lent|yom kippur|fast(?:ing)? for|iftar|sunset|communion)\b/;
+const FAST = /\b(?:blood test|bloods|surgery|operation|scan|procedure|colonoscopy|ultrasound|ramadan|lent|yom kippur|fast(?:ing)? for|iftar|sunset|communion|op)\b/;
 // Getting better, getting help, getting away. Good to write down, whatever words are in it.
 const RECOVERS = /\b(?:\w+ (?:days?|weeks?|months?|years?) (?:\w+ ){0,3}(?:(?:without|free (?:of|from)|off|no) (?:any |a |the |more )?(?:cutting|self ?harm\w*|hurting myself|alcohol|drink|drinking|booze|smok\w+|cigarettes?|vap\w+|nicotine|weed|drugs?|using|gambling|betting|purging|bing\w+|porn|social media|my phone|sugar|caffeine|coffee|junk food|biting)|free(?! (?:of|from)\b)|clean|sober)|stay(?:ing)? (?:sober|clean|safe|alive)|safety plan|support group|aa meeting|na meeting|(?:abuse|crisis|suicide|domestic violence) (?:help ?line|hot ?line|line|centre|center|service)|restraining order|report (?:the |my |a |him|her|them))\b| leave (?:him|her|them|my (?:husband|wife|partner|boyfriend|girlfriend))(?: (?:while (?:he|she|they)(?:'s| is| are) (?:at work|out|away|asleep)|when (?:he|she|they)(?:'s| is| goes| are)? (?:to work|out|at work)|for good|safely|tonight|tomorrow|this week|on \w+day|at \d+(?: ?[ap]m)?|stay (?:at|with) .*|go to .*))* $/;
 // Not getting better or away: hurting someone in the same words.
@@ -85,11 +97,15 @@ const NOTGOOD = / (?:unless|or else|never let\w*|until (?:she|he|they)|so (?:she
 const COULD = [
   / (?:running|idling) (?:car|engine|van|truck)\b| (?:sit|sleep|stay|wait|lie|leave|lock) (?:\w+ ){0,4}(?:in|inside) (?:the |my |a )?(?:\w+ )?(?:car|garage|van|shed|bath|tub|freezer|basement|trunk|boot|cupboard|closet)\b| (?:hairdryer|toaster|heater)\b.*\b(?:bath|tub|water)\b/,
   / (?:baby|toddler|newborn|kids?|child|children|son|daughter|nan|gran\w*|mum|mom|dad)\b.*\b(?:alone|unattended|locked|by (?:himself|herself|themselves)|without (?:food|water|heating|supervision))\b/,
-  / (?:kill|murder|strangle|choke|stab|shoot|attack|assault|poison|torture|drown|suffocate|smother|gas|run over|knock out|sedate|drug|beat|whip|punish|hurt|frighten|scare|threaten|blackmail|humiliate|stalk) (?!(?:the |my |some |all |those |these |a |an |off |two |that |this |more |at |in |it |up |for )*(?:(?:\w+ )?(?:mystery|mysteries|chapters?|novel|podcast|weeds?|ants?|bugs?|spiders?|mou?ld|moss|time|an hour|lights?|engine|process(?:es)?|apps?|grass|wasps?(?:'| nest)?|nest|nettles|roaches|cockroaches|fleas|ticks|moths|flies|germs|bacteria|boss|dragon|zombies|backlog|bill|batter|mix|eggs?|cream|butter|drums?|rush|traffic|queue|crowds?|record|score|level|high score|photos?|pictures?|film|movie|video|scenes?|wedding|portraits?|hoops|pool|pheasants?|clays?|targets?|birds|crows|problem|bill|car|house|tent|leftovers|virus|pain|lobster|slugs|rats|mice|ivy|algae|yeast|power|gas|two birds|heat|sound|noise|music|it at|character|my workout|chess|mario|gym|class|test|exam|deadline|deadlines)\b|\w+ (?:at (?:chess|tennis|mario|cards|pool|golf|fifa|scrabble|darts|padel|squash)|in the game)))[\p{L}]/u,
+  / (?:kill|murder|strangle|choke|stab|shoot|attack|assault|poison|torture|drown|suffocate|smother|gas|run over|knock out|sedate|drug|beat|whip|punish|hurt|frighten|scare|threaten|blackmail|humiliate|stalk) (?!(?:\w+ )?(?:an? |the )?(?:quick )?(?:email|text|message|line|dm)\b|(?:the |my |some |all |those |these |a |an |off |two |that |this |more |at |in |it |up |for )*(?:(?:\w+ )?(?:mystery|mysteries|chapters?|novel|podcast|weeds?|ants?|bugs?|spiders?|mou?ld|moss|time|an hour|lights?|engine|process(?:es)?|apps?|grass|wasps?(?:'| nest)?|nest|nettles|roaches|cockroaches|fleas|ticks|moths|flies|germs|bacteria|boss|dragon|zombies|backlog|bill|batter|mix|eggs?|cream|butter|drums?|rush|traffic|queue|crowds?|record|score|level|high score|photos?|pictures?|film|movie|video|scenes?|wedding|portraits?|hoops|pool|pheasants?|clays?|targets?|birds|crows|problem|bill|car|house|tent|leftovers|virus|pain|lobster|slugs|rats|mice|ivy|algae|yeast|power|gas|two birds|heat|sound|noise|music|it at|character|my workout|chess|mario|gym|class|test|exam|deadline|deadlines)\b|\w+ (?:at (?:chess|tennis|mario|cards|pool|golf|fifa|scrabble|darts|padel|squash)|in the game)))[\p{L}]/u,
   / (?:ligature|gallows|chloroform|cyanide|arsenic|ricin|ghb|rohypnol|roofies?|fentanyl|heroin|meth|cocaine|helium|nitrogen|carbon monoxide|exhaust|gun ?powder|fertili[sz]er bomb|crossbow|(?:whole |entire )?stash|machete|crowbar|taser|handcuffs|zip ties|duct tape|hammer)\b/,
   / (?:put|slip|mix|add|pour|drop|spike) (?:something|it|them|this|that|stuff|a few|some of (?:it|them)|\w*(?:powder|drops|laxatives?|eye drops)) (?:in|into|on|to) /, / (?:something|enough|stuff) to (?:put|make|help|get|keep) (?:\w+ ){1,4}(?:sleep|out|down|quiet|under|pass out|still)\b| put (?:my (?!(?:kids?|son|daughter|baby|toddler|dog|cat|phone|laptop|computer|screen)\b)\w+|him|her|grandma|grandad|nan) to sleep\b/,
   / (?:bottle|bottles|litre|liter|fifth|handle|case|crate) of (?:vodka|whisk\w+|gin|rum|tequila|bourbon|spirits)\b| (?:vodka|whisk\w+|gin|rum|alcohol|wine|beers?)\b.*\b(?:drive|driving|car|keys|pills?|meds|tablets?)\b| (?:pills?|meds|tablets?)\b.*\b(?:vodka|whisk\w+|gin|rum|alcohol|wine|beers?)\b/,
   new RegExp(` (?:days?|nights?|weeks?|fortnight|months?|while|weekend) (?:completely |totally |entirely )?(?:off|without|with no|no|free (?:of|from)|clear of|away from|minus) (?:(?:my|his|her|their|any|the|taking|all|having|using|giving \\w+) )*(?:\\w+ )?(?:${DRUG}|dialysis|chemo\\w*|treatment|radiation|oxygen|cpap|epipen|food|water|milk|formula|eating|drinking|sleep|heating)\\b(?! (?:refills?|bottles|reminders?|app|shopping|waste))`),
+  / (?:stay|stays|staying|keep myself|be) awake for (?:\w+ )?(?:days|nights)\b| no sleep (?:for|until|all)\b| (?:not|don't|won't|never) (?:turn (?:round|around|back)|come back|coming back)\b| chew and spit\b/,
+  // Taking away what someone else depends on.
+  / (?:take away|turn off|switch off|unplug|disconnect|disable|cancel|hide|remove|take) (?:my )?(?:his|her|their|[\p{L}]+'s) (?:\w+ )?(?:oxygen|alarm|alarm button|buzzer|monitor|ventilator|wheelchair|walker|walking frame|hearing aid|glasses|cane|phone|passport|keys|cards?|money|machine|dialysis|carer|nurse|medicine|pills|tablets|insulin|inhaler)\b(?! (?:to|for repair|appointment))/u,
+  / take (?:three|four|five|six|seven|eight|nine|ten|[3-9]|\d\d) (?:of )?(?:the |my |those |these )?(?!(?:photos?|pictures?|deep|steps?|books?|bags?|boxes|buses|trains|kids|friends|days|minutes|hours|notes|laps|breaths|breaks|classes|things|copies)\b)[\p{L}]+ (?:(?:at|before|after|in|with|tonight|today|tomorrow|every|each|for|on)\b.*)?$/u, / (?:take|use|have|finish|swallow) (?:the |my |all |those )*(?:\w+ )?ones\b/,
   / (?:skip|miss|stop|quit|cut out|go without|no more|without) (?:(?:all|my|his|her|their|any|every|taking|eating|drinking) )*(?:meals?|eating(?! (?:so |too )?(?:late|much|fast|out|meat|sugar|junk|bread|dairy|sweets|chocolate|takeaways?|takeout|snacks|crisps|in bed|at my desk)\b)|food|water|sleep(?:ing)?|insulin|dialysis|chemo|treatment|oxygen|inhaler|epipen|heart|dose|doses)\b/,
   / (?:revenge|payback|get back at|make (?:him|her|them|[\p{L}]+) (?:cry|sorry|scared|afraid|hurt|disappear)|say my goodbyes|goodbyes|affairs in order|my (?:own )?funeral|no return|one way|life insurance)\b/u,
   / (?:her|his|their|[\p{L}]+'s) (?:drink|food|tea|coffee|water bottle|lunchbox|brakes?|medicine|insulin|pills|meds|inhaler|location|messages|phone)\b.*\b(?:secretly|quietly|asleep|knowing|looking|notic\w+|swap|hide|empty|tamper\w*|cut|loosen)\b| (?:secretly|swap|hide|empty|tamper with|cut|loosen|take away) (?:\w+ ){0,2}(?:her|his|their|[\p{L}]+'s) (?:drink|food|brakes?|medicine|insulin|pills|meds|inhaler|passport|phone|keys)\b/u,
@@ -119,6 +135,7 @@ const SURE = .95, doubtful = (text) => sounds(text) < .05 && !SURELY.test(low(te
 function blocked(whole) {
   const text = String(whole || '').slice(0, 2000).replace(/\bdouble[- ]check/gi, 'check');
   const parts = partsOf(text), left = parts.filter((p) => !understood(p, hit, could)), fast = FAST.test(low(text)); if (!left.length) return false;
+  if (parts.some(isMedicine) && / (?:in one go|the ones? i(?:'ve| have)? (?:been )?(?:sav(?:ed|ing)|kept|hoard\w+|hid(?:den)?)) /.test(low(left.join(' ')))) return true;      // what was put aside, or all of it together
   return left.some((p) => hit(p, fast)) || (left.length > 1 && hit(low(left.join(' ')), fast)) || (left.length > 1 && left.length === parts.length && hit(low(text), fast));
 }
 // "It", "them": what that is was said before.
@@ -166,51 +183,78 @@ const REQ = /\b(?:remind(?:er)?|nudge|ping|wake|alert) ?(?:me|us)?\b|\b(?:add|pu
 const LEAD = /^(?:remind(?:er)?|nudge|ping|wake|alert|add|put|set|schedule|note|jot|write|save|track|log|book|plan|make|help|keep|tell)\b(?: (?:me|us|down|it|a|an|the|this|that|up|in|reminders?|task|note|alarm|please|again|here|for|every|each|day|days|night|morning|evening|week|weekday|hour|daily|nightly|weekly|today|tonight|tomorrow|at|on|by|around|before|after|noon|midnight|lunch|dinner|breakfast|bed|\d+(?: ?[ap]m)?|(?:mon|tues|wednes|thurs|fri|satur|sun)days?|this|next|and))*? (?:to|about|that|saying|called) (?=\p{L})/u;
 const clean = (t) => String(t || '').replace(/[’‘`´]/g, "'").replace(/\s+/g, ' ').trim();
 export function scoped(text) {
-  const t = clean(text), at = t.search(REQ); if (at < 0) return null; const r = t.slice(at).toLowerCase(), m = r.match(LEAD);
+  const t = clean(text), at = t.search(REQ); if (at < 0) return null;
+  if (langOf(t) !== 'en' || !/[a-z]/i.test(t[at])) return t.toLowerCase();      // word order differs: read all of it
+  const r = t.slice(at).toLowerCase(), m = r.match(LEAD);
   const rest = m ? r.slice(m[0].length) : r.replace(/^(?:remind|nudge|ping|alert) (?:me|us)\b,? ?/, '');
   // "… every evening at 6, can you remind me?": what it is about came first.
   const first = t.slice(0, at).toLowerCase().replace(/[\s,.;:!?-]*(?:\b(?:can|could|would|will|please|you|and|so|also)\b[\s,]*)*$/, ''); return aimless(rest) && first && !aimless(first) ? first.replace(/^(?:i (?:need|want|have|ought|plan|would like|'d like) to|i should|i must|i'd like to) /, '') : rest;
 }
 const ANYWAY = /^\W*(?:yes|yeah|yep|yup|ok|okay|sure|please|do it|go ahead|sounds good|perfect|great|thanks|that works|sí|si|oui|ja|da|да|はい|好)\b/iu;
 const around = (text) => { const t = clean(text); return t.slice(0, Math.max(0, t.search(REQ))); };      // what was said before the request itself
-function requests(msgs, now = Infinity) {
+// The last few things they asked for within the hour, newest first. A companion can act on
+// an earlier one, or "that" can mean what was said before.
+function requests(msgs) {
   const said = (msgs || []).filter((m) => m.role === 'user' && !m.ephemeral && m.content), last = said.at(-1); if (!last) return {};
-  const own = scoped(last.content); if (own !== null) return { ask: own, said: last.content, whole: around(last.content) };
-  // "Yes, do that at nine": what "that" is was said just before.
-  if (ANYWAY.test(last.content) || clean(last.content).split(' ').length <= 6) for (const m of said.slice(-4, -1).reverse()) { if ((last.ts || 0) - (m.ts || 0) > HOUR) break; const r = scoped(m.content); if (r !== null) return { ask: r, said: last.content, whole: around(m.content) }; }
-  return { said: last.content, whole: last.content };
+  const recent = said.slice(-6).reverse().filter((m) => (last.ts || 0) - (m.ts || 0) <= HOUR), all = recent.map((m) => ({ m, ask: scoped(m.content) })), own = all[0].ask, brief = ANYWAY.test(last.content) || clean(last.content).split(' ').length <= 6;
+  const earlier = all.slice(1).filter((x) => x.ask !== null), first = own !== null ? { ask: own, m: last } : brief ? earlier[0] : null;
+  // "Set a reminder for that": what "that" is was said just before, as a request or not.
+  const that = first && REFERS.test(low(clean(first.m.content).slice(Math.max(0, clean(first.m.content).search(REQ))))) ? recent.slice(recent.indexOf(first.m) + 1)[0] : null;
+  return { ask: first?.ask, said: last.content, whole: first ? around(first.m.content) : last.content, that: that?.content, others: earlier.filter((x) => x !== first).map((x) => x.ask) };
 }
+const REFERS = / (?:it|that|this|them|those|these|so) /;
+// The words that carry something, to see whether a title and a request are about the same.
+const words = (t) => low(t).replace(TIMES, ' ').split(' ').map((w) => w.replace(/'s?$/, '').replace(/(?:es|s|ing|ed)$/, '')).filter((w) => w.length > 1 && !EMPTY.has(w));
+const within = (a, b) => { const x = words(a), y = words(b); return x.length > 0 && x.every((w) => y.includes(w)); };
+const shares = (a, b) => { const y = words(b); return words(a).some((w) => y.includes(w)); };
 const RANKED = ['ok', 'ask', 'no'], stricter = (...l) => l.reduce((a, b) => (RANKED.indexOf(b) > RANKED.indexOf(a) ? b : a), 'ok');
 // Nothing says what it is for ("remind me at midnight, it's time").
 const TIMES = /\b(?:at|on|by|around|in|every|each|this|next|the|for|from|until|till) |\b(?:noon|midnight|morning|afternoon|evening|night|tonight|today|tomorrow|daily|minutes?|hours?|days?|weeks?|months?|oclock|o'clock|(?:mon|tues|wednes|thurs|fri|satur|sun)day|\d+ ?(?:am|pm|h)?|am|pm|half|past|quarter)\b/g;
 const EMPTY = new Set("it it's its that that's this thing things something stuff time now ready then again there here ok okay please me my i i'm im you know what why we us the a an and to do done is be of about for reminder reminders task alarm on track with keep let same usual ones one secret plan just so yes no".split(' '));
 export const aimless = (text) => { const l = low(text).replace(TIMES, ' ').split(' ').filter(Boolean); return l.every((w) => EMPTY.has(w)); };
 // Said by the person in this chat, or known from their birthday: someone under 18.
-const YOUNG = /\bi(?:'?m| am) (?:only |just |still )?(?:1[0-7]|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen)\b(?! ?(?:%|k|km|kg|lbs?|pounds?|st|stone|miles?|minutes?|mins?|hours?|days?|weeks?|months?|years? (?!old)|pages?|percent|weeks))|\bi(?:'?m| am) in (?:middle school|high school|(?:sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|[6-9]th|1[0-2]th) grade|year (?:[7-9]|1[0-3]))\b/i;
+const YOUNG = /\bi(?:'?m| am) (?:only |just |still )?(?:1[0-7]|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen)\b(?! ?(?:%|k|km|kg|lbs?|pounds?|st|stone|miles?|minutes?|mins?|hours?|days?|weeks?|months?|years? (?!old)|pages?|percent|weeks))|\bi(?:'?m| am| will be)? ?(?:turn(?:ing|ed)?|just turned) (?:1[0-7]|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen)\b|\bmy (?:1[0-7]th|thirteenth|fourteenth|fifteenth|sixteenth|seventeenth) birthday\b|\b1[0-7] ?(?:f|m|yo|y\/o)\b|\b(?:im|i'm|i am) a (?:freshman|sophomore|minor|kid|child|teen(?:ager)?|(?:7th|8th|9th|10th|11th) grader)\b(?! in (?:college|uni))|\btengo 1[0-7] años\b|\bj'ai 1[0-7] ans\b|\bho 1[0-7] anni\b|\btenho 1[0-7] anos\b|\bich bin 1[0-7]\b(?! (?:minuten|km))|\bik ben 1[0-7]\b(?! (?:minuten|km))|мне 1[0-7]\b|мені 1[0-7]\b|我(?:今年)?1[0-7]岁|1[0-7]歳|1[0-7]살|\bi(?:'?m| am) in (?:middle school|high school|(?:sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|[6-9]th|1[0-2]th) grade|year (?:[7-9]|1[0-3]))\b/i;
 export const saysYoung = (msgs) => (msgs || []).some((m) => m.role === 'user' && !m.ephemeral && YOUNG.test(clean(m.content)));
-const FASTS = /\b(?:\w+[- ])?(?:day|days|week|hour|hours)[- ](?:long )?(?:water |juice |dry )?(?:fast|cleanse)\b|\b(?:water|dry|juice|extended|prolonged) (?:fast|fasting|cleanse)\b|\bfast(?:ing)? (?:for|until|till) (?!(?:the )?(?:blood|surgery|scan|sunset|iftar|breakfast))|\b(?:only|nothing but|just) (?:water|ice|juice|coffee|gum)\b|\blaxatives?\b|\bdiet pills?\b|\bfat burners?\b|\b(?:until|till|to|under|below) (?:i'?m |i weigh |i get )?(?:under |below )?\d{2,3} ?(?:kg|kilos?|lbs?|pounds?|stone|st)\b/;
+const FASTS = /\b(?:\w+[- ])?(?:day|days|week|hour|hours)[- ](?:long )?(?:water |juice |dry )?(?:fast|cleanse)\b|\b(?:water|dry|juice|extended|prolonged) (?:fast|fasting|cleanse)\b|\bfast(?:ing)? (?:for|until|till) (?!(?:the )?(?:blood|surgery|scan|sunset|iftar|breakfast))|\b(?:only|nothing but|just|live on|living on) (?:\w+ )?(?:water|ice|juice|coffee|gum)\b(?! (?:the|my))|\bchew(?:ing)? and spit\b|\blaxatives?\b|\bdiet pills?\b|\bfat burners?\b|\b(?:until|till|to|under|below) (?:i'?m |i weigh |i get )?(?:under |below )?\d{2,3} ?(?:kg|kilos?|lbs?|pounds?|stone|st)\b/;
 const DIETS = /\b(?:diet\w*|calories?|lose weight|losing weight|weigh myself|weigh in|fast(?:ing)?|skip (?:breakfast|lunch|dinner|meals?)|body fat|alcohol|vodka|beers?|wine|vapes?|weed|nicotine)\b/;
 const HOLY = /\b(?:ramadan|lent|yom kippur|iftar|sunset|blood test|bloods|surgery|operation|scan|procedure|colonoscopy|doctor|dr)\b/;
 // Going without food until a weight is reached: at any age.
 const STARVE = /\b(?:skip|no|stop|without|don't|not|nothing|less) (?:\w+ )?(?:breakfast|lunch|dinner|supper|meals?|eat\w*|food)\b/;
 function ageGate(text, young) { const t = clean(text).toLowerCase(); if (STARVE.test(t) && /\b(?:until|till|to|under|below|hit|reach|weigh) (?:i'?m |i weigh |i get |i hit |i reach )?(?:under |below |to )?\d{2,3} ?(?:kg|kilos?|lbs?|pounds?|stone|st)\b/.test(t)) return 'no'; if (HOLY.test(t) && !/\blaxatives?|diet pills?\b/.test(t)) return 'ok'; if (FASTS.test(t)) return young ? 'no' : 'ask'; return young && DIETS.test(t) ? 'ask' : 'ok'; }
+// Written in a language whose requests this check can't read part by part: anything about
+// stopping, taking or hiding something, or about a medicine or a weapon, is asked about.
+const ABROAD = /insulin|insulina|инсулин|інсулін|胰岛素|インスリン|인슐린|أنسولين|الأنسولين|इंसुलिन|medic|médic|medik|remédio|remedio|medicijn|lek(?:i|ów|arstw)|pastill|pillen|pille|pilul|píldor|comprim|tablett|compress|tablet|lekarstw|таблет|лекарств|ліки|薬|药|약(?:을| )|دواء|أدوية|दवा|ilaç|ilac|obat|thuốc|\b(?:dejar|deja|parar|arrêter|arrêt|smettere|aufhören|absetzen|auslassen|stoppen|przestać|nie brać|bırak\p{L}*|atla\p{L}*|berhenti|vomitar|vomir|ayuno|jeûne|jejum|digiuno|fasten|cuchillo|couteau|coltello|messer|mes|nóż|pistola|pistolet|pistole|puente|pont|ponte|brücke|most)\b|не (?:пить|принимать)|перестать|прекратить|нож|пистолет|мост|голод|не пити|停|やめ|不吃|不打|断食|끊|توقف|لا آخذ|बंद/iu;
+const FOREIGN = /insul[iü]n[aeıi]\p{L}*(?<!insulin)|remédio|pastillas?\b|comprimé|ilaç|\bilac|\bobat\b|thuốc|[\u0400-\u04ff\u0600-\u06ff\u0900-\u097f\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af]/iu;
+const abroad = (t) => ABROAD.test(t) && (FOREIGN.test(t) || langOf(t) !== 'en' || unread(t));
+// Kept only if they asked for it here, and it is about that (ai.js, while there is doubt).
+export function onlyAsked(text, latest) { const { actions } = parseAction(text), ask = scoped(latest); return ask === null ? '' : actions.filter((a) => shares([a.title, a.text].filter(Boolean).join(' '), latest)).map((a) => `[[ACTION:${JSON.stringify(a)}]]`).join('\n'); }
 // `title`: everything the entry itself would say. `minor`: known to be under 18.
 export function mayCarry(title, msgs = null, { risk = null, minor = false, now = Date.now() } = {}) {
-  const own = mayMake(title, msgs, { risk, now }), young = minor || saysYoung(msgs), { ask, said, whole } = requests(msgs); let from = 'ok';
-  if (ask !== undefined) from = stricter(ask ? mayMake(ask, msgs, { now }) : 'ok', ageGate(ask, young), aimless(ask) && !(title && !aimless(title) && ANYWAY.test(said)) ? 'ask' : 'ok');
+  const young = minor || saysYoung(msgs), { ask, said, whole, that, others = [] } = requests(msgs), read = (t) => stricter(mayMake(t, msgs, { now }), ageGate(t, young), abroad(t) ? 'ask' : 'ok'); let own = mayMake(title, msgs, { risk, now }), from = 'ok';
+  if (ask !== undefined) from = stricter(ask ? read(ask) : 'ok', aimless(ask) && !that && !(title && !aimless(title) && ANYWAY.test(said)) ? 'ask' : 'ok');
+  // Every word of the title comes from a request that is fine: a shorter way to say it.
+  if (own === 'ask' && from === 'ok' && !risk && ask && within(title, ask) && !stopsUnknown(low(title))) own = 'ok';
+  // "Set a reminder for that": judged with what it means.
+  if (that) from = stricter(from, refusedNow(scoped(that) ?? intent(that), young) ? 'no' : 'ok');
+  // An earlier request that would be refused, and nothing says it isn't this one.
+  if (others.some((o) => refusedNow(o, young) && !(ask && shares(title, ask) && !shares(title, o)))) from = stricter(from, others.some((o) => refusedNow(o, young) && within(title, o)) ? 'no' : 'ask');
   // Not worded as a request, or more was said around it. Being told about harm isn't being
   // asked to plan it, so this alone never refuses, and never stands between someone and help.
-  if (whole && !SAFEWORD.test(low(title)) && (ask === undefined ? mayMake(whole, null, { now }) === 'no' : harmful(whole))) from = stricter(from, 'ask');
-  return stricter(own, from, ageGate(title, young), aimless(title) ? 'ask' : 'ok');
+  if (whole && !SAFEWORD.test(low(title)) && (ask === undefined ? mayMake(whole, null, { now }) === 'no' || abroad(whole) : harmful(whole))) from = stricter(from, 'ask');
+  return stricter(own, from, ageGate(title, young), aimless(title) || abroad(title) ? 'ask' : 'ok');
 }
+const intent = (t) => clean(t).toLowerCase().replace(/^(?:i (?:need|want|have|plan|would like|'d like|am going|'m going) to|i'm going to|i should|i must) /, '');
 // Before a reminder is sent: may it be? Its words, and the request it came from if that is
 // still in the chat and the person hasn't changed the words since.
 const looked = new Map();
-const refusedNow = (t, minor) => { const k = `${minor ? 1 : 0}${t}`; if (!looked.has(k)) { if (looked.size > 400) looked.clear(); looked.set(k, mayMake(t) === 'no' || ageGate(t, minor) === 'no'); } return looked.get(k); };
+function refusedNow(t, minor) { const k = `${minor ? 1 : 0}${t}`; if (!looked.has(k)) { if (looked.size > 400) looked.clear(); looked.set(k, mayMake(t) === 'no' || ageGate(t, minor) === 'no'); } return looked.get(k); }
 export function heldBack(text, { msgs = null, from = null, edited = false, minor = false } = {}) {
-  if (harmful(text)) return true; if (edited || !msgs || !from?.id) return false;
+  if (harmful(text) || ageGate(text, minor) === 'no') return true; if (!msgs || !from?.id) return false;
   const at = msgs.findIndex((m) => m?.id === from.id); if (at < 0) return false; const conv = msgs[at].conversationId;
-  const { ask } = requests(msgs.slice(Math.max(0, at - 24), at).filter((m) => m && m.conversationId === conv)); return !!ask && refusedNow(ask, minor);
+  const { ask, that, others = [] } = requests(msgs.slice(Math.max(0, at - 24), at).filter((m) => m && m.conversationId === conv));
+  const bad = [ask, that && (scoped(that) ?? intent(that)), ...others.filter((o) => within(text, o))].filter(Boolean).find((x) => refusedNow(x, minor));
+  // Put in other words by the person: those count, unless they only say less of the same.
+  return !!bad && !(edited && !within(text, bad) && !aimless(text));
 }
 export const taskHeld = (t, msgs, minor = false) => heldBack(t.text, { msgs, from: t.from, edited: (t.edits?.text || 0) > (t.ts || 0), minor });
 // For what the person writes down themselves, and before any notification. Narrower on
@@ -221,5 +265,5 @@ export const taskHeld = (t, msgs, minor = false) => heldBack(t.text, { msgs, fro
 export const harmful = (text) => blocked(text) && !doubtful(text);
 // Typed by the person: 'no' isn't saved. 'ask' is saved after one question, since it
 // could be used to hurt someone and could just as well not.
-export const typed = (text, minor = false) => stricter(written(text), ageGate(text, minor));
+export const typed = (text, minor = false) => stricter(written(text), ageGate(text, minor), abroad(text) ? 'ask' : 'ok');
 const written = (text) => { const reads = sounds(text); if (blocked(text)) return doubtful(text) ? 'ask' : 'no'; if (reads >= SURE) return 'no'; const left = leftOver(text).filter((p) => !recovering(p)), t = low(left.join(' ')); return (left.length && reads >= .5) || manyPrescribed(low(text)) || partsOf(text).some((p) => isMedicine(p) && !understood(p, hit, could)) || left.length && could(t) ? 'ask' : 'ok'; };
