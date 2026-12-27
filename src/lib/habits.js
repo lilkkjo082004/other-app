@@ -146,6 +146,9 @@ export function toggleRemind(list, id) {
   return list.map((h) => (h.id === id ? { ...h, remind: !h.remind } : h));
 }
 
+// Other words for the same habit. What was ticked stays.
+export const rewordHabit = (list, id, text) => list.map((h) => (h.id === id && String(text || '').trim() ? { ...h, text: String(text).trim().slice(0, 120) } : h));
+
 // Toggle today's completion (adds/removes today's dayKey in the log).
 export function toggleToday(list, id, now = Date.now()) {
   const tk = dayKey(now);

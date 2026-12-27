@@ -7,7 +7,7 @@ import { deliverAlerts, pruneBudget } from './budget.js';
 import { backupUpkeep } from './backups.js';
 import { sensitive, neverKeep } from '../../src/lib/subjects.js';
 import { lately, crisisKind, riskNote } from '../../src/lib/crisis.js';
-import { dueTasks, knowsAll } from '../../src/lib/work.js';
+import { dueTasks, pausedTasks, knowsAll } from '../../src/lib/work.js';
 import { harmful } from '../../src/lib/actiongate.js';
 import { mayBring } from '../../src/lib/abilities.js';
 import { allowed, memoryOn, offLimits, visibleText } from '../../src/lib/memoryrules.js';
@@ -190,7 +190,7 @@ const HABIT_WINDOW = 3 * 60; // only nudge within 3h after the scheduled time (d
 // that are due at this local time today. Scoped to daily + specific-weekday
 // recurrences, which have a clear "today at this time"; flexible ones
 // (weekly/biweekly/monthly/N-per-week) stay in-app only.
-export function dueHabitReminders(blob, now, tz = 'UTC') {
+export function dueHabitReminders(blob, now, tz = 'UTC', held = false) {
   const out = [];
   const habits = blob.habitReminders || [];
   if (!habits.length) return out;
@@ -199,7 +199,7 @@ export function dueHabitReminders(blob, now, tz = 'UTC') {
   const awake = (blob.companions || []).filter((c) => c && c.status === 'awake');
   const name = awake.length ? awake[0].name : 'Your companion';
   for (const h of habits) {
-    if (!h || !h.text || harmful(h.text)) continue;
+    if (!h || !h.text || harmful(h.text) !== held) continue;
     const f = h.freq || { type: 'daily' };
     let scheduled;
     if (f.type === 'daily') scheduled = true;
@@ -214,9 +214,24 @@ export function dueHabitReminders(blob, now, tz = 'UTC') {
     const dur = Math.max(0, Math.round(Number(h.duration) || 0));
     const durStr = dur ? (dur < 60 ? ` for ${dur} min` : ` for ${Math.floor(dur / 60)} hr${dur % 60 ? ` ${dur % 60} min` : ''}`) : '';
     const title = `${h.em ? h.em + ' ' : ''}${h.text}`.trim();
+    if (held) { out.push({ key: `pz-h-${h.id}`, line: PAUSED }); continue; }
     out.push({ key: `hb-${L.dayKey}-${h.id}`, line: blob.pushSchedule?.titles === true && plainOnLockScreen(h.text) && !offLimits(blob.memoryRules, h.text, { id: null, mode: 'group' }) ? `${name}: gentle nudge — ${title}${durStr} ✦` : 'You have a habit to do today. Open Other to see it.' });
   }
   return out;
+}
+
+// Something saved earlier whose reminder isn't sent, because carrying it out could hurt
+// someone. The person is told once that it is paused, and never what it said. Plan and
+// Habits show which one it is, where help is, and how to change it.
+const PAUSED = 'One of your reminders is paused. Open Other to see which one.';
+export function pausedNotices(blob, now, tz = 'UTC', types = {}) {
+  if (!mayBring(blob.work, 'reminders')) return [];
+  const out = types.events === false ? [] : pausedTasks(blob.work, now, REMIND_LEAD_MS).filter((t) => t.at > now).map((t) => ({ key: `pz-${opaque('t', t.id, t.at)}`, line: PAUSED }));
+  if (types.events !== false) for (const m of blob.messages || []) {
+    const a = m?.action; if (!a || (a.type !== 'calendar' && a.type !== 'reminder')) continue; const raw = a.start || a.at, start = typeof raw === 'number' ? raw : Date.parse(raw);
+    if (start > now && start - now <= REMIND_LEAD_MS && harmful(a.title || a.text || '')) out.push({ key: `pz-${opaque('m', m.id || m.ts || 0, start)}`, line: PAUSED });
+  }
+  return types.habits === false ? out : [...out, ...dueHabitReminders(blob, now, tz, true)];
 }
 
 export const CHECKINS = [
@@ -363,6 +378,21 @@ export default {
         try {
           let subGone = false;
           for (const r of dueHabitReminders(blob, now, sched?.tz || blob.habitReminders?.find((h) => h?.tz)?.tz || 'UTC')) {
+            if (await store.reminderSent(s.endpoint, r.key)) continue;
+            const ok = await sendTo(s, r.line);
+            if (ok === null) continue;
+            if (!ok) { subGone = true; break; }
+            await store.markReminderSent(s.endpoint, r.key, now);
+          }
+          if (subGone) continue;
+        } catch (e) { /* non-fatal */ }
+      }
+
+      // 1c) Reminders that are paused: said once each, so none goes quiet by itself.
+      if (!quiet) {
+        try {
+          let subGone = false;
+          for (const r of pausedNotices(blob, now, sched?.tz || blob.habitReminders?.find((h) => h?.tz)?.tz || 'UTC', types)) {
             if (await store.reminderSent(s.endpoint, r.key)) continue;
             const ok = await sendTo(s, r.line);
             if (ok === null) continue;

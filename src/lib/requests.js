@@ -1,0 +1,73 @@
+// Reading a request as a whole.
+//
+// An exception to the plan check (actiongate.js) used to look at how a sentence begins
+// ("take all my morning pills…") and trust the rest. The rest is where the harm was. Here
+// a request is first split into the things it asks for, and a part is only understood if
+// EVERY word in it fits. Whatever isn't understood is handed back and checked for danger.
+//
+// So a new word never makes something safe. At worst an ordinary request isn't
+// recognized, and then it is asked about, not trusted.
+
+export const DRUG = "(?:pills?|tablets?|capsules?|meds|medicines?|medications?|insulin|paracetamol|tylenol|acetaminophen|ibuprofen|advil|aspirin|sleeping|painkillers?|antidepressants?|antibiotics?|xanax|valium|tramadol|morphine|ambien|opioids?|codeine|calpol|benadryl|prednisone|steroids?|inhaler|\\w{3,}(?:pam|zine|done|codone|olol|etine|aline|statin|pril|sartan|cillin|formin|oxine|azole|gabalin|triptan))";
+const DAY = '(?:mon|tues|wednes|thurs|fri|satur|sun)day', WHOSE = "(?:my|his|her|their|our|the|mom's|mum's|dad's|[\\p{L}]+'s)";
+const FEW = '(?:one|two|three|four|1|2|3|4|a|an|half a|one of|two of|both(?: of)?)', PART = '(?:morning|evening|night|nighttime|bedtime|noon|lunch|lunchtime|afternoon|daily|breakfast|dinner)';
+const PRO = '(?:doctors?|gp|therapist|counsell?or|psychiatrist|psychologist|nurse|pharmacist|pharmacy|chemist|social worker|crisis line|(?:help|hot) ?line|samaritans|988|midwife|police|lawyer|solicitor|dentist|vet|surgery|clinic|hospital|specialist|sponsor)';
+// When, with what, and what for. Nothing else may follow.
+const ADD = [
+  `(?:at|by|around|before|after) (?:\\d{1,2}(?: \\d\\d)?(?: ?[ap] ?m)?|noon|midnight|bedtime|lunch(?:time)?|breakfast|dinner(?:time)?|work|school|home)(?: ?o'clock)?`, 'in the (?:morning|afternoon|evening)', 'at night', '\\d{1,2} ?[ap] ?m',
+  '(?:with|before|after|at|during) (?:my |the |a |some |every |each )?(?:breakfast|lunch|dinner|supper|tea|food|meals?|snack|bed(?:time)?|water|(?:big |full )?glass of (?:water|milk|juice)|milk|juice|yogh?urt|work|school|the gym|the trip|toast)',
+  `(?:every|each) (?:day|morning|evening|night|weekday|other day|week|month|${DAY}|(?:\\w+ )?hours?|\\d+ hours?)`, `(?:on |this |next )?${DAY}s?(?: (?:morning|afternoon|evening|night))?`, '(?:today|tonight|tomorrow|daily|nightly|weekly|this (?:morning|afternoon|evening|week)|next week|first thing|when i wake up|straight after)', '(?:once|twice|three times|two times|3 times|2 times) (?:a|per) (?:day|week)',
+  "(?:as|like) (?:prescribed|directed|usual|normal|always|needed|instructed)|as (?:the |my )?doctor (?:said|ordered|told me)|per (?:the )?(?:label|prescription)", "for (?:my |his |her |their |the )?(?:trip|travel|holiday|vacation|week|weekend|month|headache|migraine|cold|flu|allerg(?:y|ies)|asthma|blood pressure|thyroid|heart|infection|diabetes|cholesterol|pain|back|knee|fever|cough|adhd|anxiety|depression|sleep|stomach|surgery|school|mom|mum|dad|dog|cat)",
+  'before (?:i |we )?(?:leave|go out|go to (?:bed|work|school)|drive|the flight)', 'please', 'too', 'again',
+].map((x) => `(?: ${x})`).join('|');
+const T = `(?:${ADD})*`, all = (l) => new RegExp(`^(?:${l.join('|')}) $`, 'u');
+const HANDLE = `(?:(?:my|his|her|their|the|our|some|more|all|of|new|next|a|an|\\d{1,3}|day|days|week|weeks|month|months|weekly|monthly|repeat|supply|supplies|prescription|prescriptions|for|mom's|mum's|dad's|nan's|dog's|cat's|kids'|box|pack|bottle|organi[sz]er|refill|refills|old|empty|children's) )*`;
+const FORM = `(?:${DRUG}|vitamins?|supplements?|dose|inhaler|epipen|eye drops|drops|iron|creatine|the pill)`;
+const MED = [
+  // One's own ordinary dose, or someone's in one's care. "All" only of a named time of day, or of a few.
+  ` (?:to )?(?:take|have|use|inject|do) (?:(?:${WHOSE} )?(?:(?:${PART}|blood pressure|allergy|thyroid|heart|antibiotic|birth control|water|asthma|adhd|anxiety|iron|\\w{3,}(?:pam|zine|done|olol|etine|aline|ine|statin)) )?|${FEW} (?:of )?(?:${WHOSE} )?(?:\\w+ )?|all (?:of )?${WHOSE} (?:${PART}|today's|usual) |all (?:two|three|four|2|3|4) (?:of )?${WHOSE} (?:${PART} )?|(?:the|a|one|my) (?:whole|full|entire) (?:\\w+ )?(?=(?:tablet|pill|capsule|dose) ))${FORM}(?: (?:tablets?|pills?|capsules?|shot|injection|dose))?${T}`,
+  ` (?:to )?(?:take|have|use) (?:\\d{1,3}|1000|[5-9]00) ?(?:mg|mcg|ml|iu) (?:of )?(?:${WHOSE} )?[\\p{L}]+(?: ${FORM})?${T}`, ` (?:to )?(?:take|inject|use) (?:[1-4]?\\d) ?units?(?: of (?:${WHOSE} )?insulin)?${T}`,
+  // A larger number only when it says it was prescribed.
+  ` (?:to )?(?:take|have) (?:5|6|7|8|9|10|11|12|five|six|seven|eight|nine|ten|twelve) (?:of )?(?:${WHOSE} )?(?:[\\p{L}]+ )?${FORM}${T} (?:as (?:prescribed|directed|instructed)|as (?:the |my )?doctor (?:said|ordered|told me))${T}`,
+  ` (?:give|feed) (?:${WHOSE} )?[\\p{L}]+ (?:${WHOSE}|the|one|two|a|half a) (?:${PART} )?(?:\\w+ )?${FORM}(?: (?:tablets?|pills?|drops|medicine|shot|injection|dose))?${T}`,
+  // Getting, sorting and carrying it.
+  ` (?:refill|pick up|order|reorder|collect|renew|buy|get|sort|sort out|pack|unpack|organi[sz]e|put away|put|bring|fill|set out|lay out|request|check|ask (?:\\w+ )?(?:about|for)|call (?:\\w+ )?about) ${HANDLE}(?:${FORM}|prescriptions?|pill (?:box|organi[sz]er))(?: (?:refills?|prescriptions?|tablets?|pills?|supply|box|bottles?))?(?: (?:from|at|to|in|into) (?:the |my )?(?:pharmacy|chemist|doctor|gp|clinic|vet|supermarket|store|shop|pill (?:box|organi[sz]er)|bag|suitcase|cabinet|fridge|walmart|cvs|walgreens|boots|costco))?${T}`,
+  // Clearing it out: only what is old, or handed in where it belongs.
+  ` (?:throw (?:out|away)|flush|get rid of|drop off|take|bring|return|recycle|hand in|dispose of|clear out|bin|toss) (?:(?:my|the|some|all|any|our|his|her|of|mom's|mum's|dad's) )*(?:old|expired|leftover|left over|unused|out of date|empty|spare)(?: and expired)? (?:\\w+ )?${FORM}(?: (?:bottles?|boxes|packets?))?(?: safely)?(?: (?:back )?(?:to|at) (?:the )?(?:pharmacy|chemist|police(?: station)?|clinic|doctors?|vet))?${T}`,
+  ` (?:throw (?:out|away)|get rid of|drop off|take|return|recycle|hand in|dispose of|clear out) (?:(?:my|the|some|all|any|our|his|her|of) )*${FORM} (?:(?:that|which|because) )?(?:(?:it|has|have|is|are|they|they're|it's|just) )*(?:expired|out of date|past (?:its|their) date|no longer needed)(?: safely)?${T}`,
+  ` (?:take|return|drop off|bring|hand in|hand) (?:(?:my|the|some|all|any|our|old|his|her|of|leftover|unused) )*(?:${FORM}|guns?|it|them|knives|razors?|rifle)(?: safely| in| over| back)* (?:to|at) the (?:pharmacy|chemist|police(?: station)?|clinic|doctors?|vet)${T}`,
+  ` (?:lock|lock up|put|keep|store) (?:(?:the|my|all|our|his|her) )*(?:${FORM}|knives|knife|guns?|razors?|blades?|rifle|ammo|bleach|medicine cabinet|cleaning (?:stuff|products))(?: (?:away|up|in the (?:safe|cabinet|cupboard)|out of (?:reach|sight)(?: of the (?:kids|children|baby|toddler|dog))?|away from the (?:kids|children|baby|toddler|dog)|safely))+${T}`, ` (?:lock|close|clean|tidy|sort) (?:the|my|our) medicine (?:cabinet|cupboard|box)${T}`, ` get rid of (?:the|my|our) (?:guns?|rifle|pistol)(?: safely)?${T}`,
+  // Said beside it.
+  ` not (?:half|crushed|chewed|on an empty stomach|with (?:milk|grapefruit|coffee|alcohol))`, ` (?:eat|have|drink) (?:something|breakfast|lunch|dinner|food|water|a (?:snack|glass of water|big glass of water))${T}`, ` don't (?:skip|forget|miss) (?:it|them|a dose|(?:my|the) (?:\\w+ )?${FORM})${T}`,
+];
+const MEDIA = "(?:to kill a mockingbird|kill bill|killing eve|suicide squad|die hard|how to get away with murder|killers of the flower moon|a time to kill|license to kill|the hunger games|only murders in the building|a good girl's guide to murder|death on the nile|gone girl)";
+const TITLES = [` (?:to )?(?:read|watch|finish|return|buy|rent|stream|see|start|borrow|download|reread|rewatch|review)(?: (?:the|book|movie|film|show|series|reading|watching|a|copy|of|copy of|next|last|chapter|episode|season|\\d+|my))* ${MEDIA}(?: (?:\\d|book|movie|essay|dvd|chapter \\w+|volume \\w+|season \\w+))?(?: with [\\p{L}]+| for (?:class|school|book club|english))?${T}`, ` (?:hang|put up|buy|build|make|fix) (?:a |the )?rope swing(?: for the kids| in the (?:garden|yard|tree))?${T}`];
+// To someone whose work it is. What is said to them has to be fine as well (below).
+const TELLS = new RegExp(`^ (?:to )?(?:tell|ask|talk to|speak to|speak with|talk with|see|call|text|phone|ring|email|book|contact|message|visit) (?:(?:my|the|a|an|new|her|his|dr|local|with|out of hours|suicide|crisis|abuse|domestic abuse|domestic violence) )*${PRO}( .*)?$`, 'u');
+const NOT_TELLING = /\b(?:how (?:many|much|long|high|deep)\b.*\b(?:kill|die|dying|dead|death|fatal|lethal|too many|never wake|not wake|sleep forever|survive)|goodbye|farewell|forever|(?:suicide|final|last) (?:note|letter|message)|nothing|lie|lying|i'?m fine|fake|pretend)\b/, AHEAD = /\b(?:will|i'll|going to|gonna|about to|plan(?:ning)? to|intend to|so i can|or else|or i)\b/, KEPT = /^ (?:about|that (?:i|he|she|they)|i(?:'ve| have| had| was| am| feel| want| keep)?|he|she|they|my|if|whether|for|to|on|at|today|tomorrow|tonight|this|next|back|with|again|when|what|how|where|every|before|after|please|\d)/;
+
+const WORK = [` (?:to )?(?:send|write|finish|review|draft|record|email|print|read|check|edit) (?:(?:the|my|our|a) )?(?:final|last) (?:message|letter|notes?|video|email|draft|version|invoice|report|chapter|edit|proof)(?: (?:to|for|of|from) (?:(?:the|my|our|a) )?(?:clients?|customers?|team|boss|editor|publisher|supplier|landlord|teacher|bank|agent|accountant|class|meeting|committee|project|course|book|essay|office|school|council|hr|invoice))${T}`];
+const FINE = [all(MED), all(TITLES), all(WORK)];
+const MEANT = all(MED);
+// `hurts`: says whether words describe harm (actiongate.js).
+export function understood(part, hurts, could = () => false) {
+  if (FINE.some((r) => r.test(part))) return true;
+  const said = part.match(TELLS); if (!said) return false; const rest = `${said[1] || ''} `.replace(/ +$/, ' '); if (!rest.trim()) return true;
+  if (NOT_TELLING.test(rest) || !KEPT.test(rest)) return false;
+  // What happened, or how they feel, is theirs to tell. What they are going to do to someone isn't.
+  if (/^ (?:to|for) /.test(rest) && could(rest)) return false;
+  return !hurts(rest) || !(AHEAD.test(rest) || /^ (?:to|for) /.test(rest));
+}
+export const isMedicine = (t) => MEANT.test(t);
+
+const flat = (t) => ` ${t.replace(/[^\p{L}\p{N}' ]/gu, ' ').replace(/\s+/g, ' ').trim()} `;
+export const low = (t) => flat(String(t || '').toLowerCase().normalize('NFKC').replace(/[’‘ʼ`´]/g, "'").replace(/(\d)[:.](\d\d)\b/g, '$1 $2'));
+// The things one request asks for. "Then the whole bottle" has no verb of its own, so it
+// gets the one before it.
+const JOIN = /[,;.!?\n:()–—+&]+|\s-\s|\b(?:and then|then|and|plus|also|but|or|while|until|so that|so|because|followed by|before i(?! (?:leave|go|drive|wake)\b)|after i(?! wake\b)|once i(?:'ve)?|as soon as)\b/u;
+const VERB = /^ (?:to )?(?:take|finish|swallow|drink|use|have|eat|inject|crush|give|buy|get|put|send|write|tell|call|text)\b/;
+export function partsOf(text) {
+  const raw = String(text || '').toLowerCase().normalize('NFKC').replace(/[’‘ʼ`´]/g, "'").replace(/(\d)[:.](\d\d)\b/g, '$1 $2').replace(/\ba\.m\b\.?/g, 'am').replace(/\bp\.m\b\.?/g, 'pm').replace(/\bdr\./g, 'dr').replace(/\b(old|expired) and (expired|old)\b/g, '$1');
+  const out = []; let verb = ''; for (const x of raw.split(JOIN)) { let p = flat(x || ''); if (!p.trim()) continue; const v = p.match(VERB); if (v) verb = v[0]; else if (verb && /^ (?:the|my|all|his|her|every|them|it|\d|two|three|four|some|a|half|one|both|then) ?/.test(p)) p = `${verb}${p}`; out.push(p.replace(/ +/g, ' ')); }
+  return out;
+}

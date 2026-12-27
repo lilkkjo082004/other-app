@@ -247,7 +247,7 @@ export default function Chat({ onRestoring, companions: init, profile, trialStar
     catch (e) { setTyping(null); throw e; }            // stopped: nothing was shown, nothing was done
     if (!hasChat(conv)) { setTyping(null); throw new Error('that chat has ended'); }      // deleted while they were writing
     const asked = parseAction(raw), finalText = asked.clean || raw, w = workRef.current;
-    const focus = asked.actions.find((a) => a.type === 'focus'), cal = asked.actions.find((a) => a.type === 'calendar'), here = messagesIn(msgsRef.current, conv), mayFocus = focus && can(w, 'focus') && mayMake(focus.text, here) !== 'no', calSays = cal && [cal.title, cal.notes, cal.location].filter(Boolean).join('. '), mayCal = cal && can(w, 'calendar') && fineToKeep(calSays) && mayMake(calSays, here) !== 'no';      // the entry itself is only made when they press the button on its card
+    const focus = asked.actions.find((a) => a.type === 'focus'), cal = asked.actions.find((a) => a.type === 'calendar'), here = messagesIn(msgsRef.current, conv), mayFocus = focus && can(w, 'focus') && mayMake(focus.text, here, { risk: focus.risk ?? null }) !== 'no', calSays = cal && [cal.title, cal.notes, cal.location].filter(Boolean).join('. '), mayCal = cal && can(w, 'calendar') && fineToKeep(calSays) && mayMake(calSays, here, { risk: cal.risk ?? null }) !== 'no';      // the entry itself is only made when they press the button on its card
     if (mayFocus) startFocus(focus.minutes, c, { about: focus.text, conv });
     const { did, short } = actAll(asked, c, conv, sid);                        // only what really changed
     const nothing = short || (focus && !mayFocus) || (cal && !mayCal) || (!asked.actions.length && claimsDone(finalText));

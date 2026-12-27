@@ -12,6 +12,10 @@ import { pickReminder, loadReminded, markReminded, whenPhrase } from '../lib/rem
 import { harmful } from '../lib/actiongate.js';
 import { habitToRemind, loadHabits, markHabitReminded, remindKey, formatDuration } from '../lib/habits.js';
 
+// Said instead of a reminder that is paused, so it never just stops. Fixed words: nothing is
+// asked of the AI, and what the reminder was about isn't repeated.
+const PAUSED = 'One of your reminders is paused. Other doesn’t remind you of plans where someone could get hurt, and it may have read yours that way by mistake. Look for it in Plan, Habits or your calendar: with other words, it comes back. If anyone isn’t safe, “Get help now” is in the menu.';
+
 // Reminders a companion raises: a saved place nearby, the calendar, and habits.
 export function useNudges({ loadingRef, focusRef, comps, profile, post, setTyping, setLoading, homeOf, profFor, msgsRef, autoSpeak, upcoming, chatMode, work, may = () => true, rulesNow = () => undefined }) {
   // On-device location nudge: when the user is near a saved favorite spot, a
@@ -82,7 +86,7 @@ export function useNudges({ loadingRef, focusRef, comps, profile, post, setTypin
         if (t) out.push({ title: actionTitle(a), when: t, allDay: false, conv: m.conversationId, since: m.ts || 0 });
       }
     }
-    return out.filter((e) => !harmful(e.title));
+    return out.map((e) => (harmful(e.title) ? { ...e, held: true } : e));
   };
   useEffect(() => {
     let alive = true;
@@ -106,6 +110,7 @@ export function useNudges({ loadingRef, focusRef, comps, profile, post, setTypin
       // A title is old words too: one on a subject that is off limits isn't sent.
       const title = offLimits(rulesNow(), due.event.title, { id: null, mode: 'group' }) ? 'something on your list' : due.event.title;
       const focus = `${title} — ${whenPhrase(due.event, now)}`;
+      if (due.event.held) { post({ why: 'reminders', role: 'assistant', companion: c, content: PAUSED, local: true, ts: Date.now() }, conv); remindBusyRef.current = false; return; }
       setTyping(c); setLoading(true);
       try {
         const mode = modeOfConv(conv);
@@ -134,11 +139,12 @@ export function useNudges({ loadingRef, focusRef, comps, profile, post, setTypin
       const awake = comps.filter((c) => c.status === 'awake');
       if (!awake.length) return;
       const now = Date.now();
-      const h = habitToRemind(loadHabits().filter((x) => !harmful(x.text)), now);
+      const h = habitToRemind(loadHabits(), now);
       if (!h) return;
       habitBusyRef.current = true;
       markHabitReminded(remindKey(h, now), now);
       const c = awake[Math.floor(Math.random() * awake.length)];
+      if (harmful(h.text)) { post({ why: 'reminders', role: 'assistant', companion: c, content: PAUSED, local: true, ts: Date.now() }, homeOf(c)); habitBusyRef.current = false; return; }
       setTyping(c); setLoading(true);
       try {
         const habitFocus = `${h.em} ${h.text}${h.duration ? ` for ${formatDuration(h.duration)}` : ''}`;

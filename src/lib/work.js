@@ -126,9 +126,9 @@ export function carryOut(work, a, { comp, mode, living = [], msgId, conv, rules,
   const project = a.project ? best(sees.projects, a.project, (p) => p.name) : null;
   // Card numbers, passwords, and anything that could hurt someone. What isn't clear waits
   // for the person's own yes (`sure`, from the card), and is asked again then.
-  const gate = a.type === 'done' ? 'ok' : mayMake(said, msgs); if (neverKeep(said) || gate === 'no') return null;
+  const gate = a.type === 'done' ? 'ok' : mayMake(said, msgs, { risk: a.risk ?? null }); if (neverKeep(said) || gate === 'no') return null;
   const only = !who.length && who !== 'all';                                    // sensitive: only the person sees it until they share it
-  const held = () => ({ work: w, did: { kind: 'held', text: clip(said, 200), ask: { type: a.type, text: clip(said, 400), ...(a.at ? { at: a.at } : {}), ...(a.due ? { due: a.due } : {}), ...(a.project ? { project: a.project } : {}) } } });
+  const held = () => ({ work: w, did: { kind: 'held', text: clip(said, 200), ask: { type: a.type, text: clip(said, 400), ...(a.at ? { at: a.at } : {}), ...(a.due ? { due: a.due } : {}), ...(a.project ? { project: a.project } : {}), ...(a.risk ? { risk: String(a.risk).slice(0, 12) } : {}) } } });
   if ((a.type === 'task' || a.type === 'reminder') && can(w, 'tasks')) {
     const at = clock(a.at), day = goodDay(String(a.due || '').slice(0, 10)) || (at ? null : goodDay(String(a.at || '').slice(0, 10))), text = clip(a.text || a.title, 200); if (!text || (at && day && dayOf(at) !== day) || (a.type === 'reminder' && (!at || at < now - 6e4))) return null;
     const twin = sees.tasks.find((t) => !t.done && t.text.toLowerCase() === text.toLowerCase() && (t.projectId || null) === (project?.id || null) && now - t.ts < 6e5); if (twin) return { work: w, did: { kind: 'already', task: twin.id, text: twin.text } };
@@ -190,6 +190,9 @@ function reversed(work, did, now) {
 
 // Reminders due within the window. The same rule in the app and on the server.
 export const dueTasks = (work, now, ahead) => workOf(work).tasks.filter((t) => !t.done && t.at && t.at > now - 10 * 6e4 && t.at - now <= ahead && !harmful(t.text));
+// Saved earlier, and not reminded of any more because carrying it out could hurt someone.
+// It stays on the list and says so, and other words bring the reminder back.
+export const pausedTasks = (work, now, ahead = 65 * 6e4) => workOf(work).tasks.filter((t) => !t.done && t.at && t.at > now - 10 * 6e4 && t.at - now <= ahead && harmful(t.text));
 
 // ── Two devices, and deleting a companion ──
 const age = (x) => x.updatedAt || x.doneAt || x.ts || 0;

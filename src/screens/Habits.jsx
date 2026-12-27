@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { C } from '../theme.js';
 import { Shell } from '../components/ui.jsx';
-import StopNote from '../components/StopNote.jsx';
-import { harmful } from '../lib/actiongate.js';
+import StopNote, { AskNote, PausedNote } from '../components/StopNote.jsx';
+import { harmful, typed } from '../lib/actiongate.js';
 import {
-  initHabits, saveHabits, addHabit, removeHabit, toggleToday, toggleRemind,
+  initHabits, saveHabits, addHabit, removeHabit, toggleToday, toggleRemind, rewordHabit,
   doneToday, dueToday, streakOf, weekProgress, scheduleLabel, freqLabel, formatDuration,
   HABIT_IDEAS, SLOTS, FREQ_CHOICES, WEEKDAYS,
 } from '../lib/habits.js';
@@ -12,6 +12,16 @@ import {
 // Habit tracker — add daily/recurring habits (type your own or pick from 20),
 // give each a time of day (or specific time) and a recurrence, then check them
 // off for a gentle streak. Folds in the former "Rituals" tool.
+// Other words for a habit whose reminder is paused. Its history stays.
+function Reword({ h, onSave }) {
+  const [text, setText] = useState(h.text), [no, setNo] = useState(false);
+  return (<form onSubmit={(e) => { e.preventDefault(); const bad = !text.trim() || typed(text) !== 'ok'; setNo(bad); if (!bad) onSave(text.trim()); }} style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
+    <input aria-label="Change the words" value={text} maxLength={120} onChange={(e) => setText(e.target.value)} style={{ flex: '1 1 160px', minWidth: 0, background: C.bg, border: `1px solid ${C.border}`, borderRadius: 9, padding: '9px 11px', fontSize: 14, color: C.text, fontFamily: "'DM Sans',sans-serif" }} />
+    <button style={{ background: 'none', border: `1px solid ${C.border}`, borderRadius: 9, color: C.text, fontSize: 13, padding: '9px 13px', minHeight: 40, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>Save</button>
+    {no && <div role="alert" style={{ flexBasis: '100%', fontSize: 13 }}>That still reads as something where someone could get hurt. Try saying plainly what it is for.</div>}
+  </form>);
+}
+
 export default function Habits({ onBack, onChange }) {
   const [list, setList] = useState(() => initHabits());
   const [stopped, setStopped] = useState(false);
@@ -32,9 +42,9 @@ export default function Habits({ onBack, onChange }) {
   const doneCount = today.filter((h) => doneToday(h, now)).length;
 
   const buildFreq = () => (FREQ_CHOICES.find((f) => f.key === freqKey) || FREQ_CHOICES[0]).build(days);
-  const add = (t, em) => {
+  const add = (t, em, sure = false) => {
     if (!(t || '').trim()) return;
-    if (harmful(t)) { setStopped(true); return; } setStopped(false);
+    const v = typed(t); if (v === 'no' || (v === 'ask' && !sure)) { setStopped({ v, text: t, yes: () => add(t, em, true) }); return; } setStopped(null);
     setList((p) => addHabit(p, t, { em, when, time, freq: buildFreq(), duration }));
     setText('');
   };
@@ -56,7 +66,7 @@ export default function Habits({ onBack, onChange }) {
       </div>
 
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '16px 16px 44px' }}>
-        {stopped && <StopNote onClose={() => setStopped(false)} />}
+        {stopped && (stopped.v === 'no' ? <StopNote onClose={() => setStopped(null)} /> : <AskNote text={stopped.text} onYes={stopped.yes} onClose={() => setStopped(null)} />)}
         {list.map((h) => {
           const done = doneToday(h, now);
           const active = done || dueToday(h, now);
@@ -65,8 +75,9 @@ export default function Habits({ onBack, onChange }) {
           if (h.duration > 0) parts.push(`⏳ ${formatDuration(h.duration)}`);
           if ((h.freq || {}).type === 'timesPerWeek') parts.push(`${weekProgress(h, now)}/${h.freq.n || 2} this week`);
           if (streak > 0) parts.push(`🔥 ${streak}`);
+          const held = h.remind && harmful(h.text);
           return (
-            <div key={h.id} style={{ display: 'flex', alignItems: 'center', gap: 11, background: C.surface, border: `1px solid ${done ? C.glow3 : C.border}`, borderRadius: 13, padding: '11px 13px', marginBottom: 9, opacity: active ? 1 : 0.55 }}>
+            <React.Fragment key={h.id}><div style={{ display: 'flex', alignItems: 'center', gap: 11, background: C.surface, border: `1px solid ${done ? C.glow3 : C.border}`, borderRadius: 13, padding: '11px 13px', marginBottom: 9, opacity: active ? 1 : 0.55 }}>
               <button aria-label={done ? 'Mark not done' : 'Mark done'} onClick={() => setList((p) => toggleToday(p, h.id))} style={{ flexShrink: 0, width: 26, height: 26, borderRadius: '50%', border: `2px solid ${done ? C.glow3 : C.border}`, background: done ? C.glow3 : 'transparent', color: '#0b0a12', cursor: 'pointer', fontSize: 14, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{done ? '✓' : ''}</button>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 13.5, color: C.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{h.em} {h.text}</div>
@@ -74,7 +85,7 @@ export default function Habits({ onBack, onChange }) {
               </div>
               <button aria-label={h.remind ? 'Turn off companion reminder' : 'Have a companion remind me'} aria-pressed={!!h.remind} title={h.remind ? 'A companion will nudge you' : 'Remind me'} onClick={() => setList((p) => toggleRemind(p, h.id))} style={{ flexShrink: 0, background: 'none', border: 'none', color: h.remind ? C.glow1 : C.textDim, fontSize: 15, cursor: 'pointer', opacity: h.remind ? 1 : 0.6 }}>{h.remind ? '🔔' : '🔕'}</button>
               <button aria-label="Remove habit" onClick={() => setList((p) => removeHabit(p, h.id))} style={{ flexShrink: 0, background: 'none', border: 'none', color: C.textDim, fontSize: 15, cursor: 'pointer' }}>×</button>
-            </div>
+            </div>{held && <div style={{ marginBottom: 12 }}><PausedNote><Reword h={h} onSave={(t) => setList((p) => rewordHabit(p, h.id, t))} /></PausedNote></div>}</React.Fragment>
           );
         })}
 
