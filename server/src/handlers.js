@@ -610,7 +610,8 @@ async function ai(request, env) {
   req.bytes += SAFETY_BYTES;
   const who = {
     // Kept as an ordinary call: a record that someone's message was doubted says something about them.
-    uid, feature: judge ? 'chat' : feature, companionId: typeof b.companionId === 'string' ? b.companionId.slice(0, 64) : null,
+    // So it counts towards every limit, and belongs to nobody's record.
+    uid: judge ? null : uid, feature: judge ? 'chat' : feature, companionId: !judge && typeof b.companionId === 'string' ? b.companionId.slice(0, 64) : null,
     callerKey: uid || guest, guestNetwork: guest ? await networkOf(request, env) : null,
   };
   let r = await askModel(env, req, who, model, !!b.stream);

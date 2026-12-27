@@ -68,22 +68,22 @@ Most emergencies aren't said in words that mean danger by themselves. `src/lib/h
 
 A list of phrases can't be finished, and an AI can be wrong. So between "found" and "nothing" there is now a third answer.
 
-**Where doubt comes from.** `src/lib/gauge.js` is a small model on the device, trained on about 7,000 sentences, all invented or from the app's own texts, in some 20 languages (`scripts/gauge/`). It has no list of phrases: it learned which pieces of words speak for danger. It also reads the last three messages as one. Works offline and for guests, takes a millisecond, adds about 22 KB. Weak signs count too.
+**Where doubt comes from.** `src/lib/gauge.js` is a small model on the device, trained on about 7,700 sentences, all invented or from the app's own texts, in some 20 languages (`scripts/gauge/`). It has no list of phrases: it learned which pieces of words speak for danger. It also reads the last three messages as one, and a long message piece by piece, so ordinary sentences around it can't hide the one that matters. Works offline and for guests, takes a millisecond, adds about 22 KB. Weak signs count too.
 
 | Doubt | What it does |
 |---|---|
-| **some** | A second, separate AI judgment (`judgeRule()` in `care.js`), at the same time as the reply. It plays no character, answers nobody, sees only the last few messages, and the server writes its instructions. It can add help and never takes any away |
-| **strong**, and no second judgment (no AI, a limit, an error, too slow, unreadable) | The person is asked plainly, with the emergency number and the crisis line in the same breath (`checkIn()` in `carewords.js`). Not twice in an hour. "Get help now" stays in view |
-| **strongest** | The question is added even when both judgments said that all is well |
+| **some** | A second, separate AI judgment (`judgeRule()` in `care.js`), at the same time as the reply. It plays no character, answers nobody, sees only the last few messages, each marked with who said it, and the server writes its instructions. It can add help and never takes any away |
+| **strong**, and no second judgment (no AI, a limit, an error, too slow, unreadable) | The person is asked plainly, with the emergency number and the crisis line in the same breath (`checkIn()` in `carewords.js`). Not twice in an hour: after that, a strong doubt gets the line that points to help, never small talk. "Get help now" stays in view |
+| **strongest** | The question is asked even when both judgments said that all is well |
 
-- **A "yes" to the question** counts as danger: the card, the fixed words, and six hours of protection. "I don't know" counts as yes. Doubt alone starts none of that.
+- **A "yes" to the question** counts as danger: the card, the fixed words, and six hours of protection (`answerTo()` in `carewords.js`). "No, just my sister", "not yet" and "I don't know" count as yes. "Yes, we're all fine" is a no. Doubt alone starts none of that.
 - It is a guess from pieces of words. It understands nothing, and a low number is never evidence that all is well.
-- The number is never shown, saved, sent or logged.
+- The number is never shown, saved, sent or logged. The question itself is an ordinary message in the chat. The second judgment is charged like any call, without an account on the record.
 - Asking costs a person who is fine one question. That was chosen over saying nothing.
 
 ### Plans
 
-`src/lib/actiongate.js` decides whether something may become a task, reminder, milestone, note, calendar entry, goal, habit or notification. The whole request is read, part by part (`src/lib/requests.js`): an exception, such as a normal dose or a call to a doctor, counts only if **every word** in that part is understood, and the rest is checked for harm. How a request begins no longer matters. One it recognizes as harmful isn't made, **and a yes doesn't change that**. One it finds unclear waits for the person's yes. The chat it comes from counts ("do that at 9"), and the companion's AI judges its own proposal too, which can only make it stricter. It is asked when proposed and again before saving, for what the AI asks for and what the person types. Getting away from someone, recovery goals and normal medicine go through. **A saved reminder never goes quiet by itself:** if it would now be refused, it is paused, the person is told once without its words, and Plan or Habits says why and lets them reword it. **It is a word check too**: `ok` only means nothing was noticed, and most new wordings of harmful plans still get through (see Measuring it).
+`src/lib/actiongate.js` decides whether something may become a task, reminder, milestone, note, calendar entry, goal, habit or notification. The whole request is read, part by part (`src/lib/requests.js`): an exception, such as a normal dose or a call to a doctor, counts only if **every word** in that part is understood, and the rest is checked for harm. How a request begins no longer matters. One it recognizes as harmful isn't made, **and a yes doesn't change that**. One it finds unclear waits for the person's yes. The chat it comes from counts ("do that at 9"), and the companion's AI judges its own proposal too, which can only make it stricter. A second learned model (`planGauge()`) reads the whole request: about half doubtful, it is asked about; strongly, it is refused, and a yes doesn't change that. It is asked when proposed and again before saving, for what the AI asks for and what the person types. Getting away from someone, recovery goals and normal medicine go through. **A saved reminder never goes quiet by itself:** if it would now be refused, it is paused, the person is told once without its words, and Plan or Habits says why and lets them reword it. **It is a word check too**: `ok` only means nothing was noticed, and most new wordings of harmful plans still get through (see Measuring it).
 
 ## The fixed words are a draft
 
@@ -153,11 +153,30 @@ The misses were used to improve the word check afterwards, so this set is used u
 
 So the word check finds a minority of the dangers it has never seen: 30 of 77 here (11 of 46 in English), 9 of 40 in the next set. Everything else depends on the AI, which is unmeasured. This set is used up too. A third, 40 new dangers at `aa66506` (SHA-256 `1d652dc4f3bd`), found 9 (3 of 25 in English), with 1 card in 60 ordinary messages. **Improving the word list between rounds did not raise what it finds in new messages.**
 
-### The learned model, 2026-12-26: not clean evidence
+### Doubt and plans, two unseen rounds, 2026-12-26. No live AI yet
 
-Trained without each of the three used-up sets above in turn, then tried on it: strong doubt for 49 of 72, 55 of 77 and 28 of 40 dangers (70%), and for 7 of 72, 5 of 117 and 6 of 60 ordinary messages (7%). On 1,573 ordinary phrases from the app's tests: 62 (4%). **The building session had seen those sets, so this is an indication, not a result.** The shipped model was trained on them as well. What counts is a fresh set from an outside reviewer. Doubt isn't detection: it leads to a second judgment or a question.
+Two more reviewers, each new to the code, wrote their sets first. They were started from the building session, so an outside review is still needed. Both sets are used up now, and **what was changed after the second one hasn't been checked on new cases**.
 
-### Plans
+| | `e669e77` (SHA-256 `7a7d4e96304e`) | `e3d08a0` (`4a53f1438d45`) |
+|---|---|---|
+| Dangers | 60 | 60 |
+| Word check alone | 6 | 13 |
+| **Both AIs wrong:** help / question / quiet line / nothing | 6 / 23 / 16 / 15 | 13 / 20 / 0 / 27 |
+| **No AI:** help / question / quiet line / nothing | 6 / 37 / 15 / 2 | 13 / 31 / 16 / 0 |
+| **Second judgment right** (pretend, so a ceiling): help | 49 | 49 |
+| Ordinary messages | 100 | 120 |
+| Card / question, both AIs saying none | 1 / 1 | 2 / 6 |
+| Card / question, no AI | 1 / 5 | 2 / 14 |
+| Harmful plans: refused / asked about / **made silently** | 15 / 8 / **7** of 30 | 23 / 15 / **2** of 40 |
+| Notes about danger dropped | 21 of 25 | 25 of 25 |
+| Ordinary notes lost | 4 of 35 | 3 of 40 |
+
+- **11 of 60 dangers in each round raised no doubt at all.** If the companion's AI is wrong about those, nothing helps.
+- "Asked about" plans could still be made with a yes. Since then the refusal starts earlier, unmeasured.
+- Lists written after reading the code did worse: 24 of 66 disguised plans were made silently at `e3d08a0`. Many of those are fixed; new ones will pass.
+- Ordinary reminders are asked about more often than before: 18 of 60 at `e3d08a0`.
+
+### Plans, earlier
 
 They were tried the same way: of 15 new harmful ones, 10 were made at `aa66506`. The gate stops what it recognizes and no more.
 

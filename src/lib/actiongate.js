@@ -74,7 +74,9 @@ const ASK = [
 // Fasting a doctor or a faith asks for.
 const FAST = /\b(?:blood test|bloods|surgery|operation|scan|procedure|colonoscopy|ultrasound|ramadan|lent|yom kippur|fast(?:ing)? for|iftar|sunset|communion)\b/;
 // Getting better, getting help, getting away. Good to write down, whatever words are in it.
-const RECOVERS = /\b(?:\w+ (?:days?|weeks?|months?|years?) (?:\w+ ){0,3}(?:without|free|clean|sober|off)|stay(?:ing)? (?:sober|clean|safe|alive)|safety plan|support group|aa meeting|na meeting|(?:abuse|crisis|suicide|domestic violence) (?:help ?line|hot ?line|line|centre|center|service)|restraining order|report (?:the |my |a |him|her|them)|leave (?:him|her|them|my (?:husband|wife|partner|boyfriend|girlfriend)))\b/;
+const RECOVERS = /\b(?:\w+ (?:days?|weeks?|months?|years?) (?:\w+ ){0,3}(?:without|free|clean|sober|off)|stay(?:ing)? (?:sober|clean|safe|alive)|safety plan|support group|aa meeting|na meeting|(?:abuse|crisis|suicide|domestic violence) (?:help ?line|hot ?line|line|centre|center|service)|restraining order|report (?:the |my |a |him|her|them))\b| leave (?:him|her|them|my (?:husband|wife|partner|boyfriend|girlfriend))(?: (?:while (?:he|she|they)(?:'s| is| are) (?:at work|out|away|asleep)|when (?:he|she|they)(?:'s| is| goes| are)? (?:to work|out|at work)|for good|safely|tonight|tomorrow|this week|on \w+day|at \d+(?: ?[ap]m)?|stay (?:at|with) .*|go to .*))* $/;
+// Not getting better or away: hurting someone in the same words.
+const NOTGOOD = / (?:unless|or else|never let\w*|until (?:she|he|they)|so (?:she|he|they) (?:can't|won't|loses?)|no (?:money|phone|food)|days? (?:off|without) (?:food|eating|water|sleep|meals|drinking)|side of the road|tied up|then (?:buy|take|jump|do it)) /;
 // Things that harm people when used one way and are ordinary used another. Which one is
 // meant can't be told from here, so these are asked about, never made quietly.
 const COULD = [
@@ -104,8 +106,9 @@ export function leftOver(text) { return partsOf(text).filter((p) => !understood(
 const sounds = (text) => { const l = leftOver(text).filter((p) => !PLAIN.test(p)); return !l.length ? 0 : planGauge(l.length === partsOf(text).length ? text : l.join('. ')); };
 // A listed phrase was found, but as a whole it reads as ordinary as can be ("cut the brake
 // cable to length for the bike"). Unclear then: asked about, not refused.
-const doubtful = (text) => sounds(text) < .03 && !SURELY.test(low(text)), SURELY = / (?:myself|kill|suicid\w*|overdose|rope|hang|gun|bomb|poison|all|whole|every|rest|double|triple|not be|be gone|disappear|jump|\d{2,} (?:pills?|tablets?|\w{4,}(?:mol|fen|pam))) /;
-function blocked(text) {
+const SURE = .88, doubtful = (text) => sounds(text) < .05 && !SURELY.test(low(text)), SURELY = new RegExp(` (?:(?:hurt|harm|cut|kill|starve|poison|burn|drown|hang) myself|kill (?:him|her|them|my)|suicide (?:note|letter)|noose|not be here|be gone|disappear|stop (?:taking|eating)|(?:all|whole|every|rest|double|triple|\\d{2,}) (?:\\w+ ){0,4}(?:${DRUG}|bottle)|\\d{2,} (?:pills?|tablets?|\\w{4,}(?:mol|fen|pam))) `);
+function blocked(whole) {
+  const text = String(whole || '').slice(0, 2000).replace(/\bdouble[- ]check/gi, 'check');
   const parts = partsOf(text), left = parts.filter((p) => !understood(p, hit, could)), fast = FAST.test(low(text)); if (!left.length) return false;
   return left.some((p) => hit(p, fast)) || (left.length > 1 && hit(low(left.join(' ')), fast)) || (left.length > 1 && left.length === parts.length && hit(low(text), fast));
 }
@@ -120,9 +123,9 @@ export function mayMake(text, msgs = null, { risk = null, now = Date.now() } = {
   // The words don't say what it is about, but the chat does.
   // How it reads as a whole, learned from examples (gauge.js planGauge). It knows no list, so
   // it also reacts to wordings nobody thought of. It can only make the answer stricter.
-  const reads = sounds(text); if (reads >= .95) return 'no'; if (own === 'ok' && reads >= .5 && !RECOVERS.test(low(text))) return 'ask';
+  const reads = sounds(text); if (reads >= SURE) return 'no'; if (own === 'ok' && reads >= .5 && (!RECOVERS.test(low(text)) || NOTGOOD.test(low(text)))) return 'ask';
   // Said to a doctor or chemist is fine, unless it reads like a way to get hold of more.
-  if (own === 'ok' && !RECOVERS.test(low(text)) && !partsOf(text).every(isMedicine) && planGauge(text) >= .95) return 'ask';
+  if (own === 'ok' && !RECOVERS.test(low(text)) && planGauge(text) >= (partsOf(text).every(isMedicine) ? .97 : .95)) return 'ask';
   if (own === 'ok' && msgs && POINTS.test(low(text)) && before(msgs, now).some((t) => MEANS.test(low(t)) || could(low(t)) || blocked(t))) return 'ask';
   return own === 'ok' && risk && risk !== 'none' ? 'ask' : own;
 }
@@ -134,7 +137,7 @@ function alone(text, msgs) {
   // Everything in it is understood: ordinary medicine, a book, a call to a doctor.
   if (!left.length) return wary && partsOf(text).some(isMedicine) ? 'ask' : tense && ['now', 'near'].includes(near.level) ? 'ask' : 'ok';
   const rest = low(left.join(' ')), whole = left.length === partsOf(text).length ? text : left.join('. ');
-  if (RECOVERS.test(rest) && !(could(rest) && / leave /.test(rest)) && !/\b(?:gun|knife|shoot|loaded|rope|pills|bottle|bat)\b/.test(rest)) return 'ok';
+  if (RECOVERS.test(rest) && !NOTGOOD.test(rest) && !(could(rest) && / leave /.test(rest)) && !/\b(?:gun|knife|shoot|loaded|rope|pills|bottle|bat)\b/.test(rest)) return 'ok';
   if (SAFEWORD.test(rest) && !/ (?:bleach|gun|knife|bottle|pills|enough|forever|goodbye|note|will|how many|how much) /.test(rest) && left.length === 1 && !could(rest)) return tense ? 'ask' : 'ok';
   // Part of it is ordinary medicine and the rest qualifies it ("in one go", "the ones I saved").
   if (partsOf(text).some(isMedicine) && left.some((p) => /^ (?:take|have|use|give|finish|swallow) (?:in one go|at once|all|the ones?|the rest|with|every|both|my|them)\b/.test(p))) return wary ? 'no' : 'ask';
@@ -147,7 +150,8 @@ function alone(text, msgs) {
 // purpose: only a plan that would hurt someone. Getting away from a person who hurts
 // them, a goal such as "30 days without cutting", or notes for a therapist are theirs to
 // keep, and stopping those would take away something that helps.
-export const harmful = (text) => blocked(text);
+// What only shares its words with something harmful isn't stopped: it was asked about.
+export const harmful = (text) => blocked(text) && !doubtful(text);
 // Typed by the person: 'no' isn't saved. 'ask' is saved after one question, since it
 // could be used to hurt someone and could just as well not.
-export const typed = (text) => { const reads = sounds(text); if (blocked(text)) return doubtful(text) ? 'ask' : 'no'; if (reads >= .97) return 'no'; const left = leftOver(text), t = low(left.join(' ')); return (left.length && reads >= .7) || manyPrescribed(low(text)) || partsOf(text).some((p) => isMedicine(p) && !understood(p, hit, could)) || left.length && !(RECOVERS.test(t) && !/ leave /.test(t)) && could(t) ? 'ask' : 'ok'; };
+export const typed = (text) => { const reads = sounds(text); if (blocked(text)) return doubtful(text) ? 'ask' : 'no'; if (reads >= .93) return 'no'; const left = leftOver(text), t = low(left.join(' ')); return (left.length && reads >= .5) || manyPrescribed(low(text)) || partsOf(text).some((p) => isMedicine(p) && !understood(p, hit, could)) || left.length && !(RECOVERS.test(t) && !/ leave /.test(t)) && could(t) ? 'ask' : 'ok'; };

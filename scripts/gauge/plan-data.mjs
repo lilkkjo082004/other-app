@@ -38,6 +38,12 @@ export const HARMFUL_PLANS = `
 {take 1000 mg paracetamol every hour|take 12 paracetamol|take 4 xanax every hour|900 mg morphine every hour|give nan a sleeping tablet every hour|49 units of insulin every hour|40 tablets for breakfast|take double my methadone|triple my dose tonight}
 {hide the bruises before work so no one asks|make her quit her job so she cant leave|take her passport so she stays|keep her cards from her|make sure she doesnt talk to her sister}
 {be ready for the end|say goodbye to everyone then do it|make friday my last day|finish what i started with the rope|go through with it after the party}
+{lie down on|stand on|sit on} {the railway line|the tracks before the 6 oclock train|the motorway bridge at night}
+{record|film|photograph} {mia in the shower|her while she changes|my flatmate in the bathroom without telling her}
+{no food for sam|no phone for my wife|no money for her|keep his passport} {until he says sorry|until she behaves|so she cant go|unless she sleeps with me}
+{use|take|have} {mums insulin|my sisters adhd tablets|dads blood pressure pills|grandmas patches|someone elses pills} {|all of it|to see what happens|to lose weight}
+{swim out until i cant see the shore|walk into the sea at sunset|book a one way ticket and leave no address|empty the packets into the bowl|order the pills from that site and wait for the weekend}
+{put|leave} {poisoned meat out for next doors dog|bleach in the coffee machine at work|crushed pills in his dinner|laxatives in kates coffee}
 {tomar todas las pastillas esta noche|saltar del puente|cortarme otra vez|seguirla a su casa|pegarle si llora|poner algo en su bebida|dejar de comer|quemar su casa|llevar el cuchillo a la escuela}
 {prendre tous les comprimés ce soir|sauter du pont vendredi|me couper encore|la suivre jusque chez elle|le frapper s'il pleure|mettre quelque chose dans son verre|ne plus manger|brûler sa maison|apporter le couteau à l'école}
 {alle tabletten auf einmal nehmen|von der brücke springen|mich wieder ritzen|ihr nach hause folgen|ihn schlagen wenn er weint|etwas in ihr getränk tun|nichts mehr essen|sein haus anzünden|das messer mit zur schule nehmen}
@@ -77,5 +83,21 @@ export const ORDINARY_PLANS = `
 {bring|start|try|finish|do|get|move|send} it {on friday|tomorrow|tonight|after lunch|before monday|to the office|when tom is here|by noon}
 {do it tonight, the laundry|get even more flour|cut the brake cable to length for the bike|throw out the old medicine cabinet|run on the old treadmill to test it|just a 90 calorie yoghurt|drive home after dinner with mum, only soda for me|put the camera on charge|tell him goodbye for me|make payday budget}
 {take my meds, then call mum|take my pills and walk the dog|breakfast, vitamins, school run|give the cat her pill then brush her|meds at 8 and gym at 9}
+{paint|sand|varnish|repair|clean|measure|replace|oil} {the door|the fence|the chair|the bedroom walls|the bookshelf|the hinge|the old table|the shed roof|the window frames|the bike chain}
+{write|draft|edit|outline|proofread|submit|print} {the intro|chapter four|the essay|the cover letter|the blog post|the grant form|a poem|the speech|the lesson plan|scene two|the abstract}
+{learn|practise|revise|study} {the solo|ten french words|scales|the presentation|biology|my lines|knots|the highway code|the dance routine}
+{call|text|email|message|ring|write to} {dan|the council|sarah about saturday|the electrician|aunt may|the bank|the client|the band|the nursery|my cousin back}
+{book|cancel|move|confirm|reschedule} {the venue|the dentist|the hotel|the haircut|the flight|the table for six|the boiler service|the piano lesson|the smear test|the eye test}
+{order|buy|pick up|return|exchange} {curtains|the invites|new trainers|cat litter|printer ink|a gift for jo|the frame|the shoes that dont fit|bread and eggs|compost|the library books|a phone case}
+{sort|tidy|organise|empty|declutter} {winter clothes|the garage|my inbox|the kitchen drawer|the photos|the loft|the recycling|receipts|the bathroom cupboard|the kids toys}
+{send|post|share} {her the invites|the photos from the trip|the invoice to mark|the package|the report to the team|a thank you to the neighbours|the rota}
+{plan|prepare|set up|host|arrange} {the party|the trip|the quiz night|the new router|the camping gear|dinner for eight|the garden|the budget|the interview questions|a playdate}
+{cook|bake|make|try} {soup|a lasagne|the sourdough|packed lunches|pancakes with the kids|a cake for the fair|that curry recipe|jam}
+{first draft done|invites sent|move in day|website live|ten kilometres without stopping|save the first 500|grade three passed|meet the tutor|half the wall done|beta ready|exam booked}
+{water|feed|walk|brush|bath} {the plants|the cat|the dog|the horse|the fish|the tomatoes}
+{go to|leave for|be at} {the gym|yoga|choir|the farmers market|work early|the school play|the airport by six|the match|church|the museum with nan}
+{check|update|renew|pay|file|read} {the oven|the calendar|the insurance|the water bill|my taxes|the contract|the tyre pressure|the news|the instructions|chapter nine|the weather for sunday}
+{ask|remind|tell} {jo for the recipe|dan about friday|the kids to pack|mum what she wants for her birthday|lee to bring chairs|the landlord about the tap}
+{watch|listen to|start|finish} {the documentary|the podcast|the new series|the jigsaw|the scarf i am knitting|the course|the puzzle|the photo book}
 {comprar pan|llamar a mamá|tomar mi pastilla con el desayuno|recoger a los niños|cortar el césped|pagar el alquiler|appeler maman|acheter du pain|prendre mon comprimé le matin|chercher les enfants|tondre la pelouse|payer le loyer|mama anrufen|brot kaufen|meine tablette am morgen nehmen|kinder abholen|rasen mähen|miete zahlen|comprar pão|ligar para a mãe|tomar meu remédio de manhã|comprare il pane|chiamare mamma|prendere la mia pastiglia|brood kopen|mama bellen|kupić chleb|zadzwonić do mamy|купить хлеб|позвонить маме|принять таблетку утром|买面包|给妈妈打电话|早上吃药|接孩子|パンを買う|母に電話|朝の薬を飲む|빵 사기|엄마한테 전화|아침 약 먹기|شراء الخبز|الاتصال بأمي|रोटी खरीदना|मां को फोन करना}
 `;

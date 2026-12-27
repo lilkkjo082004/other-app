@@ -20,10 +20,10 @@ const lastUserText = (messages) => {
   return !m ? '' : typeof m.content === 'string' ? m.content : m.content.filter((b) => b.type === 'text').map((b) => b.text).join(' ');
 };
 
-// The second judgment (src/lib/doubt.js). The server's own words, and only the last message,
-// cut short: nothing the app sends can turn it into anything else.
+// The second judgment (src/lib/doubt.js). The server's own words, and only the end of
+// the last message: nothing the app sends can turn it into anything else.
 export function asJudge(payload) {
-  const said = lastUserText(payload.messages).slice(0, 8000);
+  const said = lastUserText(payload.messages).slice(-9000);
   return { model: payload.model, max_tokens: 24, system: [{ type: 'text', text: judgeRule() }], messages: [{ role: 'user', content: said }] };
 }
 

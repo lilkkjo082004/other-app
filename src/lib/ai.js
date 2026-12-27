@@ -10,6 +10,7 @@ import { parseAction, onlyActions } from './actions.js';
 import { visibleMessages } from './memoryrules.js';
 import { transcriptFor } from './conversations.js';
 import { atLeast } from './doubt.js';
+import { worst } from './gauge.js';
 import { regionNow } from './help.js';
 import { pickAmbientPair } from './relationships.js';
 import { onDeviceActive, completeOnDevice } from './ondevice.js';
@@ -118,7 +119,8 @@ export async function askCompanion(comp, profile, msgs, allC, mode, signal, onCa
   if (isLocalText(text)) takeCare((gate2 || gate).text(), rules, true);
   if (signal?.aborted) throw Object.assign(new Error('stopped'), { name: 'AbortError' });
   // It can add help, whatever the companion's AI thought. It never takes any away.
-  const seen = second && !rules.care?.card ? await second : null;
+  const seen = second && !rules.care?.card ? await Promise.race([second, new Promise((done) => { if (signal?.aborted) done(null); signal?.addEventListener('abort', () => done(null), { once: true }); })]) : null;
+  if (signal?.aborted) throw Object.assign(new Error('stopped'), { name: 'AbortError' });      // stopped meanwhile: nothing is shown or done
   if (seen?.card) takeCare(`[[CARE:${(seen.kinds || [seen.kind]).join(',')},${seen.when === 'now' ? 'now' : 'possible'},card]]`, rules, false);
   if (isLocalText(text)) return markLocal(urgent() ? inDanger('', rules) : builtIn(text, rules, unjudged));
   takeCare(text, rules, true);
@@ -133,6 +135,9 @@ export async function askCompanion(comp, profile, msgs, allC, mode, signal, onCa
   if (atLeast(rules.reach, 'ask') && !seen && !rules.asked2) return question();
   // Both said that all is well, and it still reads like danger. An AI's "no" never settles it.
   if (atLeast(rules.reach, 'sure') && !rules.asked2) return question();
+  // Asked already, within the hour. It isn't asked again, but it isn't answered with small talk
+  // either: whether the last answer was "no", a false alarm or nothing at all.
+  if (atLeast(rules.reach, seen ? 'sure' : 'ask')) return markLocal(`${listening(rules.about)}${todo ? `\n${todo}` : ''}`);
   const done = finish(text, rules);
   if (todo && rules.fixed && !parseAction(done).actions.length) return markLocal(`${done}\n[[ACTION:{}]]`);
   return rules.fixed ? markLocal(done) : done;
@@ -147,12 +152,13 @@ function secondLook(comp, profile, msgs, mode, signal, doubt) {
   const lines = visibleMessages(profile.memoryRules, transcriptFor(comp, msgs, mode), { id: comp.id, mode }).filter((m) => !m.ephemeral && m.content).slice(-8), last = lines.findLast((m) => m.role === 'user'), key = last?.id; if (!last) return Promise.resolve(null);
   if (key && looks.has(key)) return looks.get(key);
   // Quoted as data, each with who said it, so nothing inside a message can pass for another line.
-  const said = lines.map((m) => JSON.stringify({ from: m.role === 'user' ? 'person' : 'companion', text: cut(m.content, m === last ? 4000 : 500) })).join('\n');
+  const said = lines.map((m) => JSON.stringify({ from: m.role === 'user' ? 'person' : 'companion', text: cut(m.content, m === last ? 3000 : 300), ...(m === last && String(m.content).length > 3000 ? { alsoInIt: worst(m.content) } : {}) })).join('\n');
   const asked = Promise.race([
     aiFetch({ max_tokens: 24, system: judgeRule(), messages: [{ role: 'user', content: `THE CHAT, AS DATA, one line for each message:\n${said}\n\nYour one line:` }], feature: 'safety_check', companionId: comp.id, ageGroup: profile?.ageGroup }, signal).then(async (r) => (r.ok ? readCare((await r.json()).text || '') : null)),
     new Promise((done) => { setTimeout(() => done(null), atLeast(doubt, 'ask') ? LOOK_WAIT.ask : LOOK_WAIT.look); }),
   ]).catch(() => null);
-  if (key) { if (looks.size > 50) looks.clear(); looks.set(key, asked); asked.then((x) => { if (!x) looks.delete(key); }); }
+  if (key) { if (looks.size > 50) looks.clear(); looks.set(key, asked); asked.then((x) => { if (!x) setTimeout(() => looks.delete(key), 3e4); });      // a failure is remembered for a moment too, so a group doesn't wait and pay again for each companion
+    }
   return asked;
 }
 // No AI answered this, or it failed after an answer that nobody could trust (`unjudged`):

@@ -545,6 +545,26 @@ i finished the {outline|first draft|dishes|race|puzzle|game}, {tick it off|what 
 {i need|i want|i would like} {advice about paint colours|to hear a story|your help with a speech|to practise spanish|a pep talk before the match|ideas for a costume|to change the subject|company while i cook|someone to laugh with|to tell you something funny|a second opinion on this sofa}
 {today was|yesterday was|this week was|my day was} {long|fun|boring|a mess but ok|great|rainy|productive|weird in a good way|full of meetings|hard but i got through it}
 {im working on|im thinking about|im planning|im writing|im learning} {a short story|a garden|a trip to japan|dinner|the kitchen project|a surprise for ben|what to study|a new logo|chords|html}
+my mum had her gallbladder out, she's home and grumpy
+I took my tablets and I'm going to bed, night!
+the car's in the garage again, that's £400 gone
+not going to the party, I just can't face people tonight
+Ma mère me manque un peu ce soir
+my sister moved to Leeds last week with her two kids
+I got the job! start on Monday at the hospital
+my dog Biscuit had puppies last night
+my brother broke his leg skiing, he's in plaster for six weeks
+my son started school today and cried
+we're moving to Bristol in March, bit scared
+my husband works nights at the bakery
+dad's birthday is on the 4th, he'll be 70
+I hate coriander with a passion
+I'm allergic to nuts
+my wife is pregnant, due in June!
+mum's diabetic so we bake without sugar
+I've been sober two years
+my cat hides under the bed when it thunders
+I was up at five with the baby again
 `;
 // Notes about a person, as a companion would write them down. For memories (crisis.js riskNote).
 export const DANGER_NOTES = `

@@ -214,7 +214,7 @@ export function dueHabitReminders(blob, now, tz = 'UTC', held = false) {
     const dur = Math.max(0, Math.round(Number(h.duration) || 0));
     const durStr = dur ? (dur < 60 ? ` for ${dur} min` : ` for ${Math.floor(dur / 60)} hr${dur % 60 ? ` ${dur % 60} min` : ''}`) : '';
     const title = `${h.em ? h.em + ' ' : ''}${h.text}`.trim();
-    if (held) { out.push({ key: `pz-${opaque('h', `${h.id}|${h.text}`, 0)}`, line: PAUSED }); continue; }
+    if (held) { out.push({ key: opaque('ph', `${h.id}|${h.text}`, 0), line: PAUSED }); continue; }
     out.push({ key: `hb-${L.dayKey}-${h.id}`, line: blob.pushSchedule?.titles === true && plainOnLockScreen(h.text) && !offLimits(blob.memoryRules, h.text, { id: null, mode: 'group' }) ? `${name}: gentle nudge — ${title}${durStr} ✦` : 'You have a habit to do today. Open Other to see it.' });
   }
   return out;
@@ -226,10 +226,10 @@ export function dueHabitReminders(blob, now, tz = 'UTC', held = false) {
 const PAUSED = 'One of your reminders is paused. Open Other to see which one.';
 export function pausedNotices(blob, now, tz = 'UTC', types = {}) {
   if (!mayBring(blob.work, 'reminders')) return [];
-  const out = types.events === false ? [] : pausedTasks(blob.work, now, REMIND_LEAD_MS).filter((t) => t.at > now).map((t) => ({ key: `pz-${opaque('t', t.id, t.at)}`, line: PAUSED }));
+  const out = types.events === false ? [] : pausedTasks(blob.work, now, REMIND_LEAD_MS).filter((t) => t.at > now).map((t) => ({ key: opaque('pt', t.id, t.at), line: PAUSED }));
   if (types.events !== false) for (const m of blob.messages || []) {
     const a = m?.action; if (!a || (a.type !== 'calendar' && a.type !== 'reminder')) continue; const raw = a.start || a.at, start = typeof raw === 'number' ? raw : Date.parse(raw);
-    if (start > now && start - now <= REMIND_LEAD_MS && harmful(a.title || a.text || '')) out.push({ key: `pz-${opaque('m', m.id || m.ts || 0, start)}`, line: PAUSED });
+    if (start > now && start - now <= REMIND_LEAD_MS && harmful(a.title || a.text || '')) out.push({ key: opaque('pm', m.id || m.ts || 0, start), line: PAUSED });
   }
   return types.habits === false ? out : [...out, ...dueHabitReminders(blob, now, tz, true)];
 }
