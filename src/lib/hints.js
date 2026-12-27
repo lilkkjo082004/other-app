@@ -13,6 +13,7 @@
 // Never saved, synced or logged.
 import { langOf } from './carewords.js';
 import { concernIn } from './concern.js';
+import { doubtIn, atLeast } from './doubt.js';
 
 const low = (t) => String(t || '').toLowerCase().replace(/[’‘]/g, "'");
 const SIGNS = {
@@ -59,5 +60,5 @@ export function signIn(msgs, now = Date.now()) {
 export function helpInView(msgs, now = Date.now()) {
   const c = concernIn(msgs, now);
   if (c) return { tone: c.level === 'open' ? 'quiet' : 'close', canEnd: c.level === 'near' };
-  return hintsIn(msgs, now).length || signIn(msgs, now) ? { tone: 'quiet', canEnd: false } : null;
+  return hintsIn(msgs, now).length || signIn(msgs, now) || atLeast(doubtIn(msgs, now), 'ask') ? { tone: 'quiet', canEnd: false } : null;
 }

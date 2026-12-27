@@ -21,8 +21,10 @@
 //
 // Pure, and imports only the word lists, so storage, sync and prompts can all use it.
 import { SUBJECTS, subjectOf, sensitive, neverKeep } from './subjects.js';
+import { gauge } from './gauge.js';
+import { ASK } from './doubt.js';
 import { crisisKind, riskNote, forgetJudged, SERIOUS } from './crisis.js';
-import { isFixed } from './carewords.js';
+import { isFixed, isCheckIn } from './carewords.js';
 import { wasFlagged, clearConcerns } from './concern.js';
 
 export const EMPTY_RULES = { blocks: [], topics: [], learn: {}, pending: [], since: 0 };
@@ -131,6 +133,13 @@ export const visibleText = (rules, text, who) => !!text && memoryOn(rules) && !o
 // Anything a companion wrote about their time with the person: journals, letters, shared
 // history, jokes, notes. Checked when it is written, when it comes back from another
 // device, and before it is used. Danger isn't kept there either, under any name.
+// For anything written down without the person doing it: found by a companion, a note of a
+// chat, a journal. Stricter than what is used of things already kept, because what a
+// person would never want kept is worse than a lost note. Whatever reads like danger goes,
+// also if no listed word is in it, and it is never asked about. People can write their own.
+const NOTE_DOUBT = .45, seemed = new Map();
+const reads = (text, at) => { const k = String(text || ''); let g = seemed.get(k); if (g === undefined) { if (seemed.size > 4000) seemed.clear(); seemed.set(k, g = gauge(k)); } return g >= at; };
+export const tooClose = (text) => riskNote(text) || crisisKind(text) !== null || reads(text, NOTE_DOUBT);
 export const fineToKeep = (text) => !!text && !neverKeep(text) && !riskNote(text) && crisisKind(text) === null;
 export const mayUseWriting = (rules, text, who) => visibleText(rules, text, who) && fineToKeep(text);
 // What used to be true may be mentioned as the past, unless it was forgotten.
@@ -159,7 +168,7 @@ export function learnable(rules, msgs, { writing = false } = {}) {
   return (msgs || []).filter((m) => {
     const c = m.conversationId;
     if (m.role === 'user') skip.delete(c);
-    const no = m.noMemory || hush(m) || !learningOn(r, c) || (m.ts || 0) <= from(r, c) || (writing && reviewOn(r) && !!sensitive(m.content)) || r.topics.some((t) => aboutTopic(t.text, m.content)) || r.blocks.some((b) => !(b.allow || []).length && !b.only && some(b, print(saltOf(b), m.content)));
+    const no = m.noMemory || hush(m) || (m.role === 'user' && reads(m.content, ASK)) || (m.role === 'assistant' && isCheckIn(m.content)) || !learningOn(r, c) || (m.ts || 0) <= from(r, c) || (writing && reviewOn(r) && !!sensitive(m.content)) || r.topics.some((t) => aboutTopic(t.text, m.content)) || r.blocks.some((b) => !(b.allow || []).length && !b.only && some(b, print(saltOf(b), m.content)));
     if (no && m.role === 'user') skip.add(c);
     return !no && !(skip.has(c) && m.role !== 'user');
   });
@@ -293,7 +302,7 @@ export function mergeLists(newer, older, { gone = isGone(), rules, compId } = {}
 // ── Asking first ──
 // Sensitive things a companion picked up wait here until the person decides.
 export function holdSensitive(rules, found, ids) {
-  const r = rulesOf(rules); found = found.filter((m) => !riskNote(m.text)); if (!reviewOn(r)) return { keep: found, rules: r };      // never kept, and never asked about
+  const r = rulesOf(rules); found = found.filter((m) => !tooClose(m.text)); if (!reviewOn(r)) return { keep: found, rules: r };      // never kept, and never asked about
   const keep = [], hold = [];
   for (const m of found) (sensitive(m.text) && !r.pending.some((p) => sameThing(p.text, m.text)) ? hold : sensitive(m.text) ? [] : keep).push(m);
   const ok = hold.filter((m) => !neverKeep(m.text) && ids.some((id) => allowed(r, m, id)));

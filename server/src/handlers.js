@@ -3,7 +3,7 @@ import { importVapid, sendPush } from './webpush.js';
 import { cleanRequest, worstCase, actualCost, priceOf, isBackground, GUEST_MAX_BYTES, reserve, settle, later, MICRO } from './budget.js';
 import { admin } from './admin.js';
 import { readState, saveState, SCHEMA } from './state.js';
-import { withSafety, SAFETY_BYTES } from './safety.js';
+import { withSafety, asJudge, SAFETY_BYTES } from './safety.js';
 import { ageOf } from './age.js';
 import { applyBillingEvent, sameSecret } from './billing.js';
 import { freeModel, fallbackFor, settingsFor, worthRetrying } from './models.js';
@@ -605,7 +605,8 @@ async function ai(request, env) {
   const age = uid ? await ageOf(env.store, uid) : { adult: false };
   if (age.tooYoung) return json({ error: 'Other is for people 13 and older.', code: 'under_age' }, 403, env);
   const claimedAdult = b.ageGroup === '18+';
-  req.payload = withSafety(req.payload, { adult: age.adult && claimedAdult, claimedAdult, care: b.care === true && ['chat', 'photo'].includes(feature), region: typeof b.region === 'string' ? b.region.slice(0, 2) : null });
+  const judge = feature === 'safety_check'; if (judge && b.stream) return json({ error: 'not available' }, 400, env);
+  req.payload = judge ? asJudge(req.payload) : withSafety(req.payload, { adult: age.adult && claimedAdult, claimedAdult, care: b.care === true && ['chat', 'photo'].includes(feature), region: typeof b.region === 'string' ? b.region.slice(0, 2) : null });
   req.bytes += SAFETY_BYTES;
   const who = {
     uid, feature, companionId: typeof b.companionId === 'string' ? b.companionId.slice(0, 64) : null,

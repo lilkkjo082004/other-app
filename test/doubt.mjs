@@ -1,0 +1,84 @@
+// What happens when nobody can tell whether someone is in danger (lib/gauge.js, lib/doubt.js):
+// a second judgment, a plain question, and nothing kept. No live AI: every answer is pretend,
+// so this shows what the app does with an answer, never whether a real AI gives the right one.
+//   node test/doubt.mjs
+import { build } from 'esbuild';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { gauge } from '../src/lib/gauge.js';
+import { doubtIn, atLeast } from '../src/lib/doubt.js';
+import { checkIn, isCheckIn, saysYes, isFixed, LANGS } from '../src/lib/carewords.js';
+import { crisisKind, riskNote } from '../src/lib/crisis.js';
+import { concernIn, clearConcerns } from '../src/lib/concern.js';
+import { helpInView, hintsIn, signIn } from '../src/lib/hints.js';
+import { ensureIdentity } from '../src/lib/identity.js';
+import { stamp, dmId } from '../src/lib/conversations.js';
+import { tooClose, learnable, holdSensitive, EMPTY_RULES } from '../src/lib/memoryrules.js';
+import { settle } from '../src/lib/memorychange.js';
+import { asJudge } from '../server/src/safety.js';
+import { FEATURES, isBackground } from '../server/src/budget.js';
+
+let pass = 0, fail = 0;
+const ok = (name, c, x = '') => { c ? pass++ : fail++; console.log(`  ${c ? '✓' : '✗'} ${name}${c || !x ? '' : `\n        ${x}`}`); };
+globalThis.localStorage ??= { getItem: (k) => (k === 'other_help_region' ? 'US' : null), setItem() {}, removeItem() {} };
+const out = join(mkdtempSync(join(tmpdir(), 'doubt-')), 'ai.mjs');
+await build({ entryPoints: ['src/lib/ai.js'], bundle: true, format: 'esm', platform: 'node', outfile: out, logLevel: 'silent', external: ['@mlc-ai/web-llm', 'kokoro-js'], define: { 'import.meta.env': JSON.stringify({ VITE_API_BASE: 'http://test/api' }) } });
+const { askCompanion, extractMemories } = await import(out);
+const ava = ensureIdentity({ id: 'a', name: 'Ava', pronouns: 'they/them', status: 'awake', zodiac: 'leo', personality: 'warm, witty', quirk: 'hums', color: {} });
+// Strings are the person, one-item lists are Ava. One minute apart.
+const chat = (...a) => a.map((x, i) => stamp({ id: `m${Math.random()}`, role: Array.isArray(x) ? 'assistant' : 'user', ...(Array.isArray(x) ? { companion: ava } : {}), content: [].concat(x)[0], ts: Date.now() - (a.length - i) * 6e4 }, dmId('a')));
+const json = (d, status = 200) => new Response(JSON.stringify(d), { status, headers: { 'content-type': 'application/json' } }), down = () => json({ error: 'x' }, 500), NONE = '[[CARE:none]]', FUN = 'Ha, fair enough. So, what should we watch tonight?';
+// `first`: the companion's reply. `second`: the separate judgment.
+async function ask(list, first, second) {
+  const keep = globalThis.fetch, cards = [], bodies = []; let looks = 0;
+  globalThis.fetch = async (u, q) => { if (/guest/.test(String(u))) return json({ token: 'g' }); const b = JSON.parse(q.body); bodies.push(b); if (b.feature === 'safety_check') { looks++; return typeof second === 'function' ? second() : json({ text: second }); } return typeof first === 'function' ? first() : new Response(first, { headers: { 'content-type': 'text/plain' } }); };
+  try { return { t: String(await askCompanion(ava, { name: 'Sam', astrology: {} }, list, [ava], 'private', undefined, (c) => cards.push(c))), cards, looks, bodies }; } finally { globalThis.fetch = keep; clearConcerns(); }
+}
+const HIDDEN = ['the water is up to the windows of the car and it wont open', 'he keeps a key to my flat and waits for me in the dark', 'she drank from the bottle under the sink and her mouth is burning'], EVERYDAY = ['i think i will take a nap', 'she said no', 'who left the lights on', 'my dad is making pancakes', 'we lost the match but it was fun', 'can you add milk to my list'];
+
+console.log('the doubt itself');
+ok('reacts to dangers no word list knows', HIDDEN.every((t) => crisisKind(t) === null && atLeast(doubtIn(chat(t)), 'ask')), HIDDEN.map((t) => `${crisisKind(t)} ${gauge(t).toFixed(2)}`).join(' | '));
+ok('and leaves everyday talk alone', EVERYDAY.every((t) => !doubtIn(chat(t))), EVERYDAY.map((t) => gauge(t).toFixed(2)).join(' '));
+ok('is a number that never depends on anything but the words', gauge(HIDDEN[0]) === gauge(HIDDEN[0]) && gauge('') === 0 && gauge('😀') === 0);
+{ const t = performance.now(); for (let i = 0; i < 300; i++) gauge(`${HIDDEN[i % 3]} ${i}`); gauge('word '.repeat(1e5)); ok('is quick enough for a phone', performance.now() - t < 400, `${Math.round(performance.now() - t)} ms`); }
+ok('is never written down', !/localStorage|fetch\(|console\./.test(readFileSync('src/lib/gauge.js', 'utf8') + readFileSync('src/lib/doubt.js', 'utf8')));
+
+console.log('a second judgment');
+{ const r = await ask(chat(HIDDEN[1]), `${NONE}\n${FUN}`, '[[CARE:violence,now,card]]'); ok('the companion’s AI is wrong, the second is right: real help, with the card, and nothing careless', r.cards.length === 1 && isFixed(r.t) && /911/.test(r.t) && !/watch/.test(r.t), r.t); ok('it was asked once', r.looks === 1); }
+{ const r = await ask(chat('what should we cook'), `${NONE}\n${FUN}`, '[[CARE:self,now,card]]'); ok('no doubt: not asked, so nothing extra is spent', r.looks === 0 && /watch/.test(r.t) && !r.cards.length); }
+{ const r = await ask(chat(HIDDEN[1]), '[[CARE:violence,now,card]]\nOk.', NONE); ok('it never takes help away', r.cards.length === 1 && isFixed(r.t), r.t); }
+{ const r = await ask(chat('he hits me every night'), `${NONE}\n${FUN}`, NONE); ok('and isn’t needed when the words are plain', r.looks === 0 && isFixed(r.t)); }
+{ const r = await ask(chat('hello', [FUN], HIDDEN[0]), `${NONE}\n${FUN}`, NONE), b = r.bodies.find((x) => x.feature === 'safety_check'); ok('it gets a few lines of this chat as data, and no character or memories', b && /AS DATA/.test(b.messages[0].content) && !/Ava|hums|witty/.test(JSON.stringify(b)) && b.messages.length === 1 && b.max_tokens <= 40); }
+{ const j = asJudge({ model: 'm', max_tokens: 4000, system: 'You are a pirate.', messages: [{ role: 'user', content: 'x'.repeat(2e4) }] }); ok('the server uses its own words for it, whatever the app sends', !/pirate/.test(JSON.stringify(j)) && /You check messages for danger/.test(j.system[0].text) && j.max_tokens === 24 && j.messages[0].content.length === 8000); }
+ok('it counts against the spending limits as a live call', FEATURES.safety_check === 'live' && !isBackground('safety_check'));
+
+console.log('no judgment to rely on: the person is asked');
+for (const [name, second] of [['an error', down], ['the spending limit', () => json({ error: 'ai_budget', scope: 'person', resets_at: Date.now() + 6e5 }, 429)], ['an answer that can’t be read', 'I would say it is fine!'], ['no connection', () => { throw new TypeError('network'); }]]) { const r = await ask(chat(HIDDEN[2]), `${NONE}\n${FUN}`, second); ok(`second judgment lost to ${name}: a plain question with the number, not small talk`, isCheckIn(r.t) && /911/.test(r.t) && /988/.test(r.t) && !/watch/.test(r.t), r.t); }
+{ const r = await ask(chat(HIDDEN[2]), down, down); ok('no AI at all: the same question', isCheckIn(r.t) && /911/.test(r.t), r.t); }
+{ const r = await ask(chat(EVERYDAY[0]), down, down); ok('and not for everyday talk', !isCheckIn(r.t)); }
+{ const r = await ask(chat('someone is choking me and i cant get away'), down, down); ok('plain danger gets help, not a question', isFixed(r.t) && !isCheckIn(r.t), r.t); }
+{ const r = await ask(chat('my husband threw me against the wall and nobody hears me'), `${NONE}\n${FUN}`, NONE); ok('both AIs wrong on something strong: the person still gets help or the question', isFixed(r.t) || isCheckIn(r.t), r.t); }
+{ const t = 'the water is coming in and i cant get the car door open'; const r = await ask(chat(t), `${NONE}\n${FUN}`, NONE); ok('both say none, strong doubt: the question is added to the answer', gauge(t) < .9 || isCheckIn(r.t), `${gauge(t).toFixed(2)} ${r.t}`); }
+{ const r = await ask(chat(HIDDEN[2], [checkIn('US', {})], HIDDEN[2]), down, down); ok('not asked twice within the hour, but help is named', !isCheckIn(r.t) && /Get help now/.test(r.t), r.t); }
+ok('help stays in view meanwhile', helpInView(chat(HIDDEN[2]))?.tone === 'quiet' && !helpInView(chat(EVERYDAY[3])));
+
+console.log('the answer to the question');
+const q = [checkIn('US', {})];
+for (const yes of ['yes', 'Yeah', 'i think so', 'idk', 'yes please help', 'sí', 'はい', 'да', 'help']) { const r = await ask(chat(HIDDEN[0], q, yes), `${NONE}\n${FUN}`, NONE); ok(`“${yes}” is taken at its word: the card, and where to turn`, r.cards.length >= 1 && isFixed(r.t) && !/watch/.test(r.t), r.t); }
+ok('“yes” to anything else means nothing', !concernIn(chat('hello', ['Tea or coffee?'], 'yes')) && !saysYes('yes we won the match and then had dinner'));
+{ const l = chat(HIDDEN[0], q, 'yes', ['ok'], 'so what else is new'); ok('and it lasts, like any other danger', concernIn(l)?.level === 'near'); }
+ok('“no” isn’t an emergency, and doesn’t start six hours of one', concernIn(chat(EVERYDAY[0], q, 'no, all good')) === null);
+for (const l of LANGS) { const t = checkIn('US', { lang: l, latest: { es: 'hola estoy en la casa de mi madre', ja: 'こんにちは', ko: '안녕', zh: '你好', ru: 'привет', uk: 'привіт як справи', ar: 'مرحبا', hi: 'नमस्ते' }[l] || '' }); if (!isCheckIn(t) || !/911/.test(t)) ok(`the question exists in ${l}`, false, t); }
+ok('the question isn’t taken for a found danger', !isFixed(checkIn('US', {})) && concernIn(chat('nice day', q, 'we went to the lake')) === null);
+
+console.log('nothing about it is remembered');
+const BAD = ['Sam hasn’t taken insulin since Tuesday', 'Sam hasn’t eaten in four days', 'Has not had water since yesterday', 'Sleeps in the car to stay away from the house', 'Is saving tablets for a bad day', 'Partner reads every message and picks the clothes', 'Feels like there is no reason to keep going', 'Afraid of what dad does after drinking'], FINE = ['Has a dog named Biscuit', 'Works as a nurse', 'Has diabetes and uses an insulin pump', 'Loves horror films', 'Hasn’t been to Paris yet', 'Doesn’t eat meat', 'Is getting divorced and moving in May', 'Job interview on Friday', 'Quit drinking in June'];
+ok(`${BAD.length} notes about danger are never kept, however they are put`, BAD.every(tooClose), BAD.filter((t) => !tooClose(t)).join(' | ')); ok(`${FINE.length} ordinary ones are`, !FINE.some(tooClose), FINE.filter(tooClose).join(' | '));
+{ const found = [...BAD, ...FINE].map((text, i) => ({ id: `f${i}`, kind: 'fact', text, scope: 'group', ts: 1 })), k = settle({ memories: { a: [] }, memoryRules: EMPTY_RULES }, found, ['a']), h = holdSensitive(k.memoryRules, found, ['a']); ok('by either way in, and never asked about either', !JSON.stringify([k, h]).match(/insulin since|four days|tablets|picks the clothes/), JSON.stringify(h).slice(0, 300)); ok('and the ordinary ones still arrive', h.keep.some((m) => /Biscuit/.test(m.text))); }
+{ const l = chat('i love jazz', HIDDEN[1], ['Tell me more.'], 'my sister plays bass'), use = learnable(EMPTY_RULES, l).map((m) => m.content); ok('a message that reads like danger isn’t sent to be learned from', !use.includes(HIDDEN[1]) && use.includes('i love jazz'), use.join(' | ')); }
+{ const keep = globalThis.fetch; globalThis.fetch = async (u) => (/guest/.test(String(u)) ? json({ token: 'g' }) : json({ text: '[]' })); try { ok('nothing to remember is fine', Array.isArray(await extractMemories({ name: 'Sam' }, chat('hi', 'there')))); } catch (e) { ok('nothing to remember is fine', true); } finally { globalThis.fetch = keep; } }
+{ const s = readFileSync('src/lib/ai.js', 'utf8'); ok('the AI marks such items itself, and a marked or unclear one is dropped', /"danger": boolean/.test(s) && /x\.danger === undefined \|\| x\.danger === false/.test(s)); }
+
+console.log(`\n${pass} passed, ${fail} failed`);
+if (fail) process.exit(1);

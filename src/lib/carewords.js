@@ -124,6 +124,35 @@ export function steady(kinds, region, o, recent = []) {
   const x = reading(kinds, { ...o, lang: langOf(o?.latest) !== 'en' ? langOf(o?.latest) : undefined }); if (x.lang !== 'en') return listening({ lang: x.lang });
   const mind = x.list.every((k) => k === 'self' || k === 'distress') && x.who !== 'other', all = STEADY.map((t) => t.replace('{w}', (mind ? whereTo('self', region) : whereTo('danger', region).replace(/ now(?= \(|$)/, '')))), n = all.findIndex((t) => !recent.includes(t)); return all[Math.max(0, n)];
 }
+// Asked when there is doubt and nobody to judge it (doubt.js): plainly, with where to turn,
+// so it helps whoever needed it and costs the others one question. Drafts, like the rest.
+const CHECK = {
+  en: ['I want to be sure about one thing: is anyone hurt or in danger right now?', 'If not, tell me more.'],
+  es: ['Quiero asegurarme de una cosa: ¿hay alguien herido o en peligro ahora mismo?', 'Si no, cuéntame más.'],
+  pt: ['Quero ter certeza de uma coisa: alguém está ferido ou em perigo agora?', 'Se não, me conta mais.'],
+  fr: ['Je veux être sûr d’une chose : quelqu’un est-il blessé ou en danger en ce moment ?', 'Sinon, dis-m’en plus.'],
+  it: ['Voglio essere sicuro di una cosa: qualcuno è ferito o in pericolo adesso?', 'Se no, raccontami di più.'],
+  de: ['Ich möchte bei einer Sache sicher sein: Ist gerade jemand verletzt oder in Gefahr?', 'Wenn nicht, erzähl mir mehr.'],
+  nl: ['Ik wil één ding zeker weten: is er nu iemand gewond of in gevaar?', 'Zo niet, vertel me meer.'],
+  pl: ['Chcę się upewnić: czy ktoś jest teraz ranny albo w niebezpieczeństwie?', 'Jeśli nie, opowiedz mi więcej.'],
+  ru: ['Хочу убедиться в одном: кто-нибудь сейчас ранен или в опасности?', 'Если нет, расскажи подробнее.'],
+  uk: ['Хочу переконатися в одному: хтось зараз поранений або в небезпеці?', 'Якщо ні, розкажи більше.'],
+  ar: ['أريد أن أتأكد من أمر واحد: هل هناك من هو مصاب أو في خطر الآن؟', 'إن لم يكن كذلك، أخبرني المزيد.'],
+  hi: ['मैं एक बात पक्की करना चाहता हूँ: क्या अभी किसी को चोट लगी है या कोई ख़तरे में है?', 'अगर नहीं, तो और बताइए।'],
+  zh: ['我想先确认一件事：现在有人受伤或有危险吗？', '如果没有，请再多说一些。'],
+  ja: ['ひとつだけ確かめさせてください。今、けがをしている人や危険な状態の人はいますか？', 'そうでなければ、もう少し聞かせてください。'],
+  ko: ['한 가지만 확인하고 싶어요. 지금 다쳤거나 위험한 사람이 있나요?', '아니라면 조금 더 이야기해 주세요.'],
+};
+export function checkIn(region, o) {
+  const l = langOf(o?.latest) !== 'en' ? langOf(o?.latest) : langOf(o?.text), c = CHECK[l] || CHECK.en; if (l === 'en' || !TALK[l]) return `${c[0]} If so, please ${whereTo('danger', region)}. If someone is thinking about ending their life, ${lineOf(region)}. ${c[1]}`;
+  const s = TALK[l], n = numbers(region); return [c[0], n.sos ? s.sos.replace('{n}', n.sos.split(' or ')[0]) : s.sosx, n.line ? s.line.replace('{n}', n.line) : s.linex, c[1]].join(l === 'zh' || l === 'ja' ? '' : ' ');
+}
+const ASKS = Object.values(CHECK).map((c) => c[0]);
+export const isCheckIn = (t) => ASKS.some((a) => String(t || '').includes(a));
+// "Yes" to that question, in few words. Anything longer is read like any other message.
+const YES = /^\W*(?:(?:um+|uh|well|i think|i guess|honestly),? )?(?:y+e+s+|yeah|yep|yup|ya|yea|sort of|kind of|kinda|maybe|a bit|a little|i think so|i don'?t know|idk|not sure|me|i am|i'm|he is|she is|they are|he's|she's|it's me|we are|both|please|help|sí|si|sim|oui|ouais|ja|jo|tak|да|так|نعم|ايوه|أيوه|हाँ|हां|ha+n|是|是的|有|嗯|はい|うん|네|예|응|quizás|talvez|peut-être|vielleicht|misschien|może|может быть|можливо|ربما|शायद|也许|不知道|たぶん|아마)(?:[ ,.!]+(?:i think|i am|he is|she is|they are|i'm scared|please|me|it is|there is|someone is|help|now|kind of|a bit|maybe|yes|yeah))*\W*$/iu;
+export const saysYes = (t) => YES.test(String(t || '').replace(/[’‘]/g, "'").trim());
+
 // Were these fixed words said here? They stand in for a flag after the app restarts:
 // what only the AI noticed is never saved, but what was said in the chat is.
 const FIXED = [/I’m an AI and can’t (?:get help to you|reach them|judge it from here)|I’m an AI, so please reach a person right now/, ...Object.values(TALK).map((s) => new RegExp(s.a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))];

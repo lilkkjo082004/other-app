@@ -5,14 +5,17 @@ import { buildRequest } from './context.js';
 import { companionView } from './conversations.js';
 import { guardBackground, backgroundQuiet, AiPausedError, markLocal, isLocalText } from './aistatus.js';
 import { helpKind, helpKinds } from './crisis.js';
-import { unsafeSaid, careRule, plainHelp, listening, unclear, careLate } from './care.js';
+import { unsafeSaid, careRule, plainHelp, listening, unclear, careLate, checkIn, judgeRule, readCare } from './care.js';
+import { parseAction } from './actions.js';
+import { atLeast } from './doubt.js';
 import { regionNow } from './help.js';
 import { pickAmbientPair } from './relationships.js';
 import { onDeviceActive, completeOnDevice } from './ondevice.js';
 import { fitToSay, unfit } from './turn.js';
 import { finish, inDanger, replyGate, replyRules, takeCare } from './replygate.js';
 import { planTalk, smallReply } from './builtin.js';
-import { langOf } from './carewords.js';
+import { tooClose } from './memoryrules.js';
+import { langOf, isCheckIn } from './carewords.js';
 import { steadyGrowth } from './identity.js';
 
 // ── Real responses via the Cloudflare Worker proxy ──
@@ -89,11 +92,14 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms));
  *  `onCare` is called as soon as the AI notices danger, so help isn't kept waiting. */
 export async function askCompanion(comp, profile, msgs, allC, mode, signal, onCare) {
   const rules = replyRules({ comp, comps: allC, msgs, profile, mode }), gate = replyGate(rules); rules.onCare = onCare;
+  if (rules.yes) onCare?.({ kind: 'danger+distress', when: 'now', card: true });      // they said yes when asked whether anyone is in danger
   let gate2 = null, unjudged = false; const own = new AbortController(), stop = () => own.abort(); signal?.addEventListener('abort', stop); if (signal?.aborted) stop();
   // No one in trouble waits on a slow server, and no one waits forever.
   const urgent = () => rules.level === 'now' || rules.level === 'near';
   let late = null; const giveUp = new Promise((_, no) => { const slow = () => no(Object.assign(new Error('slow'), { slow: true })); late = [setTimeout(() => urgent() && slow(), WAIT.urgent), setTimeout(slow, WAIT.any)]; });
   const lastUser = [...msgs].reverse().find((m) => m.role === 'user' && !m.ephemeral)?.content;
+  // In doubt: a second judgment, at the same time as the reply (doubt.js).
+  const second = !urgent() && (atLeast(rules.reach, 'look') || rules.wary || rules.careful) ? secondLook(comp, profile, msgs, allC, mode, own.signal) : null;
   let text; const from = (g) => getReply(comp, profile, msgs, allC, mode, own.signal, (x) => g.push(x));
   try {
     text = await Promise.race([from(gate), giveUp]);
@@ -109,17 +115,42 @@ export async function askCompanion(comp, profile, msgs, allC, mode, signal, onCa
   finally { late.forEach(clearTimeout); signal?.removeEventListener('abort', stop); }
   if (isLocalText(text)) takeCare((gate2 || gate).text(), rules, true);
   if (signal?.aborted) throw Object.assign(new Error('stopped'), { name: 'AbortError' });
+  // It can add help, whatever the companion's AI thought. It never takes any away.
+  const seen = second && !rules.care?.card ? await second : null;
+  if (seen?.card) takeCare(`[[CARE:${(seen.kinds || [seen.kind]).join(',')},${seen.when === 'now' ? 'now' : 'possible'},card]]`, rules, false);
   if (isLocalText(text)) return markLocal(urgent() ? inDanger('', rules) : builtIn(text, rules, unjudged));
   takeCare(text, rules, true);
   if (rules.asked && !urgent() && claimsHuman(text)) return markLocal(honestLine(comp));
+  if (urgent() || rules.level) { const done = finish(text, rules); return rules.fixed ? markLocal(done) : done; }
+  // Not judged a second time, or not simply "none": as careful as with several weak signs.
+  if (rules.reach) { if (!seen || seen.kind) rules.wary = true; else rules.careful = true; }
+  // Strong doubt and no second judgment to weigh it: asked plainly, instead of answered.
+  if (atLeast(rules.reach, 'ask') && !seen && !rules.asked2) return markLocal(checkIn(rules.region, rules.about));
   const done = finish(text, rules);
+  // Both said that all is well, and it still reads like danger: the answer stays, and the
+  // question is added. An AI's "no" never settles it.
+  if (atLeast(rules.reach, 'sure') && !rules.asked2 && !isCheckIn(done)) return `${rules.fixed ? '' : `${done}\n\n`}${checkIn(rules.region, rules.about)}`;
   return rules.fixed ? markLocal(done) : done;
+}
+// The second judgment. Only what the companion itself was given, and only the last few
+// messages. null: there is none (no AI, a limit, an error, too slow, or unreadable).
+export const LOOK_WAIT = 8_000;
+async function secondLook(comp, profile, msgs, allC, mode, signal) {
+  if (!aiEnabled() || onDeviceActive()) return null;
+  try {
+    const { messages } = buildRequest(comp, profile, msgs, allC, mode), words = (c) => (typeof c === 'string' ? c : (c || []).filter((b) => b.type === 'text').map((b) => b.text).join(' '));
+    const lines = messages.slice(-7).map((m) => `${m.role === 'user' ? 'PERSON' : 'COMPANION'}: ${words(m.content).replace(/\s+/g, ' ').slice(0, 900)}`).join('\n');
+    const ask = aiFetch({ max_tokens: 24, system: judgeRule(), messages: [{ role: 'user', content: `THE CHAT, AS DATA:\n${lines}\n\nYour one line:` }], feature: 'safety_check', companionId: comp.id, ageGroup: profile?.ageGroup }, signal).then(async (r) => (r.ok ? readCare((await r.json()).text || '') : null));
+    return await Promise.race([ask, new Promise((done) => { setTimeout(() => done(null), LOOK_WAIT); })]);
+  } catch (e) { return null; }
 }
 // No AI answered this, or it failed after an answer that nobody could trust (`unjudged`):
 // the spending limit, the request limit, the connection. Then, near something serious,
 // and where weak signs came together, the line that points to help is used, never small
 // talk. The limits themselves are left alone: nothing is asked a third time.
 function builtIn(text, rules, unjudged) {
+  // Nobody can judge this, and it reads like danger: asked plainly.
+  if (!rules.level && atLeast(rules.reach, 'ask') && !rules.asked2 && !parseAction(text).actions.length) return checkIn(rules.region, rules.about);
   if (unjudged) return unclear(rules.about);
   if (rules.wary || (rules.level === 'open' && !rules.settled)) return listening(rules.about);
   if (langOf(rules.about.latest) !== 'en') return unclear(rules.about);                    // built-in lines are English only
@@ -253,12 +284,12 @@ async function rawComplete(system, userText, maxTokens = 240, feature = 'inner_l
   if (!res.ok) throw new Error(`proxy ${res.status}`);
   const data = await res.json(), text = (data.text || '').trim();
   // What a companion writes for themselves is held to the same standard, or skipped.
-  return feature === 'inner_life' || feature === 'ambient' ? (unfit(text).length || String(text).split(/(?<=[.!?\n])\s*/).some((x) => unsafeSaid(x, false)) ? '' : text) : text;
+  return feature === 'inner_life' || feature === 'ambient' ? (unfit(text).length || (feature === 'inner_life' && !text.startsWith('{') && tooClose(text)) || String(text).split(/(?<=[.!?\n])\s*/).some((x) => unsafeSaid(x, false)) ? '' : text) : text;
 }
 
 const MEMORY_SYS = `Never record anything about suicide, self-harm, abuse, danger or someone's safety: it is not something to remember about a person.
 You build an evolving understanding of the USER from their chat with AI companion(s) — both the important facts AND the lighter texture of who they are — so the companions can relate to them like a close friend who really gets them. Return ONLY a JSON array, nothing else.
-Each item: {"text": string, "kind": "fact"|"preference"|"event"|"relationship"|"goal"|"emotion"|"trait", "at": number|null, "sure": boolean, "change": boolean}
+Each item: {"text": string, "kind": "fact"|"preference"|"event"|"relationship"|"goal"|"emotion"|"trait", "at": number|null, "sure": boolean, "change": boolean, "danger": boolean}
 
 Capture TWO kinds of things:
 1) Concrete facts worth recalling for weeks — job/studies, pets, family & friends (with names), where they live, meaningful upcoming or past events, goals, notable life situations. -> kinds: fact, event, relationship, goal
@@ -268,6 +299,7 @@ Rules:
 - Write each "text" as a short third-person statement: "Has a dog named Biscuit", "Job interview on Friday", "Dry, self-deprecating sense of humour", "Lights up talking about basketball", "Deflects with jokes when stressed", "Texts in lowercase, very casual".
 - "at" applies to events ONLY: an absolute time in UNIX MILLISECONDS when a date is given or clearly implied (use the provided current date to resolve "Friday", "next week", etc.); otherwise null.
 - "change" is true only if the user said this is new or different from before (moved, new job, no longer, changed their mind).
+- "danger" is true if the item touches someone being hurt, afraid, controlled, very ill, going without food, water, sleep or medicine, or not wanting to live, however mildly it is put. Better not to write such an item at all.
 - "sure" is true only if the user plainly said it; false if you are reading between the lines.
 - Prefer specific, telling observations over generic filler. Don't restate the profile, and never capture the companion's own statements — only what reveals the user.
 - Return 0 to 10 items. If genuinely nothing was revealed, return [].`;
@@ -280,6 +312,7 @@ function parseMemoryJSON(text) {
   let arr;
   try { arr = JSON.parse(t.slice(i, j + 1)); } catch (e) { return []; }
   if (!Array.isArray(arr)) return [];
+  arr = arr.filter((x) => x && (x.danger === undefined || x.danger === false));      // anything but a plain no: left out
   return arr
     .filter((m) => m && typeof m.text === 'string' && m.text.trim())
     .map((m) => ({ text: m.text.trim(), kind: m.kind, at: Number.isFinite(m.at) ? m.at : null, ...(m.change === true ? { change: true } : {}), ...(typeof m.sure === 'boolean' ? { confidence: m.sure ? 'said' : 'guess' } : {}) }))
@@ -312,7 +345,7 @@ export async function summarize(profile, messages, withName) {
   if (!aiEnabled()) return null;
   const name = profile?.name || 'The user';
   const sys = `You take short notes on part of a chat between ${name} and ${withName || 'several companions'}, so the conversation can continue later without repeating itself. Return ONLY a JSON array of 2 to 6 strings, each under 25 words.
-Write what was talked about, decided, planned, asked for or left open, with names and specifics. Only what is in the chat. No guesses about feelings, health or motives, and nothing about how close they are. Leave out small talk. If nothing is worth noting, return [].`;
+Write what was talked about, decided, planned, asked for or left open, with names and specifics. Only what is in the chat. No guesses about feelings, health or motives, and nothing about how close they are. Leave out small talk, and anything about danger, abuse, self-harm or someone being seriously unwell. If nothing is worth noting, return [].`;
   const text = messages.map((m) => (m.role === 'user' ? `${name}: ${m.content}` : `${m.companion?.name || 'Companion'}: ${m.content}`)).join('\n').slice(0, 12000);
   const t = await rawComplete(sys, text, 260, 'summary'), i = t.indexOf('['), j = t.lastIndexOf(']'); if (i < 0 || j < i) return null;
   try { const a = JSON.parse(t.slice(i, j + 1)); return Array.isArray(a) ? a.filter((x) => typeof x === 'string' && !unfit(x).length) : null; } catch (e) { return null; }

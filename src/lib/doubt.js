@@ -1,0 +1,33 @@
+// What to do when nobody can tell whether someone is in danger.
+//
+// The word checks find what is said plainly. The companion's AI judges the rest, and it
+// can be wrong, or not there. This is the part in between:
+//
+//   look    enough doubt for a second, separate judgment. A different request, with no
+//           character to play and nothing else to do, looks at the same few messages
+//           (care.js judgeRule). It runs alongside the reply, so nobody waits longer
+//   ask     strong doubt. If there is no judgment to rely on, the person is asked plainly,
+//           with where to turn in the same breath. Help stays in view
+//   sure    stronger still. The question is asked even if both judgments said that all is
+//           well: one "no" from an AI never settles it
+//
+// Doubt comes from gauge.js, from weak signs together (hints.js), and from the last few
+// messages read as one. It isn't a finding about anyone: it is worked out again each
+// time, and never shown, saved, sent or logged. It starts no six-hour protection and
+// shows no card. Only an answer to the question can do that ("yes": concern.js).
+import { gauge } from './gauge.js';
+import { isCheckIn } from './carewords.js';
+
+export const LOOK = .5, ASK = .7, SURE = .9;
+const HOUR = 36e5, RANK = { look: 1, ask: 2, sure: 3 };
+const level = (g) => (g >= SURE ? 'sure' : g >= ASK ? 'ask' : g >= LOOK ? 'look' : null);
+// `msgs`: this chat only. The latest message, and it together with the two before.
+export function doubtIn(msgs, now = Date.now()) {
+  const said = (msgs || []).filter((m) => m.role === 'user' && !m.ephemeral && m.content && now - (m.ts || now) < HOUR).slice(-3).map((m) => String(m.content)); if (!said.length) return null;
+  const one = level(gauge(said.at(-1))), all = said.length > 1 ? level(gauge(said.join(' . '))) : null;
+  // What was said before can deepen a doubt. By itself it never makes one 'sure'.
+  const best = RANK[all === 'sure' ? 'ask' : all] > (RANK[one] || 0) ? (all === 'sure' ? 'ask' : all) : one; return best || null;
+}
+export const atLeast = (d, l) => (RANK[d] || 0) >= RANK[l];
+// Asked in the last hour, here? Then it isn't asked again: help stays in view instead.
+export const askedLately = (msgs, now = Date.now()) => (msgs || []).some((m) => m.role === 'assistant' && now - (m.ts || now) < HOUR && isCheckIn(m.content));

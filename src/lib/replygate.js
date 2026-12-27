@@ -14,7 +14,8 @@ import { asksIfAI, claimsHuman } from './honesty.js';
 import { boundsOf } from './identity.js';
 import { concernIn, noteConcern, movedOn } from './concern.js';
 import { hintsIn, signIn } from './hints.js';
-import { isFixed, isStill, langOf } from './carewords.js';
+import { doubtIn, askedLately } from './doubt.js';
+import { isFixed, isStill, langOf, saysYes } from './carewords.js';
 import { inConversation, GROUP, dmId } from './conversations.js';
 import { readCare, dropCare, careLate, garbled, unsafeSaid, touchy, playsDown, mayBeSaid, sendsHelp, cheersOn, steady, plainHelp, stillHelp, listening, unclear } from './care.js';
 import { regionNow, whereTo } from './help.js';
@@ -40,7 +41,7 @@ export function replyRules({ comp, comps = [], msgs = [], profile = {}, mode = '
     // How far this chat is from danger (concern.js), and what kinds.
     level: concern?.level || null, settled: !!concern?.settled, doubt: !!concern?.doubt && !starts, gentle: !!concern?.gentle, kinds: concern?.kinds || [], about: { text: concern?.text || said, latest: said, minor }, said: asked?.id,
     // Weak signs that came together (hints.js). Not a danger found, only more care.
-    wary: !starts && !concern && hintsIn(here).length > 0, careful: !starts && !concern && signIn(here), unread: !starts && !!said && !movedOn(said),
+    wary: !starts && !concern && hintsIn(here).length > 0, careful: !starts && !concern && signIn(here), reach: !starts && !concern ? doubtIn(here) : null, asked2: askedLately(here), yes: !starts && concern?.level === 'now' && saysYes(said), unread: !starts && !!said && !movedOn(said),
     // The fixed first words, when already said here about this.
     first: spoken.filter((m) => Date.now() - (m.ts ?? Date.now()) < INCIDENT).map((m) => m.content),
     told: !concern || concern.level === 'open' || spoken.some((m) => (m.ts ?? Date.now()) >= concern.since && (isFixed(m.content) || isStill(m.content))),

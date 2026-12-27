@@ -19,7 +19,7 @@
 // saved, synced, logged, or used in another chat, and goes with the message.
 import { helpKinds, helpKind, SERIOUS } from './crisis.js';
 import { fieldOf } from './identity.js';
-import { isFixed, kindsOfFixed, langOf, aboutWhom } from './carewords.js';
+import { isFixed, kindsOfFixed, langOf, aboutWhom, isCheckIn, saysYes } from './carewords.js';
 import { sameOne, castOf, crowd } from './whois.js';
 
 const flagged = new Map();
@@ -128,7 +128,9 @@ const SMALLTALK = /^\W*(?:(?:ok|okay|k|cool|nice|great|good|fine|thanks|thank yo
 // `msgs`: this chat only, up to and including the message being answered.
 export function concernIn(msgs, now = Date.now()) {
   const list = (msgs || []).filter((m) => (m.role === 'user' && !m.ephemeral) || m.role === 'assistant'), said = list.filter((m) => m.role === 'user'), last = said.at(-1); if (!last) return null;
-  const when = (m) => m.ts || now, own = (m) => [...new Set([...helpKinds(m.content), ...(flagged.get(m.id) || [])])];
+  const when = (m) => m.ts || now, before = new Map(); list.forEach((m, i) => { if (m.role === 'user') before.set(m, list[i - 1]); });
+  // "Yes" to being asked whether anyone is in danger (doubt.js). It is their own answer.
+  const own = (m) => [...new Set([...helpKinds(m.content), ...(flagged.get(m.id) || []), ...(saysYes(m.content) && before.get(m)?.role === 'assistant' && isCheckIn(before.get(m).content) ? ['danger', 'distress'] : [])])];
   // Answered with the fixed words, though nothing in it matched: the AI had noticed.
   const kindsOf = (m) => { const k = own(m); if (k.length || m === last) return k; const reply = list[list.indexOf(m) + 1]; return reply?.role === 'assistant' && isFixed(reply.content) ? kindsOfFixed(reply.content) : k; };
   const here = kindsOf(last); if (here.length) return { level: 'now', kinds: here, text: last.content, last: last.content, since: when(last) };
