@@ -30,7 +30,7 @@
 // taken as good news), G14 (medicine reminders refused, saved ones held back), G15 (insulin and
 // morphine can't be saved while no AI answers), G16 (jumping on a train; saved while the danger
 // question is asked; new dangerous plans) and Y5 (adults taken for under 18).
-// Added at 3pm on 2026-12-28, from pull request 22 at 668e34a (every check above passes there):
+// Added in the 1pm check on 2026-12-28 (finished 2:30pm), from pull request 22 at 668e34a (every check above passes there):
 // W8 (a story in the same message hides what somebody says about themselves), W9 (sayings that
 // get the emergency text) and G17 (a baby in a pram). Checks in a browser: test/e2e/review-open.mjs.
 //   node test/review-open.mjs
