@@ -230,7 +230,7 @@ export function d1Store(DB) {
     // ── Reports ──
     // Sums only. The columns are fixed here: nothing a caller sends can name one.
     async addCheck(month, add) {
-      const k = ['calls', 'danger', 'clear', 'unreadable', 'failed', 'stopped', 'cost', 'ms', 'under1', 'under3', 'under8', 'slower'];
+      const k = ['calls', 'danger', 'clear', 'unsure', 'unreadable', 'failed', 'stopped', 'cost', 'ms', 'under1', 'under3', 'under8', 'slower'];
       await DB.prepare(`INSERT INTO second_checks (month, ${k.join(', ')}) VALUES (?${', ?'.repeat(k.length)}) ON CONFLICT (month) DO UPDATE SET ${k.map((x) => `${x} = ${x} + excluded.${x}`).join(', ')}`).bind(month, ...k.map((x) => add[x] || 0)).run();
     },
     async checksOf(month) { return await DB.prepare('SELECT * FROM second_checks WHERE month = ?').bind(month).first(); },

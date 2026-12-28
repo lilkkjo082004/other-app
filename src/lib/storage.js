@@ -233,12 +233,15 @@ export async function restoreSession({ session, extra = {} }) {
     try {
       const rows = await new Promise((res, rej) => { const r = db.transaction(ASTORE, 'readonly').objectStore(ASTORE).getAll(); r.onsuccess = () => res(r.result.filter((m) => m.id !== ORIGINAL && m.id !== RESTORE)); r.onerror = () => rej(r.error); });
       const v1 = await loadArchivedMessages({ strict: true }), seen = new Set(rows.map((m) => m.id)), before = [...rows, ...v1.filter((m) => !seen.has(m.id))];
-      try { await tx(db, (t) => { t.objectStore(ASTORE).put({ id: RESTORE, next: { ...next, [MARK]: mark }, was, rows: before }); putRows(t, old); }); }
+      const note = { id: RESTORE, next: { ...next, [MARK]: mark }, was, rows: before };
+      try { await tx(db, (t) => { t.objectStore(ASTORE).put(note); putRows(t, old); }); }
       catch (e) { throw noRoom(); }
       const n = await new Promise((res, rej) => { const r = db.transaction(ASTORE, 'readonly').objectStore(ASTORE).getAllKeys(); r.onsuccess = () => res(new Set(r.result)); r.onerror = () => rej(r.error); });
       try { if (old.some((m) => !n.has(m.id))) throw new Error('readback'); setAll({ ...next, [MARK]: mark }); }
       catch (e) { for (const k of Object.keys(next)) localStorage.removeItem(k); setAll(was); await tx(db, (t) => { t.objectStore(ASTORE).delete(RESTORE); putRows(t, before); }); throw Object.assign(new Error('The backup couldn’t be written, so everything was put back as it was.'), { kept: true }); }
-      await tx(db, (t) => { t.objectStore(ASTORE).delete(RESTORE); });
+      // The note stays until the next start has seen that this is still what is stored: another tab,
+      // typing at this very moment, may put its old copy back a moment later.
+      await tx(db, (t) => { t.objectStore(ASTORE).put({ ...note, was: null, rows: [], done: true }); });
     } finally { db.close(); }
   } catch (e) { held = false; throw e; } finally { setBusy(false); }      // on success it stays held: the app reloads now
 }
@@ -251,9 +254,11 @@ export async function finishRestore() {
   let db; try { db = await openArchive(); } catch (e) { return false; }
   try {
     const r = await new Promise((res, rej) => { const q = db.transaction(ASTORE, 'readonly').objectStore(ASTORE).get(RESTORE); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
-    if (!r) return false; held = true;
+    if (!r) return false;
+    if (r.done && markNow()?.split('|')[0] === r.next[MARK].split('|')[0]) { await tx(db, (t) => { t.objectStore(ASTORE).delete(RESTORE); }); return false; }      // as it should be
+    held = true;
     try { setAll(r.next); await tx(db, (t) => { t.objectStore(ASTORE).delete(RESTORE); }); }
-    catch (e) { for (const k of Object.keys(r.next)) localStorage.removeItem(k); setAll(r.was); await tx(db, (t) => { t.objectStore(ASTORE).delete(RESTORE); putRows(t, r.rows); }); }
+    catch (e) { if (r.done) return false; for (const k of Object.keys(r.next)) localStorage.removeItem(k); setAll(r.was); await tx(db, (t) => { t.objectStore(ASTORE).delete(RESTORE); putRows(t, r.rows); }); }
     return true;
   } catch (e) { held = false; return false; } finally { db.close(); setBusy(false); }
 }

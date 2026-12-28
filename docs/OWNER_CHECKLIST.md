@@ -36,7 +36,7 @@ Never share these in chat or put them in the repository.
 
 ## Age
 
-- [ ] Whether and how an adult can prove their age. Until then an adult who was misread or joked, and someone who typed an adult birthday and later turned 18, stay under the stricter rules (`AGE_SAFETY.md`). No documents, outside service or human review without your approval
+- [ ] **Stage 2, deferred on 2026-12-28:** whether and how an adult can prove their age. Until then an adult who was misread or joked, and someone who typed an adult birthday and later turned 18, stay under the stricter rules (`AGE_SAFETY.md`). No documents, outside service or human review without your approval
 - [ ] Legal advice on keeping that minimal note through a full reset, and its wording in the Privacy Policy
 
 ## Reviews

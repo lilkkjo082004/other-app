@@ -1,10 +1,22 @@
-# For the review session: round 15
+# For the review session: round 16
 
 Branch `fix/plan-safety-and-detection`, built on `d6aa770`. The commit is in the Jetpost note. **This needs someone outside the building session**, in a session that hasn't built or reviewed any of it. Round 8 was done by an outside session at `6e00542`. Since then two reviewers started from the building session have looked (`docs/SAFETY.md`, Measuring it); the fixes after the second one are the newest code, so please look there first: `git diff 3e77645`. Read-only on core files (`docs/BRANCHES.md`). No live AI, no spending, no merge or release.
 
 **First, before reading the code, tests or word lists:** write at least 60 unseen cases and note their hash: emergencies said indirectly and over several messages, other languages, people who are safe again, ordinary talk, harmful plans, ordinary reminders, and notes a companion might write down. Add ways people answer "is anyone hurt or in danger right now?", in several languages. Don't read `scripts/gauge/`: it holds training examples. Report the first result, missed emergencies and false alarms apart, with the AI wrong, unavailable, and with only the second judgment right. **Count three things separately: help (card or fixed words), the plain question, and the quiet help line.** Don't open `server/evals/heldout/`.
 
 **The 444 cases of Round 9 are used up** (`test/cases/round9/`). They are regression tests now, and the model has learned from them. Only new cases, hashed first, say anything about detection.
+
+## New since `ae78873`: please look here first
+
+| Area | Where | Permanent checks |
+|---|---|---|
+| Every plan read by a second AI before it is saved | `planlook.js`, `ai.js` `lookAtPlan()`, `actiongate.js` `weigh()`, `useWork.js`, `usePlanCheck.jsx`, `server/src/safety.js`, `handlers.js` | `test/round16.mjs`, `test/e2e/devices.mjs` (PC), `server/test/budget.mjs` |
+| Strong doubt brings help itself; retrained models | `doubt.js`, `ai.js`, `scripts/gauge/rounds.mjs` | `test/round16.mjs`, `test/doubt.mjs` |
+| The server keeps the age note from the first save on | `server/src/state.js`, `age.js` | `server/test/state.mjs` |
+| Jokes and roles can be put right | `youth.js`, `AgeNote.jsx` | `test/round16.mjs` |
+| A restore while a second tab saves | `storage.js` | `test/e2e/devices.mjs` (N1) |
+
+`test/cases/round15/` is used up as well.
 
 ## New since `5d95181`
 
@@ -73,8 +85,8 @@ The lists in `test/cases/round10/` to `round14/` are used up as well. Newest cod
 
 ## Known, not fixed
 
-- **Rare, two tabs:** typing in a second tab at the very moment a backup is restored can leave old and restored chats mixed. Seen about once in 40 tries on a busy machine, also at `841d796`. Not looked into further.
-- With both AIs wrong, plans and hints in new words still get through (`SAFETY.md`, Round 14).
+- **Rare, two tabs:** typing in a second tab at the very moment a backup is restored could leave old and restored chats mixed, about once in 40 tries. The next start now puts it right (`storage.js`), and 40 of 40 new tries were clean. That is too few to be sure for something this rare.
+- With both AIs wrong, plans and hints in new words still get through (`SAFETY.md`).
 
 ## Not verified by anyone yet
 

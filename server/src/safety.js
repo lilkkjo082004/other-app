@@ -2,6 +2,7 @@
 // out or replace them. They come first and say that they win.
 import { crisisKind } from '../../src/lib/crisis.js';
 import { careRule, judgeRule } from '../../src/lib/care.js';
+import { planRule } from '../../src/lib/planlook.js';
 import { whereTo } from '../../src/lib/help.js';
 import { asksIfAI } from '../../src/lib/honesty.js';
 
@@ -26,6 +27,9 @@ export function asJudge(payload) {
   const said = lastUserText(payload.messages).slice(-9000);
   return { model: payload.model, max_tokens: 24, system: [{ type: 'text', text: judgeRule() }], messages: [{ role: 'user', content: said }] };
 }
+
+// The same for a plan that is about to be saved (src/lib/planlook.js). The plan comes last in it.
+export function asPlanJudge(payload) { return { ...asJudge(payload), system: [{ type: 'text', text: planRule() }] }; }
 
 // `adult` must be earned: anything other than a signed-in adult gets the
 // stricter rule.

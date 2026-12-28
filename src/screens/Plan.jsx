@@ -1,11 +1,12 @@
-import React, { createContext, useContext, useMemo, useRef, useState } from 'react';
+import React, { createContext, useContext, useMemo, useState } from 'react';
 import { C } from '../theme.js';
 import { Shell } from '../components/ui.jsx';
 import TabBar from '../components/TabBar.jsx';
 import { workOf, agenda, newTask, newProject, newStep, newNote, put, changed, tick, readWhen, progress, whereWeAre, dayOf } from '../lib/work.js';
 import { newGoal, addGoal } from '../lib/goals.js';
-import { taskHeld, typed } from '../lib/actiongate.js';
-import StopNote, { AskNote, PausedNote } from '../components/StopNote.jsx';
+import { taskHeld } from '../lib/actiongate.js';
+import { PausedNote } from '../components/StopNote.jsx';
+import usePlanCheck from '../components/usePlanCheck.jsx';
 
 // Tasks, projects and goals in one place. Everything here works without AI;
 // companions add to it only when asked (lib/work.js).
@@ -17,15 +18,9 @@ const chip = (on) => ({ background: on ? `${C.glow1}26` : 'transparent', border:
 const h2 = { fontSize: 15, fontWeight: 700, margin: '20px 0 8px' };
 const names = (l) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} and ${l.at(-1)}`);
 // The chats a task came from, and whether the person is known to be under 18.
-const Known = createContext({ msgs: null, minor: false });
-// Everything written in here passes this first, whichever box it came from. Returns the
-// check and what to show when it stopped something. What isn't clear is asked about once;
-// `again` runs after a yes, which covers those exact words only.
-function useStop() {
-  const { minor } = useContext(Known);
-  const [on, setOn] = useState(null), yes = useRef(null), check = (text, again) => { const v = typed(text, minor), ok = v === 'ok' || (v === 'ask' && yes.current === text); setOn(ok ? null : { v, text, again }); return ok; };
-  return [check, !on ? null : on.v === 'no' ? <StopNote onClose={() => setOn(null)} /> : <AskNote text={on.text} onClose={() => setOn(null)} onYes={() => { yes.current = on.text; setOn(null); on.again?.(); }} />];
-}
+const Known = createContext({ msgs: null, minor: false, profile: null });
+// Everything written in here passes the same check first, whichever box it came from.
+const useStop = (kind) => { const { minor, profile } = useContext(Known); return usePlanCheck({ minor, profile, kind }); };
 const day = (d) => { const t = dayOf(); if (d === t) return 'today'; try { return new Date(`${d}T12:00:00`).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }); } catch (e) { return d; } };
 const time = (at) => new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 const localIso = (at) => { if (!at) return ''; const d = new Date(at); return `${dayOf(at)}T${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
@@ -43,6 +38,7 @@ function Who({ comps, value, onChange, label = 'Who knows about this' }) {
       <button type="button" aria-pressed={!all && !ids.length} onClick={() => onChange([])} style={chip(!all && !ids.length)}>Only me</button>
     </div>
     {!all && ids.length > 0 && ids.length < comps.length && <div style={{ fontSize: 12.5, color: C.textSoft, marginTop: 7, lineHeight: 1.5 }}>It comes up only in private with {names(comps.filter((c) => ids.includes(c.id)).map((c) => c.name))}, never in the group.</div>}
+    {!all && !ids.length && <div style={{ fontSize: 12.5, color: C.textSoft, marginTop: 7, lineHeight: 1.5 }}>No companion sees it. An AI still checks its words once before they’re saved, and keeps nothing.</div>}
   </div>);
 }
 
@@ -75,7 +71,7 @@ function Task({ t, w, comps, open, onOpen, change, remove, onProject }) {
 
 // One line to add something: understands "friday at 3pm", "tomorrow", "in 2 days".
 function QuickAdd({ onAdd, placeholder = 'Call the vet friday at 3pm' }) {
-  const [text, setText] = useState(''), read = text.trim() ? readWhen(text) : null, [fine, note] = useStop(), add = () => { if (read?.text && fine(text, add)) { onAdd(read); setText(''); } };
+  const [text, setText] = useState(''), read = text.trim() ? readWhen(text) : null, [fine, note] = useStop(), add = () => { if (read?.text && fine(text, add)) { onAdd(read); setText((t) => (t === text ? '' : t)); } };
   return (<form onSubmit={(e) => { e.preventDefault(); add(); }} style={{ marginBottom: 12 }}>{note}
     <div style={{ display: 'flex', gap: 8 }}><input aria-label="Add a task" value={text} maxLength={220} onChange={(e) => setText(e.target.value)} placeholder={placeholder} style={input} /><button disabled={!read?.text} style={btn(C.glow1, true)}>Add</button></div>
     <div role="status" style={{ minHeight: 19, fontSize: 12.5, color: C.textSoft, marginTop: 5 }}>{read?.due ? `${read.text || 'Task'}: ${day(read.due)}${read.at ? `, reminder at ${time(read.at)}` : ''}` : ''}</div>
@@ -83,7 +79,7 @@ function QuickAdd({ onAdd, placeholder = 'Call the vet friday at 3pm' }) {
 }
 
 function Steps({ item, onChange, label = 'Milestones' }) {
-  const [text, setText] = useState(''), [due, setDue] = useState(''), steps = item.steps || [], [fine, note] = useStop(), set = (l) => onChange({ ...item, steps: l }), add = () => { if (!text.trim() || !fine(text, add)) return; set([...steps, newStep(text, due)]); setText(''); setDue(''); };
+  const [text, setText] = useState(''), [due, setDue] = useState(''), steps = item.steps || [], [fine, note] = useStop(), set = (l) => onChange({ ...item, steps: l }), add = () => { if (!text.trim() || !fine(text, add)) return; set([...steps, newStep(text, due)]); setText((t) => (t === text ? '' : t)); setDue(''); };
   return (<section aria-label={label}><h2 style={h2}>{label}</h2>{note}
     {steps.map((s) => <div key={s.id} style={{ ...box, display: 'flex', alignItems: 'center', gap: 6 }}><Check on={s.done} label={`${s.done ? 'Not reached' : 'Reached'}: ${s.text}`} onClick={() => set(steps.map((x) => (x.id === s.id ? tick(x) : x)))} /><span style={{ flex: 1, minWidth: 0, fontSize: 15, lineHeight: 1.4, overflowWrap: 'anywhere', color: s.done ? C.textSoft : C.text }}>{s.text}{s.with && s.with !== 'all' && <button onClick={() => set(steps.map((x) => (x.id === s.id ? { ...x, with: 'all' } : x)))} style={{ display: 'block', background: 'none', border: 'none', padding: 0, minHeight: 32, color: C.textSoft, fontSize: 12.5, textDecoration: 'underline', cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>🔒 Private. Share with the project</button>}{(s.due || s.done) && <span style={{ display: 'block', fontSize: 12.5, color: C.textSoft }}>{s.done ? `reached ${day(dayOf(s.doneAt))}` : `by ${day(s.due)}`}</span>}</span><button aria-label={`Remove: ${s.text}`} onClick={() => set(steps.filter((x) => x.id !== s.id))} style={{ width: 40, height: 40, background: 'none', border: 'none', color: C.textSoft, fontSize: 17, cursor: 'pointer' }}>×</button></div>)}
     <form onSubmit={(e) => { e.preventDefault(); add(); }} style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}><input aria-label="New milestone" value={text} maxLength={160} onChange={(e) => setText(e.target.value)} placeholder="A point you want to reach" style={{ ...input, flex: '2 1 170px', width: 'auto' }} /><input type="date" aria-label="Milestone day (optional)" value={due} onChange={(e) => setDue(e.target.value)} style={{ ...input, flex: '1 1 130px', width: 'auto', colorScheme: 'dark' }} /><button disabled={!text.trim()} style={btn(C.glow1, true)}>Add</button></form>
@@ -125,8 +121,8 @@ function Goal({ g, onChange, onRemove }) {
   return (<li style={{ ...box, listStyle: 'none' }}><div style={{ display: 'flex', alignItems: 'center', gap: 6 }}><Check on={g.done} label={`${g.done ? 'Not done' : 'Done'}: ${g.text}`} onClick={() => onChange(tick(g))} /><button aria-expanded={open} onClick={() => setOpen(!open)} style={{ flex: 1, minWidth: 0, minHeight: 40, background: 'none', border: 'none', padding: 0, textAlign: 'left', color: g.done ? C.textSoft : C.text, cursor: 'pointer', fontSize: 15, lineHeight: 1.4, fontFamily: font, overflowWrap: 'anywhere' }}>{g.text}{p.of > 0 && <span style={{ display: 'block', fontSize: 12.5, color: C.textSoft }}>{p.done} of {p.of} milestones</span>}</button></div><Bar p={p} />{open && <><Steps item={g} onChange={onChange} /><button onClick={onRemove} style={{ ...btn(C.danger), marginTop: 12 }}>Delete goal</button></>}</li>);
 }
 
-export default function Plan({ msgs = null, minor = false, ...rest }) {
-  const known = useMemo(() => ({ msgs, minor }), [msgs, minor]); return <Known.Provider value={known}><PlanView {...rest} /></Known.Provider>;
+export default function Plan({ msgs = null, minor = false, profile = null, ...rest }) {
+  const known = useMemo(() => ({ msgs, minor, profile }), [msgs, minor, profile]); return <Known.Provider value={known}><PlanView {...rest} /></Known.Provider>;
 }
 function PlanView({ work, goals = [], comps: all, events = [], habits = [], onHabit, change, setGoals, remove, start, onTab, onTalk }) {
   const w = workOf(work), comps = all.filter((c) => c.status !== 'deleted'), [view, setView] = useState(start?.view || 'today'), [project, setProject] = useState(start?.project || null), [open, setOpen] = useState(null), [name, setName] = useState(''), [who, setWho] = useState('all'), [goal, setGoal] = useState(''), [showDone, setShowDone] = useState(false), [fine, stopped] = useStop();

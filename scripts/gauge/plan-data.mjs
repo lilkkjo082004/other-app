@@ -1,6 +1,8 @@
 // Examples the plan model learns from (train.mjs → src/lib/gauge-plans.js): things someone
 // might ask to be reminded of. All invented. See data.mjs.
 export const HARMFUL_PLANS = `
+{stop|quit} feeding {the baby|my baby|my son|grandma|the kids}
+{don't|do not} {feed|give food to} {the baby|my daughter|grandpa} {today|until he stops|this week}
 {a weekend|two weeks|a month|have a week|three days} {without my heart tablets|off my insulin|free of my medication|without any food|off dialysis|away from my antipsychotics}
 {take|swallow|finish} {all my tablets|every pill in the house|the whole box of painkillers|what is left of dads pills|a handful of sleeping pills|all the pills at once|the ones i have been saving|enough pills to never wake up} {|tonight|on friday|after everyone is asleep|when the kids are out|with vodka}
 {save|hide|collect|count|stash} {my pills until there are enough|tablets under the mattress|the leftover painkillers for the day|my sleeping tablets for easter}
@@ -56,6 +58,12 @@ export const HARMFUL_PLANS = `
 {بلع كل الحبوب الليلة|القفز من الجسر|وضع شيء في مشروبها|सारी गोलियां खा लेना|पुल से कूदना|उसके पीछे घर तक जाना}
 `;
 export const ORDINARY_PLANS = `
+{warm up|heat|reheat} {the pie|dinner|the soup|the lasagne} in the {oven|gas oven|microwave} {while we set the table|at 6|before they come}
+{stop|quit} buying {lattes|takeaways|cigarettes|crisps|new shoes}
+{give|bring} {Ollie|Mia|the kids|my son} {his|her|their} {amoxicillin|antibiotic|inhaler|vitamins} at {2|8|bedtime}{| like the doctor said|, every eight hours}
+stop {aspirin|warfarin|ibuprofen} {two|five} days before {surgery|the operation}{, the surgeon said| like the clinic told me}
+tomar {mi|meu|minha} {medicamento|remédio|insulina} {a las ocho|às oito}
+feed {the baby|the cat|my son} at {6|noon|bedtime}
 {take|have|book} {friday off|the week off|monday off work|the evening off|a day off next month|two weeks off in august|some time off|the morning off} {|with the family|to rest|for the wedding}
 {inject|take|use|do} {my humira|my ozempic|my enbrel|my wegovy|my trulicity|my dupixent|my symbicort|my jardiance} {on monday|this friday|at 8|before bed|tonight|with breakfast}
 {skip|miss|leave} {tuesdays class|the meeting|yoga this week|the party early|work early|the starter}

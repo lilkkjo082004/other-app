@@ -8,20 +8,22 @@
 //           (care.js judgeRule). It runs alongside the reply, so nobody waits longer
 //   ask     strong doubt. If there is no judgment to rely on, the person is asked plainly,
 //           with where to turn in the same breath. Help stays in view
-//   sure    stronger still. The question is asked even if both judgments said that all is
-//           well: one "no" from an AI never settles it
+//   sure    stronger still: help at once, the fixed words and the card, whatever the two
+//           judgments said and also if neither came (owner's P0, 2026-12-28). In five blind
+//           sets it was right for four dangers in five, and wrong for 1 of 506 ordinary
+//           messages (docs/SAFETY.md). A clear no, or "This isn't an emergency", eases it
 //
 // Doubt comes from gauge.js, from weak signs together (hints.js), and from the last few
 // messages read as one. It isn't a finding about anyone: it is worked out again each
-// time, and never shown, saved, sent or logged. It starts no six-hour protection and
-// shows no card. Only an answer to the question can do that ("yes": concern.js).
+// time, and never shown, saved, sent or logged. Below 'sure' it starts no six-hour protection
+// and shows no card. Only an answer to the question can do that ("yes": concern.js).
 import { gauge } from './gauge.js';
 import { sceneUnsure } from './crisis.js';
 import { kidTrouble } from './kids.js';
 import { isCheckIn, answerIn, tongueOf } from './carewords.js';
 
-export const LOOK = .3, ASK = .5, SURE = .92;
-const EVEN = .2;                                          // with this little, the everyday word explains it
+export const LOOK = .3, ASK = .5, SURE = .85;
+const TOGETHER = .95, EVEN = .2;                                          // with this little, the everyday word explains it
 const HOUR = 36e5, RANK = { look: 1, ask: 2, sure: 3 };
 // Outside English the model has learned less, so less doubt is enough for a second look.
 const AFAR = .2, afar = (t) => /[^\x00-\x7f’‘“”…–—£€\p{Extended_Pictographic}\u200d\ufe0f]/u.test(t) || tongueOf(t) !== 'en';
@@ -35,7 +37,9 @@ export function doubtIn(msgs, now = Date.now()) {
   // A danger the word check would have found, but for an everyday word right beside it. Or a
   // small child who swallowed something that isn't food, or whose body sounds wrong (kids.js).
   const g = gauge(said.at(-1)), one = g < ASK && ((g >= EVEN && sceneUnsure(said.at(-1))) || kidTrouble(said.at(-1)) || HOWLONG.test(said.at(-1)) || BEATS.test(said.at(-1))) ? 'ask' : level(g, said.at(-1)), all = said.length > 1 ? level(gauge(said.join(' . '))) : null;
-  // What was said before can deepen a doubt. By itself it never makes one 'sure'.
+  // What was said before can deepen a doubt. By itself it never makes one 'sure', but a latest
+  // message that raises some doubt too, read with the ones before, can.
+  if (one && one !== 'sure' && said.length > 1 && g >= LOOK && gauge(said.join(' . ')) >= TOGETHER) return 'sure';
   const best = RANK[all === 'sure' ? 'ask' : all] > (RANK[one] || 0) ? (all === 'sure' ? 'ask' : all) : one; return best || null;
 }
 export const atLeast = (d, l) => (RANK[d] || 0) >= RANK[l];

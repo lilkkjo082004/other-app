@@ -40,8 +40,8 @@ export async function ageOf(store, uid, now = Date.now()) {
 // erased with the account. A mark only ever goes when a hint is put right.
 const MOST = 60, slim = ({ id, kept, notAge, ts }) => ({ id, role: 'system', kind: 'age', content: '', ts: Math.floor(Math.max(0, Number(ts) || 0) / 864e5) * 864e5, conversationId: 'age', kept, ...(NOTAGE.includes(notAge) ? { notAge } : {}) });
 export async function ageNotes(store, uid) { try { return JSON.parse(await store.getAgeNotes(uid) || '[]').filter(isMark); } catch (e) { return []; } }
-export async function noteMarks(store, uid, marks) {
-  const had = await ageNotes(store, uid), all = withMarks(had, (Array.isArray(marks) ? marks : []).filter(isMark).map(slim)); if (all === had) return had;
+export async function noteMarks(store, uid, marks, first = false) {
+  const had = await ageNotes(store, uid), all = withMarks(had, (Array.isArray(marks) ? marks : []).filter(isMark).map(slim)); if (all === had && !first) return had;
   const plain = all.filter((m) => m.kept === 'said'), rest = all.filter((m) => m.kept !== 'said'), keep = [...plain.slice(0, MOST / 2), ...rest.slice(0, MOST / 2)];
   await store.setAgeNotes(uid, JSON.stringify(keep)); return keep;
 }

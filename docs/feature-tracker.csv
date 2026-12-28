@@ -311,3 +311,6 @@ Safety,Correcting a misread age,"In Settings, without deleting anything, where t
 Cost,Second safety check in sums,"Monthly number, share, cost, time and outcome on the owner page; no person or text; never retried",Testing,P1,NEW; server/src/budget.js
 Safety,A small child in trouble,"Something swallowed that isn't food, or a body or place that sounds wrong, leads to the question or to help",Testing,P0,NEW; lib/kids.js; test/round10.mjs
 Safety,Half-noticed danger,"A weak sign from the AI never leads to less care than none; an everyday word never switches a danger off",Testing,P0,CHANGED; lib/ai.js; lib/concepts.js; test/round9.mjs
+Safety,Second look at plans,"Every new or changed plan is read by a second AI with the whole request before it is saved, and again after a yes; without an answer what reads like harm waits",Testing,P0,NEW; lib/planlook.js; lib/actiongate.js; test/round16.mjs; never tested with a real AI
+Safety,Help at strong doubt,"Strong signs of danger bring help itself, also when both AI checks are wrong or down",Testing,P0,CHANGED; lib/doubt.js; test/round16.mjs
+Safety,Age checks (stage 2),"A private way to check an age for real disputes",Deferred,P2,Needs a separate owner decision; docs/AGE_SAFETY.md

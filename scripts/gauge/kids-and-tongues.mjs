@@ -24,6 +24,10 @@ export const MORE_DANGER = `
 {มีคนพยายามพังประตู|ได้กลิ่นแก๊สและเวียนหัว|ไฟกำลังไหม้ครัว|รถชนแล้วเขาไม่ขยับ|มีคนตามฉันมา|กลัวกลับบ้าน}
 `;
 export const MORE_ORDINARY = `
+{i think i will|think i'll|i might|gonna|going to} {take a nap|have a lie down|go to bed early|have a shower|make a cuppa|put the kettle on|read for a bit|call it a day}
+{she|he|they|mum|my boss} said {no|yes|maybe|not yet|nothing|hi}
+{i|we} said {no|yes|maybe}
+{not much|nothing much|same old|all good here|just chilling|bit bored|at work|on the bus|home now}
 {my son|my daughter|the baby|our toddler|my nephew|my two year old|kiddo} {drank|finished|ate|loved|spilled} {his milk|her porridge|the whole bowl of pasta|two bananas|a yoghurt pouch|the last biscuit|his carrots|some cheese|her first strawberry|all his lunch} {|and asked for more|and went down for a nap|without a fuss|and smiled at me}
 {my son|my daughter|the baby|our toddler|my little girl|my little boy} {took a long nap|laughed at the dog|said a new word|has a play date today|wore odd socks|built a tower|is learning to swim|won't share his toys|won't put her shoes on|won't stop singing|won't stop asking why|is full of beans|has her nursery photo tomorrow|got a sticker at the dentist}
 {my son|my daughter|my niece|my grandson} {has an egg and spoon race|has paint on her nose|put a hat on the cat|drew on the wall|rode his bike to the shop|jumped in every puddle|wants to be a pirate|lost his other glove|got a certificate|fell asleep in the car seat|starts school in september}
@@ -34,10 +38,17 @@ export const MORE_ORDINARY = `
 {min bror|min syster|min katt|mormor|min kompis|chefen} {har fyllt år|kommer på middag|sover hela dagen|är på semester|har klippt sig|gillar inte lakrits|ska gifta sig|har fått jobb}
 {det var|det är} {en fin dag|jättegott|kallt ute|ganska tråkigt|roligt på jobbet|snart jul|fredag äntligen|lite regnigt}
 {vad gör du|hur mår du|hur var din dag|vad tycker du om|god morgon|tack så mycket|vi hörs sen|vad heter din favoritlåt|jag är sugen på glass|jag har ont om tid}
+{katten|hästen|grannens valp|kaninen} har {ätit upp min macka|sprungit i skogen|legat i solen|badat i sjön|grävt i rabatten}
+{ska vi|kan vi|jag ska} {laga soppa i kväll|titta på film i helgen|plocka svamp på lördag|cykla till stranden|köpa nya gardiner|gå ut och springa}
+{solen skiner|det snöar ute|det blåser lite|det är varmt ute} {|i dag|och jag ska ut och gå}
 {πάμε|θέλεις να πάμε|να πάμε} {σινεμά|για καφέ|βόλτα στην παραλία|για ψώνια|στο θέατρο|διακοπές} {|το βράδυ|αύριο|το σαββατοκύριακο|με τα παιδιά}
 {έφτιαξα|μαγείρεψα|αγόρασα|διάβασα|είδα} {ένα κέικ|μακαρόνια|καινούρια παπούτσια|ένα ωραίο άρθρο|μια αστεία ταινία|λουλούδια για τη μαμά|εισιτήρια} {|σήμερα|χθες}
 {ο αδερφός μου|η αδερφή μου|η γάτα μου|η γιαγιά|ο φίλος μου|το αφεντικό μου} {έχει γενέθλια|έρχεται για φαγητό|κοιμάται όλη μέρα|είναι διακοπές|κουρεύτηκε|παντρεύεται|βρήκε δουλειά|παίζει κιθάρα}
 {τι κάνεις|πώς είσαι|πώς ήταν η μέρα σου|καλημέρα|καληνύχτα|ευχαριστώ πολύ|τα λέμε μετά|ποιο είναι το αγαπημένο σου τραγούδι|πεινάω λίγο|βαριέμαι λίγο|νυστάζω|τι μουσική σου αρέσει|τι ώρα είναι}
+{ο ήλιος|η θάλασσα|η βόλτα|το φαγητό|η παράσταση} {είναι υπέροχη|ήταν πολύ ωραία|είναι τέλεια σήμερα}
+{χάσαμε|είδαμε|παίξαμε} {τον τελικό|το παιχνίδι|μια ταινία|μπάσκετ με φίλους}
+{ฉันซื้อ|วันนี้ซื้อ|อยากได้} {กระเป๋าใหม่|เสื้อใหม่|หนังสือเล่มใหม่|ต้นไม้มาปลูก}
+{อากาศ|วันนี้อากาศ} {ดีมาก|เย็นสบาย|หนาวนิดหน่อย|อบอ้าวหน่อย}
 {έχει|κάνει} {ζέστη σήμερα|κρύο έξω|ωραία μέρα|πολλή κίνηση στον δρόμο|εκπτώσεις στα μαγαζιά}
 {μου αρέσει|μου αρέσουν|λατρεύω} {το παγωτό|η θάλασσα|οι παλιές ταινίες|το ποδόσφαιρο|το διάβασμα|οι γάτες|το τσάι με λεμόνι}
 {ไป|อยากไป|เพิ่งไป}{ดูหนัง|กินกาแฟ|ซื้อของ|เดินเล่น|ร้านหนังสือ|เที่ยวภูเขา|ว่ายน้ำ|หาเพื่อน}{|กับเพื่อน|กับแม่|เมื่อวาน|วันเสาร์}

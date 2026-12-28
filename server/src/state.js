@@ -12,7 +12,7 @@
 import { seal, backupsReady } from './backups.js';
 import { noteAge, ageNotes, noteMarks } from './age.js';
 import { beforeErasing } from './holds.js';
-import { carryAge, withMarks, isMark } from '../../src/lib/youth.js';
+import { carryAge, withMarks, isMark, marksSince } from '../../src/lib/youth.js';
 
 export const SCHEMA = 2;
 export const MAX_STATE_BYTES = 1_900_000;      // D1 rows are limited to 2 MB
@@ -59,7 +59,9 @@ export async function saveState(env, uid, b) {
   const next = await store.writeState(uid, kept, { schema, rev, legacyAt: Number(b.base?.legacy_at) || 0, backup: legacy ? await seal(env, uid, legacy.blob) : null });
   if (next === null) return { status: 409, body: { error: 'A newer copy exists.', code: 'conflict', rev: cur?.rev || 0 } };
   if (b.drop_backup) { await beforeErasing(env, uid); await store.dropLegacyState(uid); }
-  const list = all ? await noteMarks(store, uid, all.filter(isMark)) : notes;
+  // What is said about it is noted from the first save on, not only once it is deleted. An account
+  // that has no list yet is read through once.
+  const first = !!sent && (await store.getAgeNotes(uid)) === null, list = all ? await noteMarks(store, uid, [...all.filter(isMark), ...marksSince(first ? [] : had, sent)], first) : notes;
   return { status: 200, body: { ok: true, rev: next, ...(all !== sent && list.length ? { age_notes: list } : {}) } };
 }
 

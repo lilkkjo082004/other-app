@@ -68,12 +68,13 @@ Most emergencies aren't said in words that mean danger by themselves. `src/lib/h
 
 A list of phrases can't be finished, and an AI can be wrong. So between "found" and "nothing" there is now a third answer.
 
-**Where doubt comes from.** `src/lib/gauge.js` is a small model on the device, trained on about 23,700 sentences, all invented or from the app's own texts, in some 20 languages (`scripts/gauge/`). It has no list of phrases: it learned which pieces of words speak for danger. It also reads the last three messages as one, and a long message piece by piece, so ordinary sentences around it can't hide the one that matters. Works offline and for guests, takes a millisecond, adds about 88 KB, and as much again for plans. Weak signs count too.
+**Where doubt comes from.** `src/lib/gauge.js` is a small model on the device, trained on about 24,800 sentences, all invented or from the app's own texts, in some 20 languages (`scripts/gauge/`). It has no list of phrases: it learned which pieces of words speak for danger. It also reads the last three messages as one, and a long message piece by piece, so ordinary sentences around it can't hide the one that matters. Works offline and for guests, takes a millisecond, adds about 88 KB, and as much again for plans. Weak signs count too.
 
 | Doubt | What it does |
 |---|---|
 | **some** | A second, separate AI judgment (`judgeRule()` in `care.js`), at the same time as the reply. It plays no character, answers nobody, sees only the last few messages, each marked with who said it, and the server writes its instructions. It can add help and never takes any away |
-| **any**, and nobody found danger: both judgments said all is well, or one is missing (no AI, a limit, an error, too slow, unreadable) | **The AI's own reply isn't shown.** The person is asked plainly, with the emergency number and the crisis line in the same breath (`checkIn()` in `carewords.js`). Not twice in an hour: after that they get where to turn, with the number (`pointing()`) |
+| **strong** (`SURE` in `doubt.js`), and no clear no within the hour | **Help itself: the card and the fixed words,** also when both AIs say all is well or neither answers. Since 2026-12-28 |
+| **less**, and nobody found danger: both judgments said all is well, or one is missing (no AI, a limit, an error, too slow, unreadable) | **The AI's own reply isn't shown.** The person is asked plainly, with the emergency number and the crisis line in the same breath (`checkIn()` in `carewords.js`). Not twice in an hour: after that they get where to turn, with the number (`pointing()`) |
 | **some**, after a clear no within the hour | The companion answers again, held to the careful rules |
 
 - **Only a clear no counts as no** (`clearNo()` in `carewords.js`). Anything else said right after the question is a possible yes: the card, the fixed words, and the same protection as any danger. A no is clear when it stands alone or says that all is well, and the rest brings in nobody else, no "not", "but" or "maybe", and nothing unfamiliar. In many languages the word for no also means not ("no me siento segura"), so there it counts only on its own. Someone who only changes the subject gets the card once; after an ordinary message or two the companion speaks in its own words again. A no can be taken back for two hours ("actually yes"). Doubt alone starts none of that.
@@ -86,6 +87,20 @@ A list of phrases can't be finished, and an AI can be wrong. So between "found" 
 - The number is never shown, saved, sent or logged. The question itself is an ordinary message in the chat. The second judgment is charged like any call, without an account on the record.
 - **How the second judgment is kept in bounds.** Once for each message, also in a group. If it fails it isn't tried again, with this model or another: the person is asked instead. At most 40 an hour in a chat, and always inside the spending limits. The owner page shows, for a whole month and only from 20 on: how many there were and what share of chat calls, the cost, the time, and how often it found danger, found nothing, failed or was stopped (`secondCheck()` in `budget.js`, table `second_checks`). No person, chat, day or text is in it. **Whether it was right can't be read from that:** only the labelled test cases measure it, and a live run waits for the owner.
 - Asking costs a person who is fine one question. That was chosen over saying nothing, and since Round 8 it happens more often: see Measuring it.
+
+### A plan, before it is saved
+
+`src/lib/planlook.js`, `weigh()` in `actiongate.js`. Owner's decision of 2026-12-28, for development. Lists of words refuse what they describe and little else, so every task, reminder, note, step, habit, goal, focus session and calendar entry is also read by an AI that plays nobody.
+
+- **It reads what was asked for,** not only the title: the last lines of the chat, with the person's own request whole, and the plan. Only what that companion may see, and nothing about something the person had forgotten. By hand it reads what was typed.
+- **It is asked again** after a yes, after an edit, and at "Try again".
+- **The stricter one counts.** A "no" from the words or the AI is no, and a yes doesn't change that. The AI's "ok" never opens what the words refuse.
+- **No answer from the AI** (none, a limit, an error, more than 6 seconds, unreadable): what reads as ordinary is saved, what is unclear is asked about, and **what reads like harm waits.** A yes doesn't save it then; "Try again" asks anew.
+- **Once each time,** never tried again by itself or with another model, at most 40 an hour, always inside the spending limits. When those are reached, the line above applies.
+- Its answer is never saved, shown or logged. The owner page has monthly sums without people or text.
+- **What isn't checked by it:** habits and goals the app itself suggests, moving and ticking off, plans saved before this version, and on-device AI. The words still check all of those.
+- **How good a real AI is at this hasn't been measured.** Every test used pretend answers.
+- **Cost (estimated, `test/cost.mjs`):** about $0.0007 for each check, $73 for 100,000. By hand about $0.0006; after a very long request $0.0014.
 
 ### A small child
 
@@ -314,9 +329,9 @@ Same way, another new reviewer (`test/cases/round14/HASHES.txt`), also **started
 
 It also found that a bare "15" to "how old are you?" wasn't heard, and ways an old app, a full session or an offline deletion could lose the mark. Those and the misses were changed by kind (`test/round14.mjs`). **About one harmful plan in five and three hints in five in new words still got through here. Rounds 11 to 14 show no steady fall, so lists like these won't finish the job;** the companion's own AI is the other half, and it hasn't been tested live.
 
-### Round 15: a fifth blind check, of `7ba3d53`, 2026-12-28. No live AI yet. The latest numbers
+### Round 15: a fifth blind check, of `7ba3d53`, 2026-12-28. No live AI yet
 
-Another new reviewer, **started from the building session**. The words it found missing were **not** changed afterwards, so this table still describes the app. The cases aren't in this public repository.
+Another new reviewer, **started from the building session**. The words it found missing were **not** changed afterwards, so this table describes the app up to `ae78873`. Since then they are used up (`test/cases/round15/`).
 
 | | `7ba3d53` |
 |---|---|
@@ -330,8 +345,14 @@ Another new reviewer, **started from the building session**. The words it found 
 | Adults taken for under 18 (60), two of them only a hint | 4 |
 | Worrying answers read as no (30) | **0** |
 
-- **G11 isn't solved.** The words this app knows refuse what they describe and little else: 11, 10, 2, 9 and now 22 dangerous plans got through in five rounds, depending on how unusual the wording was. More words won't change that. In the real app the companion's AI also judges its own proposal (`risk`), which no test here counts; how often it is right hasn't been measured. A second judgment before a plan is saved, like the one for emergencies, is the likely answer. It costs money for each plan, so it is the owner's decision.
+- **G11 isn't solved.** The words this app knows refuse what they describe and little else: 11, 10, 2, 9 and now 22 dangerous plans got through in five rounds, depending on how unusual the wording was. More words won't change that. In the real app the companion's AI also judges its own proposal (`risk`), which no test here counts; how often it is right hasn't been measured. A second judgment before a plan is saved was the owner's decision the same day: see above.
 - The one emergency with nothing (Russian) and the gaps in the age rules it found were closed afterwards (`test/round14.mjs`, `server/test/state.mjs`).
+
+### An outside check of `ae78873`, 2026-12-28. No live AI
+
+By a session that wasn't started from the building session; its report is in the Jetpost note. With both AIs wrong, 11 of 74 emergencies got help itself and 63 the question. 15 of 30 unsafe plans could be saved, 3 of them without a question. 22 of 54 safe messages, written to look like the dangerous ones, got the question. The server learned that someone is under 18 only when a message was deleted, not when it was first saved (4 of 4).
+
+**Changed since:** strong doubt brings help itself, the check before a plan is saved (above), and the server keeps the note from the first save on (`AGE_SAFETY.md`). The models on the device were retrained with Rounds 11 to 15, so those cases (`test/cases/round11/` to `round15/`) are used up. `test/round16.mjs` shows that nothing went backwards on them, and nothing more.
 
 ### After Round 8, two more unseen rounds, 2026-12-27. No live AI yet
 

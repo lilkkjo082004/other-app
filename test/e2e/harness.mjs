@@ -25,13 +25,16 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 export const PORT = 8123;
 
 export async function startServer(dist) {
-  const mock = { ai: [], auth: [], reports: [], passes: 0, puts: [], store: memoryStore(), async cloud() { const r = await this.store.getState('u'); return r ? JSON.parse(r.blob) : null; }, async seed(state) { this.store = memoryStore(); if (state) await (state.schema ? this.store.writeState('u', JSON.stringify(state), { schema: 2, rev: 0 }) : this.store.writeLegacyState('u', JSON.stringify(state))); }, stateDelayMs: 0, failState: false, reply: 'mm, I hear you.' };
+  const mock = { plans: [], plan: '[[PLAN:ok]]', ai: [], auth: [], reports: [], passes: 0, puts: [], store: memoryStore(), async cloud() { const r = await this.store.getState('u'); return r ? JSON.parse(r.blob) : null; }, async seed(state) { this.store = memoryStore(); if (state) await (state.schema ? this.store.writeState('u', JSON.stringify(state), { schema: 2, rev: 0 }) : this.store.writeLegacyState('u', JSON.stringify(state))); }, stateDelayMs: 0, failState: false, reply: 'mm, I hear you.' };
   const server = createServer(async (req, res) => {
     const url = new URL(req.url, 'http://x');
     let raw = ''; for await (const c of req) raw += c;
     const send = (obj, status = 200) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(obj)); };
     if (url.pathname === '/api/ai') {
-      const body = JSON.parse(raw); mock.ai.push(body); mock.auth.push(req.headers.authorization || '');
+      const body = JSON.parse(raw);
+      // The second AI that reads a plan before it is saved. Pretend, like all of them.
+      if (body.feature === 'plan_check') { mock.plans.push(body); if (mock.budgetUntil) return send({ error: 'ai_budget', scope: mock.budgetScope || 'day', resets_at: mock.budgetUntil }, 429); const say = typeof mock.plan === 'function' ? mock.plan(body) : mock.plan; await new Promise((r) => setTimeout(r, mock.planDelayMs || 0)); return say === null ? send({ error: 'down' }, 502) : send({ text: say }); }
+      mock.ai.push(body); mock.auth.push(req.headers.authorization || '');
       if (mock.budgetUntil) return send({ error: 'ai_budget', scope: mock.budgetScope || 'day', resets_at: mock.budgetUntil }, 429);
       // A real stream: pieces with pauses, and a dropped line if `cut` is set.
       // A working model always writes its safety line first; `mock.bare` leaves it out.

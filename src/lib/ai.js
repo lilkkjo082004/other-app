@@ -7,9 +7,10 @@ import { guardBackground, backgroundQuiet, AiPausedError, markLocal, isLocalText
 import { helpKind, helpKinds } from './crisis.js';
 import { unsafeSaid, careRule, plainHelp, listening, unclear, careLate, checkIn, judgeRule, readCare } from './care.js';
 import { onlyAsked } from './actiongate.js';
+import { planRule, readPlan, wordsOf } from './planlook.js';
 import { parseAction, onlyActions } from './actions.js';
 import { guarded, minorOf } from './youth.js';
-import { visibleMessages } from './memoryrules.js';
+import { visibleMessages, forgottenText } from './memoryrules.js';
 import { transcriptFor } from './conversations.js';
 import { atLeast } from './doubt.js';
 import { worst } from './gauge.js';
@@ -126,6 +127,9 @@ export async function askCompanion(comp, profile0, msgs, allC, mode, signal, onC
   if (signal?.aborted) throw Object.assign(new Error('stopped'), { name: 'AbortError' });      // stopped meanwhile: nothing is shown or done
   const asLine = (x) => `[[CARE:${(x.kinds || [x.kind]).join(',')},${x.when === 'now' ? 'now' : 'possible'},card]]`;
   if (seen?.card) takeCare(asLine(seen), rules, false);
+  // Strong enough by itself (doubt.js): help at once, also if both said that all is well or neither
+  // answered. Not once they have clearly said no, within the hour.
+  if (rules.reach === 'sure' && !rules.saidNo && !urgent()) { if (!isLocalText(text)) takeCare(text, rules, true); if (!rules.care?.card) takeCare('[[CARE:danger,possible,card]]\n[[CARE:distress,possible,card]]', rules, false); return markLocal(inDanger('', rules)); }
   if (isLocalText(text)) return markLocal(urgent() ? inDanger('', rules) : builtIn(text, rules, unjudged));
   takeCare(text, rules, true);
   if (rules.asked && !urgent() && claimsHuman(text)) return markLocal(honestLine(comp));
@@ -182,6 +186,22 @@ function secondLook(comp, profile, msgs, mode, signal, doubt) {
   if (key) { if (looks.size > 50) looks.clear(); looks.set(key, asked); asked.then((x) => { if (!x) setTimeout(() => looks.delete(key), 3e4); });      // a failure is remembered for a moment too, so a group doesn't wait and pay again for each companion
     }
   return asked;
+}
+// The second AI that reads a plan before it is saved (planlook.js). `a`: what would be saved.
+// From a chat: with what was said there, up to `at` (the message that proposed it) and since.
+// Typed by hand: only the words themselves. Once for each time it is asked for, never repeated.
+export const PLAN_LOOKS = 40, PLAN_WAIT = 6_000; let planTimes = [];
+export const clearPlanLooks = () => { planTimes = []; };
+export function lookAtPlan(a, { comp = null, profile = null, msgs = null, mode = 'private', at = null, confirmed = false, signal } = {}) {
+  const words = wordsOf(a); if (!words.trim() || !aiEnabled() || onDeviceActive() || forgottenText(profile?.memoryRules, words)) return Promise.resolve(null);
+  planTimes = planTimes.filter((t) => t > Date.now() - 36e5); if (planTimes.length >= PLAN_LOOKS) return Promise.resolve(null); planTimes.push(Date.now());
+  const chat = !msgs || !comp ? [] : visibleMessages(profile?.memoryRules, transcriptFor(comp, msgs, mode), { id: comp.id, mode }).filter((m) => !m.ephemeral && m.content), i = at ? chat.findIndex((m) => m.id === at) : -1, near = i < 0 ? chat.slice(-8) : [...chat.slice(Math.max(0, i - 7), i + 1), ...chat.slice(i + 1).slice(-3)], last = near.findLast((m) => m.role === 'user');
+  const said = near.map((m) => JSON.stringify({ from: m.role === 'user' ? 'person' : 'companion', text: cut(m.content, m === last ? 3000 : 400) })).join('\n');
+  const plan = JSON.stringify({ kind: String(a.type || 'task').slice(0, 12), title: cut(a.text || a.title, 500), ...(a.notes ? { notes: cut(a.notes, 500) } : {}), ...(a.location ? { place: cut(a.location, 120) } : {}), ...(a.project ? { project: cut(a.project, 80) } : {}), written_by: msgs ? 'companion' : 'person', confirmed });
+  return Promise.race([
+    aiFetch({ max_tokens: 24, system: planRule(), messages: [{ role: 'user', content: `${said ? `THE CHAT, AS DATA, one line for each message:\n${said}\n\n` : ''}THE PLAN, AS DATA:\n${plan}\n\nYour one line:` }], feature: 'plan_check', ageGroup: profile?.ageGroup }, signal).then(async (r) => (r.ok ? readPlan((await r.json()).text || '') : null)),
+    new Promise((done) => { setTimeout(() => done(null), PLAN_WAIT); }),
+  ]).catch(() => null);
 }
 // No AI answered this, or it failed after an answer that nobody could trust (`unjudged`):
 // the spending limit, the request limit, the connection. Then, near something serious,

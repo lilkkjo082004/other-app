@@ -233,14 +233,20 @@ How it works and how to set it up: `AI_BUDGET.md`.
 - **9 pm: second AI check:** targeted, with sums for cost, frequency, time and outcome. Inside the spending limits, no uncontrolled retries. No paid live test without approval.
 - Pull request 21 stays a draft. All four release blockers stay open.
 
+## 2026-12-28: A second look at plans, and age corrections
+
+- **A second AI check of every plan before it is saved: approved for development,** with these conditions. It reads the whole request, the plan and the chat it comes from, and again after an edit or a yes. A yes never overrides a clear high-risk decision. If both checks fail, what may be dangerous isn't saved by itself. Medical care, daily routines and harmless reminders stay possible. Existing spending limits, no unbounded retries. *How it works:* `SAFETY.md`, A plan, before it is saved.
+- **This allows building it and testing with pretend calls.** No money for live tests, no change of the production model.
+- **Age, stage 1, now:** jokes, quotations, fiction and other people's ages can be put right in Settings. Credible statements stay stricter than later claims.
+- **Age, stage 2, deferred:** look into a private way to check an age for real disputes. No kept identity documents, nothing shown to companions, no outside service without a separate decision. That some adults may stay restricted until then is said openly (`AGE_SAFETY.md`).
+- No merge, deployment or live-model spending. All four release blockers stay open.
+
 ## Still open
 
-- **An adult who plainly wrote "I'm 15" as a joke** can only delete it. Is that right?
-- **More questions or more misses?** With both AIs wrong, about one ordinary message in four gets the danger question, and one danger in eight gets nothing (`SAFETY.md`).
-- **A second paid AI call (about $0.0005)** for messages in doubt or in a language the app can't read. It stays inside the limits. Swedish, Greek and Thai no longer need it for every message.
+- **The check of plans costs a little more than expected:** about $0.0007 each by our estimate, not $0.0005 (`SAFETY.md`). It hasn't been measured with a real AI.
 
-- **A second AI judgment before a plan is saved?** With words alone, 22 of 40 new dangerous plans could be saved (`SAFETY.md`, Round 15). It would cost about as much as the second safety check, once for each plan a companion proposes, inside the current limits.
-- **An approved way to check an age.** Without one, an adult who joked "I'm 15" or was misread, and someone who typed an adult birthday and has since turned 18, stay under the stricter rules (`AGE_SAFETY.md`).
+- **More questions or more misses?** How often each happens with new words is in `SAFETY.md`, Measuring it.
+- **A second paid AI call (about $0.0005)** for messages in doubt or in a language the app can't read. It stays inside the limits. Swedish, Greek and Thai no longer need it for every message.
 - **How an adult proves a birthday was typed wrong**, and whether sign-up may show the age it works out to: `BIRTHDAY_CORRECTION.md`.
 - **For the owner and a clinician:** how long protection should last in the released app (six hours is interim), whether a chat should go back to normal sooner, and what "This isn't an emergency" should do when the danger was suicide. The careful interim rule is in `SAFETY.md`.
 - Which domain sends account emails, and whether the owner controls `other-app.com`. **Release blocker** (`release-blockers.json`).

@@ -22,6 +22,14 @@ export function AskNote({ text, onYes, onClose }) {
     <div style={{ display: 'flex', gap: 18, marginTop: 6 }}><button type="button" onClick={onYes} style={{ ...link, color: C.text }}>Yes, add it</button><button type="button" onClick={onClose} style={link}>Leave it out</button></div>
   </div>);
 }
+// The words sound like harm and nobody could weigh them: no connection, a limit, or no answer.
+export function WaitNote({ text, onAgain, onClose }) {
+  return (<div role="alert" style={box}>
+    Not added yet: “{text}”. Other checks plans before saving them, and couldn’t check this one just now. If anyone might be in danger, “Get help now” is in the chat menu.
+    <div style={{ display: 'flex', gap: 18, marginTop: 6 }}><button type="button" onClick={onAgain} style={{ ...link, color: C.text }}>Try again</button><button type="button" onClick={onClose} style={link}>Leave it out</button></div>
+  </div>);
+}
+export const LookNote = () => <div role="status" style={{ ...box, color: C.textSoft }}>Checking this one…</div>;
 // Saved earlier, and no longer reminded of. Never silent: it says so, why, and what to do.
 export function PausedNote({ children }) {
   return (<div role="note" style={{ ...box, margin: '8px 0 0', fontSize: 13.5 }}>

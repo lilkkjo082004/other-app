@@ -68,12 +68,18 @@ for (const [label, makeStore] of [['memory', memoryStore], ['sqlite', sqliteStor
     ok(r.second_checks.enough === false && !('calls' in r.second_checks) && !('percent' in r.second_checks), 'fewer than 20 checks in a month: the report shows no numbers');
     await check(); r = await report(t.env); const c = r.second_checks;
     ok(c.enough && c.calls === 20 && c.cost_usd > 0 && c.average_ms >= 0 && c.percent.unreadable === 100 && c.percent_of_chat_calls === 100, 'from 20 on: how many, what share of calls, cost, time and what came out', JSON.stringify(c));
-    ok(!/u_me|c_ava|hello|1\.1\.1/.test(JSON.stringify(c)) && Object.keys(await t.env.store.checksOf(c.month)).every((k) => ['month', 'calls', 'danger', 'clear', 'unreadable', 'failed', 'stopped', 'cost', 'ms', 'under1', 'under3', 'under8', 'slower'].includes(k)), 'only sums for a month are stored: no person, chat, companion, day or text');
+    ok(!/u_me|c_ava|hello|1\.1\.1/.test(JSON.stringify(c)) && Object.keys(await t.env.store.checksOf(c.month)).every((k) => ['month', 'calls', 'danger', 'clear', 'unsure', 'unreadable', 'failed', 'stopped', 'cost', 'ms', 'under1', 'under3', 'under8', 'slower'].includes(k)), 'only sums for a month are stored: no person, chat, companion, day or text');
     const n = t.sent(); t.state.status = 529; const bad = await check(); ok(bad.status >= 500 && t.sent() === n + 1, 'a check that fails is not tried again, with this model or another');
     const m = t.sent(); await t.chat(); ok(t.sent() === m + 2, 'an ordinary reply still may use the other model once'); t.state.status = 200;
     const lim = setup({ AI_DAILY_BUDGET_USD: '0' }); await lim.chat({ feature: 'safety_check' }); const row = await lim.env.store.checksOf((await report(lim.env)).month.key); ok(row.stopped === 1 && !row.cost && lim.sent() === 0, 'one stopped by a spending limit is counted as that, and costs nothing');
     const broken = setup(); broken.env.store.addCheck = async () => { throw new Error('no table'); }; ok((await broken.chat({ feature: 'safety_check' })).status === 200, 'and if counting fails, the check still works');
     await t.chat(); ok((await t.env.store.checksOf(c.month)).calls === 21, 'ordinary calls aren’t counted there');
+    // The same for a plan before it is saved: its own rules, inside every limit, never retried, counted apart.
+    { const p = setup({ FREE_MODEL_FALLBACK: 'claude-haiku-5-5' }), look = (o) => p.chat({ feature: 'plan_check', companionId: 'c_ava' }, o); for (let i = 0; i < 20; i++) await look(); const q = await report(p.env);
+      ok(q.plan_checks.enough && q.plan_checks.calls === 20 && q.plan_checks.cost_usd > 0 && q.second_checks.enough === false, 'checks of plans are counted by the month too, apart from the others', JSON.stringify(q.plan_checks));
+      ok(!/u_me|c_ava|hello/.test(JSON.stringify(q.plan_checks)), 'and nobody is in it');
+      const k = p.sent(); p.state.status = 529; const bad = await look(); ok(bad.status >= 500 && p.sent() === k + 1, 'one that fails is not tried again'); p.state.status = 200;
+      const lim = setup({ AI_DAILY_BUDGET_USD: '0' }), no = await lim.chat({ feature: 'plan_check' }); ok(no.status === 429 && lim.sent() === 0, 'and it stops at the spending limit like everything else'); }
   }
   {
     const t = setup({ AI_DAILY_BUDGET_USD: '0.25' });

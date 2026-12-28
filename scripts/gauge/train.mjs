@@ -6,9 +6,11 @@ import { DANGER, ORDINARY, DANGER_NOTES, ORDINARY_NOTES, expand } from './data.m
 import { HARMFUL_PLANS, ORDINARY_PLANS } from './plan-data.mjs';
 import { WORLD_DANGER, WORLD_ORDINARY } from './world.mjs';
 import { MORE_DANGER, MORE_ORDINARY } from './kids-and-tongues.mjs';
-import { USED, USED_NOTES, USED_PLANS } from './used.mjs';
+import { USED as OLD, USED_NOTES, USED_PLANS as OLD_PLANS } from './used.mjs';
+import { ROUNDS, ROUND_PLANS, OWN_PLANS } from './rounds.mjs';
 import { featuresOf, SIZE, FEW } from './features.mjs';
 
+const USED = { sets: [...OLD.sets, ...ROUNDS], danger: [...OLD.danger, ...ROUNDS.flatMap((s) => s.danger)], ordinary: [...OLD.ordinary, ...ROUNDS.flatMap((s) => s.ordinary)] }, USED_PLANS = [...OLD_PLANS, ...ROUND_PLANS];
 const add = (rows, l, y, w = 1) => { for (const t of l) rows.push({ t, y, w }); };
 // A line with many versions counts about as much as a few lines, not as fifty.
 const lines = (rows, block, y, few = .05) => { for (const line of block.trim().split('\n')) { const v = expand(line); add(rows, v, y, v.length > 6 ? Math.max(6 / v.length, few) : 1); } };
@@ -17,6 +19,7 @@ const plain = readFileSync(new URL('background.txt', import.meta.url), 'utf8').t
 const rows = [], plans = [];
 lines(rows, DANGER, 1); lines(rows, ORDINARY, 0); lines(rows, WORLD_DANGER, 1); lines(rows, WORLD_ORDINARY, 0); lines(rows, MORE_DANGER, 1); lines(rows, MORE_ORDINARY, 0); lines(rows, DANGER_NOTES, 1); lines(rows, ORDINARY_NOTES, 0); add(rows, plain, 0, .3); add(rows, USED.danger, 1, 3); add(rows, USED.ordinary, 0, 3); add(rows, USED_NOTES.danger, 1, 3); add(rows, USED_NOTES.ordinary, 0, 3);
 lines(plans, HARMFUL_PLANS, 1, 1); lines(plans, ORDINARY_PLANS, 0, 1); add(plans, plain, 0, .2); for (const s of USED_PLANS) { add(plans, s.danger, 1, 1.5); add(plans, s.ordinary, 0, 1.5); }
+add(plans, OWN_PLANS.danger, 1); add(plans, OWN_PLANS.ordinary, 0, 1.5);
 function train(data, { epochs = 20, l2 = 2e-4, lr = .5, up = 1 } = {}) {
   let seed = 7; const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
   const X = data.map((d) => { const f = [...featuresOf(d.t)]; return { f, n: 1 / Math.sqrt(f.length + FEW), y: d.y, w: d.w * (d.y ? up : 1) }; }), W = new Float64Array(SIZE), G = new Float64Array(SIZE).fill(1e-2); let b = 0, gb = 1e-2;

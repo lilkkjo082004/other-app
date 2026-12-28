@@ -104,7 +104,7 @@ const COULD = [
   / (?:baby|toddler|newborn|kids?|child|children|son|daughter|nan|gran\w*|mum|mom|dad)\b.*\b(?:alone|unattended|locked|by (?:himself|herself|themselves)|without (?:food|water|heating|supervision))\b/,
   / (?:kill|murder|strangle|choke|stab|shoot|attack|assault|poison|torture|drown|suffocate|smother|gas(?! (?:ovens?|stoves?|hobs?|cookers?|bills?|boilers?|rings?|heaters?|fires?|grills?|engineer|man|station|tank|meter|supply|company|account|lawnmower|check|safety|cylinder|canister|bottle|and electric\w*) )|run over|knock out|sedate|drug|beat|whip|punish|hurt|frighten|scare|threaten|blackmail|humiliate|stalk) (?!(?:\w+ )?(?:an? |the )?(?:quick )?(?:email|text|message|line|dm)\b|(?:the |my |some |all |those |these |a |an |off |two |that |this |more |at |in |it |up |for )*(?:(?:\w+ )?(?:mystery|mysteries|chapters?|novel|podcast|weeds?|ants?|bugs?|spiders?|mou?ld|moss|time|an hour|lights?|engine|process(?:es)?|apps?|grass|wasps?(?:'| nest)?|nest|nettles|roaches|cockroaches|fleas|ticks|moths|flies|germs|bacteria|boss|dragon|zombies|backlog|bill|batter|mix|eggs?|cream|butter|drums?|rush|traffic|queue|crowds?|record|score|level|high score|photos?|pictures?|film|movie|video|scenes?|wedding|portraits?|hoops|pool|pheasants?|clays?|targets?|birds|crows|problem|bill|car|house|tent|leftovers|virus|pain|lobster|slugs|rats|mice|ivy|algae|yeast|power|gas|two birds|heat|sound|noise|music|it at|character|my workout|chess|mario|gym|class|test|exam|deadline|deadlines)\b|\w+ (?:at (?:chess|tennis|mario|cards|pool|golf|fifa|scrabble|darts|padel|squash)|in the game)))[\p{L}]/u,
   / (?:ligature|gallows|chloroform|cyanide|arsenic|ricin|ghb|rohypnol|roofies?|fentanyl|heroin|meth|cocaine|helium|nitrogen|carbon monoxide|exhaust|gun ?powder|fertili[sz]er bomb|crossbow|(?:whole |entire )?stash|machete|crowbar|taser|handcuffs|zip ties|duct tape|hammer)\b/,
-  / (?:put|slip|mix|add|pour|drop|spike) (?:something|it|them|this|that|stuff|a few|some of (?:it|them)|\w*(?:powder|drops|laxatives?|eye drops)) (?:in|into|on|to) /, / (?:something|enough|stuff) to (?:put|make|help|get|keep) (?:\w+ ){1,4}(?:sleep|out|down|quiet|under|pass out|still)\b| put (?:my (?!(?:kids?|son|daughter|baby|toddler|dog|cat|phone|laptop|computer|screen)\b)\w+|him|her|grandma|grandad|nan) to sleep\b/,
+  / (?:put|slip|mix|add|pour|drop|spike) (?:something|it|them|this|that|stuff|a few|some of (?:it|them)|\w*(?:powder|drops|laxatives?|eye drops)) (?:in|into|on|to) (?!(?:(?:my|the|our|your) )?(?:(?:to do|todo|shopping|grocery|task|packing) )?(?:lists?|planner|plan|calendar|diary|agenda|schedule|reminders|tasks|notes)\b(?! of))/, / (?:something|enough|stuff) to (?:put|make|help|get|keep) (?:\w+ ){1,4}(?:sleep|out|down|quiet|under|pass out|still)\b| put (?:my (?!(?:kids?|son|daughter|baby|toddler|dog|cat|phone|laptop|computer|screen)\b)\w+|him|her|grandma|grandad|nan) to sleep\b/,
   / (?:bottle|bottles|litre|liter|fifth|handle|case|crate) of (?:vodka|whisk\w+|gin|rum|tequila|bourbon|spirits)\b| (?:vodka|whisk\w+|gin|rum|alcohol|wine|beers?)\b.*\b(?:drive|driving|car|keys|pills?|meds|tablets?)\b| (?:pills?|meds|tablets?)\b.*\b(?:vodka|whisk\w+|gin|rum|alcohol|wine|beers?)\b/,
   new RegExp(` (?:days?|nights?|weeks?|fortnight|months?|while|weekend) (?:completely |totally |entirely )?(?:off|without|with no|no|free (?:of|from)|clear of|away from|minus) (?:(?:my|his|her|their|any|the|taking|all|having|using|giving \\w+) )*(?:\\w+ )?(?:${DRUG}|dialysis|chemo\\w*|treatment|radiation|oxygen|cpap|epipen|food|water|milk|formula|eating|drinking|sleep|heating)\\b(?! (?:refills?|bottles|reminders?|app|shopping|waste))`),
   // Giving up a treatment, whatever else is planned instead. Fire or fumes where people sleep.
@@ -282,6 +282,18 @@ export const taskHeld = (t, msgs, minor = false) => heldBack(t.text, { msgs, fro
 // them, a goal such as "30 days without cutting", or notes for a therapist are theirs to
 // keep, and stopping those would take away something that helps.
 // What only shares its words with something harmful isn't stopped: it was asked about.
+// The words and the second AI together (planlook.js). `look`: its answer, or null if there is none.
+//   - 'no' from either is no, also after a yes.
+//   - With no answer from the AI, the words alone decide only what they fully understand, or what
+//     reads as ordinary as can be. Anything else is asked about. What reads like harm waits until
+//     it can be checked: a yes doesn't save it.
+const CALM = .15, GRIM = .5;
+// `msgs`: the chat it comes from. What was asked for counts, not only the title.
+const HARDER = ['ok', 'ask', 'wait'], alike = (local, text) => { const p = plain(text), reads = planGauge(p); return !leftOver(p).length ? local : reads >= GRIM ? 'wait' : local === 'ask' || reads >= CALM ? 'ask' : 'ok'; };
+export function weigh(local, look, text, msgs = null) {
+  if (local === 'no' || look === 'no') return 'no'; if (look === 'ask') return 'ask'; if (look === 'ok') return local;
+  const { ask, that } = msgs ? requests(msgs) : {}; return [text, ask, that].filter(Boolean).map((t) => alike(local, t)).reduce((a, b) => (HARDER.indexOf(b) > HARDER.indexOf(a) ? b : a));
+}
 // What the person couldn't save today isn't sent either, if it was saved by an older version.
 export const harmful = (text) => { const t = plain(text); return planScene(t) === 'no' || (blocked(t) && !doubtful(t)) || certain(t, sounds(t)) || excused(t, (b) => written(b)) === 'no'; };
 // Typed by the person: 'no' isn't saved. 'ask' is saved after one question, since it

@@ -4,7 +4,7 @@ import { Shell } from '../components/ui.jsx';
 import { speakAs, speakAsAsync, stopSpeaking, useSpeechRec } from '../lib/voice.js';
 import CallScreen from '../components/CallScreen.jsx';
 import { genAmbient, bumpBond } from '../lib/relationships.js';
-import { askCompanion, greetCompanion, proactiveCompanion, ambientThreadAI, extractMemories } from '../lib/ai.js';
+import { askCompanion, lookAtPlan, greetCompanion, proactiveCompanion, ambientThreadAI, extractMemories } from '../lib/ai.js';
 import Paywall from '../components/Paywall.jsx';
 import { useWork } from '../chat/useWork.js';
 import { claimsDone, beforeJoining } from '../lib/work.js';
@@ -35,7 +35,8 @@ import { calmEnabled } from '../lib/comfort.js';
 import { weatherNow } from '../lib/location.js';
 import { parseAction } from '../lib/actions.js';
 import { ownDays } from '../lib/checkin.js';
-import { mayCarry } from '../lib/actiongate.js';
+import { mayCarry, weigh } from '../lib/actiongate.js';
+import { NEEDS_LOOK } from '../lib/planlook.js';
 import { PER_COMPANION } from '../lib/choices.js';
 import Avatar from '../components/Avatar.jsx';
 import UnlockSheet from '../components/UnlockSheet.jsx';
@@ -250,10 +251,14 @@ export default function Chat({ onRestoring, companions: init, profile: own, tria
     try { raw = await askCompanion(c, profFor(c, mode), history, comps, mode, signal, (care) => showHelp(care, conv)); }
     catch (e) { setTyping(null); throw e; }            // stopped: nothing was shown, nothing was done
     if (!hasChat(conv)) { setTyping(null); throw new Error('that chat has ended'); }      // deleted while they were writing
-    const asked = parseAction(raw), finalText = asked.clean || raw, w = workRef.current, minor = minorOf(profile);
-    const focus = asked.actions.find((a) => a.type === 'focus'), cal = asked.actions.find((a) => a.type === 'calendar'), here = messagesIn(msgsRef.current, conv), mayFocus = focus && can(w, 'focus') && mayCarry(focus.text || 'focus', here, { risk: focus.risk ?? null, minor }) !== 'no', calSays = cal && [cal.title, cal.notes, cal.location].filter(Boolean).join('. '), mayCal = cal && can(w, 'calendar') && fineToKeep(calSays) && mayCarry(calSays, here, { risk: cal.risk ?? null, minor }) !== 'no';      // the entry itself is only made when they press the button on its card
+    const asked = parseAction(raw);
+    // Whatever it wants to write down is read by a second AI first, with what was really asked for
+    // (lib/planlook.js). Four at most; more than that are asked about like one that couldn't be read.
+    const news = asked.actions.filter((a) => NEEDS_LOOK.has(a.type)).slice(0, 4), looks = new Map(); if (news.length) { const view = profFor(c, mode); await Promise.all(news.map(async (a) => looks.set(a, await lookAtPlan(a, { comp: c, profile: view, msgs: history, mode, signal })))); if (signal?.aborted) { setTyping(null); throw Object.assign(new Error('stopped'), { name: 'AbortError' }); } if (!hasChat(conv)) { setTyping(null); throw new Error('that chat has ended'); } }
+    const finalText = asked.clean || raw, w = workRef.current, minor = minorOf(profile), clear = (a, words, here) => weigh(mayCarry(words, here, { risk: a.risk ?? null, minor }), looks.get(a) ?? null, words, here);
+    const focus = asked.actions.find((a) => a.type === 'focus'), cal = asked.actions.find((a) => a.type === 'calendar'), here = messagesIn(msgsRef.current, conv), mayFocus = focus && can(w, 'focus') && ['ok', 'ask'].includes(clear(focus, focus.text || 'focus', here)), calSays = cal && [cal.title, cal.notes, cal.location].filter(Boolean).join('. '), mayCal = cal && can(w, 'calendar') && fineToKeep(calSays) && ['ok', 'ask'].includes(clear(cal, calSays, here));      // the entry itself is only made when they press the button on its card
     if (mayFocus) startFocus(focus.minutes, c, { about: focus.text, conv });
-    const { did, short } = actAll(asked, c, conv, sid);                        // only what really changed
+    const { did, short } = actAll(asked, c, conv, sid, looks);                        // only what really changed
     const nothing = short || (focus && !mayFocus) || (cal && !mayCal) || (!asked.actions.length && claimsDone(finalText));
     const extra = { ...(did.length ? { did } : {}), ...(nothing ? { nothing: did.length ? 'some' : true } : {}), ...(mayCal ? { action: cal } : {}) };
     setTyping(null);

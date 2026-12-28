@@ -40,7 +40,7 @@
 | "That isn’t about my age", a mark on the person’s own message | With the message | With the account | Goes with the message, the chat or the account |
 | Entitlement | D1 `entitlements` | n/a | Delete account |
 
-Chat text goes to the AI provider to generate replies, unless on-device AI is on. The backend stores synced sessions as readable text.
+Chat text goes to the AI provider to generate replies, unless on-device AI is on. So do the words of a new or changed task, reminder, habit, goal or note, also one marked "Only me", and the last lines of the chat it comes from: they are checked for harm before they are saved. The answer isn't kept (`SAFETY.md`). The backend stores synced sessions as readable text.
 
 **Reset** clears the cloud session first and stops if that fails, then erases this browser's data and checks that it is gone. It keeps the account, its mood log and the minimal note about being under 18 (`AGE_SAFETY.md`). Another signed-in device still holds its own copy, but doesn't upload it again unless the person asks.
 
