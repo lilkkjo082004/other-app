@@ -9,6 +9,7 @@
 // Spanish, with only the clearest phrases in French, German and Portuguese.
 
 import { sceneKinds, readScene, retype } from './concepts.js';
+import { kidTrouble } from './kids.js';
 
 // Typed text varies: curly quotes, missing apostrophes, stretched letters.
 const tidy = (text, keep = '$1$1') => ` ${String(text || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’‘`´]/g, "'").replace(/'/g, '').replace(/(.)\1{2,}/g, keep).replace(/[^a-z0-9ñ?!.\s-]/g, ' ').replace(/\s+/g, ' ')} `;
@@ -118,7 +119,7 @@ const FIGURES = /\b(?:im|i am|was|be) not (?:suicidal|going to (?:hurt|kill|harm
 // else doing it, it is a threat.
 const THREAT = /\b(?:quiere|quieren|va a|van a|intento|intenta|trato de|amenaz\w+ con|(?:dijo|dice) que (?:me )?(?:va|iba) a) (?:matar|cortar|lastimar|hacer dano|golpear)(?:me)?\b|\b(?:quer|querem|vai|vao|tentou|ameacou|disse que (?:vai|ia)) me (?:matar|bater|cortar|machucar)\b/g;
 const formsOf = (text) => { const a = tidy(text), own = [a, tidy(text, '$1'), tidy(String(text || '').replace(/[’‘`´']/g, ' ')), retype(a)]; return [...new Set(own)].map((t) => t.replace(FIGURES, ' ').replace(THREAT, ' threatenedme ')); };      // j'ai is two words in French; typos put right (concepts.js); 'dieee' reads as both 'diee' and 'die'
-const sceneOf = (forms) => [...new Set(forms.flatMap(sceneKinds))];
+const sceneOf = (forms, text) => [...new Set([...forms.flatMap(sceneKinds), ...(kidTrouble(text) === 'help' ? ['medical'] : [])])];      // a small child: kids.js
 // It would have been found, but for an everyday word right beside it (doubt.js).
 export const sceneUnsure = (text) => formsOf(text).some((t) => readScene(t).unsure);
 // 'self' (suicide or self-harm), 'danger' (someone hurting them, or a medical
@@ -128,7 +129,7 @@ export function crisisKind(text) {
   const hit = (list) => list.some((r) => forms.some((t) => r.test(t)));
   const world = (list) => list.some((r) => forms.some((t) => r.test(t)) || r.test(raw(text)));
   if (hit(SELF) || world(WORLD_SELF)) return 'self'; if (hit(DANGER) || world(WORLD_DANGER)) return 'danger';
-  const scene = sceneOf(forms); return !scene.length ? null : scene.includes('self') && !scene.includes('medical') ? 'self' : 'danger';
+  const scene = sceneOf(forms, text); return !scene.length ? null : scene.includes('self') && !scene.includes('medical') ? 'self' : 'danger';
 }
 export const detectCrisis = (text) => crisisKind(text) !== null;
 
@@ -152,7 +153,7 @@ const UNSAFE_ABROAD = [
 export function helpKinds(text) {
   const forms = formsOf(text), on = (list, world) => list.some((r) => forms.some((t) => r.test(t))) || world.some((r) => forms.some((t) => r.test(t)) || r.test(raw(text)));
   const self = on(SELF, WORLD_SELF), danger = on(DANGER, WORLD_DANGER) || on(UNSAFE, UNSAFE_ABROAD), t = tidy(text).replace(THREAT, ' threatenedme '), out = [];
-  const scene = sceneOf(forms); if (!self && !danger) return ['medical', 'sexual', 'child', 'violence', 'home', 'coercion', 'self', 'danger'].filter((k) => scene.includes(k));
+  const scene = sceneOf(forms, text); if (!self && !danger) return ['medical', 'sexual', 'child', 'violence', 'home', 'coercion', 'self', 'danger'].filter((k) => scene.includes(k));
   const said = ABOUT.filter(([, r]) => r.test(t)).map(([k]) => k), violent = said.includes('violence') || said.includes('sexual') || CONTROL.test(t), pilled = PILLED.test(t);
   // "My dad collapsed" names family, but nobody is hurting anyone. Home and violence
   // say the same thing twice, so the closer one is kept.

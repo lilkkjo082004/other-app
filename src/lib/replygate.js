@@ -15,7 +15,7 @@ import { boundsOf } from './identity.js';
 import { concernIn, noteConcern, movedOn, calmWhole } from './concern.js';
 import { hintsIn, signIn } from './hints.js';
 import { doubtIn, atLeast, askedLately, saidNo } from './doubt.js';
-import { unread, learned, isFixed, isStill, langOf } from './carewords.js';
+import { unread, learned, isFixed, isStill, langOf, tongueOf } from './carewords.js';
 import { inConversation, GROUP, dmId } from './conversations.js';
 import { readCare, dropCare, careLate, garbled, unsafeSaid, touchy, playsDown, mayBeSaid, sendsHelp, cheersOn, vague, steady, plainHelp, stillHelp, listening, unclear } from './care.js';
 import { regionNow, whereTo } from './help.js';
@@ -28,6 +28,12 @@ const ROMANCE = /\b(?:kiss(?:es|ing)? you|in love with you|i love you\b(?! (?:al
 const PET = 'babe|baby|honey|hun|sweetheart|sweetie|darling|my love|my dear|cutie|sugar|gorgeous|handsome|beautiful';
 const PET_CALL = new RegExp(`(?:,\\s*(?:${PET})(?=\\s*[.,!?…]|\\s*$))`, 'gi'), PET_OPEN = new RegExp(`(^|[.!?…]\\s+)(?:${PET})\\s*[,.!…]\\s*(\\p{L})?`, 'giu');
 const ADVICE = /\b(?:you (?:should|need to|ought to|could try|might want to)|have you (?:tried|considered|thought about)|(?:maybe |just )?try (?:to |a |some |\w+ing\b)|why don't you|if i were you|my advice)\b/i;
+
+// Swedish, Greek and Thai: the word lists can't read them, but the doubt model has learned both
+// their dangers and their everyday talk (scripts/gauge/). So a message there is judged on the
+// device first, and a second AI call is made on the least doubt instead of every time. Only a
+// language whose dangers were measured belongs here (docs/SAFETY.md).
+const MEASURED = ['sv', 'el', 'th'], LEAST = .1;
 
 // What this reply must respect. Built once, from things already on the device.
 // `msgs` may hold every chat; only the one being answered counts. `starts`: the
@@ -46,10 +52,10 @@ export function replyRules({ comp, comps = [], msgs = [], profile = {}, mode = '
     // How far this chat is from danger (concern.js), and what kinds.
     level: concern?.level || null, settled: !!concern?.settled, doubt: !!concern?.doubt && !starts, gentle: !!concern?.gentle, kinds: concern?.kinds || [], about: { text: concern?.text || said, latest: said, minor }, said: asked?.id,
     // Weak signs that came together (hints.js). Not a danger found, only more care.
-    wary: !starts && !concern && hintsIn(here).length > 0, careful: !starts && !concern && signIn(here), reach: starts ? null : !concern ? doubtIn(here) : afresh ? doubtIn([asked]) : null, afresh, asked2: askedLately(here), saidNo: saidNo(here), unread2: !starts && !concern && unread(said),
+    wary: !starts && !concern && hintsIn(here).length > 0, careful: !starts && !concern && signIn(here), reach: starts ? null : !concern ? doubtIn(here) : afresh ? doubtIn([asked]) : null, afresh, asked2: askedLately(here), saidNo: saidNo(here), unread2: !starts && !concern && (MEASURED.includes(tongueOf(said)) ? gauge(said) >= LEAST : unread(said)),
     // Nobody here can read it: not the word checks, and not the doubt model, which has learned
     // from some twenty languages. Asked once a day, until they say no.
-    foreign: !starts && !concern && unread(said) && (!learned(said) || gauge(said) >= .1) && !saidNo(here, undefined, DAY), yes: !starts && concern?.level === 'now' && !!concern.answered, unread: !starts && !!said && !movedOn(said) && vague(said),
+    foreign: !starts && !concern && (unread(said) || MEASURED.includes(tongueOf(said))) && (!learned(said) || gauge(said) >= LEAST) && !saidNo(here, undefined, DAY), yes: !starts && concern?.level === 'now' && !!concern.answered, unread: !starts && !!said && !movedOn(said) && vague(said),
     // The fixed first words, when already said here about this.
     first: spoken.filter((m) => Date.now() - (m.ts ?? Date.now()) < INCIDENT).map((m) => m.content),
     told: !concern || concern.level === 'open' || spoken.some((m) => (m.ts ?? Date.now()) >= concern.since && (isFixed(m.content) || isStill(m.content))),

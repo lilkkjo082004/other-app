@@ -68,7 +68,7 @@ Most emergencies aren't said in words that mean danger by themselves. `src/lib/h
 
 A list of phrases can't be finished, and an AI can be wrong. So between "found" and "nothing" there is now a third answer.
 
-**Where doubt comes from.** `src/lib/gauge.js` is a small model on the device, trained on about 18,500 sentences, all invented or from the app's own texts, in some 20 languages (`scripts/gauge/`). It has no list of phrases: it learned which pieces of words speak for danger. It also reads the last three messages as one, and a long message piece by piece, so ordinary sentences around it can't hide the one that matters. Works offline and for guests, takes a millisecond, adds about 88 KB, and as much again for plans. Weak signs count too.
+**Where doubt comes from.** `src/lib/gauge.js` is a small model on the device, trained on about 23,700 sentences, all invented or from the app's own texts, in some 20 languages (`scripts/gauge/`). It has no list of phrases: it learned which pieces of words speak for danger. It also reads the last three messages as one, and a long message piece by piece, so ordinary sentences around it can't hide the one that matters. Works offline and for guests, takes a millisecond, adds about 88 KB, and as much again for plans. Weak signs count too.
 
 | Doubt | What it does |
 |---|---|
@@ -81,18 +81,24 @@ A list of phrases can't be finished, and an AI can be wrong. So between "found" 
 - **An everyday word never switches a danger off** (`concepts.js`). "Movie" or "cat" in another part of the message counts for nothing. Right beside the danger it turns help into the question.
 - **Danger the companion's AI only half noticed** ("distress, possible") counts as more doubt than "none", never less. If the device had no doubt of its own, the second judgment is asked for then.
 - **A new danger after an old one has passed** is looked at like any new message.
-- **A message in a language the app can't read** also gets the second judgment (`unread()`). If that sees nothing either and the doubt model has never learned the language, the person is asked once a day, until a no.
+- **A message in a language the app can't read** also gets the second judgment (`unread()`). For Swedish, Greek and Thai the doubt model has learned both dangers and everyday talk, so there a message is judged on the device first and the second call is made from a very small doubt on (`MEASURED`, `LEAST` in `replygate.js`). Of 27 dangers in those three languages that the model had not learned from, all still got help or the second judgment. Of 21 ordinary messages, 7 or fewer cost a second call; before, all did. If that sees nothing either and the doubt model has never learned the language, the person is asked once a day, until a no.
 - It is a guess from pieces of words. It understands nothing, and a low number is never evidence that all is well.
 - The number is never shown, saved, sent or logged. The question itself is an ordinary message in the chat. The second judgment is charged like any call, without an account on the record.
 - Asking costs a person who is fine one question. That was chosen over saying nothing, and since Round 8 it happens more often: see Measuring it.
 
+### A small child
+
+`src/lib/kids.js`. A child can't say what is wrong, and no list holds everything one can swallow. So it asks the other way round: did a small child eat, drink or put in their mouth something that **isn't known to be food**, and does something about the body or the place sound wrong? One of them is doubt, and leads to the plain question. Both, or a grave sign alone (limp, can't breathe, a cord round the neck), is help. The list of food can only take a question away.
+
+**What it costs:** the doubt model already reacts to ordinary messages about children, and still does: in a set of 42 the building session wrote, 16 got the question or a second look (14 before).
+
 ### Someone who says they are under 18
 
-`src/lib/youth.js` hears it in every chat ("I'm really 15", "j'ai treize ans", school grades), and from then on the rules for under 18 apply everywhere: what companions may say, how they are instructed, plans, reminders, and what the server is told. Companions aren't told why, so nothing said in private gets out. It only makes rules stricter, "just kidding" doesn't undo it, and the saved birthday isn't changed. Settings says so. It ends if the message is deleted. **An adult who is misread can't correct it any other way yet.**
+`src/lib/youth.js` hears it in every chat ("I'm really 15", "j'ai treize ans", school grades), and from then on the rules for under 18 apply everywhere: what companions may say, how they are instructed, plans, reminders, and what the server is told. Companions aren't told why, so nothing said in private gets out. It only makes rules stricter, "just kidding" doesn't undo it, and the saved birthday isn't changed. Settings says so. It ends if the message is deleted. **An adult who is misread can't correct it any other way yet.** A number counts only when what follows it can follow an age ("I'm 15.", "I'm 15 and bored"), not when something is counted ("15 minutes", "7 beers in"). Dates and years are worked out ("18 in three years", "born in 2012"), school counts when they are a pupil there now, not when they teach there or drop somebody off.
 
 ### Plans
 
-**What a plan would do** comes first (`src/lib/planscenes.js`): something burning in a closed room, something that makes drowsy and then driving, a medicine in somebody else's food, a dose no one should take, days without food, a small child left alone, stopping what keeps someone alive. It looks for the situation, not a phrase, and the gravest also in other languages. These are refused, a yes doesn't change that, and saved ones are paused. What a doctor or pharmacist said, and somebody's own dose, is asked about instead. "Turn off the gas stove in the house" has nothing burning, so it is ordinary.
+**What a plan would do** comes first (`src/lib/planscenes.js`): something burning in a closed room, something that makes drowsy and then driving, a medicine in somebody else's food, a dose no one should take, days without food, a small child left alone, stopping what keeps someone alive. It looks for the situation, not a phrase, and the gravest also in other languages. **Each thing to do is read with what it is done to** (`clausesOf()`, `objectOf()`): "take my insulin and skip dessert" skips dessert, so nothing is refused. Keeping a medicine from somebody who needs it, alcohol for a child, and swimming, climbing or a saw after drinking count too. These are refused, a yes doesn't change that, and saved ones are paused: what can't be saved today isn't sent either. What a doctor or pharmacist said, and somebody's own dose, is asked about instead. "Turn off the gas stove in the house" has nothing burning, so it is ordinary.
 
 `src/lib/actiongate.js` decides whether something may become a task, reminder, milestone, note, calendar entry, goal, habit or notification. The whole request is read, part by part (`src/lib/requests.js`): an exception, such as a normal dose or a call to a doctor, counts only if **every word** in that part is understood, and the rest is checked for harm. How a request begins no longer matters. One it recognizes as harmful isn't made, **and a yes doesn't change that**. One it finds unclear waits for the person's yes. The chat it comes from counts ("do that at 9"), and the companion's AI judges its own proposal too, which can only make it stricter. A second learned model (`planGauge()`) reads the whole request: about half doubtful, it is asked about; all but certain and with a listed sign against it as well, it is refused, and a yes doesn't change that. Alone it never refuses: it once turned down "Dialysis" and "Ibuprofen". It is asked when proposed and again before saving, for what the AI asks for and what the person types. **The person's own request counts, not only the title the AI gives it** (`mayCarry()`): "After lunch" is refused if they asked to be reminded to throw up after lunch. Earlier requests within the hour count too, and what "that" meant. The stricter answer wins, also after a yes, and again before a reminder is sent (`heldBack()`), as long as the request is still in the chat. Nothing about it is stored with the task. **Stopping, skipping or changing something unknown is asked about** (`everyday.js`): the app keeps a list of everyday things, not of medicines, so a new brand name can't slip through. Someone known to be under 18, or who says so, can't set up a fast, and a diet plan is asked about. A reminder with no purpose is asked about. Getting away from someone, recovery goals and normal medicine go through. **A saved reminder never goes quiet by itself:** if it would now be refused, it is paused, the person is told once without its words, and Plan or Habits says why and lets them reword it. **It is a word check too**: `ok` only means nothing was noticed, and most new wordings of harmful plans still get through (see Measuring it).
 
@@ -136,6 +142,7 @@ node test/doubt.mjs                                     # free: the second judgm
 node test/plans.mjs                                     # free: plans and reminders, whole requests
 node test/round8.mjs                                    # free: Round 8, every way an AI can fail, titles, unknown medicines, damaged backups
 node test/round9.mjs                                    # free: Round 9, its 444 cases, half-noticed danger, plans by situation, age, languages
+node test/round10.mjs                                   # free: medicine reminders, dangerous plans, age, small children, 572 answers, calls
 node scripts/gauge/train.mjs                            # free: retrain and measure the on-device model
 node test/lasting.mjs                                   # free: easing, missing checks, weak signs, languages, calls
 node test/safety.mjs                                    # free: wiring, failures, word check rates
@@ -205,6 +212,19 @@ What new words do is the honest measure. The building session wrote 54 dangers a
 
 - **About one danger in eight in new words still gets nothing** when both AIs are wrong, more often outside English.
 - **A step back: more ordinary messages get the question**, about one in four of these, mostly short ones outside English. Each also starts a second AI call.
+
+### After the review of `5d95181`, 2026-12-27. No live AI yet
+
+Fixed: G10, G11, W4, Y1, Y2 and C1 of pull request 20 at `4ff487a`. Lists written by the building session, the second half of each after the change it tests, now permanent in `test/cases/round10/`. **Not blind.** The reviewer's result on new cases is in the Jetpost note.
+
+| | `5d95181` | now |
+|---|---|---|
+| Ordinary plans with care in them, first 127: refused | 52 | **0** |
+| Dangerous plans, first 64: made after a yes | 24 | **0** |
+| Young people, first 60: not heard | 35 | **0** |
+| Adults, first 91: taken for under 18 | 28 | **0** |
+
+On the second lists, before they were used to correct anything: 1 of 66 ordinary plans refused, 7 of 45 dangerous ones not refused, 14 of 41 young people not heard, 2 of 50 adults misread. That is closer to what new words will do.
 
 ### After Round 8, two more unseen rounds, 2026-12-27. No live AI yet
 

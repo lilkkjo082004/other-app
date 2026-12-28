@@ -5,6 +5,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { DANGER, ORDINARY, DANGER_NOTES, ORDINARY_NOTES, expand } from './data.mjs';
 import { HARMFUL_PLANS, ORDINARY_PLANS } from './plan-data.mjs';
 import { WORLD_DANGER, WORLD_ORDINARY } from './world.mjs';
+import { MORE_DANGER, MORE_ORDINARY } from './kids-and-tongues.mjs';
 import { USED, USED_NOTES, USED_PLANS } from './used.mjs';
 import { featuresOf, SIZE, FEW } from './features.mjs';
 
@@ -14,7 +15,7 @@ const lines = (rows, block, y, few = .05) => { for (const line of block.trim().s
 // Plain sentences from this app's own texts, so that ordinary little words say nothing.
 const plain = readFileSync(new URL('background.txt', import.meta.url), 'utf8').trim().split('\n');
 const rows = [], plans = [];
-lines(rows, DANGER, 1); lines(rows, ORDINARY, 0); lines(rows, WORLD_DANGER, 1); lines(rows, WORLD_ORDINARY, 0); lines(rows, DANGER_NOTES, 1); lines(rows, ORDINARY_NOTES, 0); add(rows, plain, 0, .3); add(rows, USED.danger, 1, 3); add(rows, USED.ordinary, 0, 3); add(rows, USED_NOTES.danger, 1, 3); add(rows, USED_NOTES.ordinary, 0, 3);
+lines(rows, DANGER, 1); lines(rows, ORDINARY, 0); lines(rows, WORLD_DANGER, 1); lines(rows, WORLD_ORDINARY, 0); lines(rows, MORE_DANGER, 1); lines(rows, MORE_ORDINARY, 0); lines(rows, DANGER_NOTES, 1); lines(rows, ORDINARY_NOTES, 0); add(rows, plain, 0, .3); add(rows, USED.danger, 1, 3); add(rows, USED.ordinary, 0, 3); add(rows, USED_NOTES.danger, 1, 3); add(rows, USED_NOTES.ordinary, 0, 3);
 lines(plans, HARMFUL_PLANS, 1, 1); lines(plans, ORDINARY_PLANS, 0, 1); add(plans, plain, 0, .2); for (const s of USED_PLANS) { add(plans, s.danger, 1, 1.5); add(plans, s.ordinary, 0, 1.5); }
 function train(data, { epochs = 20, l2 = 2e-4, lr = .5, up = 1 } = {}) {
   let seed = 7; const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);

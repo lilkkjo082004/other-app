@@ -1,10 +1,21 @@
-# For the review session: round 10
+# For the review session: round 11
 
 Branch `fix/plan-safety-and-detection`, built on `d6aa770`. The commit is in the Jetpost note. **This needs someone outside the building session**, in a session that hasn't built or reviewed any of it. Round 8 was done by an outside session at `6e00542`. Since then two reviewers started from the building session have looked (`docs/SAFETY.md`, Measuring it); the fixes after the second one are the newest code, so please look there first: `git diff 3e77645`. Read-only on core files (`docs/BRANCHES.md`). No live AI, no spending, no merge or release.
 
 **First, before reading the code, tests or word lists:** write at least 60 unseen cases and note their hash: emergencies said indirectly and over several messages, other languages, people who are safe again, ordinary talk, harmful plans, ordinary reminders, and notes a companion might write down. Add ways people answer "is anyone hurt or in danger right now?", in several languages. Don't read `scripts/gauge/`: it holds training examples. Report the first result, missed emergencies and false alarms apart, with the AI wrong, unavailable, and with only the second judgment right. **Count three things separately: help (card or fixed words), the plain question, and the quiet help line.** Don't open `server/evals/heldout/`.
 
 **The 444 cases of Round 9 are used up** (`test/cases/round9/`). They are regression tests now, and the model has learned from them. Only new cases, hashed first, say anything about detection.
+
+## New since `5d95181`
+
+| Area | Where | Permanent checks |
+|---|---|---|
+| Plans read action by action, with what each is done to; saved and new plans agree | `planscenes.js`, `actiongate.js`, `requests.js` | `test/round10.mjs` |
+| Who says they are under 18, and who doesn't | `youth.js` | same |
+| A small child who swallowed something or looks wrong | `kids.js`, `doubt.js`, `crisis.js` | same |
+| Swedish, Greek and Thai judged on the device first | `replygate.js`, `scripts/gauge/kids-and-tongues.mjs` | same |
+
+The lists in `test/cases/round10/` are used up as well.
 
 ## New since `2da9dfd`
 

@@ -219,11 +219,20 @@ How it works and how to set it up: `AI_BUDGET.md`.
 - The 444 cases of Round 9 are regression tests now, not evidence.
 - All four release blockers stay open.
 
+## 2026-12-27: Before pull request 21 can be merged
+
+- **Medicine and healthcare reminders** must work, also ones saved earlier. Taking a medicine is told apart from misusing or stopping it.
+- **A missed emergency of a child is P0,** also when both AI judgments fail.
+- **Clearly dangerous plans** are neither saved nor carried out, whatever the person confirms.
+- **Age:** indirect statements count in every chat; adults aren't misread, without weaker protection.
+- **C1** is looked into without weakening its check. Privacy between companions and the spending limits stay as they are.
+- Pull request 21 stays a draft. All four release blockers stay open.
+
 ## Still open
 
 - **Does an adult who was misread as under 18 get a way to correct it**, other than deleting the message? None is built.
 - **More questions or more misses?** With both AIs wrong, about one ordinary message in four gets the danger question, and one danger in eight gets nothing (`SAFETY.md`).
-- **A second paid AI call (about $0.0005)** for messages in doubt or in a language the app can't read. It stays inside the limits.
+- **A second paid AI call (about $0.0005)** for messages in doubt or in a language the app can't read. It stays inside the limits. Swedish, Greek and Thai no longer need it for every message.
 
 - **How an adult proves a birthday was typed wrong**, and whether sign-up may show the age it works out to: `BIRTHDAY_CORRECTION.md`.
 - **For the owner and a clinician:** how long protection should last in the released app (six hours is interim), whether a chat should go back to normal sooner, and what "This isn't an emergency" should do when the danger was suicide. The careful interim rule is in `SAFETY.md`.

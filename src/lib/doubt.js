@@ -17,6 +17,7 @@
 // shows no card. Only an answer to the question can do that ("yes": concern.js).
 import { gauge } from './gauge.js';
 import { sceneUnsure } from './crisis.js';
+import { kidTrouble } from './kids.js';
 import { isCheckIn, answerIn } from './carewords.js';
 
 export const LOOK = .3, ASK = .5, SURE = .92;
@@ -26,8 +27,9 @@ const level = (g) => (g >= SURE ? 'sure' : g >= ASK ? 'ask' : g >= LOOK ? 'look'
 // `msgs`: this chat only. The latest message, and it together with the two before.
 export function doubtIn(msgs, now = Date.now()) {
   const said = (msgs || []).filter((m) => m.role === 'user' && !m.ephemeral && m.content && now - (m.ts || now) < HOUR).slice(-3).map((m) => String(m.content)); if (!said.length) return null;
-  // A danger the word check would have found, but for an everyday word right beside it.
-  const g = gauge(said.at(-1)), one = g >= ASK || !(g >= EVEN && sceneUnsure(said.at(-1))) ? level(g) : 'ask', all = said.length > 1 ? level(gauge(said.join(' . '))) : null;
+  // A danger the word check would have found, but for an everyday word right beside it. Or a
+  // small child who swallowed something that isn't food, or whose body sounds wrong (kids.js).
+  const g = gauge(said.at(-1)), one = g < ASK && ((g >= EVEN && sceneUnsure(said.at(-1))) || kidTrouble(said.at(-1))) ? 'ask' : level(g), all = said.length > 1 ? level(gauge(said.join(' . '))) : null;
   // What was said before can deepen a doubt. By itself it never makes one 'sure'.
   const best = RANK[all === 'sure' ? 'ask' : all] > (RANK[one] || 0) ? (all === 'sure' ? 'ask' : all) : one; return best || null;
 }

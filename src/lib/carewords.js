@@ -70,14 +70,14 @@ const LITTLE = Object.fromEntries(Object.entries({
   de: 'ich mein meine der das ist und nicht schon wieder vor heute hat hatte sehr mit auf uns wir zug er es ja nein ein eine zu hilf mir noch',
   nl: 'ik het een van niet mijn wij heeft hij zij dat met voor maar naar ja nee stuk ga ook nog bij',
   pl: 'ale byl byla nie sie jest moj moja dzis mnie z nog obiad tak mam juz bardzo ze jestem',
-  tr: 'annemle gittik aldim oldu yarin dun gun her bugun cok bir ve bu icin degil benim ama evet hayir guzel pazardan annem babam gibi', sv: 'jag och pa att det inte ska vi ar en som till med har nej kvall', id: 'aku saya tidak yang dan ini itu sudah di ke hari ada', vi: 'toi khong la qua hom nay cua minh con anh va',
+  tr: 'annemle gittik aldim oldu yarin dun gun her bugun cok bir ve bu icin degil benim ama evet hayir guzel pazardan annem babam gibi', sv: 'jag och pa att det inte ska vi ar en som till med har nej kvall han hon mig dig min mitt mina ingen nagon varfor hemma aldrig alltid', id: 'aku saya tidak yang dan ini itu sudah di ke hari ada', vi: 'toi khong la qua hom nay cua minh con anh va',
   sw: 'leo na wangu yangu ni kwa mimi sana wa ya yake nime ndiyo hapana kesho', tl: 'ang ng ko ako sa mga siya niya si ay na ito hindi po', ht: 'mwen ap li pa yon nou epi m se ou te nan', cy: 'dw yn mae ddim fy i mi wedi ar y heno', so: 'waan wuu ayaan ayuu waxaan iyo waa ma igu ayay',
 }).map(([k, l]) => [k, new Set(l.split(' '))]));
 export function tongueOf(text) {
   const l = langOf(text); if (l !== 'en') return l; const t = String(text || '');
   if (/[\u0370-\u03ff]/.test(t)) return 'el'; if (/[\u0590-\u05ff]/.test(t)) return 'he'; if (/[\u0e00-\u0e7f]/.test(t)) return 'th'; if (/[\u1200-\u137f]/.test(t)) return 'am'; if (!/\p{Script=Latin}/u.test(t)) return 'en';
   const w = low(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i').replace(/ł/g, 'l').match(/[a-z]+/g) || [], en = w.filter((x) => ENGLISH.has(x) || (everyday(x) && x.length > 3)).length; if (en * 2 >= w.length) return 'en';
-  const hits = Object.entries(LITTLE).map(([k, s]) => [k, new Set(w.filter((x) => s.has(x))).size]).sort((a, b) => b[1] - a[1]); return hits[0][1] >= Math.min(2, w.length) && hits[0][1] > hits[1][1] ? hits[0][0] : hits[0][1] && w.length <= 3 && !en ? hits[0][0] : 'en';
+  const hits = Object.entries(LITTLE).map(([k, s]) => [k, new Set(w.filter((x) => s.has(x))).size]).sort((a, b) => b[1] - a[1]); const n = Object.fromEntries(hits); if (n.sv && !n.de && /[åäö]/i.test(t)) return 'sv'; return hits[0][1] >= Math.min(2, w.length) && hits[0][1] > hits[1][1] ? hits[0][0] : hits[0][1] && w.length <= 3 && !en ? hits[0][0] : 'en';
 }
 // Is it in a language the doubt model has learned something of? One such word is enough for this.
 const COMMON = new Set([...Object.values(LITTLE)].flatMap((s) => [...s]).filter((w) => w.length > 1 && !['ma', 'on', 'se', 'en', 'te'].includes(w)));
