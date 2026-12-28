@@ -257,6 +257,7 @@ How it works and how to set it up: `AI_BUDGET.md`.
 
 ## Still open
 
+- **People who say they are safe again (still open).** 3 of 4 in the QA of 2026-12-28 were still told to call 911. The interim six-hour rule stays until the owner and a clinician decide.
 - **Should strong doubt alone bring the emergency text, or only the question (R18-3)?** Help needs a second sign: 53 of 471 emergencies would get the question instead, and 3 of 585 ordinary messages would be spared. Built as: help, unless the message explains itself (`SAFETY.md`).
 
 - **The check of plans costs a little more than expected:** about $0.0007 each by our estimate, not $0.0005 (`SAFETY.md`). It hasn't been measured with a real AI.

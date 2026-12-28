@@ -29,6 +29,13 @@ export function WaitNote({ text, onAgain, onClose }) {
     <div style={{ display: 'flex', gap: 18, marginTop: 6 }}><button type="button" onClick={onAgain} style={{ ...link, color: C.text }}>Try again</button><button type="button" onClick={onClose} style={link}>Leave it out</button></div>
   </div>);
 }
+// Typed just before Other was closed, so it was never saved.
+export function KeptNote({ text, as = 'task', onAdd, onClose }) {
+  return (<div role="note" style={{ ...box, overflowWrap: 'anywhere' }}>
+    “{text}” wasn’t saved yet when Other closed.
+    <div style={{ display: 'flex', gap: 18, marginTop: 6 }}><button type="button" onClick={onAdd} style={{ ...link, color: C.text }}>Add it as a {as}</button><button type="button" onClick={onClose} style={link}>Leave it out</button></div>
+  </div>);
+}
 export const LookNote = ({ text }) => <div role="status" style={{ ...box, color: C.textSoft, overflowWrap: 'anywhere' }}>{text ? `Checking “${text}” before it’s saved…` : 'Checking this one…'}</div>;
 // Saved earlier, and no longer reminded of. Never silent: it says so, why, and what to do.
 export function PausedNote({ children }) {

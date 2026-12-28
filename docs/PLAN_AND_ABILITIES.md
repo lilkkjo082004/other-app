@@ -27,6 +27,10 @@ A plan the check recognizes as harmful isn't made, by any route, and a yes doesn
 
 **Refused by what they would do** (`planscenes.js`): fire or fumes in a closed room, driving after something that makes drowsy, medicine in somebody else's food, a dangerous dose, days without food, a small child left alone, stopping vital medicine. A yes doesn't change that. Everyday plans with the same words in them aren't refused.
 
+**The same words at two times are two reminders**, asked for together, one after the other, or through cards. Each card shows its time. The same words at the same time are added once.
+
+**Closing Other while something is checked loses nothing.** It is shown at the top of Plan and Habits the next time, with "Add it" and "Leave it out". It is never added by itself.
+
 **Read by a second AI before it is saved** (`planlook.js`), with the whole request, and again after a yes or an edit. If it can't answer, ordinary things are saved and what reads like harm waits. Details, limits and cost: `SAFETY.md`.
 
 **Paused reminders.** Something saved earlier that would now be refused isn't dropped quietly. The person is told once, without its words. It stays on the list with the reason and where help is, and other words bring the reminder back.

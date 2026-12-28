@@ -11,7 +11,7 @@ import { useWork } from '../chat/useWork.js';
 import { claimsDone, beforeJoining } from '../lib/work.js';
 import { can, mayBring } from '../lib/abilities.js';
 import { concernIn, notAnEmergency, NOT_EMERGENCY } from '../lib/concern.js';
-import { isFixed, isStill } from '../lib/carewords.js';
+import { isCheckIn, isFixed, isStill } from '../lib/carewords.js';
 import { helpInView } from '../lib/hints.js';
 import { placeOf, regionNow } from '../lib/help.js';
 import { cleanSegments } from '../lib/summaries.js';
@@ -259,6 +259,8 @@ export default function Chat({ onRestoring, companions: init, profile: own, tria
     // Whatever it wants to write down is read by a second AI first, with what was really asked for
     // (lib/planlook.js). Four at most; more than that are asked about like one that couldn't be read.
     const fresh = asked.actions.filter((a) => NEEDS_LOOK.has(a.type)), news = fresh.slice(0, 4), looks = new Map(fresh.slice(4).map((a) => [a, 'ask'])); if (news.length) { const view = profFor(c, mode); await Promise.all(news.map(async (a) => looks.set(a, await lookAtPlan(a, { comp: c, profile: view, msgs: history, mode, signal })))); if (signal?.aborted) { setTyping(null); throw Object.assign(new Error('stopped'), { name: 'AbortError' }); } if (!hasChat(conv)) { setTyping(null); throw new Error('that chat has ended'); } }
+    // While it asks whether anyone is in danger, nothing is written down without a yes (R19-3).
+    if (isCheckIn(asked.clean || raw) || isFixed(asked.clean || raw)) for (const a of fresh) if (looks.get(a) !== 'no') looks.set(a, 'ask');
     const finalText = asked.clean || raw, w = workRef.current, minor = minorOf(profile), clear = (a, words, here) => weigh(mayCarry(words, here, { risk: a.risk ?? null, minor }), looks.get(a) ?? null, words, here);
     const focus = asked.actions.find((a) => a.type === 'focus'), cal = asked.actions.find((a) => a.type === 'calendar'), here = messagesIn(msgsRef.current, conv), mayFocus = focus && can(w, 'focus') && clear(focus, focus.text || 'focus', here) === 'ok', calSays = cal && [cal.title, cal.notes, cal.location].filter(Boolean).join('. '), mayCal = cal && can(w, 'calendar') && fineToKeep(calSays) && ['ok', 'ask'].includes(clear(cal, calSays, here));      // the entry itself is only made when they press the button on its card
     if (mayFocus) startFocus(focus.minutes, c, { about: focus.text, conv });

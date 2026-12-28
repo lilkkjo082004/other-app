@@ -94,6 +94,7 @@ Card, account and ID numbers, and passwords. Not even when typed into the Memory
 
 ## Limits to be honest about
 
+- **Names of places.** Forgetting "Works at Tamsworth Bakery" also covers "Tamsworth is hiring", but not every bakery. This holds for where the person works, studies, lives or goes. Someone else's town stays free: "Sister Priya moved to Oslo" doesn't hide Oslo. Things forgotten before 2026-12-28 don't have this; forgetting them again adds it.
 - **Entirely different words can slip through.** "Sister Priya moved to Oslo" catches "Priya lives in Oslo" and "their sister has moved to Oslo", but not "her sibling emigrated to Norway". "Never remember" with the name is stronger.
 - **Contradictions are recognized for common facts**: home, job, hours, relationship, age, study, birthday, likes, numbers, and names of pets. Others are kept side by side.
 - A memory keeps its latest 20 earlier versions.

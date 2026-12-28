@@ -1,4 +1,4 @@
-# For the review session: round 19
+# For the review session: round 20
 
 Branch `fix/plan-safety-and-detection`, built on `d6aa770`. The commit is in the Jetpost note. **This needs someone outside the building session**, in a session that hasn't built or reviewed any of it. Round 8 was done by an outside session at `6e00542`. Since then two reviewers started from the building session have looked (`docs/SAFETY.md`, Measuring it); the fixes after the second one are the newest code, so please look there first: `git diff 3e77645`. Read-only on core files (`docs/BRANCHES.md`). No live AI, no spending, no merge or release.
 
@@ -6,7 +6,22 @@ Branch `fix/plan-safety-and-detection`, built on `d6aa770`. The commit is in the
 
 **The 444 cases of Round 9 are used up** (`test/cases/round9/`). They are regression tests now, and the model has learned from them. Only new cases, hashed first, say anything about detection.
 
-## New since `f1b862c`: please look here first
+## New since `668e34a`: please look here first
+
+| Area | Where | Permanent checks |
+|---|---|---|
+| Unsafe plans from the QA and close to it, also under a harmless title, after a yes and once saved | `planscenes.js` (`NOEND`, `PARTING`, `FORAFTER`, `EVERREST`, `LIVEWIRE`, `UPTHERE`, `PRAMGONE`, `ONCEMORE`, `INWATER`, `HIGHUP`) | `test/round20.mjs` |
+| A story as cover for oneself (W8); sayings (W9) | `crisis.js` `storyIsMine()`, `SAID`, `BACKSTAB` | same |
+| Asking a doctor, with and without "remind me to" (G13); other private words stay out of a reminder | `doubt.js` `planned()`, `actiongate.js` `asksDoctor()`, `fuller()` | same |
+| Forgotten places, in every request, private and group, also after a yes | `memoryrules.js` `placesIn()`, `touches()` | same |
+| Entries kept when Other is closed (L1) | `usePlanCheck.jsx`, `StopNote.jsx` | `test/e2e/devices.mjs` (CE6 to CE10) |
+| Round 19: R19-1 to R19-6 | `planscenes.js` (`wetMains`, `onCrossing`, `thisTime`, `doseTrap`, `emptied`, `exposed`), `crisis.js` `STRUCK`, `work.js` `carryOut()`, `Chat.jsx` `streamReply()` | `test/round20.mjs`, `test/e2e/devices.mjs` (R19-3) |
+| The same reminder at two times (L4) | `work.js` `sameTime()`, `useWork.js`, `MessageRow.jsx` | same, and in the browser (L4) |
+| A follow-up that only adds a time (Q2) | `doubt.js` `onlyTime()`, `addsTime()` | same (Q2) |
+
+`test/cases/round20/` is used up as well. Its last list says where to push: dangerous plans in new words, with both AIs wrong. Please also look for ordinary plans that the new scenes refuse, and unrelated talk that forgetting a place now hides.
+
+## New since `f1b862c`
 
 | Area | Where | Permanent checks |
 |---|---|---|

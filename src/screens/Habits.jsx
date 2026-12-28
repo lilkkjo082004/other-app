@@ -70,7 +70,7 @@ export default function Habits({ onBack, onChange, minor = false, profile = null
       </div>
 
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '16px 16px 44px' }}>
-        <LeftOver />{stopped}
+        <LeftOver minor={minor} profile={profile} />{stopped}
         {list.map((h) => {
           const done = doneToday(h, now);
           const active = done || dueToday(h, now);

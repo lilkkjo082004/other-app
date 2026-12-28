@@ -61,7 +61,7 @@ owner decisions in `docs/MASTER_ROADMAP.md`.
 - **After a message that read like danger only `bareNo()` is a no.** An everyday word may turn help into the question, never into nothing (`readScene()`). The AI's half-noticed danger never leads to less than "none" would (`ai.js`).
 - **Age said in any chat counts everywhere** (`lib/youth.js`). Use `isYoung()`/`guarded()`, never save what `guarded()` returns, never tell a companion why, and trim messages only with `recentOf()`.
 - **Plans are judged by what they would do** in `lib/planscenes.js`. A 'no' there is final; a new scene needs ordinary plans with the same words in its test.
-- **The cases in `test/cases/round9/` to `round19/` are used up.** Never quote them as evidence of detection.
+- **The cases in `test/cases/round9/` to `round20/` are used up.** Never quote them as evidence of detection.
 - **What a companion saves goes through `mayCarry()`**, which also reads the person's own request, and what is sent goes through `heldBack()`. `lib/everyday.js` lists everyday things only: never add a medicine, device or treatment to it.
 - **Doubt is not detection** (`lib/gauge.js`, `lib/doubt.js`). Some doubt starts a second judgment or a question; strong doubt (`SURE`) brings the card and the fixed words, whatever the AIs say. It is never saved, sent or logged. Don't edit `gauge-model.js` or `gauge-plans.js`: change `scripts/gauge/data.mjs` and retrain. Never train on or read `server/evals/heldout/`.
 - **Anything written down automatically passes `tooClose()`** (`lib/memoryrules.js`).
@@ -79,6 +79,12 @@ owner decisions in `docs/MASTER_ROADMAP.md`.
 - **What is written for one chat never goes to another.** Pass the conversation along; if it is gone, show it back (`astray`).
 - **Restore only through `lib/backup.js`**, and never combine two sets of companions that share nobody.
 - **Save the session only through `persist`, `updateProfile` or the sync handler in `App.jsx`**: they check for another tab first (`whoSaved()`). An incoming copy is used once, never by a screen that opens later.
+- **The same reminder at another time is another reminder** (`sameTime()` in `lib/work.js`); the same words at the same time are one.
+- **A message that only adds a time is judged by the request before it** (`onlyTime()` in `lib/doubt.js`). Never let anything else into that pattern.
+- **While the danger question or help is on screen, nothing is written down without a yes** (`carryOut()`, `streamReply()`).
+- **A story explains nothing when the person speaks of themselves in the same message** (`storyIsMine()` in `lib/crisis.js`): then it is at least the question.
+- **Forgetting a memory about where someone works, studies or lives also covers that place's own name** (`places` in `lib/memoryrules.js`), kept only as a salted hash.
+- **What is typed into Plan or Habits and not saved yet is kept on the device** (`other_plan_waiting`) as words and time only, never what a check thought, and never once refused.
 - **Days are the person's own** (`dayOf()`), never `toISOString()`.
 - **Quote costs only from `test/cost.mjs`.**
 - **Companion, memory, chat and sync work starts from `integration/companion-intelligence`.**

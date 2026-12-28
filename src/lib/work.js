@@ -8,6 +8,7 @@
 // `with` says which companions know: 'all', or a list of ids, which may be empty.
 // Something shared with only some companions comes up in private with them, and in
 // the group only if everyone there knows it. Same rule as private memories.
+import { doubtIn } from './doubt.js';
 import { fineToKeep, words, offLimits, forgottenText, memoryOn, reviewOn } from './memoryrules.js';
 import { sensitive, neverKeep } from './subjects.js';
 import { can } from './abilities.js';
@@ -119,6 +120,10 @@ const clock = (at) => (/\d{4}-\d{2}-\d{2}[T ]\d{1,2}/.test(String(at || '')) ? D
 const same = (a, b) => { const p = words(a), q = words(b), n = p.filter((x) => q.includes(x)).length; return n ? n / Math.max(1, Math.min(p.length, q.length)) + n / Math.max(p.length, q.length) / 10 : 0; };
 const fitting = (a, b) => { const p = words(a), q = words(b), n = p.filter((x) => q.includes(x)).length; return n > 0 && n === Math.min(p.length, q.length); };   // one says nothing the other doesn't: "chapter three" is not "chapter one"
 const best = (list, text, key) => { const r = list.filter((x) => fitting(key(x), text)).map((x) => [same(key(x), text), x]).sort((a, b) => b[0] - a[0]); return r.length && (r.length === 1 || r[0][0] > r[1][0]) ? r[0][1] : null; };   // only when it is clear which one
+// The same words for another time are another reminder: tablets at 8 and at 20 (L4). Without a time, they are the same.
+const minute = (x) => (x ? Math.floor(x / 6e4) : null), sameTime = (t, at, day) => (!at && !day) || (minute(t.at) === minute(at) && (t.due || null) === (day || (at ? dayOf(at) : null)));
+// What was said raises the danger question: nothing is written down without a yes meanwhile (R19-3).
+const RAISED = new Set(['ask', 'sure']);
 export function carryOut(work, a0, { comp, mode, living = [], msgId, conv, rules, now = Date.now(), msgs = null, sure = false, minor = false, look }) {
   const a = msgs && a0.text && ['task', 'reminder'].includes(a0.type) ? { ...a0, text: fuller(a0.text, msgs) } : a0;
   // Only what this companion may see: not what is from before they joined, private to
@@ -127,13 +132,13 @@ export function carryOut(work, a0, { comp, mode, living = [], msgId, conv, rules
   const project = a.project ? best(sees.projects, a.project, (p) => p.name) : null;
   // Card numbers, passwords, and anything that could hurt someone. What isn't clear waits
   // for the person's own yes (`sure`, from the card), and is asked again then.
-  const words = a.type === 'done' ? 'ok' : a.type === 'move' ? mayMake(said, msgs, { risk: a.risk ?? null }) : mayCarry([said, a.notes, a.location].filter(Boolean).join('. '), msgs, { risk: a.risk ?? null, minor }), gate = look === undefined || a.type === 'done' || a.type === 'move' ? words : weigh(words, look, [said, a.notes].filter(Boolean).join('. '), msgs); if (neverKeep(said) || gate === 'no') return null;      // `look`: the second AI's answer (planlook.js)
+  const words = a.type === 'done' ? 'ok' : a.type === 'move' ? mayMake(said, msgs, { risk: a.risk ?? null }) : mayCarry([said, a.notes, a.location].filter(Boolean).join('. '), msgs, { risk: a.risk ?? null, minor }), gate0 = look === undefined || a.type === 'done' || a.type === 'move' ? words : weigh(words, look, [said, a.notes].filter(Boolean).join('. '), msgs), gate = gate0 === 'ok' && a.type !== 'done' && msgs && RAISED.has(doubtIn(msgs, now)) ? 'ask' : gate0; if (neverKeep(said) || gate === 'no') return null;      // `look`: the second AI's answer (planlook.js)
   const only = !who.length && who !== 'all';                                    // sensitive: only the person sees it until they share it
   const stay = gate === 'wait' || (gate === 'ask' && !sure), held = () => ({ work: w, did: { kind: 'held', ...(gate === 'wait' ? { wait: true } : {}), text: clip(said, 200), ask: { type: a.type, text: clip(said, 400), ...(a.at ? { at: a.at } : {}), ...(a.due ? { due: a.due } : {}), ...(a.project ? { project: a.project } : {}), ...(a.risk ? { risk: String(a.risk).slice(0, 12) } : {}) } } });
   if ((a.type === 'task' || a.type === 'reminder') && can(w, 'tasks')) {
     const at = clock(a.at), day = goodDay(String(a.due || '').slice(0, 10)) || (at ? null : goodDay(String(a.at || '').slice(0, 10))), text = clip(a.text || a.title, 200); if (!text || (at && day && dayOf(at) !== day) || (a.type === 'reminder' && (!at || at < now - 6e4))) return null;
-    const twin = sees.tasks.find((t) => !t.done && t.text.toLowerCase() === text.toLowerCase() && (t.projectId || null) === (project?.id || null) && now - t.ts < 6e5); if (twin) return { work: w, did: { kind: 'already', task: twin.id, text: twin.text } };
-    if (stay) return held(); const t = newTask(text, { at, due: day, projectId: project?.id, with: who, from }, now); return { work: { ...w, tasks: [t, ...w.tasks] }, did: { kind: 'added', task: t.id, text: t.text, project: project?.name, ...(only ? { only } : {}) } };
+    const twin = sees.tasks.find((t) => !t.done && t.text.toLowerCase() === text.toLowerCase() && (t.projectId || null) === (project?.id || null) && (now - t.ts < 6e5 || !!at) && sameTime(t, at, day)); if (twin) return { work: w, did: { kind: 'already', task: twin.id, text: twin.text } };
+    if (stay) return held(); const t = newTask(text, { at, due: day, projectId: project?.id, with: who, from }, now); return { work: { ...w, tasks: [t, ...w.tasks] }, did: { kind: 'added', task: t.id, text: t.text, ...(t.at ? { at: t.at } : {}), project: project?.name, ...(only ? { only } : {}) } };
   }
   if (a.type === 'done' && can(w, 'tasks')) {
     if (a.project && !project) return null;

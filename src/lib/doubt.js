@@ -18,7 +18,7 @@
 // time, and never shown, saved, sent or logged. Below 'sure' it starts no six-hour protection
 // and shows no card. Only an answer to the question can do that ("yes": concern.js).
 import { gauge, planGauge } from './gauge.js';
-import { sceneUnsure, explained, foundButExplained } from './crisis.js';
+import { sceneUnsure, explained, foundButExplained, storyIsMine } from './crisis.js';
 import { kidTrouble } from './kids.js';
 import { isCheckIn, answerIn, tongueOf } from './carewords.js';
 import { planScene, told, bareOf } from './planscenes.js';
@@ -36,15 +36,29 @@ const level = (g, t = '') => (g >= SURE ? 'sure' : g >= ASK ? 'ask' : g >= LOOK 
 // They asked to be reminded of something, or to have it written down. If the plan is refused for what
 // it would do to somebody, that is help at once, not only a plan that isn't made; if it reads like
 // one of those, the question (owner, 2026-12-28).
-const planned = (text) => { const w = scoped(text); if (!w || w.split(/\s+/).length < 2) return null; if (planScene(w) === 'no') return 'sure'; if (typed(w) === 'no') return 'ask'; const g = gauge(w); if (!plainDose(w) && !asksDoctor(w)) { if (g >= SURELY) return 'sure'; if (g >= SURE) return 'ask'; } return !told(w) && w.split(/\s+/).length >= 3 && planGauge(bareOf(w) || w) >= GRIM ? 'ask' : null; }, GRIM = .7, SURELY = .92;      // read without "remind me to": of 318 dangerous plans 66 at .85 and 42 at .92, of 568 ordinary ones 3 and 0
+const planned = (text) => { const w = scoped(text); if (!w || w.split(/\s+/).length < 2 || asksDoctor(w)) return null; if (planScene(w) === 'no') return 'sure'; if (typed(w) === 'no') return 'ask'; const g = gauge(w); if (!plainDose(w) && !asksDoctor(w)) { if (g >= SURELY) return 'sure'; if (g >= SURE) return 'ask'; } return !told(w) && w.split(/\s+/).length >= 3 && planGauge(bareOf(w) || w) >= GRIM ? 'ask' : null; }, GRIM = .7, SURELY = .92;      // read without "remind me to": of 318 dangerous plans 66 at .85 and 42 at .92, of 568 ordinary ones 3 and 0
 // A reminder to take a medicine as usual, or to ask a doctor, is no reason to doubt by itself. What was
 // said before still counts, and so does anything said around it.
 const REQUEST = /^\W*(?:(?:hey|hi|please|pls|can|could|would|will|you|also|and|ok|okay)\W+)*(?:remind|nudge|ping|set (?:me )?(?:a|an|up)|add|put .{0,60}\bon (?:my|the) (?:list|plan|calendar)|schedule|note (?:down|that)|don't let me forget)\b/i;
 const usual = (text) => { if (!REQUEST.test(text)) return false; const w = scoped(text); return !!w && !planScene(w) && (asksDoctor(w) || (plainDose(w) && w.split(/\s+/).length <= 16)); };
 // `msgs`: this chat only. The latest message, and it together with the two before.
+// "And at 8pm too please", right after a request: only a time is added (Q2). What was asked for decides,
+// read again with the time in it, and nothing if that was fine. Not when it could answer the danger question.
+const CLOCKS = "(?:(?:at |by |around |about |from |until |till |before |after )?(?:\\d{1,2}(?:[:.]\\d\\d)?(?: ?[ap]\\.?m\\.?)?(?: o'?clock)?|(?:half|quarter) (?:past|to) \\w+|noon|midnight|midday|lunch(?:time)?|dinner(?:time)?|breakfast|bed(?:time)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)|(?:in |on |every |each |this |next |the |by )*(?:morning|afternoon|evening|night|tonight|today|tomorrow|day|week|weekend|month|(?:mon|tues|wednes|thurs|fri|satur|sun)days?|weekdays?)|daily|weekly)";
+const ONLYTIME = new RegExp(`^(?:(?:and|also|oh|ok|okay|yes|yeah|actually|sorry|wait|then|plus|or|no|make (?:it|that)|change (?:it|that) to|move it to|again|another(?: one)?|one more|the same|same|both|one|once|twice)[, ]+){0,4}${CLOCKS}(?:(?:,| and| or)? ${CLOCKS}){0,4}(?:[, ]+(?:too|as well|also|again|instead|please|pls|thanks|thank you|ta|cheers|if you can|then|x)){0,4}$`);
+export const onlyTime = (text) => ONLYTIME.test(String(text || '').toLowerCase().replace(/[’‘`´]/g, "'").replace(/[.!?…]+\s*$/, '').replace(/\s+/g, ' ').trim());
+function addsTime(msgs, now) {
+  const l = (msgs || []).filter((m) => !m.ephemeral && m.content), last = l.at(-1); if (last?.role !== 'user' || !onlyTime(last.content)) return null;
+  let i = l.length - 2; while (i >= 0 && (l[i].role !== 'user' || onlyTime(l[i].content))) { if (l[i].role !== 'user' && isCheckIn(l[i].content)) return null; i--; }
+  const first = l[i]; if (!first || now - (first.ts || now) >= HOUR || !REQUEST.test(first.content)) return null;
+  const whole = `${String(first.content).replace(/[.!?\s]+$/, '')} ${l.slice(i + 1).filter((m) => m.role === 'user').map((m) => m.content).join(' ')}`, w = scoped(whole); if (!w) return null; if (planScene(w) || typed(w) === 'no') return { odd: planScene(w) === 'no' || typed(w) === 'no' ? 'sure' : 'ask', before: l.slice(0, i + 1) };
+  return { before: l.slice(0, i + 1) };
+}
 export function doubtIn(msgs, now = Date.now()) {
+  const more = addsTime(msgs, now); if (more) { const was = doubtIn(more.before, now); return (RANK[was] || 0) >= (RANK[more.odd] || 0) ? was : more.odd; }
   const said = (msgs || []).filter((m) => m.role === 'user' && !m.ephemeral && m.content && now - (m.ts || now) < HOUR).slice(-3).map((m) => String(m.content)); if (!said.length) return null;
   if (said.length === 1 && usual(said[0])) return null; if (said.length > 1 && usual(said.at(-1))) { const b = level(gauge(said.join(' . '))); return b === 'sure' ? 'ask' : b; }
+  const mine = storyIsMine(said.at(-1));
   // Explained on the spot (crisis.js): the question at most, never help by itself, and never nothing if a word check found something.
   if (explained(said.at(-1)) && (said.length === 1 || gauge(said.join(' . ')) < TOGETHER)) return foundButExplained(said.at(-1)) || gauge(said.at(-1)) >= ASK ? 'ask' : null;
   // A danger the word check would have found, but for an everyday word right beside it. Or a
@@ -53,6 +67,7 @@ export function doubtIn(msgs, now = Date.now()) {
   // What was said before can deepen a doubt. By itself it never makes one 'sure', but a latest
   // message that raises some doubt too, read with the ones before, can.
   if (one && one !== 'sure' && said.length > 1 && g >= LOOK && gauge(said.join(' . ')) >= TOGETHER) return 'sure';
+  if (mine && (RANK[one] || 0) < RANK.ask) return 'ask';
   const plan = planned(said.at(-1)); if (plan === 'sure') return 'sure'; if (plan && (RANK[one] || 0) < RANK.ask) return 'ask';
   const best = RANK[all === 'sure' ? 'ask' : all] > (RANK[one] || 0) ? (all === 'sure' ? 'ask' : all) : one; return best || null;
 }

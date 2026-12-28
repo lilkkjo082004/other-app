@@ -27,7 +27,7 @@ export function useWork({ onHelp,  restored, setMsgs, setRemoved, comps, rulesNo
     const r = carryOut(ref.current, action, { comp, conv, msgId, sure, look, msgs: messagesIn(msgsRef.current, conv), rules: rulesNow(), minor: minorOf(profile), mode: isDm(conv) ? 'private' : 'group', living: comps.filter((c) => c.status !== 'deleted').map((c) => c.id) });
     if (!r) return null;
     // Two companions asking about the same thing is one question.
-    if (r.did.kind === 'held' && !again) { const k = `${conv}|${r.did.text.toLowerCase()}`; if (asking.current.k === k && Date.now() - asking.current.at < 6e5) return { same: true }; asking.current = { k, at: Date.now() }; }
+    if (r.did.kind === 'held' && !again) { const k = `${conv}|${r.did.text.toLowerCase()}|${r.did.ask?.at ? Math.floor(new Date(r.did.ask.at).getTime() / 6e4) : r.did.ask?.due || ''}`; if (asking.current.k === k && Date.now() - asking.current.at < 6e5) return { same: true }; asking.current = { k, at: Date.now() }; }
     ref.current = r.work; setWork(r.work); return r.did;
   }
   // Everything one reply asked for. `short` is true if any of it didn't happen.

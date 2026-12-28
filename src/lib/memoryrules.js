@@ -62,11 +62,17 @@ const some = (block, have) => { if (block.fix) return oldClaim(block, have); con
 // The telling words of something sensitive, by their first letters, so that
 // "pregnant" also covers "pregnancy".
 const roots = (salt, text, only = () => true) => words(text).filter((w) => w.length > 3 && only(w)).map((w) => mix(`${salt}|^${w.slice(0, 5)}`));
-const touches = (block, text) => { if (block.key?.length && roots(saltOf(block), text).some((x) => block.key.includes(x))) return true; if (block.fix) return oldClaim(block, print(saltOf(block), text)); const have = print(saltOf(block), text), names = block.names || []; return have.length > 0 && ((names.length > 0 && names.every((x) => have.includes(x))) || some(block, have)); };
+const touches = (block, text) => { if (block.places?.length && print(saltOf(block), text).some((x) => block.places.includes(x))) return true; if (block.key?.length && roots(saltOf(block), text).some((x) => block.key.includes(x))) return true; if (block.fix) return oldClaim(block, print(saltOf(block), text)); const have = print(saltOf(block), text), names = block.names || []; return have.length > 0 && ((names.length > 0 && names.every((x) => have.includes(x))) || some(block, have)); };
 const DATES = /^(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day$|^(?:January|February|March|April|May|June|July|August|September|October|November|December|I|I'm|AI|English|Spanish|French|German)$/;
 const FIRST = /^(?!(?:Sister|Brother|Mother|Father|Mom|Mum|Dad|Partner|Wife|Husband|Friend|Boss|Son|Daughter|Family|Work|School|They|It|Their|The|This|That|He|She|We|You)\b)(\p{Lu}[\p{L}-]+)(?=['’]s |,? (?:is|has|was|and|will|got|lives|works|moved) )/u;
 export const namesIn = (text) => [String(text || '').match(FIRST)?.[1] || '', ...(String(text || '').match(/(?<=[\p{L}\p{N},;:'’"] )\p{Lu}[\p{L}'’-]+/gu) || [])].map((w) => w.replace(/[’']s$/, '')).filter((w) => w && !DATES.test(w));
 
+// Where they work, live or go is what such a memory was about: "Works at Tamsworth Bakery" is
+// forgotten only if "Tamsworth is hiring" goes too. The telling word alone, not "bakery" (QA, 2026-12-28).
+const PLACE = /\b(?:works?|worked|working|employed|volunteers?|volunteered|stud(?:y|ies|ied|ying)|go(?:es)?|went|enrolled|teaches|taught|interns?|interned|job|shifts?|lives?|lived|living|born|raised|grew up|based|moved|moving|stays?|stayed|from|member)\b(?: \p{Ll}+){0,4}? (?:at|for|to|in|from|near|of) (?:the )?((?:\p{Lu}[\p{L}'’&-]*(?: |$|[.,]))+)/gu, GENERIC = /^(?:Bakery|Bank|School|High|College|University|Hospital|Clinic|Church|Street|Road|Avenue|Park|Hotel|Cafe|Café|Restaurant|Bar|Pub|Store|Shop|Market|Library|Office|Center|Centre|City|Town|County|North|South|East|West|New|Old|Upper|Lower|Saint|St|Mount|Lake|Company|Group|Inc|Ltd|LLC|Services|General|Memorial|Royal|National|International|First|United|Primary|Elementary|Middle|Academy|Institute|Department|Gym|Club|Care|Home|House|Farm|Garden|Gardens|The|And|Of)$/;
+// Someone else's town is no secret of its own: forgetting that Priya moved to Oslo doesn't hide Oslo.
+const THEIRTOWN = /^(?:(?:[Tt]heir |[Hh]er |[Hh]is |[Mm]y )?(?:[Ss]ister|[Bb]rother|[Mm]other|[Ff]ather|[Mm]om|[Mm]um|[Dd]ad|[Pp]artner|[Ww]ife|[Hh]usband|[Ff]riend|[Bb]oss|[Ss]on|[Dd]aughter|[Aa]unt|[Uu]ncle|[Cc]ousin|[Nn]an|[Gg]ran\w*|\p{Lu}[\p{L}-]+(?:'s \w+)?)\b,? ?(?:\p{Lu}[\p{L}-]+ )?)(?:is |has |was )?(?:liv|mov|stay|born|raised|grew|based|from|relocat|visit)/u;
+const placesIn = (text) => THEIRTOWN.test(String(text || '')) && !/^(?:i|lives?|lived|living|moved|moving|born|raised|grew|based|stay\w*|from)\b/i.test(String(text || '')) ? [] : [...String(text || '').replace(/^\s*\p{Lu}/u, (c) => c.toLowerCase()).matchAll(PLACE)].flatMap((m) => m[1].split(/[\s.,]+/)).map((w) => w.replace(/[’']s$/, '')).filter((w) => w.length > 2 && !GENERIC.test(w) && !DATES.test(w));
 // A name counts on its own only when the memory was about the name: "has a dog
 // named Pickle". Forgetting one thing about Linda doesn't hide Linda.
 const givenName = (text) => (/\b(?:named|called|name is)\b/i.test(text) ? namesIn(text) : []);
@@ -184,7 +190,7 @@ export function addBlock(rules, text, allow = [], now = Date.now(), fix = false,
   const telling = fix || allow.length ? [] : roots(salt, text, (w) => !!sensitive(w));
   // A short one, such as "pregnant with twins", is covered by any of its words.
   const key = telling.length && words(text).length <= 2 ? roots(salt, text) : telling;
-  const block = { ...(key.length ? { key } : {}), id: ruleId(), at: now, s: salt, fp: print(salt, text), names: fix ? [] : givenName(text).flatMap((n) => print(salt, n)), allow, ...(was ? { was: true } : {}), ...(only ? { only } : {}), ...(fix ? { fix: true, gone: print(salt, text).filter((x) => !print(salt, next).includes(x)) } : {}) };
+  const block = { ...(key.length ? { key } : {}), id: ruleId(), at: now, s: salt, fp: print(salt, text), names: fix ? [] : givenName(text).flatMap((n) => print(salt, n)), allow, ...(!fix && placesIn(text).length ? { places: placesIn(text).flatMap((n) => print(salt, n)) } : {}), ...(was ? { was: true } : {}), ...(only ? { only } : {}), ...(fix ? { fix: true, gone: print(salt, text).filter((x) => !print(salt, next).includes(x)) } : {}) };
   // The same thing again: keep one rule, with the later time.
   const twin = (b) => saltOf(b) === salt && b.fp.join() === block.fp.join() && (b.allow || []).join() === allow.join() && (b.only || []).join() === (only || []).join();
   return { ...r, salt, since: Math.max(r.since, now), blocks: [...r.blocks.filter((b) => !twin(b)), block] };

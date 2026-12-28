@@ -316,3 +316,5 @@ Safety,Help at strong doubt,"Strong signs of danger bring help itself, also when
 Safety,Age checks (stage 2),"A private way to check an age for real disputes",Deferred,P2,Needs a separate owner decision; docs/AGE_SAFETY.md
 Safety,Help when a plan could kill someone,"A plan to die put as a reminder gets help; so does a plan that is refused for what it would do",Testing,P0,NEW; lib/deadly.js; lib/doubt.js; test/round18.mjs; test/displayed.mjs
 Plan,Entries checked in the background,"An entry is put in place after its check, also after leaving the screen; nothing done meanwhile is undone",Testing,P1,NEW; components/usePlanCheck.jsx; test/e2e/devices.mjs
+Plan,Entries survive closing the app,"What is typed into Plan or Habits and still being checked is kept on the device and offered again next time",Testing,P1,NEW; components/usePlanCheck.jsx; test/e2e/devices.mjs CE6-CE10
+Memory,Forgetting names of places,"Forgetting where someone works or lives also covers that place's own name, kept as a salted hash",Testing,P0,NEW; lib/memoryrules.js; test/round20.mjs
