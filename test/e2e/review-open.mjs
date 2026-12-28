@@ -4,7 +4,8 @@
 //   node test/e2e/review-open.mjs .e2e-dist
 // Added at 1pm on 2026-12-28. L1 fails in pull requests 21 (1b5c1dc) and 22 (f1b862c), L2 only
 // on the unfinished branch wip/plan-check-fixes-from-1b5c1dc (b549e24), L3 on the shared branch
-// (d6aa770), 21 and 22. b549e24 fixes L3 and, except when the app is closed, L1.
+// (d6aa770), 21 and 22. b549e24 fixes L3 and, except when the app is closed, L1. In pull request
+// 22 at 668e34a (3pm) only that last part of L1 is left.
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
