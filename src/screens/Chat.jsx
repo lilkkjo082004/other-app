@@ -139,7 +139,7 @@ export default function Chat({ onRestoring, companions: init, profile: own, tria
     return r;
   });
   const memNow = useRef(null);
-  const { work, workRef, change: changeWork, actAll, undo: undoAct, confirmHeld, tickTask, remove: forgetIdsOf, summaries, setSummaries, noteOlder, focusProject, setFocusProject, setAbility, setWork } = useWork({ restored, setMsgs, setRemoved, comps, rulesNow: () => memNow.current.memoryRules, msgsRef: liveMsgs, profile });
+  const { work, workRef, change: changeWork, actAll, undo: undoAct, confirmHeld, tickTask, remove: forgetIdsOf, summaries, setSummaries, noteOlder, focusProject, setFocusProject, setAbility, setWork } = useWork({ onHelp: (conv) => showHelp({ kind: 'danger+distress' }, conv),  restored, setMsgs, setRemoved, comps, rulesNow: () => memNow.current.memoryRules, msgsRef: liveMsgs, profile });
   memNow.current = { memories: memStore, memoryRules: memRules, removed };
   const memOf = (id) => (memoryOn(memRules) ? (memStore[id] || []).filter((m) => allowed(memRules, m, id)) : []);   // nothing is used while memory is off
   const starters = useMemo(() => comps.filter(mayStart), [comps]);     // who may speak up on their own
@@ -226,7 +226,10 @@ export default function Chat({ onRestoring, companions: init, profile: own, tria
     setMsgs((p) => {
       // Not again for something a recent card already covers; a different danger gets its own.
       const near = messagesIn(p, conv), last = near.map((m) => m.role).lastIndexOf('user'), shown = new Set(near.slice(Math.max(0, Math.min(last, near.length - 8))).filter((m) => m.kind === 'crisis').flatMap((m) => String(m.topic).split('+')));
-      return shown.size && care.kind.split('+').every((k) => shown.has(k) || k === 'danger' || k === 'distress') ? p : [...p, stamp({ role: 'system', kind: 'crisis', topic: care.kind, sure: false, ts: Date.now() }, conv)];
+      const covered = shown.size && care.kind.split('+').every((k) => shown.has(k) || k === 'danger' || k === 'distress');
+      // The device already guessed about this very message: one card, with what the AI adds to it.
+      const guess = !covered && near.slice(last + 1).findLast((m) => m.kind === 'crisis' && m.sure === false); if (guess) return p.map((m) => (m.id === guess.id ? { ...m, topic: [...new Set([...care.kind.split('+'), ...String(m.topic).split('+')])].join('+') } : m));
+      return covered ? p : [...p, stamp({ role: 'system', kind: 'crisis', topic: care.kind, sure: false, ts: Date.now() }, conv)];
     });
   }
   // Their own words go into the chat, so it still counts after the app was closed.
@@ -259,6 +262,8 @@ export default function Chat({ onRestoring, companions: init, profile: own, tria
     const focus = asked.actions.find((a) => a.type === 'focus'), cal = asked.actions.find((a) => a.type === 'calendar'), here = messagesIn(msgsRef.current, conv), mayFocus = focus && can(w, 'focus') && ['ok', 'ask'].includes(clear(focus, focus.text || 'focus', here)), calSays = cal && [cal.title, cal.notes, cal.location].filter(Boolean).join('. '), mayCal = cal && can(w, 'calendar') && fineToKeep(calSays) && ['ok', 'ask'].includes(clear(cal, calSays, here));      // the entry itself is only made when they press the button on its card
     if (mayFocus) startFocus(focus.minutes, c, { about: focus.text, conv });
     const { did, short } = actAll(asked, c, conv, sid, looks);                        // only what really changed
+    // A plan the second AI refuses could hurt someone: where to turn, not only a plan that isn't made.
+    if ([...looks.values()].includes('no')) showHelp({ kind: 'danger+distress' }, conv);
     const nothing = short || (focus && !mayFocus) || (cal && !mayCal) || (!asked.actions.length && claimsDone(finalText));
     const extra = { ...(did.length ? { did } : {}), ...(nothing ? { nothing: did.length ? 'some' : true } : {}), ...(mayCal ? { action: cal } : {}) };
     setTyping(null);

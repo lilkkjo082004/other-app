@@ -1,4 +1,5 @@
-import { keepAge, isMark, withMarks, saysYoung, NOTAGE } from '../../src/lib/youth.js';
+import { keepAge, isMark, withMarks, saysYoung, marksSince, NOTAGE } from '../../src/lib/youth.js';
+import { stampLegacy } from '../../src/lib/conversations.js';
 // Age rules the server enforces itself. It keeps only the date someone turns 18,
 // worked out from the birth date in their synced profile, and that date is
 // locked: changing the birth date later can add protection but never remove it.
@@ -53,10 +54,15 @@ export async function keepNotes(store, uid, sent) {
   let had = []; try { had = JSON.parse((await store.getState(uid))?.blob || 'null')?.messages; } catch (e) { /* unreadable */ }
   return noteMarks(store, uid, [...marksOf(had), ...(Array.isArray(sent) ? sent.slice(0, 100) : [])]);
 }
+// What a whole session says, as marks, also one from before messages had ids.
+export const saidIn = (session) => { const l = Array.isArray(session?.messages) ? session.messages.filter((m) => m && typeof m === 'object') : []; try { return [...l.filter(isMark), ...marksSince([], stampLegacy(l))]; } catch (e) { return []; } };
 // What the AI route goes by: the birthday, and what the account knows was said. An app that is
 // older, or says otherwise, changes nothing about it.
 export async function rulesFor(store, uid, now = Date.now()) {
-  const age = await ageOf(store, uid, now), notes = await ageNotes(store, uid); if (!age.adult || !notes.length) return age;
+  const age = await ageOf(store, uid, now); if (!age.adult) return age;
+  // An account nobody has saved since the list exists is read through once.
+  let notes; if (await store.getAgeNotes(uid) === null) { let old = null; try { old = JSON.parse((await store.getState(uid))?.blob || 'null'); } catch (e) { /* unknown */ } if (!old) return age; notes = await noteMarks(store, uid, saidIn(old), true); } else notes = await ageNotes(store, uid);
+  if (!notes.length) return age;
   let profile = null; try { profile = JSON.parse((await store.getState(uid))?.blob || 'null')?.profile; } catch (e) { /* unknown */ }
   return saysYoung(notes, profile) ? { ...age, adult: false } : age;
 }

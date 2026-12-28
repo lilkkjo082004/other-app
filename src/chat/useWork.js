@@ -9,7 +9,7 @@ import { summarize, lookAtPlan } from '../lib/ai.js';
 
 const PLAN = new Set(['task', 'reminder', 'done', 'note', 'move', 'step']);
 // The person's plan, what companions may do, and notes of long chats.
-export function useWork({ restored, setMsgs, setRemoved, comps, rulesNow, msgsRef, profile }) {
+export function useWork({ onHelp,  restored, setMsgs, setRemoved, comps, rulesNow, msgsRef, profile }) {
   const [work, setWork] = useState(() => (restored?.work ? workOf(restored.work) : undefined));
   const [summaries, setSummaries] = useState(restored?.summaries);
   const [focusProject, setFocusProject] = useState(null);
@@ -51,6 +51,7 @@ export function useWork({ restored, setMsgs, setRemoved, comps, rulesNow, msgsRe
     try {
       const comp = comps.find((c) => c.id === m.companion?.id) || m.companion, conv = m.conversationId, look = await lookAtPlan(d.ask, { comp, profile, msgs: msgsRef.current, mode: isDm(conv) ? 'private' : 'group', at: m.id, confirmed: !d.wait });
       const now = [].concat(msgsRef.current.find((x) => x.id === m.id)?.did || [])[k]; if (now?.kind !== 'held' || now.closed) return;      // answered or deleted meanwhile
+      if (look === 'no') onHelp?.(conv);      // refused because someone could be hurt: where to turn
       const done = act(d.ask, comp, conv, m.id, !d.wait, look, true); put_(done?.kind ? done : { ...d, closed: 'refused' });
     } finally { checking.current.delete(key); }
   }

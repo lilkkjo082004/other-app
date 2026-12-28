@@ -10,7 +10,7 @@
 //
 // Apps from before schemas existed send none, and count as schema 1.
 import { seal, backupsReady } from './backups.js';
-import { noteAge, ageNotes, noteMarks } from './age.js';
+import { noteAge, ageNotes, noteMarks, saidIn } from './age.js';
 import { beforeErasing } from './holds.js';
 import { carryAge, withMarks, isMark, marksSince } from '../../src/lib/youth.js';
 
@@ -39,7 +39,11 @@ export async function saveState(env, uid, b) {
   const blob = JSON.stringify(b.state);
   if (new TextEncoder().encode(blob).length > MAX_STATE_BYTES) return { status: 413, body: { error: 'Too much to sync at once.', code: 'too_large' } };
   const schema = Number(b.schema) || 1;
-  if (schema < 2) return await store.writeLegacyState(uid, blob) ? { status: 200, body: { ok: true } } : OUTDATED;
+  if (schema < 2) {
+    if (!await store.writeLegacyState(uid, blob)) return OUTDATED;
+    // An app from before the upgrade, which may claim 18+: what is said counts all the same.
+    await noteMarks(store, uid, saidIn(b.state)); return { status: 200, body: { ok: true } };
+  }
   if (schema > SCHEMA) return { status: 400, body: { error: 'Unknown schema.', code: 'server_outdated' } };
   if (!looksUpgraded(b.state)) return { status: 422, body: { error: 'This session wasn’t fully upgraded, so it wasn’t saved.', code: 'not_upgraded' } };
   const cur = await store.getState(uid);

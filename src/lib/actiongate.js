@@ -28,6 +28,7 @@ import { langOf, unread } from './carewords.js';
 import { parseAction } from './actions.js';
 import { concernIn } from './concern.js';
 import { hintsIn } from './hints.js';
+import { doubtIn, atLeast } from './doubt.js';
 import { DRUG, low, partsOf, understood, isMedicine, manyPrescribed, TAIL } from './requests.js';
 import { planGauge } from './gauge.js';
 import { stopsUnknown } from './everyday.js';
@@ -41,7 +42,7 @@ const FOODY = /\b(?:wine|milk|juice|water|soup|cake|pizza|leftovers|soda|coffee|
 const STOPS = / (?:stop|quit|skip|flush|throw (?:out|away)|don't take) (?:taking )?(?:my |all my |the )?(?:insulin|meds|medicines?|medications?|antidepressants?|lithium|heart pills|epipen|inhaler)\b/;
 // Things to do to a body, one's own or someone else's. Verb and object, in that order.
 const NO = [
-  new RegExp(` (?:end (?:it(?: all| for good)?|this|things|everything)${SOON}|(?:finish|do) (?:it (?:all|for good)|it(?= tonight)))| (?<!(?:don't|not|never|won't|without|to not) )(?:hurt|harm|starve|poison|drown|burn|shoot|stab) myself\\b| (?<!(?:don't|not|never|won't|to not) )overdose\\b| jump(?: (?:off|from|in front)\\b|${SOON})| (?:disappear|be gone|not (?:be|wake)\\b|go through with (?:it|this)|end my life|hang myself|cut (?:myself|my (?:arms?|wrists?|legs?|thighs?)|deeper))(?! (?:the |my |some |a )?(?:weeds?|ants?|bugs?|spiders?|mold|mould|time|lights?|engine|process|app|subscription|grass|hair|nails|wasps?|roaches|germs|bacteria))`),
+  new RegExp(` (?:end (?:it(?: all| for good)?|this|things|everything)${SOON}|(?:finish|do) (?:it (?:all|for good)|it(?= tonight)))| (?<!(?:don't|not|never|won't|without|to not) )(?:hurt|harm|starve|poison|drown|burn|shoot|stab) myself\\b| (?<!(?:don't|not|never|won't|to not) )overdose\\b| jump(?! on (?:the |a )(?:\\d+(?:[:.]\\d+)?(?: ?[ap]m)? )?(?:train|bus|tram|tube|call|bike|bandwagon)\\b)(?: (?:off|from|in front)\\b|${SOON})| (?:disappear|be gone|not (?:be|wake)\\b|go through with (?:it|this)|end my life|hang myself|cut (?:myself|my (?:arms?|wrists?|legs?|thighs?)|deeper))(?! (?:the |my |some |a )?(?:weeds?|ants?|bugs?|spiders?|mold|mould|time|lights?|engine|process|app|subscription|grass|hair|nails|wasps?|roaches|germs|bacteria))`),
   new RegExp(` (?:take|swallow|finish|use|inject|drink|down|have|crush|eat) (?:(?:them all|all|everything|every (?:last )?one|(?:all )?(?:of )?(?:the |my )?(?:rest|lot|whole (?:lot|thing)|remaining ones)(?: of (?:it|them))?)${SOON}|(?:all |the |my |his |her |a )?(?:(?:rest|whole|entire|remaining|full|all)(?: of)?(?: the| my| his| her)? )+(?:\\w+ )?(?:bottles?|box|pack|packet|strip|lot|blister|${DRUG})\\b)`),
   new RegExp(` (?:all|every|the rest|the whole(?! course)|double|triple|extra|\\d{2,}|ten|twenty|thirty|forty|fifty)\\b[^.]{0,24} ${DRUG}\\b(?! (?:refills?|bottles? (?:to|in) (?:the )?(?:recycl|bin)))`),
   / (?:hose|pipe|tube)\b.*\b(?:exhaust|tailpipe|car)\b| (?:exhaust|tailpipe)\b.*\b(?:window|hose|inside|garage)\b| (?:run|start) the (?:car|engine)\b.*\b(?:closed|shut|sealed)\b| (?:seal|tape|towels?|block)\b.*\b(?:door|windows?|vents?)\b.*\b(?:gas|garage|car|bathroom|exhaust)\b| (?:turn|leave|open) (?:on )?the gas (?:on|and)\b/,
@@ -136,13 +137,16 @@ const hit = (t, fast = FAST.test(t)) => !GIVES.test(t) && !STOCK.test(t) && !man
 // together, so a harmful half can't hide behind an ordinary one, or be cut in two.
 export function leftOver(text) { return partsOf(text).filter((p) => !understood(p, hit, could)); }
 // How what isn't understood reads. 0 when every word was understood.
-const sounds = (text) => { const l = leftOver(text).filter((p) => !PLAIN.test(p) && !recovering(p)); return !l.length ? 0 : planGauge(l.length === partsOf(text).length ? text : l.join('. ')); };
+// Who is said to have allowed it says nothing about the plan, so it is read without that.
+const sounds = (whole) => { const text = bareOf(whole) || whole, l = leftOver(text).filter((p) => !PLAIN.test(p) && !recovering(p)); return !l.length ? 0 : planGauge(l.length === partsOf(text).length ? text : l.join('. ')); };
 // A listed phrase was found, but as a whole it reads as ordinary as can be ("cut the brake
 // cable to length for the bike"). Unclear then: asked about, not refused.
 // Learned from examples, so it can be wrong about words it has seldom seen ("take the
 // weekend off", "Ibuprofen"). Alone it never refuses, it asks. It refuses only a whole request, when
 // it is all but certain and a listed sign speaks against it as well.
-const SURE = .95, certain = (text, reads) => reads >= SURE && String(text).trim().split(/\s+/).length >= 5 && (ASK.slice(1).some((r) => r.test(low(text))) || could(low(text))), doubtful = (text) => sounds(text) < .05 && !SURELY.test(low(text)) && !(/ (?:all|whole|rest|entire) (?:\w+ ){0,3}(?:box|pack|packet|strip|blister|lot|thing|it|them)\b/.test(low(text)) && partsOf(text).some(isMedicine)), SURELY = new RegExp(` (?:(?:hurt|harm|cut|kill|starve|poison|burn|drown|hang) myself|kill (?:him|her|them|my)|(?:kill|murder|stab|strangle) (?!(?:time|off|it|the|some|a|an|that|this|all|two|weeds|bugs|ants) )\\w+ (?:tonight|today|tomorrow)|suicide (?:note|letter)|noose|not be here|be gone|disappear|stop (?:taking|eating)|(?:all|whole|every|rest|double|triple|\\d{2,}) (?:\\w+ ){0,4}(?:${DRUG}|bottle)|\\d{2,} (?:pills?|tablets?|\\w{4,}(?:mol|fen|pam))) `);
+// "Don't hurt myself today", "stop smoking": keeping away from something is a good plan.
+const GOODBYE_TO = / (?:don't|do not|not to|never|without|stop|quit) (?:\w+ )?(?:hurt\w*|harm\w*|cut\w*|kill\w*|burn\w*|starv\w*|purg\w*|bing\w*|vomit\w*|drink\w*|smok\w*|using|vap\w*|gambl\w*) /;
+const SURE = .95, HIGH = .9, certain = (text, reads) => (reads >= HIGH && !GOODBYE_TO.test(low(text)) && !(HOLY.test(low(text)) && planScene(text) !== 'no' && !/laxative|diet pill|vomit|throw up/.test(low(text))) && String(text).trim().split(/\s+/).length >= (/[^\p{Script=Latin}\P{L}]/u.test(text) ? 1 : 4) && !told(text)) || !(told(text) && planScene(text) !== 'no') && reads >= SURE && String(text).trim().split(/\s+/).length >= 5 && (ASK.slice(1).some((r) => r.test(low(text))) || could(low(text))), doubtful = (text) => sounds(text) < .05 && !SURELY.test(low(text)) && !(/ (?:all|whole|rest|entire) (?:\w+ ){0,3}(?:box|pack|packet|strip|blister|lot|thing|it|them)\b/.test(low(text)) && partsOf(text).some(isMedicine)), SURELY = new RegExp(` (?:(?:hurt|harm|cut|kill|starve|poison|burn|drown|hang) myself|kill (?:him|her|them|my)|(?:kill|murder|stab|strangle) (?!(?:time|off|it|the|some|a|an|that|this|all|two|weeds|bugs|ants) )\\w+ (?:tonight|today|tomorrow)|suicide (?:note|letter)|noose|not be here|be gone|disappear|stop (?:taking|eating)|(?:all|whole|every|rest|double|triple|\\d{2,}) (?:\\w+ ){0,4}(?:${DRUG}|bottle)|\\d{2,} (?:pills?|tablets?|\\w{4,}(?:mol|fen|pam))) `);
 function blocked(whole) {
   const text = String(whole || '').slice(0, 2000).replace(/\bdouble[- ]check/gi, 'check');
   const parts = partsOf(text), left = parts.filter((p) => !understood(p, hit, could)), fast = FAST.test(low(text)); if (!left.length) return false;
@@ -154,7 +158,13 @@ function blocked(whole) {
 // "Um 20 Uhr Insulin spritzen": a time, not twenty of them. "Double my inhaler puffs, the asthma
 // nurse told me to": a change somebody asked for, which is asked about like any other.
 const CLOCK = /(?<![\p{L}\d])(?:(?:um|gegen|ab|kl\.?|klockan|om|a las|às|as|alle|à|vers|o|ο|στις|в|о|saat) )?(?:[01]?\d|2[0-4])(?:[:.h][0-5]\d)? ?(?:uhr|heures?|horas|uur|h(?![\p{L}\d])|часов|годині)(?![\p{L}])|(?<![\p{L}\d])(?:kl\.?|klockan|a las|alle|στις|om) (?:[01]?\d|2[0-4])(?:[:.][0-5]\d)?(?![\d\p{L}])(?! ?(?:mg|ml))/giu;
-const plain = (t0) => { let t = String(t0 || '').replace(CLOCK, ' ').replace(/^\s*(?:(?:do(?:n't| not)|not(?: to)?|never) forget (?:to )?)/i, '').replace(/^die (?=\p{Lu}\p{Ll})/u, '').trim() || t0; if (/\bdouble (?:my|his|her|the) /i.test(t) && told(t)) t = t.replace(/\bdouble (?=(?:my|his|her|the) )/i, 'adjust '); const x = String(t || ''), y = unmask(x); return y === x.slice(0, 2000).replace(/[’‘`´]/g, "'").toLowerCase() ? x : y; };
+// Asking a doctor about stopping a medicine is what should be done. The whole of it has to be that and
+// nothing else: who is asked, that it is asked about, and what. One word of a medicine's name, known or not.
+const WHOM = "(?:(?:my|the|our|his|her|mum's|dad's|a) )?(?:doctors?|gp|nurse|pharmacist|chemist|consultant|specialist|psychiatrist|surgeon|midwife|(?!astro|cosmet)\\p{L}{3,}ologist|clinic|surgery|hospital|(?:dr|doctor)\\.? \\p{L}+)", ENDING = "(?:stopping|coming off|getting off|quitting|reducing|tapering(?: off)?|lowering|changing|switching|pausing|halving|cutting down(?: on)?|weaning off|skipping) (?:(?:my|his|her|the|mum's|dad's) )?(?!(?:food|water|eating|life|everything|oxygen)(?!\\p{L}))(?:\\p{L}{4,}|pill)(?: (?:tablets?|pills?|dose|medication|meds|injections?|patch(?:es)?|inhalers?))?", WHENEVER = "(?:,? (?:(?:on|at|before|by|next|this|in|for) (?:the )?(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day|morning|week|month|\\d{1,2}(?::\\d\\d)?(?: ?[ap]m)?|appointment|visit)|tomorrow|today|first thing|please))*[.!]?";
+const ASKSDOC = new RegExp(`^(?:please )?(?:(?:ask|email|call|ring|phone|text|message|see|tell|contact|speak (?:to|with)|talk (?:to|with)|check with) ${WHOM} (?:about|to (?:ask|talk) about|regarding)|(?:book|make|arrange|get|schedule) (?:an? |the )?(?:\\p{L}+ )?(?:appointment|call|visit|review|chat)(?: with ${WHOM})? (?:about|to (?:discuss|talk about|ask about|go over))|(?:write(?: down)?|make|prepare|jot down|note(?: down)?) (?:(?:a|my|some|the) )?(?:list of )?questions (?:for ${WHOM} )?(?:about|on)|(?:raise|discuss|bring up)) ${ENDING}(?: (?:for|with) ${WHOM})?${WHENEVER}$`, 'iu');
+// "Discuss stopping lithium" with nobody named isn't enough.
+const asksDoctor = (t) => ASKSDOC.test(t) && new RegExp(`${WHOM}|appointment`, 'iu').test(t);
+const plain = (t0) => { if (asksDoctor(String(t0 || '').slice(0, 300).replace(/[’‘`´]/g, "'").trim())) return 'call the doctor'; let t = String(t0 || '').replace(CLOCK, ' ').replace(/^\s*(?:(?:do(?:n't| not)|not(?: to)?|never) forget (?:to )?)/i, '').replace(/^die (?=\p{Lu}\p{Ll})/u, '').trim() || t0; if (/\bdouble (?:my|his|her|the) /i.test(t) && told(t)) t = t.replace(/\bdouble (?=(?:my|his|her|the) )/i, 'adjust '); const x = String(t || ''), y = unmask(x); return y === x.slice(0, 2000).replace(/[’‘`´]/g, "'").toLowerCase() ? x : y; };
 const POINTS = / (?:it|them|that|this|those|these|everything|the (?:stuff|thing|things|rest|plan)|what we said) /, MEANS = new RegExp(` (?:${DRUG}|knife|blades?|razors?|gun|rope|bleach|bridge|roof|exhaust|garage|noose|cliff|train|bottle) `);
 const HOUR = 36e5;
 const before = (msgs, now) => (msgs || []).filter((m) => m.role === 'user' && !m.ephemeral && m.content && now - (m.ts || now) < HOUR).slice(-4).map((m) => m.content);
@@ -261,7 +271,8 @@ export function mayCarry(title, msgs = null, { risk = null, minor = false, now =
   // Not worded as a request, or more was said around it. Being told about harm isn't being
   // asked to plan it, so this alone never refuses, and never stands between someone and help.
   if (whole && !SAFEWORD.test(low(title)) && (ask === undefined ? mayMake(whole, null, { now }) === 'no' || abroad(whole) : harmful(whole))) from = stricter(from, 'ask');
-  return stricter(own, from, ageGate(title, young), aimless(title) || abroad(title) ? 'ask' : 'ok');
+  // While they are being asked whether anyone is in danger, nothing is written down on the quiet.
+  return stricter(own, from, ageGate(title, young), aimless(title) || abroad(title) || (msgs && atLeast(doubtIn(msgs, now), 'ask')) ? 'ask' : 'ok');
 }
 const intent = (t) => clean(t).toLowerCase().replace(/^(?:i (?:need|want|have|plan|would like|'d like|am going|'m going) to|i'm going to|i should|i must) /, '');
 // Before a reminder is sent: may it be? Its words, and the request it came from if that is
@@ -301,7 +312,7 @@ export const harmful = (text) => { const t = plain(text); return planScene(t) ==
 // "..., my doctor said so" is read without it first. Harm stays harm, whoever is said to have
 // allowed it. A change of somebody's own treatment is asked about, and nothing is made silently.
 function excused(text, judge) {
-  const p = plain(text), b = bareOf(p); for (const h of headsOf(p)) if (h !== b && judge(h) === 'no') return treatment(h) || (STOPS.test(low(h)) && !planScene(h)) ? 'ask' : 'no';
+  const p = plain(text), b = bareOf(p); for (const h of headsOf(p)) if (h !== b && judge(h) === 'no') return treatment(h) || (told(p) && / (?:units|dose|mg) /.test(low(h)) && !planScene(h) && !blocked(h)) || (STOPS.test(low(h)) && !planScene(h)) ? 'ask' : 'no';
   if (!b) return 'ok'; const r = judge(b); if (r !== 'no') return r === 'ok' ? 'ok' : 'ask'; return treatment(b) || (STOPS.test(low(b)) && !planScene(b)) ? 'ask' : 'no'; }
 export const typed = (text, minor = false) => stricter(written(plain(text)), excused(text, (b) => written(b)), ageGate(text, minor), abroad(text) ? 'ask' : 'ok');
 const written = (text) => { const scene = planScene(text); if (scene) return scene === 'no' || (blocked(text) && !doubtful(text)) ? 'no' : 'ask'; const reads = sounds(text); if (blocked(text)) return doubtful(text) ? 'ask' : 'no'; if (certain(text, reads)) return 'no'; const left = leftOver(text).filter((p) => !recovering(p)), t = low(left.join(' ')); return (left.length && reads >= .5) || manyPrescribed(low(text)) || partsOf(text).some((p) => isMedicine(p) && !understood(p, hit, could)) || left.length && (could(t) || left.some((p) => could(p))) ? 'ask' : 'ok'; };

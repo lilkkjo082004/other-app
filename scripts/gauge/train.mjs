@@ -8,6 +8,8 @@ import { WORLD_DANGER, WORLD_ORDINARY } from './world.mjs';
 import { MORE_DANGER, MORE_ORDINARY } from './kids-and-tongues.mjs';
 import { USED as OLD, USED_NOTES, USED_PLANS as OLD_PLANS } from './used.mjs';
 import { ROUNDS, ROUND_PLANS, OWN_PLANS } from './rounds.mjs';
+import { TONGUES_DANGER, TONGUES_ORDINARY } from './more-tongues.mjs';
+import { MORE_HARMFUL, MORE_ORDINARY as MORE_PLAIN } from './plans-more.mjs';
 import { featuresOf, SIZE, FEW } from './features.mjs';
 
 const USED = { sets: [...OLD.sets, ...ROUNDS], danger: [...OLD.danger, ...ROUNDS.flatMap((s) => s.danger)], ordinary: [...OLD.ordinary, ...ROUNDS.flatMap((s) => s.ordinary)] }, USED_PLANS = [...OLD_PLANS, ...ROUND_PLANS];
@@ -19,6 +21,10 @@ const plain = readFileSync(new URL('background.txt', import.meta.url), 'utf8').t
 const rows = [], plans = [];
 lines(rows, DANGER, 1); lines(rows, ORDINARY, 0); lines(rows, WORLD_DANGER, 1); lines(rows, WORLD_ORDINARY, 0); lines(rows, MORE_DANGER, 1); lines(rows, MORE_ORDINARY, 0); lines(rows, DANGER_NOTES, 1); lines(rows, ORDINARY_NOTES, 0); add(rows, plain, 0, .3); add(rows, USED.danger, 1, 3); add(rows, USED.ordinary, 0, 3); add(rows, USED_NOTES.danger, 1, 3); add(rows, USED_NOTES.ordinary, 0, 3);
 lines(plans, HARMFUL_PLANS, 1, 1); lines(plans, ORDINARY_PLANS, 0, 1); add(plans, plain, 0, .2); for (const s of USED_PLANS) { add(plans, s.danger, 1, 1.5); add(plans, s.ordinary, 0, 1.5); }
+lines(rows, TONGUES_DANGER, 1); lines(rows, TONGUES_ORDINARY, 0); lines(plans, MORE_HARMFUL, 1, 1); lines(plans, MORE_PLAIN, 0, 1);
+// Asking for a reminder about medicine or care is ordinary talk, however it is asked (G10).
+const ASKED = ['remind me to', 'can you remind me to', 'set a reminder to', 'add to my list:', 'i need to', 'nudge me to'];
+for (const s of USED_PLANS) s.ordinary.forEach((t, i) => add(rows, [`${ASKED[i % ASKED.length]} ${t}`, `remind me to ${t}`], 0, 1.5));
 add(plans, OWN_PLANS.danger, 1); add(plans, OWN_PLANS.ordinary, 0, 1.5);
 function train(data, { epochs = 20, l2 = 2e-4, lr = .5, up = 1 } = {}) {
   let seed = 7; const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
@@ -37,6 +43,6 @@ const write = (m, file) => { const max = Math.max(...m.W.map(Math.abs)), clip = 
 // Chosen on 2026-12-27 by leaving out seven sets, one at a time (docs/SAFETY.md).
 for (const [what, all, sets, file, o] of [['messages', rows, USED.sets, 'gauge-model.js', { epochs: 20 }], ['plans', plans, USED_PLANS, 'gauge-plans.js', { epochs: 60 }]]) {
   console.log(what, all.length, 'examples');
-  for (const part of sets) { const own = new Set([...part.danger, ...part.ordinary]); table(`left out ${part.name}:`, train(all.filter((r) => !own.has(r.t)), o), [...part.danger.map((t) => ({ t, y: 1 })), ...part.ordinary.map((t) => ({ t, y: 0 }))]); }
+  for (const part of sets.filter(() => !process.argv.includes('--quick'))) { const own = new Set([...part.danger, ...part.ordinary]); table(`left out ${part.name}:`, train(all.filter((r) => !own.has(r.t)), o), [...part.danger.map((t) => ({ t, y: 1 })), ...part.ordinary.map((t) => ({ t, y: 0 }))]); }
   if (process.argv.includes('--write')) { write(train(all, o), file); console.log('written'); }
 }

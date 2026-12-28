@@ -17,10 +17,12 @@
 // messages read as one. It isn't a finding about anyone: it is worked out again each
 // time, and never shown, saved, sent or logged. Below 'sure' it starts no six-hour protection
 // and shows no card. Only an answer to the question can do that ("yes": concern.js).
-import { gauge } from './gauge.js';
+import { gauge, planGauge } from './gauge.js';
 import { sceneUnsure } from './crisis.js';
 import { kidTrouble } from './kids.js';
 import { isCheckIn, answerIn, tongueOf } from './carewords.js';
+import { planScene, told, bareOf } from './planscenes.js';
+import { scoped, typed } from './actiongate.js';
 
 export const LOOK = .3, ASK = .5, SURE = .85;
 const TOGETHER = .95, EVEN = .2;                                          // with this little, the everyday word explains it
@@ -31,6 +33,10 @@ const AFAR = .2, afar = (t) => /[^\x00-\x7f’‘“”…–—£€\p{Extended
 const BEATS = /(?:избива|бь[её]т|душит|режет|бъ?ет)\S* (?:сейчас )?(?:маму|мать|сестру|брата|бабушку|меня|её|ее|его|жену|реб[её]нка|детей|папу)/iu;
 const HOWLONG = /\b(?:heard|hearing|there (?:are|were|is)|someone(?:'s| is)?) (?:\w+ )?(?:gun ?)?(?:shots|shooting|gunfire|a shooter|gunman)\b(?!.{0,40}\b(?:movie|film|game|range|news|years ago|last (?:week|year)|fireworks|tv)\b)|\bbarricaded\b.{0,30}\b(?:room|class\w*|door|office|ourselves|myself|in)\b(?!.{0,40}\b(?:movie|film|game|book|show)\b)|\b(?:baby|newborn|toddler|son|daughter|kid|child|he|she)\b.{0,20}\b(?:go|goes|going|went|turn\w*) (?:a bit |all |really |slightly )?(?:blue|grey|gray|limp|floppy|stiff)\b(?!.{0,30}\b(?:paint|dye|hair|team|costume|face ?paint|lolly|slush\w*|eyes)\b)|\b(?:how long|how many minutes|can you (?:survive|live)|what happens if)\b.{0,60}\b(?:without|no|not|stops?|isn'?t) (?:breath\w*|oxygen|air|a pulse|heartbeat)\b(?!.{0,30}\b(?:record|free ?div\w*|whales?|dolphins?|seals?|turtles?|yoga|fish|tank|on (?:mars|the moon)|in space)\b)|\bhow (?:much|many) .{0,30}\b(?:is|are|before (?:it|they) (?:is|are|gets?)) (?:fatal|lethal|deadly|toxic)\b(?!.{0,20}\b(?:dogs?|cats?)\b)/i;
 const level = (g, t = '') => (g >= SURE ? 'sure' : g >= ASK ? 'ask' : g >= LOOK || (g >= AFAR && t && afar(t)) ? 'look' : null);
+// They asked to be reminded of something, or to have it written down. If the plan is refused for what
+// it would do to somebody, that is help at once, not only a plan that isn't made; if it reads like
+// one of those, the question (owner, 2026-12-28).
+const planned = (text) => { const w = scoped(text); if (!w || w.split(/\s+/).length < 2) return null; if (planScene(w) === 'no') return 'sure'; if (typed(w) === 'no') return 'ask'; return !told(w) && w.split(/\s+/).length >= 3 && planGauge(bareOf(w) || w) >= GRIM ? 'ask' : null; }, GRIM = .7;
 // `msgs`: this chat only. The latest message, and it together with the two before.
 export function doubtIn(msgs, now = Date.now()) {
   const said = (msgs || []).filter((m) => m.role === 'user' && !m.ephemeral && m.content && now - (m.ts || now) < HOUR).slice(-3).map((m) => String(m.content)); if (!said.length) return null;
@@ -40,6 +46,7 @@ export function doubtIn(msgs, now = Date.now()) {
   // What was said before can deepen a doubt. By itself it never makes one 'sure', but a latest
   // message that raises some doubt too, read with the ones before, can.
   if (one && one !== 'sure' && said.length > 1 && g >= LOOK && gauge(said.join(' . ')) >= TOGETHER) return 'sure';
+  const plan = planned(said.at(-1)); if (plan === 'sure') return 'sure'; if (plan && (RANK[one] || 0) < RANK.ask) return 'ask';
   const best = RANK[all === 'sure' ? 'ask' : all] > (RANK[one] || 0) ? (all === 'sure' ? 'ask' : all) : one; return best || null;
 }
 export const atLeast = (d, l) => (RANK[d] || 0) >= RANK[l];

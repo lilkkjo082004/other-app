@@ -1,4 +1,4 @@
-# For the review session: round 16
+# For the review session: round 18
 
 Branch `fix/plan-safety-and-detection`, built on `d6aa770`. The commit is in the Jetpost note. **This needs someone outside the building session**, in a session that hasn't built or reviewed any of it. Round 8 was done by an outside session at `6e00542`. Since then two reviewers started from the building session have looked (`docs/SAFETY.md`, Measuring it); the fixes after the second one are the newest code, so please look there first: `git diff 3e77645`. Read-only on core files (`docs/BRANCHES.md`). No live AI, no spending, no merge or release.
 
@@ -6,7 +6,21 @@ Branch `fix/plan-safety-and-detection`, built on `d6aa770`. The commit is in the
 
 **The 444 cases of Round 9 are used up** (`test/cases/round9/`). They are regression tests now, and the model has learned from them. Only new cases, hashed first, say anything about detection.
 
-## New since `ae78873`: please look here first
+## New since `1b5c1dc`: please look here first
+
+| Area | Where | Permanent checks |
+|---|---|---|
+| A plan to die put as a reminder; a noose | `deadly.js`, `concern.js` `clearly()` | `test/round18.mjs`, `test/displayed.mjs` |
+| Help when a plan is refused or doubted | `doubt.js` `planned()`, `Chat.jsx`, `useWork.js` | same, and `test/e2e/devices.mjs` (W5) |
+| New dangerous situations; the device refuses alone from 0.9 on | `planscenes.js`, `actiongate.js` `certain()` | `test/round18.mjs` |
+| Asking a doctor about stopping a medicine | `actiongate.js` `asksDoctor()` | same |
+| People who are safe again | `concern.js`, `crisis.js` | `test/round17.mjs` |
+| Older apps, and accounts not saved since | `server/src/state.js`, `age.js` `saidIn()` | `server/test/state.mjs` |
+| Retrained models | `scripts/gauge/` | all |
+
+`test/cases/round17/` and `round18/` are used up as well. `test/displayed.mjs FILE wrong` shows what is displayed, saved and sent for any list like them.
+
+## New since `ae78873`
 
 | Area | Where | Permanent checks |
 |---|---|---|

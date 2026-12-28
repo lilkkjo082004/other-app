@@ -314,3 +314,4 @@ Safety,Half-noticed danger,"A weak sign from the AI never leads to less care tha
 Safety,Second look at plans,"Every new or changed plan is read by a second AI with the whole request before it is saved, and again after a yes; without an answer what reads like harm waits",Testing,P0,NEW; lib/planlook.js; lib/actiongate.js; test/round16.mjs; never tested with a real AI
 Safety,Help at strong doubt,"Strong signs of danger bring help itself, also when both AI checks are wrong or down",Testing,P0,CHANGED; lib/doubt.js; test/round16.mjs
 Safety,Age checks (stage 2),"A private way to check an age for real disputes",Deferred,P2,Needs a separate owner decision; docs/AGE_SAFETY.md
+Safety,Help when a plan could kill someone,"A plan to die put as a reminder gets help; so does a plan that is refused for what it would do",Testing,P0,NEW; lib/deadly.js; lib/doubt.js; test/round18.mjs; test/displayed.mjs

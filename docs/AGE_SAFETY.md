@@ -21,6 +21,8 @@ What is about somebody else, the past or fiction shouldn't count at all. Where t
 
 A mark: said or a hint, whether it was put right, and the day. **Not kept:** the words, the age, a date of birth, the companion, the chat. No companion gets it. It is in the synced copy, and the account has its own list (`age_notes`), which the AI route on the server goes by as well.
 
+The server reads this from every save, also from an app from before the upgrade, and once for an account nobody has saved since (`saidIn()` in `server/src/age.js`). What an app claims about the person's age changes nothing.
+
 | What happens | The rules | What is left |
 |---|---|---|
 | A message, a chat or a companion is deleted; memory is off | Go on | The mark |

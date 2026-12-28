@@ -100,6 +100,8 @@ export async function askCompanion(comp, profile0, msgs, allC, mode, signal, onC
   const profile = guarded(profile0, msgs);              // also when they said it only just now
   const rules = replyRules({ comp, comps: allC, msgs, profile, mode }), gate = replyGate(rules); rules.onCare = onCare;
   if (rules.yes) onCare?.({ kind: 'danger+distress', when: 'now', card: true });      // they said yes when asked whether anyone is in danger
+  // A plan to die put as a reminder, or a noose that is ready (deadly.js): the card comes now, whatever the AI thinks.
+  if (rules.read && (rules.level === 'now' || !rules.told)) onCare?.({ kind: rules.kinds.join('+'), when: 'now', card: true });
   let gate2 = null, unjudged = false; const own = new AbortController(), stop = () => own.abort(); signal?.addEventListener('abort', stop); if (signal?.aborted) stop();
   // No one in trouble waits on a slow server, and no one waits forever.
   const urgent = () => rules.level === 'now' || rules.level === 'near';

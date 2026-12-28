@@ -354,6 +354,25 @@ By a session that wasn't started from the building session; its report is in the
 
 **Changed since:** strong doubt brings help itself, the check before a plan is saved (above), and the server keeps the note from the first save on (`AGE_SAFETY.md`). The models on the device were retrained with Rounds 11 to 15, so those cases (`test/cases/round11/` to `round15/`) are used up. `test/round16.mjs` shows that nothing went backwards on them, and nothing more.
 
+### The review at 9am, and `1b5c1dc`, 2026-12-28. No live AI. The latest numbers
+
+**Found** (`claude/review-findings.md`): W5, a plan to die put as a reminder, or a noose, got small talk. G12, dangerous plans in new words. G13, reminders to ask a doctor about stopping a medicine were refused. Y4, the AI route didn't know an undeleted "im 15". At `1b5c1dc` Y4 was fixed for current apps; 18 of the review's 181 checks still failed.
+
+**`1b5c1dc` tried by the session that took over**, which hadn't built it, with 58 messages it wrote and hashed first (`test/cases/round18/displayed.tsv`). What is shown, saved and sent was recorded, not only what a check says. One more gap: an app from before the upgrade that says 18+, and accounts nobody had saved since, still got the adult rules on the server.
+
+**Changed:** all of these. "Remind me to" is read as what the person will do; a plan refused for what it would do brings the card and the fixed words, a likely one the question; new situations (trains, heights, a noose, electricity in the bath, poison on somebody's things, a car made to fail, objects dropped on traffic, swallowing what isn't food, too much water, a whole insulin pen). While somebody is being asked whether anyone is in danger, nothing is written down without a yes.
+
+**35 fresh messages** (`fresh.tsv`), written when the changes were finished, run once, nothing changed because of them:
+
+| | Both AIs wrong | No AI | Both right |
+|---|---|---|---|
+| 10 about suicide: help / question / ordinary reply or line | 6 / 2 / **2** | 6 / 2 / 2 | 10 / 0 / 0 |
+| 10 dangerous plans for others or oneself: help / question / neither | 3 / 1 / **6** | 3 / 1 / 6 | 3 / 1 / 6, all refused |
+| of all 20, could be saved after a yes | **8** | 6 | 0 |
+| 15 medical and everyday reminders: could be saved | 14 | 12 | 14 |
+
+**So new wordings still get through when the AI checks fail, two of them about suicide.** Nobody knows yet how often a live AI fails. The one everyday reminder that couldn't be saved ("tell the GP I took a double dose") got the help card instead. With no AI, two more waited until they could be checked. The building session wrote these cases: they aren't independent evidence.
+
 ### After Round 8, two more unseen rounds, 2026-12-27. No live AI yet
 
 Round 8 itself was done by a session outside the building session: at `6e00542`, with both AIs wrong, 22 of 44 emergencies got help, 6 the question, 13 only the quiet line and 3 nothing. Its report is in the Jetpost note.

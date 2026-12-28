@@ -241,6 +241,13 @@ How it works and how to set it up: `AI_BUDGET.md`.
 - **Age, stage 2, deferred:** look into a private way to check an age for real disputes. No kept identity documents, nothing shown to companions, no outside service without a separate decision. That some adults may stay restricted until then is said openly (`AGE_SAFETY.md`).
 - No merge, deployment or live-model spending. All four release blockers stay open.
 
+## 2026-12-28: Emergencies first, one builder
+
+- **Help first in a clear emergency,** also when either or both AI checks are wrong or down. An everyday word may at most turn help into the question.
+- **Help whenever a plan is refused or doubted because someone could die.** A request is read without "remind me to".
+- **Confirmation or a harmless title never overrides a harmful intention.** Legitimate medicine reminders and asking a clinician stay possible.
+- **Not authorized:** merging, deploying, paid live AI, production settings. Final QA comes from a session that took no part in building. All four release blockers stay open.
+
 ## Still open
 
 - **The check of plans costs a little more than expected:** about $0.0007 each by our estimate, not $0.0005 (`SAFETY.md`). It hasn't been measured with a real AI.

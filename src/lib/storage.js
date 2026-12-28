@@ -113,6 +113,9 @@ export const newEra = () => { era = Math.random().toString(36).slice(2, 10); lea
 export const restoring = () => { try { return Date.now() - (Number(localStorage.getItem(BUSY)) || 0) < 6e4; } catch (e) { return false; } };
 const setBusy = (on) => { try { on ? localStorage.setItem(BUSY, String(Date.now())) : localStorage.removeItem(BUSY); } catch (e) { /* the restore says so itself */ } };
 export const holdSaves = (on) => { held = on; };
+// Asked again right before writing: turning a long chat into text takes a moment, and in that moment
+// another tab may have started, or finished, putting a backup in place. Then this copy is the old one.
+const late = () => held || restoring() || whoSaved() === 'gone';
 export function saveSession(session) {
   if (held || restoring()) return { ok: true, bytes: 0 };
   try {
@@ -125,9 +128,9 @@ export function saveSession(session) {
       // then both are kept, unless there is no room.
       const trimmed = { ...session, messages: recentOf(msgs, KEEP_RECENT) };
       if (overflow.every((m) => isIn(archived, m))) toStore = trimmed;
-      else { try { const all = JSON.stringify(session); localStorage.setItem(KEY, all); leaveMark(); return { ok: true, bytes: all.length }; } catch (e) { toStore = trimmed; } }
+      else { try { const all = JSON.stringify(session); if (late()) return { ok: true, bytes: 0 }; localStorage.setItem(KEY, all); leaveMark(); return { ok: true, bytes: all.length }; } catch (e) { toStore = trimmed; } }
     }
-    const s = JSON.stringify(toStore);
+    const s = JSON.stringify(toStore); if (late()) return { ok: true, bytes: 0 };
     localStorage.setItem(KEY, s); leaveMark();
     return { ok: true, bytes: s.length };
   } catch (e) {
