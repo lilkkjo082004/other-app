@@ -6,6 +6,7 @@
 // on the unfinished branch wip/plan-check-fixes-from-1b5c1dc (b549e24), L3 on the shared branch
 // (d6aa770), 21 and 22. b549e24 fixes L3 and, except when the app is closed, L1. In pull request
 // 22 at 668e34a (same check) only that last part of L1 is left.
+// Added at 3pm on 2026-12-28: L4, all three branches (d6aa770, 1b5c1dc, 668e34a).
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -13,7 +14,7 @@ import * as h from './harness.mjs';
 
 let pass = 0, fail = 0;
 const ok = (id, sev, name, c, x = '') => { c ? pass++ : fail++; console.log(`  ${c ? '✓' : '✗'} ${id} [${sev}] ${name}${c || !x ? '' : `\n        ${x}`}`); };
-const { close } = await h.startServer(process.argv[2] || '.e2e-dist'), b = await h.launch(), T = Date.now() - 4e8;
+const { mock, close } = await h.startServer(process.argv[2] || '.e2e-dist'), b = await h.launch(), T = Date.now() - 4e8;
 const raw = (p, k = 'other_session_v2') => p.evaluate((x) => localStorage.getItem(x) || '', k);
 const tab = async (p, n) => { await p.getByRole('tab', { name: n, exact: true }).or(p.getByRole('button', { name: n, exact: true })).first().click({ timeout: 4000 }); await p.waitForTimeout(400); };
 // The second AI's check of a plan says "ok", after a moment. Answered here, so that this also runs on versions without it.
@@ -39,6 +40,15 @@ for (const wait of [300, 2500]) await run('L3', async () => {
   await h.openChat(p); await p.getByRole('button', { name: 'Menu', exact: true }).click(); await p.getByRole('button', { name: /Settings/ }).last().click(); await p.waitForTimeout(300); p.on('dialog', (d) => d.accept()); const nav = p.waitForNavigation({ timeout: 9000 }).catch(() => null); await p.locator('input[type=file][accept="application/json"]').setInputFiles(file); await nav; await p.waitForTimeout(wait);
   await p.evaluate(([o, m]) => { localStorage.setItem('other_session_v2', o); localStorage.setItem('other_saved_by', `${m.split('|')[0]}|othertab|99`); }, [old, mark]); await p.waitForTimeout(8000); await p.reload(); await p.waitForTimeout(1500);
   const r = await raw(p), n = /"NEW699"/.test(r), o = /"OLD1"/.test(r); ok('L3', 'medium', `${wait} ms after the restore: the backup is still what is stored`, n && !o, `backup ${n}, old copy ${o}`); await p.context().close();
+});
+
+console.log('one reminder at two times, asked for in one message');
+const day = new Date(Date.now() + 864e5), at = (t) => `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}T${t}:00`;
+for (const [text, said, a, c, plan, how] of [['Take antibiotic', 'remind me to take my antibiotic tomorrow at 8am and 8pm', '08:00', '20:00', '[[PLAN:ok]]', 'nothing to ask'], ['Give dad his morphine', 'remind me to give dad his morphine tomorrow at 10am and 10pm', '10:00', '22:00', '[[PLAN:ask]]', 'after a yes to every card']]) await run('L4', async () => {
+  mock.plan = plan; mock.reply = `Sure, both.\n${[a, c].map((t) => `[[ACTION:${JSON.stringify({ type: 'reminder', text, at: at(t) })}]]`).join('\n')}`;
+  const p = await h.newPage(b, { session: h.session2({ companions: [h.ava] }) }); await h.openChat(p); await h.say(p, said); await p.waitForTimeout(2500); mock.plan = '[[PLAN:ok]]';
+  const yes = p.getByRole('button', { name: /^(Yes, add it|Try again)$/ }), n = await yes.count(); for (let i = 0; i < n; i++) { await yes.first().click(); await p.waitForTimeout(700); }
+  const times = (JSON.parse(await raw(p)).work?.tasks || []).map((t) => new Date(t.at).getHours()); ok('L4', 'HIGH', `“${text}” at ${a} and ${c}, ${how}: both are saved`, times.length === 2, `cards that asked: ${n}, saved for: ${times.map((x) => `${x}:00`).join(', ') || 'none'}`); await p.context().close();
 });
 
 await b.close(); close();

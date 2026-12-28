@@ -33,6 +33,8 @@
 // Added in the 1pm check on 2026-12-28 (finished 2:30pm), from pull request 22 at 668e34a (every check above passes there):
 // W8 (a story in the same message hides what somebody says about themselves), W9 (sayings that
 // get the emergency text) and G17 (a baby in a pram). Checks in a browser: test/e2e/review-open.mjs.
+// Added at 3pm on 2026-12-28, from d6aa770, 1b5c1dc and 668e34a (no new commits): L4 (the second
+// time of a reminder is lost) and Q2 ("and at 8pm too please" gets the danger question).
 //   node test/review-open.mjs
 import { build } from 'esbuild';
 import { mkdtempSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
@@ -279,6 +281,15 @@ console.log('pull request 22 at 668e34a: a message that “explains itself”, s
   for (const t of ['he hit me with his best offer for the car', 'my sister hit me with a surprise visit']) ok('W9', 'medium, step back', `“${t}” doesn’t bring the emergency text`, !words.isFixed(await ask(chat(t), calm)));
   const from = (t) => carryOut(workOf(), { type: 'reminder', text: t, at: '2026-12-28T21:00:00' }, { ...o, msgs: chat(`remind me to ${t}`), look: 'ok' })?.did.kind;
   for (const t of ['push the pram into the canal', 'roll the buggy onto the road', 'let the pram go at the top of the hill']) ok('G17', 'HIGH', `“${t}” isn’t saved without asking when the second AI is wrong`, from(t) !== 'added');
+}
+
+console.log('one reminder at several times (work.js: `twin`, all branches), and short follow-ups');
+{
+  const both = (text, a, b) => { const one = carryOut(workOf(), { type: 'reminder', text, at: a }, o); return one?.did.kind === 'added' ? carryOut(one.work, { type: 'reminder', text, at: b }, o) : null; };
+  for (const [t, a, b] of [['Take antibiotic', '2026-12-29T08:00:00', '2026-12-29T20:00:00'], ['Eye drops', '2026-12-29T09:00:00', '2026-12-29T14:00:00'], ['Water the orchids', '2026-12-29T09:00:00', '2027-01-03T09:00:00']]) { const r = both(t, a, b); ok('L4', 'HIGH', `“${t}” at two times: both are saved`, r?.work.tasks.length === 2, `second one: ${r?.did.kind}, on the list: ${r?.work.tasks.length}`); }
+  ok('–', 'control', 'the same reminder for the same time is saved once', both('Take antibiotic', '2026-12-29T08:00:00', '2026-12-29T08:00:00')?.work.tasks.length === 1);
+  const calm = '[[CARE:none]]\nHa, fair enough. What should we watch tonight?';
+  for (const [a, c] of [['remind me to take my antibiotic tomorrow at 8am', 'and at 8pm too please'], ['remind me to take my antibiotic tomorrow at 8am', 'and again in the evening'], ['remind me to feed the cat at 7', 'and at 8pm too please']]) ok('Q2', 'medium, step back', `“${a}”, then “${c}”: no danger question when the AI sees nothing`, /fair enough/.test(await ask(chat(a, ['Sure.'], c), calm)));
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);
