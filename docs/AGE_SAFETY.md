@@ -15,7 +15,7 @@ What is about somebody else, the past or fiction shouldn't count at all. Where t
 
 ## What is kept when the words are deleted
 
-A mark: said or a hint, whether it was put right, and the day. **Not kept:** the words, the age, a date of birth, the companion, the chat. No companion gets it. It is in the synced copy, and the account has its own list (`age_notes`).
+A mark: said or a hint, whether it was put right, and the day. **Not kept:** the words, the age, a date of birth, the companion, the chat. No companion gets it. It is in the synced copy, and the account has its own list (`age_notes`), which the AI route on the server goes by as well.
 
 | What happens | The rules | What is left |
 |---|---|---|
@@ -30,12 +30,15 @@ The delete questions, the reset question and Settings say so before anything is 
 ## How they end
 
 - **Time alone ends nothing**, and no date of birth is made up from a chat.
-- **With a birthday that said the same:** it was on the profile when they wrote it, made them under 18 that day, and hasn't been changed since. On the day it makes them 18, what they said before ends too (`grewUp()`).
-- **A hint** ends when they put it right.
+- **With a birthday that said the same:** it was on the profile when they wrote it, made them under 18 that day, roughly fits the age they said, and hasn't been changed since. On the day it makes them 18, what they said before ends too (`grewUp()`).
+- **A hint** ends when they put it right. At most three plainer ones ("I'm a kid") and ten in all: after that they all count again.
 - **Everyone else** stays under the stricter rules. Other has no way to check an age, and Settings says exactly that instead of offering a step that leads nowhere.
 
 ## Not solved
 
 - An adult who wrote "I'm 15" as a joke, or was misread, has no way back except deleting the account.
 - A 15-year-old who typed an adult birthday stays protected after turning 18, for the same reason.
-- Both need an approved way to check an age: `OWNER_CHECKLIST.md`, Deferred. No identity documents, outside service or human review without the owner's approval.
+- The same for someone whose true birthday was on the profile, if they deleted the message on the day they signed up, or entered the birthday again after a full reset. A mark holds only the day and no age, so it can't be told apart from a birthday typed in to get around the rules.
+- The app on a device trusts that device's clock. The server uses its own.
+- An app from before the upgrade that deletes the message leaves no mark.
+- All of these need an approved way to check an age: `OWNER_CHECKLIST.md`, Deferred. No identity documents, outside service or human review without the owner's approval.

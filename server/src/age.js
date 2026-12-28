@@ -1,4 +1,4 @@
-import { keepAge, isMark, withMarks } from '../../src/lib/youth.js';
+import { keepAge, isMark, withMarks, saysYoung, NOTAGE } from '../../src/lib/youth.js';
 // Age rules the server enforces itself. It keeps only the date someone turns 18,
 // worked out from the birth date in their synced profile, and that date is
 // locked: changing the birth date later can add protection but never remove it.
@@ -38,7 +38,7 @@ export async function ageOf(store, uid, now = Date.now()) {
 // right, and the day. No words, no companion, no age, and never a date of birth made up from them.
 // It stays when the session is trimmed, replaced by an older app, or erased in a full reset, and is
 // erased with the account. A mark only ever goes when a hint is put right.
-const MOST = 60, slim = ({ id, kept, notAge, ts }) => ({ id, role: 'system', kind: 'age', content: '', ts: Math.max(0, Number(ts) || 0), conversationId: 'age', kept, ...(typeof notAge === 'string' ? { notAge: notAge.slice(0, 20) } : {}) });
+const MOST = 60, slim = ({ id, kept, notAge, ts }) => ({ id, role: 'system', kind: 'age', content: '', ts: Math.floor(Math.max(0, Number(ts) || 0) / 864e5) * 864e5, conversationId: 'age', kept, ...(NOTAGE.includes(notAge) ? { notAge } : {}) });
 export async function ageNotes(store, uid) { try { return JSON.parse(await store.getAgeNotes(uid) || '[]').filter(isMark); } catch (e) { return []; } }
 export async function noteMarks(store, uid, marks) {
   const had = await ageNotes(store, uid), all = withMarks(had, (Array.isArray(marks) ? marks : []).filter(isMark).map(slim)); if (all === had) return had;
@@ -52,4 +52,11 @@ export const marksOf = (messages) => { const l = Array.isArray(messages) ? messa
 export async function keepNotes(store, uid, sent) {
   let had = []; try { had = JSON.parse((await store.getState(uid))?.blob || 'null')?.messages; } catch (e) { /* unreadable */ }
   return noteMarks(store, uid, [...marksOf(had), ...(Array.isArray(sent) ? sent.slice(0, 100) : [])]);
+}
+// What the AI route goes by: the birthday, and what the account knows was said. An app that is
+// older, or says otherwise, changes nothing about it.
+export async function rulesFor(store, uid, now = Date.now()) {
+  const age = await ageOf(store, uid, now), notes = await ageNotes(store, uid); if (!age.adult || !notes.length) return age;
+  let profile = null; try { profile = JSON.parse((await store.getState(uid))?.blob || 'null')?.profile; } catch (e) { /* unknown */ }
+  return saysYoung(notes, profile) ? { ...age, adult: false } : age;
 }

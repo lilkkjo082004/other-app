@@ -5,6 +5,7 @@ import { sqliteStore } from './d1-shim.mjs';
 import { patchState } from '../src/state.js';
 import { checkBackups, backupUpkeep, retention, open } from '../src/backups.js';
 import { signToken } from '../src/crypto.js';
+import { ageOf, rulesFor } from '../src/age.js';
 import { withSafety } from '../src/safety.js';
 import { readFileSync, readdirSync } from 'node:fs';
 import { report } from '../src/budget.js';
@@ -212,6 +213,7 @@ for (const [label, make] of [['memory', memoryStore], ['sqlite', sqliteStore]]) 
     await put(st(m('9', 'hello new life'))); ok((await list()).some((x) => x.kind === 'age' && x.kept === 'said'), `${label}: and a new start has them again`);
     { const l = await list(); await put({ ...st(), messages: l.map((x) => (x.id === 'age-8' ? { ...x, notAge: 'past' } : x)) }); await put(st(m('10', 'hello'))); ok((await list()).find((x) => x.id === 'age-8')?.notAge === 'past', `${label}: a hint put right stays put right`); }
     ok((await call('GET', '/account/export', null, token)).d.said_under_18?.length === 4, `${label}: the download of what the servers hold has them`);
+    ok(!(await rulesFor(env.store, uid)).adult && (await ageOf(env.store, uid)).adult, `${label}: the AI route goes by what was said, also when an app says 18+`);
     const gone = await call('DELETE', '/account', { password: 'longenough' }, token); ok(gone.status === 200 && !(await got()) && !(await env.store.getAgeNotes(uid)), `${label}: deleting the account erases it all`);
   }
 }

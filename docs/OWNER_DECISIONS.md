@@ -239,6 +239,7 @@ How it works and how to set it up: `AI_BUDGET.md`.
 - **More questions or more misses?** With both AIs wrong, about one ordinary message in four gets the danger question, and one danger in eight gets nothing (`SAFETY.md`).
 - **A second paid AI call (about $0.0005)** for messages in doubt or in a language the app can't read. It stays inside the limits. Swedish, Greek and Thai no longer need it for every message.
 
+- **A second AI judgment before a plan is saved?** With words alone, 22 of 40 new dangerous plans could be saved (`SAFETY.md`, Round 15). It would cost about as much as the second safety check, once for each plan a companion proposes, inside the current limits.
 - **An approved way to check an age.** Without one, an adult who joked "I'm 15" or was misread, and someone who typed an adult birthday and has since turned 18, stay under the stricter rules (`AGE_SAFETY.md`).
 - **How an adult proves a birthday was typed wrong**, and whether sign-up may show the age it works out to: `BIRTHDAY_CORRECTION.md`.
 - **For the owner and a clinician:** how long protection should last in the released app (six hours is interim), whether a chat should go back to normal sooner, and what "This isn't an emergency" should do when the danger was suicide. The careful interim rule is in `SAFETY.md`.

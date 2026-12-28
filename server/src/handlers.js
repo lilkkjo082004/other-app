@@ -4,7 +4,7 @@ import { cleanRequest, worstCase, actualCost, priceOf, isBackground, GUEST_MAX_B
 import { admin } from './admin.js';
 import { readState, saveState, SCHEMA } from './state.js';
 import { withSafety, asJudge, SAFETY_BYTES } from './safety.js';
-import { ageOf, ageNotes, keepNotes } from './age.js';
+import { rulesFor, ageNotes, keepNotes } from './age.js';
 import { readCare } from '../../src/lib/care.js';
 import { applyBillingEvent, sameSecret } from './billing.js';
 import { freeModel, fallbackFor, settingsFor, worthRetrying } from './models.js';
@@ -605,7 +605,7 @@ async function ai(request, env) {
   }
   // The server's own rules go in front. Romance needs a signed-in adult, by the
   // server's own record as well as the app's.
-  const age = uid ? await ageOf(env.store, uid) : { adult: false };
+  const age = uid ? await rulesFor(env.store, uid) : { adult: false };
   if (age.tooYoung) return json({ error: 'Other is for people 13 and older.', code: 'under_age' }, 403, env);
   const claimedAdult = b.ageGroup === '18+';
   const judge = feature === 'safety_check'; if (judge && b.stream) return json({ error: 'not available' }, 400, env);

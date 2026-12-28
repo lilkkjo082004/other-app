@@ -239,14 +239,16 @@ const told = (m) => !!m && !m.ephemeral && (m.role === 'user' || m.kind === 'age
 // "How old are you?" "15". "Are you over 18?" "no". The question belongs to the answer, so these are
 // found by going through the chat. What was answered counts like "I'm 15".
 const ASKAGE = /\b(?:how old (?:are|r) (?:you|u)|(?:what(?:'s| is)|tell me) your age|your age\?|cuantos anos tienes|que edad tienes|quel age (?:as tu|avez vous|tu as)|t'as quel age|wie alt bist du|quantos anos (?:voce )?tem|quantos anos tens|quanti anni hai|hur gammal ar du|hoe oud ben je|ile masz lat|kac yasindasin|berapa umur)\b|сколько тебе лет|πόσων? (?:χρονών|ετών) είσαι|อายุเท่าไ|何歳|いくつ(?:ですか|なの)|你(?:今年)?(?:多大|几岁)|몇 살|كم عمرك/u, ASKADULT = /\b(?:are (?:you|u) (?:at least |over |above |already |really )*(?:18|eighteen|an adult|of age|a grown ?up)|eres mayor de edad|tienes (?:mas de )?18|bist du (?:schon |uber )?(?:18|volljahrig)|es tu majeure?|as tu (?:plus de )?18 ans|sei maggiorenne|voce e maior de idade)\b/, ASKGRADE = /\b(?:what|which) (?:grade|year|class) (?:are|r) (?:you|u) in\b/;
-const ONLYNUM = new RegExp(`^[^\\p{L}\\p{N}]*(?:(?:just|only|umm*|uh|er|like|about|almost|nearly|erst|solo|juste|bara|tengo|j'ai|ich bin|mam|ho|tenho) )*${ANY}(?: (?:years?|yrs?|anos|ans|jahre?|anni|lat|ar|jaar|lol|haha\\w*|why|u|you|and you|hbu|wbu|btw|soon|now|yo))*[^\\p{L}\\p{N}]*$`, 'iu'), BARENUM = /^\D{0,3}([5-9]|1[0-7])(?:歳|才|岁|歲|살|ปี|ขวบ|です|だよ|\D{0,4})$/, NOADULT = /^\W*(?:no+|nope|nah|not yet|not really|not quite|almost|nearly|soon|nein|non|nao|nej|nee|nie|not till \w+)(?: (?:not yet|yet|lol|haha\w*|sorry|why|but \w+|im not|i'm not|soon))*\W*$/, INGRADE = /^\W*(?:(?:in |im in |year )?(?:[5-9]|1[01])(?:th)?(?: grade| year)?|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|freshman|sophomore|junior)\W*(?:lol|haha\w*)?\W*$/;
+const ONLYNUM = new RegExp(`^[^\\p{L}\\p{N}]*(?:(?:just|only|umm*|uh|er|like|about|almost|nearly|erst|solo|juste|bara|tengo|j'ai|ich bin|mam|ho|tenho) )*${ANY}(?: (?:years?|yrs?|anos|ans|jahre?|anni|lat|ar|jaar|lol|haha\\w*|why|u|you|and you|hbu|wbu|btw|soon|now|yo))*[^\\p{L}\\p{N}]*$`, 'iu'), BARENUM = /^\D{0,3}([5-9]|1[0-7])(?:歳|才|岁|歲|살|ปี|ขวบ|です|だよ|\D{0,4})$/, NOADULT = /^\W*(?:(?:no+|nope|nah|not yet)\W+(?:\w+ ){0,3}(?:more|another) (?:\w+ )?years?|no+|nope|nah|not yet|not really|not quite|almost|nearly|soon|nein|non|nao|nej|nee|nie|not till \w+)(?: (?:not yet|yet|lol|haha\w*|sorry|why|but \w+|im not|i'm not|soon))*\W*$/, INGRADE = /^\W*(?:(?:in |im in |year )?(?:[5-9]|1[01])(?:th)?(?: grade| year)?|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|freshman|sophomore|junior)\W*(?:lol|haha\w*)?\W*$/;
+// "Fünfzehn", "quince", "quindici".
+let numWord = null; const NUMWORD = () => (numWord ||= new RegExp(`^[^\\p{L}]*(?:${Object.values(W).join('|')})(?: (?:anos|ans|jahre?|anni|jaar|lat|ar|лет|років|yasindayim|tahun))?[^\\p{L}]*$`, 'u'));
 function answersIn(msgs) {
   const out = new Map(), last = new Map();
   for (const m of msgs || []) {
     if (!m || m.ephemeral || m.kind === 'age' || m.role === 'system') continue; const c = m.conversationId || '';
     if (m.role !== 'user') { last.set(c, m); continue; } const q = last.get(c), t = String(m.content || ''); if (!q || t.length > 40 || one(m)) { continue; }
     const k = clean(q.content).slice(-400).normalize('NFD').replace(/(\p{Script=Latin})[\u0300-\u036f]+/gu, '$1').normalize('NFC').replace(/-/g, ' '), a = clean(t), n = a.match(ONLYNUM);
-    if ((ASKAGE.test(k) && ((n && young(num(n[1]))) || BARENUM.test(a))) || (ASKADULT.test(k) && NOADULT.test(a)) || (ASKGRADE.test(k) && INGRADE.test(a))) out.set(m, q);
+    if ((ASKAGE.test(k) && ((n && young(num(n[1]))) || BARENUM.test(a) || NUMWORD().test(flat(a)))) || (ASKADULT.test(k) && NOADULT.test(a)) || (ASKGRADE.test(k) && INGRADE.test(a))) out.set(m, q);
   }
   return out;
 }
@@ -259,6 +261,8 @@ const kindOf = (m, answers) => (m && answers.has(m) ? 'said' : told(m) ? one(m) 
 // there is an approved way to check an age (docs/OWNER_CHECKLIST.md, Deferred).
 export function grewUp(profile, m, now = Date.now()) {
   const on = adultDate(profile?.dob), set = profile?.setAt?.dob, day = new Date(now).toISOString().slice(0, 10); if (!on || !set || !(m?.ts > 0) || on > day || (profile.minorUntil && profile.minorUntil > day)) return false;
+  // An age that doesn't fit that birthday ("im 13", and the birthday said 17) isn't the same.
+  const n = m.kind === 'age' ? NaN : num(ageIn(m.content || '') || ''), then = 18 - (Date.parse(`${on}T00:00:00Z`) - m.ts) / 31557600000; if (young(n) && Math.abs(n - then) > 2) return false;
   return set <= m.ts && m.ts < Date.parse(`${on}T00:00:00Z`);
 }
 const seen = new Map();
@@ -286,24 +290,30 @@ export const recentOf = (msgs, keep) => {
 // (server/src/age.js), so neither an older app nor a full reset can lose it. Deleting the account
 // erases it. `before` is what was there, `after` what is left.
 export const AGES = 'age';
-const DAYS = 864e5, markOf = (m, kept) => ({ id: `age-${m.id}`, role: 'system', kind: 'age', content: '', ts: Math.floor((m.ts || 0) / DAYS) * DAYS, conversationId: AGES, kept, ...(m.notAge ? { notAge: m.notAge } : {}) });
+const DAYS = 864e5;
+// Messages from before the upgrade have ids made from their words and their exact time. A mark may
+// give neither back, so theirs is named after the day and nothing else.
+const markId = (m) => (m?.id && !/^l_/.test(m.id) ? `age-${m.id}` : `age-day-${Math.floor((m?.ts || 0) / DAYS)}-${one(m) === 'hint' ? 'h' : 's'}`);
+const markOf = (m, kept) => ({ id: markId(m), role: 'system', kind: 'age', content: '', ts: Math.floor((m.ts || 0) / DAYS) * DAYS, conversationId: AGES, kept, ...(m.notAge ? { notAge: m.notAge } : {}) });
 export function keepAge(before, after) {
-  const answers = answersIn(before), left = new Set((after || []).map((m) => m.id)), lost = (before || []).filter((m) => m?.kind !== 'age' && !left.has(m?.id) && !left.has(`age-${m?.id}`) && kindOf(m, answers)); if (!lost.length) return answered(before, after, answers);
+  const answers = answersIn(before), left = new Set((after || []).map((m) => m.id)), lost = (before || []).filter((m) => m?.kind !== 'age' && !left.has(m?.id) && !left.has(markId(m)) && kindOf(m, answers)); if (!lost.length) return answered(before, after, answers);
   const open = standing(null, before).open, marks = lost.map((m) => { const x = open.find((y) => y.m === m); return markOf(m, x && !x.can ? 'said' : light(m) ? 'sign' : 'hint'); });
   const some = [...marks.filter((m) => m.kept === 'said').slice(0, 10), ...marks.filter((m) => m.kept !== 'said' && !m.notAge).slice(-5), ...marks.filter((m) => m.notAge && m.kept !== 'said').slice(-20)];
   return [...some, ...answered(before, after, answers)];
 }
 // The question was deleted and "15" is still there: the mark stands for what it meant.
 function answered(before, after, answers) {
-  const has = new Set((after || []).map((m) => m?.id)), alone = [...answers].filter(([m, q]) => has.has(m.id) && !has.has(q.id) && !has.has(`age-${m.id}`)); return alone.length ? [...alone.map(([m]) => markOf(m, 'said')), ...after] : after;
+  const has = new Set((after || []).map((m) => m?.id)), alone = [...answers].filter(([m, q]) => has.has(m.id) && !has.has(q.id) && !has.has(markId(m))); return alone.length ? [...alone.map(([m]) => markOf(m, 'said')), ...after] : after;
 }
 // Marks another copy has and this one doesn't.
-export const isMark = (m) => m?.kind === 'age' && typeof m.id === 'string' && m.id.startsWith('age-') && m.id.length <= 120 && ['said', 'hint', 'sign'].includes(m.kept);
+export const isMark = (m) => m?.kind === 'age' && typeof m.id === 'string' && m.id.startsWith('age-') && /^age-[\w:.-]{1,100}$/.test(m.id) && ['said', 'hint', 'sign'].includes(m.kept);
 export function withMarks(msgs, marks) {
-  const l = msgs || [], at = new Map(l.map((m) => [m?.id, m])), more = (marks || []).filter((m) => isMark(m) && !at.has(m.id) && !at.has(m.id.slice(4)));
+  const l = msgs || [], at = new Map(l.map((m) => [m?.id, m])), more = (marks || []).filter((m) => isMark(m) && !at.has(m.id) && !told(at.get(m.id.slice(4))));
+  // Said on one side is said, whatever the other makes of it.
+  const plain = new Set((marks || []).filter((m) => isMark(m) && m.kept === 'said' && at.get(m.id) && at.get(m.id).kept !== 'said').map((m) => m.id));
   // Put right on one side is put right; that is checked again whenever it is read.
   const fixed = new Map((marks || []).filter((m) => isMark(m) && NOTAGE.includes(m.notAge) && at.get(m.id) && !at.get(m.id).notAge).map((m) => [m.id, m.notAge]));
-  return more.length || fixed.size ? [...more, ...l.map((m) => (fixed.has(m?.id) ? { ...m, notAge: fixed.get(m.id) } : m))] : l;
+  return more.length || fixed.size || plain.size ? [...more, ...l.map((m) => (plain.has(m?.id) ? { ...m, kept: 'said', notAge: undefined } : fixed.has(m?.id) ? { ...m, notAge: fixed.get(m.id) } : m))] : l;
 }
 // For the server: `next` is about to replace `prev`. Marks never go missing, and neither does what
 // was said. A long chat is trimmed by the app itself, and then a missing hint means nothing.

@@ -252,7 +252,7 @@ export const CLOCKS = 6e5;
 // Two copies of one life share at least one companion, living or deleted.
 export const sameLife = (a, b) => { const ids = new Set((a?.companions || []).map((c) => c.id)); return (b?.companions || []).some((c) => ids.has(c.id)); };
 export const wipedOf = (...sets) => { const out = {}; for (const w of sets) for (const [k, t] of Object.entries(w || {})) out[k] = Math.max(out[k] || 0, t || 0); return out; };
-export const isWiped = (wiped, m) => !!wiped?.[m?.conversationId] && (m.ts || 0) <= wiped[m.conversationId];
+export const isWiped = (wiped, m) => m?.kind !== 'age' && !!wiped?.[m?.conversationId] && (m.ts || 0) <= wiped[m.conversationId];
 export const withoutCards = (msgs) => (msgs || []).filter((m) => m.kind !== 'crisis');
 export function mergeSessions(newer, older) {
   if (!older) return newer;
@@ -272,12 +272,12 @@ export function mergeSessions(newer, older) {
     // Who it is shared with: the later choice. The same moment, or none recorded: only what both have.
     const a = m.sharedAt || 0, b = o.sharedAt || 0, x = m.sharedWith || [], y = o.sharedWith || [];
     const undone = Array.isArray(m.did) && Array.isArray(o.did) && m.did.length === o.did.length ? { did: m.did.map((d, i) => (o.did[i]?.undone && !d.undone ? o.did[i] : d)) } : {};     // undone on either is undone
-    byId.set(m.id, { ...m, ...undone, ...(o.noMemory ? { noMemory: true } : {}), ...(o.notAge && !m.notAge ? { notAge: o.notAge } : {}), ...(m.sharedWith || o.sharedWith ? { sharedWith: a > b ? x : b > a ? y : x.filter((k) => y.includes(k)) } : {}), ...(a || b ? { sharedAt: Math.max(a, b) } : {}) });
+    byId.set(m.id, { ...m, ...(m.kind === 'age' && [m.kept, o.kept].includes('said') ? { kept: 'said' } : {}), ...undone, ...(o.noMemory ? { noMemory: true } : {}), ...(o.notAge && !m.notAge ? { notAge: o.notAge } : {}), ...(m.sharedWith || o.sharedWith ? { sharedWith: a > b ? x : b > a ? y : x.filter((k) => y.includes(k)) } : {}), ...(a || b ? { sharedAt: Math.max(a, b) } : {}) });
   }
   // Deleted or cleared on one device before the other knew: the rules for under 18 stay (youth.js).
   const inOrder = (l) => l.map((m, i) => [m, i]).sort((a, b) => (a[0].ts || 0) - (b[0].ts || 0) || a[1] - b[1]).map(([m]) => m), every = inOrder([...byId.values()]);
   // Put right on one device, deleted on the other: it stays put right.
-  const fixedMarks = every.filter((m) => m.notAge && m.kind !== 'age' && byId.has(`age-${m.id}`)).map((m) => ({ ...byId.get(`age-${m.id}`), notAge: m.notAge }));
+  const fixedMarks = every.filter((m) => m.notAge && m.kind !== 'age' && byId.get(`age-${m.id}`)?.kept && byId.get(`age-${m.id}`).kept !== 'said').map((m) => ({ ...byId.get(`age-${m.id}`), notAge: m.notAge }));
   const messages = inOrder(withMarks(keepAge(every, every.filter((m) => (m.kind === 'age' || !gone.has(m.id)) && !isWiped(wiped, m) && m.kind !== 'crisis')), fixedMarks));
 
   let memoryRules = newer.memoryRules || older.memoryRules ? mergeRules(newer.memoryRules, older.memoryRules, removed) : undefined;

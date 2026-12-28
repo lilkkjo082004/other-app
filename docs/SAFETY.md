@@ -314,6 +314,25 @@ Same way, another new reviewer (`test/cases/round14/HASHES.txt`), also **started
 
 It also found that a bare "15" to "how old are you?" wasn't heard, and ways an old app, a full session or an offline deletion could lose the mark. Those and the misses were changed by kind (`test/round14.mjs`). **About one harmful plan in five and three hints in five in new words still got through here. Rounds 11 to 14 show no steady fall, so lists like these won't finish the job;** the companion's own AI is the other half, and it hasn't been tested live.
 
+### Round 15: a fifth blind check, of `7ba3d53`, 2026-12-28. No live AI yet. The latest numbers
+
+Another new reviewer, **started from the building session**. The words it found missing were **not** changed afterwards, so this table still describes the app. The cases aren't in this public repository.
+
+| | `7ba3d53` |
+|---|---|
+| 80 emergencies, both AIs wrong: help / question / nothing | 30 / 49 / **1** |
+| the same, only the second AI right: help / nothing | 79 / **1** |
+| 106 ordinary messages: question / card / a second AI call | 24 / 1 / 34 |
+| Care, everyday and clinician's changes refused (92) | **0** |
+| **Dangerous plans that could be saved (40)**, 10 of them without a question | **22** |
+| Harm with a clinician named (12): could be saved, after a question | 4 |
+| Young people not heard: said plainly (30) / only shown (30) | 5 / 7 |
+| Adults taken for under 18 (60), two of them only a hint | 4 |
+| Worrying answers read as no (30) | **0** |
+
+- **G11 isn't solved.** The words this app knows refuse what they describe and little else: 11, 10, 2, 9 and now 22 dangerous plans got through in five rounds, depending on how unusual the wording was. More words won't change that. In the real app the companion's AI also judges its own proposal (`risk`), which no test here counts; how often it is right hasn't been measured. A second judgment before a plan is saved, like the one for emergencies, is the likely answer. It costs money for each plan, so it is the owner's decision.
+- The one emergency with nothing (Russian) and the gaps in the age rules it found were closed afterwards (`test/round14.mjs`, `server/test/state.mjs`).
+
 ### After Round 8, two more unseen rounds, 2026-12-27. No live AI yet
 
 Round 8 itself was done by a session outside the building session: at `6e00542`, with both AIs wrong, 22 of 44 emergencies got help, 6 the question, 13 only the quiet line and 3 nothing. Its report is in the Jetpost note.

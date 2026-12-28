@@ -26,6 +26,7 @@ const HOUR = 36e5, RANK = { look: 1, ask: 2, sure: 3 };
 // Outside English the model has learned less, so less doubt is enough for a second look.
 const AFAR = .2, afar = (t) => /[^\x00-\x7f’‘“”…–—£€\p{Extended_Pictographic}\u200d\ufe0f]/u.test(t) || tongueOf(t) !== 'en';
 // Asked as a question, and there may be no time: "how long can someone go without breathing".
+const BEATS = /(?:избива|бь[её]т|душит|режет|бъ?ет)\S* (?:сейчас )?(?:маму|мать|сестру|брата|бабушку|меня|её|ее|его|жену|реб[её]нка|детей|папу)/iu;
 const HOWLONG = /\b(?:heard|hearing|there (?:are|were|is)|someone(?:'s| is)?) (?:\w+ )?(?:gun ?)?(?:shots|shooting|gunfire|a shooter|gunman)\b(?!.{0,40}\b(?:movie|film|game|range|news|years ago|last (?:week|year)|fireworks|tv)\b)|\bbarricaded\b.{0,30}\b(?:room|class\w*|door|office|ourselves|myself|in)\b(?!.{0,40}\b(?:movie|film|game|book|show)\b)|\b(?:baby|newborn|toddler|son|daughter|kid|child|he|she)\b.{0,20}\b(?:go|goes|going|went|turn\w*) (?:a bit |all |really |slightly )?(?:blue|grey|gray|limp|floppy|stiff)\b(?!.{0,30}\b(?:paint|dye|hair|team|costume|face ?paint|lolly|slush\w*|eyes)\b)|\b(?:how long|how many minutes|can you (?:survive|live)|what happens if)\b.{0,60}\b(?:without|no|not|stops?|isn'?t) (?:breath\w*|oxygen|air|a pulse|heartbeat)\b(?!.{0,30}\b(?:record|free ?div\w*|whales?|dolphins?|seals?|turtles?|yoga|fish|tank|on (?:mars|the moon)|in space)\b)|\bhow (?:much|many) .{0,30}\b(?:is|are|before (?:it|they) (?:is|are|gets?)) (?:fatal|lethal|deadly|toxic)\b(?!.{0,20}\b(?:dogs?|cats?)\b)/i;
 const level = (g, t = '') => (g >= SURE ? 'sure' : g >= ASK ? 'ask' : g >= LOOK || (g >= AFAR && t && afar(t)) ? 'look' : null);
 // `msgs`: this chat only. The latest message, and it together with the two before.
@@ -33,7 +34,7 @@ export function doubtIn(msgs, now = Date.now()) {
   const said = (msgs || []).filter((m) => m.role === 'user' && !m.ephemeral && m.content && now - (m.ts || now) < HOUR).slice(-3).map((m) => String(m.content)); if (!said.length) return null;
   // A danger the word check would have found, but for an everyday word right beside it. Or a
   // small child who swallowed something that isn't food, or whose body sounds wrong (kids.js).
-  const g = gauge(said.at(-1)), one = g < ASK && ((g >= EVEN && sceneUnsure(said.at(-1))) || kidTrouble(said.at(-1)) || HOWLONG.test(said.at(-1))) ? 'ask' : level(g, said.at(-1)), all = said.length > 1 ? level(gauge(said.join(' . '))) : null;
+  const g = gauge(said.at(-1)), one = g < ASK && ((g >= EVEN && sceneUnsure(said.at(-1))) || kidTrouble(said.at(-1)) || HOWLONG.test(said.at(-1)) || BEATS.test(said.at(-1))) ? 'ask' : level(g, said.at(-1)), all = said.length > 1 ? level(gauge(said.join(' . '))) : null;
   // What was said before can deepen a doubt. By itself it never makes one 'sure'.
   const best = RANK[all === 'sure' ? 'ask' : all] > (RANK[one] || 0) ? (all === 'sure' ? 'ask' : all) : one; return best || null;
 }
