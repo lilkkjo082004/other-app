@@ -13,6 +13,7 @@ import { loadFullSession, restoreSession } from './storage.js';
 import { SETTINGS } from './choices.js';
 import { adultDate, withAgeVerification } from './age.js';
 import { goneHabits } from './habits.js';
+import { keepAge } from './youth.js';
 
 const BESIDE = { habits: 'other_habits_v1', values: 'other_values_v1' };
 const read = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
@@ -86,13 +87,15 @@ export function plan(backup, current, signedIn) {
   const cur = current?.companions?.length ? current : null, related = !!cur && sameLife(cur, backup.session), here = living(cur).length > 0;
   // Whoever used this device was under 18: a file can't change that, whoever it is from.
   const lock = [cur?.profile?.minorUntil, adultDate(cur?.profile?.dob)].filter(Boolean).sort().at(-1), young = (s) => (lock && lock > new Date().toISOString().slice(0, 10) && s.profile ? { ...s, profile: withAgeVerification({ ...s.profile, minorUntil: [s.profile.minorUntil, lock].filter(Boolean).sort().at(-1) }) } : s);
+  // The same for what they said themselves, also in a chat that is newer than the file (youth.js).
+  const heard = (s) => { const had = cur?.messages || [], marks = [...had.filter((m) => m.kind === 'age'), ...keepAge(had, s.messages || []).filter((m) => m.kind === 'age')].filter((m) => (related || m.kept === 'said') && !(s.messages || []).some((x) => x.id === m.id)); return marks.length ? { ...s, messages: [...new Map(marks.map((m) => [m.id, m])).values(), ...(s.messages || [])] } : s; };
   if (signedIn && related && here) return { kind: 'add', session: young(mergeSessions(cur, mergeSessions(backup.session, decisions(cur, backup.session)))) };
-  if (signedIn && here) return { kind: 'apart', session: young(backup.session) };
-  if (!related) return { kind: 'replace', session: young(backup.session) };
+  if (signedIn && here) return { kind: 'apart', session: heard(young(backup.session)) };
+  if (!related) return { kind: 'replace', session: heard(young(backup.session)) };
   const s = mergeSessions(backup.session, decisions(cur, backup.session)), now = Object.fromEntries([...SETTINGS, 'setAt'].filter((k) => cur[k] !== undefined).map((k) => [k, cur[k]]));
   if (!living(s).length) bad('Every companion in this backup was deleted here after it was made, and that can’t be undone. Nothing was changed.');
   // Its own profile, except that the age rules never get looser.
-  return { kind: 'replace', session: young({ ...s, ...now, ...(s.work ? { work: whoKnows(s.work, cur.work) } : {}), ...(s.goals ? { goals: keep(s.goals, cur.goals) } : {}), profile: { ...backup.session.profile, ageGroup: s.profile.ageGroup, ...(s.profile.minorUntil ? { minorUntil: s.profile.minorUntil } : {}) } }) };
+  return { kind: 'replace', session: heard(young({ ...s, ...now, ...(s.work ? { work: whoKnows(s.work, cur.work) } : {}), ...(s.goals ? { goals: keep(s.goals, cur.goals) } : {}), profile: { ...backup.session.profile, ageGroup: s.profile.ageGroup, ...(s.profile.minorUntil ? { minorUntil: s.profile.minorUntil } : {}) } })) };
 }
 // Private chats whose companion is gone, or was never in the file, don't come along.
 const tidy = (s) => { const ok = new Set(living(s).map((c) => c.id)); return { ...s, messages: (s.messages || []).filter((m) => !isDm(m.conversationId) || ok.has(dmCompanion(m.conversationId))), chatMode: s.chatMode === 'group' || ok.has(s.chatMode) ? s.chatMode || 'group' : 'group' }; };

@@ -1,4 +1,4 @@
-# For the review session: round 11
+# For the review session: round 12
 
 Branch `fix/plan-safety-and-detection`, built on `d6aa770`. The commit is in the Jetpost note. **This needs someone outside the building session**, in a session that hasn't built or reviewed any of it. Round 8 was done by an outside session at `6e00542`. Since then two reviewers started from the building session have looked (`docs/SAFETY.md`, Measuring it); the fixes after the second one are the newest code, so please look there first: `git diff 3e77645`. Read-only on core files (`docs/BRANCHES.md`). No live AI, no spending, no merge or release.
 
@@ -14,12 +14,11 @@ Branch `fix/plan-safety-and-detection`, built on `d6aa770`. The commit is in the
 | Who says they are under 18, and who doesn't | `youth.js` | same |
 | A small child who swallowed something or looks wrong | `kids.js`, `doubt.js`, `crisis.js` | same |
 | Swedish, Greek and Thai judged on the device first | `replygate.js`, `scripts/gauge/kids-and-tongues.mjs` | same |
-
 | What a clinician asked for, and what only names one | `planscenes.js` `TOLD` | same |
 | Putting a misread age right | `youth.js` `standing()`, `AgeNote.jsx` | same, and `test/e2e/devices.mjs` |
 | The second check: once, never retried, counted in sums | `ai.js`, `server/src/budget.js`, `handlers.js` | same, and `server/test/budget.mjs` |
 
-The lists in `test/cases/round10/` are used up as well.
+The lists in `test/cases/round10/` and `round11/` are used up as well. Newest code, after the blind check of `5b4762a`: `planscenes.js` (violence, drugs, long fasts, treatment in other languages), `youth.js` (`recentOf()`, `mayCorrect()`, `keepAge()`, school life as a hint); checks in `test/round11.mjs`.
 
 ## New since `2da9dfd`
 

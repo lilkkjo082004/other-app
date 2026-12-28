@@ -18,6 +18,7 @@ import { mergeRules, mergeLists, forgetCompanion, addRemoved, isGone, overruled,
 import { relearned, lostEdits } from './memorychange.js';
 import { mergeItems, mergeWork, workWithout } from './work.js';
 import { mergeSegments } from './summaries.js';
+import { keepAge } from './youth.js';
 export { addRemoved };
 
 export const SCHEMA_VERSION = 2;
@@ -78,7 +79,7 @@ export const messagesIn = (msgs, convId) => (msgs || []).filter((m) => inConvers
 // (AI disclosure, break reminders), which hold no conversation content. Crisis
 // cards stay where they were triggered — their presence is itself private.
 export function visibleInView(m, convId) {
-  if (m?.role === 'system' && m.kind !== 'crisis') return m.conversationId !== LEGACY;
+  if (m?.role === 'system' && m.kind !== 'crisis') return m.kind !== 'age' && m.conversationId !== LEGACY;      // 'age': youth.js keepAge()
   return inConversation(m, convId);
 }
 
@@ -273,7 +274,9 @@ export function mergeSessions(newer, older) {
     const undone = Array.isArray(m.did) && Array.isArray(o.did) && m.did.length === o.did.length ? { did: m.did.map((d, i) => (o.did[i]?.undone && !d.undone ? o.did[i] : d)) } : {};     // undone on either is undone
     byId.set(m.id, { ...m, ...undone, ...(o.noMemory ? { noMemory: true } : {}), ...(o.notAge && !m.notAge ? { notAge: o.notAge } : {}), ...(m.sharedWith || o.sharedWith ? { sharedWith: a > b ? x : b > a ? y : x.filter((k) => y.includes(k)) } : {}), ...(a || b ? { sharedAt: Math.max(a, b) } : {}) });
   }
-  const messages = [...byId.values()].filter((m) => !gone.has(m.id) && !isWiped(wiped, m) && m.kind !== 'crisis').map((m, i) => [m, i]).sort((a, b) => (a[0].ts || 0) - (b[0].ts || 0) || a[1] - b[1]).map(([m]) => m);
+  // Cleared on one device before this one's messages were known there: the rules for under 18 stay.
+  const inOrder = (l) => l.map((m, i) => [m, i]).sort((a, b) => (a[0].ts || 0) - (b[0].ts || 0) || a[1] - b[1]).map(([m]) => m), every = inOrder([...byId.values()]);
+  const messages = inOrder(keepAge(every, every.filter((m) => !gone.has(m.id) && !isWiped(wiped, m) && m.kind !== 'crisis'), gone));
 
   let memoryRules = newer.memoryRules || older.memoryRules ? mergeRules(newer.memoryRules, older.memoryRules, removed) : undefined;
   let memories = {};
@@ -306,7 +309,7 @@ export function eraseCompanion(s, id) {
   return {
     ...s, memories, ...(s.work ? { work: workWithout(s.work, id) } : {}), ...(s.summaries ? { summaries: s.summaries.filter((x) => x.conv !== dmId(id)) } : {}), ...(spot ? { spacePos: spot } : {}), ...(s.memoryRules ? { memoryRules: forgetCompanion(s.memoryRules, id) } : {}),
     companions: (s.companions || []).map((c) => (c.id === id ? { id: c.id, name: c.name, status: 'deleted', purchased: !!c.purchased, color: c.color, personality: '', quirk: '' } : c)),
-    messages: (s.messages || []).filter((m) => m.conversationId !== dmId(id) && m.companionId !== id && m.companion?.id !== id),
+    messages: keepAge(s.messages || [], (s.messages || []).filter((m) => m.conversationId !== dmId(id) && m.companionId !== id && m.companion?.id !== id)),
     bonds: Object.fromEntries(Object.entries(s.bonds || {}).filter(([k]) => !k.includes(id))),
   };
 }

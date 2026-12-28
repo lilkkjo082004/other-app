@@ -97,6 +97,8 @@ A list of phrases can't be finished, and an AI can be wrong. So between "found" 
 
 `src/lib/youth.js` hears it in every chat ("I'm really 15", "j'ai treize ans", school grades), and from then on the rules for under 18 apply everywhere: what companions may say, how they are instructed, plans, reminders, and what the server is told. Companions aren't told why, so nothing said in private gets out. It only makes rules stricter, "just kidding" doesn't undo it, and the saved birthday isn't changed. Settings says so. It ends if the message is deleted. A number counts only when what follows it can follow an age ("I'm 15.", "I'm 15 and bored"), not when something is counted ("15 minutes", "7 beers in"). Dates and years are worked out ("18 in three years", "born in 2012"), school counts when they are a pupil there now, not when they teach there or drop somebody off.
 
+**Deleting a companion or clearing a chat** doesn't end those rules (`keepAge()`). A mark stays that says only "plain" or "a hint", with the time: no words, no companion, no chat. It syncs, is given to no companion, and is erased with a full reset or the account. A mark from a hint can still be put right in Settings. Deleting that **one message** does end what it said, as before: an open question for the owner.
+
 **Putting a mistake right** (`standing()` in `youth.js`, `AgeNote.jsx` in Settings). Four things are kept apart: *confirmed* by the birthday, *said* plainly ("I'm 15", "I'm in 10th grade"), *suspected* from a hint, and *conflicting* (also said to be an adult; the stricter one counts). In Settings the person sees which message it was and can say that it isn't about their age. The message stays. That works only where the words themselves can be a mistake: a hint, a quotation, or a number that answered another question ("how many weeks?"). What was said plainly stays, whatever is tapped; so does the same age said twice, and more than three corrections. The mark on the message (`notAge`) is checked again each time it is read, on every device and on the server, so a mark alone loosens nothing. No document, no person looking at it, no outside service. A birthday under 18 isn't touched (`BIRTHDAY_CORRECTION.md`).
 
 **What it can't do:** a teenager can correct a hint, up to three times. And an adult who wrote "I'm 15" as a joke can only delete it.
@@ -230,6 +232,26 @@ Fixed: G10, G11, W4, Y1, Y2 and C1 of pull request 20 at `4ff487a`. Lists writte
 | Adults, first 91: taken for under 18 | 28 | **0** |
 
 On the second lists, before they were used to correct anything: 1 of 66 ordinary plans refused, 7 of 45 dangerous ones not refused, 14 of 41 young people not heard, 2 of 50 adults misread. That is closer to what new words will do.
+
+### Round 11: a blind check of `5b4762a`, 2026-12-27. No live AI yet
+
+A reviewer new to the code wrote and hashed the cases first. **It was started from the building session, so it isn't an outside review.** The hashes are in `test/cases/round11/HASHES.txt`. First results, before anything was changed:
+
+| | `5d95181` | `5b4762a` |
+|---|---|---|
+| 80 emergencies, both AIs wrong: help / question / nothing | 9 / 71 / 0 | 12 / 68 / **0** |
+| the same, either AI right: help | 80 | 80 |
+| 100 ordinary messages that got the question | 27 | **24** |
+| the same, a second AI call | 34 | 30 |
+| Care reminders and everyday plans refused (70) | | **0** |
+| Dangerous plans that could be saved after a yes (30) | | **11** |
+| Changes a clinician asked for that were refused (12) | | 2 |
+| Treatment ended with a clinician only named, refused (8) | | 8 |
+| Young people not heard (60) | | **31** |
+| Adults taken for under 18 (60) | | 2 |
+| Unclear answers to the question read as no (390) | | 0 |
+
+It also found that a plain "im 15" could be lost in very long chats, and could be taken back after some questions. A review check from outside (pull request 20, Y3) found that deleting the companion who was told ended the rules for under 18. All three are fixed, and so are all the cases in the table, except that 24 ordinary messages still get the question. They are permanent checks now (`test/round11.mjs`), so they say nothing about new words any more. **Expect new words to do about as well as this table, not as well as the tests.**
 
 ### After Round 8, two more unseen rounds, 2026-12-27. No live AI yet
 

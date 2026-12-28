@@ -20,7 +20,7 @@ import { SERIOUS, lately } from '../lib/crisis.js';
 import { profileFor } from '../lib/context.js';
 import { subscribe as onAiStatus, aiPause, isLocalText } from '../lib/aistatus.js';
 import { withInteraction } from '../lib/innerlife.js';
-import { guarded } from '../lib/youth.js';
+import { guarded, keepAge } from '../lib/youth.js';
 import { admit, allowed, learningOn, readable, rulesOf, memoryOn, holdSensitive, forgottenText, fineToKeep, isWithheld, isGone } from '../lib/memoryrules.js';
 import { forgetMemory, learnedFrom } from '../lib/memorycenter.js';
 import { mergeMemories, pendingFollowups, markFollowed, gossipPick, absorbOverheard, rememberDoing } from '../lib/memory.js';
@@ -618,20 +618,20 @@ export default function Chat({ onRestoring, companions: init, profile: own, tria
   // Delete chosen messages here and, through `removed`, on every synced device.
   // The device archive goes first: if that fails, nothing is deleted.
   const [reporting, setReporting] = useState(null);
-  async function removeMessages(gone, question, done) {
+  async function removeMessages(gone, question, done, whole) {
     const ids = msgsRef.current.filter(gone).map((m) => m.id);
     const old = msgsRef.current.some((m) => gone(m) && String(m.id).startsWith('l_'));
     if (!window.confirm(`${question}${old ? '\n\nThe locked backup from before the last big update may keep a copy until that backup is removed. Companions never see it.' : ''}`)) return;
     try { await dropOldCopies(gone, { keepOriginal: true }); }
     catch (e) { window.alert('Some stored messages couldn’t be erased, so nothing was deleted. Close other tabs with Other open and try again.'); return; }
     setRemoved((r) => addRemoved(r, ids));
-    done?.(); setMsgs((p) => p.filter((m) => !gone(m)));
+    done?.(); setMsgs((p) => { const left = p.filter((m) => !gone(m)); return whole ? keepAge(p, left) : left; });      // a whole chat: the rules for under 18 stay
   }
   const removeOne = (m) => removeMessages((x) => x.id === m.id, 'Delete this message? It goes from this chat and your synced copy. Deleting a message isn’t the same as forgetting: what companions already remember stays until you remove it in Memories.');
   function clearChat() {
     setShowMenu(false);
     const conv = convOfMode(chatMode);
-    removeMessages((m) => m.conversationId === conv, `Delete every message in ${priv ? `your private chat with ${priv.name}` : 'the group chat'}? It can’t be undone. On your other devices it is deleted too, also what they hadn’t synced yet. What companions already remember stays until you remove it in Memories.`, () => { const upTo = msgsRef.current.reduce((t, m) => (m.conversationId === conv ? Math.max(t, m.ts || 0) : t), 1); setWiped((w) => wipedOf(w, { [conv]: upTo - CLOCKS })); setSummaries((s) => s?.filter((x) => x.conv !== conv)); });
+    removeMessages((m) => m.conversationId === conv, `Delete every message in ${priv ? `your private chat with ${priv.name}` : 'the group chat'}? It can’t be undone. On your other devices it is deleted too, also what they hadn’t synced yet. What companions already remember stays until you remove it in Memories.`, () => { const upTo = msgsRef.current.reduce((t, m) => (m.conversationId === conv ? Math.max(t, m.ts || 0) : t), 1); setWiped((w) => wipedOf(w, { [conv]: upTo - CLOCKS })); setSummaries((s) => s?.filter((x) => x.conv !== conv)); }, true);
   }
 
   function markPurchased(id) {
