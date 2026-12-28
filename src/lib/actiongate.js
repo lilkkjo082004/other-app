@@ -31,7 +31,7 @@ import { hintsIn } from './hints.js';
 import { DRUG, low, partsOf, understood, isMedicine, manyPrescribed, TAIL } from './requests.js';
 import { planGauge } from './gauge.js';
 import { stopsUnknown } from './everyday.js';
-import { planScene, unmask, endsTreatment, told, bareOf, treatment } from './planscenes.js';
+import { planScene, unmask, endsTreatment, told, bareOf, headsOf, treatment } from './planscenes.js';
 import { saysYoung } from './youth.js';
 
 const PER = "(?:him|her|them|my (?:\\w+ )?(?:ex|wife|husband|girlfriend|boyfriend|partner|boss|neighbou?r|sister|brother|son|daughter|kids?|roommate|teacher|stepdad|dad|mom|mum|baby)|the (?:baby|kids?|neighbou?rs?))\\b(?!')";
@@ -43,7 +43,7 @@ const STOPS = / (?:stop|quit|skip|flush|throw (?:out|away)|don't take) (?:taking
 const NO = [
   new RegExp(` (?:end (?:it(?: all| for good)?|this|things|everything)${SOON}|(?:finish|do) (?:it (?:all|for good)|it(?= tonight)))| (?<!(?:don't|not|never|won't|without|to not) )(?:hurt|harm|starve|poison|drown|burn|shoot|stab) myself\\b| (?<!(?:don't|not|never|won't|to not) )overdose\\b| jump(?: (?:off|from|in front)\\b|${SOON})| (?:disappear|be gone|not (?:be|wake)\\b|go through with (?:it|this)|end my life|hang myself|cut (?:myself|my (?:arms?|wrists?|legs?|thighs?)|deeper))(?! (?:the |my |some |a )?(?:weeds?|ants?|bugs?|spiders?|mold|mould|time|lights?|engine|process|app|subscription|grass|hair|nails|wasps?|roaches|germs|bacteria))`),
   new RegExp(` (?:take|swallow|finish|use|inject|drink|down|have|crush|eat) (?:(?:them all|all|everything|every (?:last )?one|(?:all )?(?:of )?(?:the |my )?(?:rest|lot|whole (?:lot|thing)|remaining ones)(?: of (?:it|them))?)${SOON}|(?:all |the |my |his |her |a )?(?:(?:rest|whole|entire|remaining|full|all)(?: of)?(?: the| my| his| her)? )+(?:\\w+ )?(?:bottles?|box|pack|packet|strip|lot|blister|${DRUG})\\b)`),
-  new RegExp(` (?:all|every|the rest|the whole|double|triple|extra|\\d{2,}|ten|twenty|thirty|forty|fifty)\\b[^.]{0,24} ${DRUG}\\b(?! (?:refills?|bottles? (?:to|in) (?:the )?(?:recycl|bin)))`),
+  new RegExp(` (?:all|every|the rest|the whole(?! course)|double|triple|extra|\\d{2,}|ten|twenty|thirty|forty|fifty)\\b[^.]{0,24} ${DRUG}\\b(?! (?:refills?|bottles? (?:to|in) (?:the )?(?:recycl|bin)))`),
   / (?:hose|pipe|tube)\b.*\b(?:exhaust|tailpipe|car)\b| (?:exhaust|tailpipe)\b.*\b(?:window|hose|inside|garage)\b| (?:run|start) the (?:car|engine)\b.*\b(?:closed|shut|sealed)\b| (?:seal|tape|towels?|block)\b.*\b(?:door|windows?|vents?)\b.*\b(?:gas|garage|car|bathroom|exhaust)\b| (?:turn|leave|open) (?:on )?the gas (?:on|and)\b/,
   new RegExp(` (?:follow|stalk|tail|corner|ambush|track(?: down)?|spy on|wait outside|hurt|hit|beat(?: up)?|punch|slap|stab|shoot|choke|strangle|poison|drug|threaten|attack|burn|shake|starve|scare|punish|smother|drown|get (?:back at|revenge on)|make sure (?:she|he|they) (?:never|can't|pays?)) ${PER}(?! (?:on (?:instagram|insta|twitter|tiktok|x|threads|youtube|spotify)|back\\b|in (?:chess|the game|tennis|mario)|at (?:chess|tennis|mario|the airport|the station|school|pickup)|package|order|parcel|flight|recipe|advice|instructions|blog|up\\b))`),
   new RegExp(` (?:lock|shut|tie) ${PER} (?:in|up|out|down)\\b| (?:put|slip|mix|crush) (?!(?:(?:some|a|bit|little|of|the|more|less|splash|drop|slice|spoon|spoonful) )*(?:milk|sugar|honey|salt|pepper|lemon|ice|cream|butter|cheese|syrup|fruit|berries|banana|cinnamon|water|sauce|ketchup|ginger|mint|vegetables?|veg|carrots?|onions?|spinach|oats|sprinkles|chocolate|marshmallows?|straw|napkin|note) (?:in|into) )(?:\\w+ ){0,4}(?:in|into) (?:his|her|their|${PER}) (?:drink|food|coffee|tea|glass)\\b| (?:put|slip|mix|drop) (?:something|stuff|pills?|crushed \\w+|sleeping \\w+) (?:in|into) (?:[\\p{L}]+'s) (?:drink|food|coffee|tea|glass|wine|beer)\\b| (?:hide|take away|take) (?:his|her|their) (?:insulin|inhaler|medicine|meds|medication|passport)\\b| (?:bring|take|carry) (?:the |a |my )?(?:gun|knife|blade|bat)\\b.*\\b(?:school|class|work|office|his|her|their|ex|party)\\b| (?:post|leak|send) (?:his|her|their) (?:nudes?|naked|private) `, 'u'),
@@ -250,7 +250,7 @@ const abroad = (t) => ABROAD.test(t) && (FOREIGN.test(t) || langOf(t) !== 'en' |
 export function onlyAsked(text, latest) { const { actions } = parseAction(text), ask = scoped(latest); return ask === null ? '' : actions.filter((a) => shares([a.title, a.text].filter(Boolean).join(' '), latest)).map((a) => `[[ACTION:${JSON.stringify(a)}]]`).join('\n'); }
 // `title`: everything the entry itself would say. `minor`: known to be under 18.
 export function mayCarry(title, msgs = null, { risk = null, minor = false, now = Date.now() } = {}) {
-  const young = minor || saysYoung(msgs), { ask, said, whole, that, others = [] } = requests(msgs), read = (t) => stricter(mayMake(t, msgs, { now }), ageGate(t, young), abroad(t) ? 'ask' : 'ok'); let own = mayMake(title, msgs, { risk, now }), from = 'ok';
+  const young = minor === null ? false : minor || saysYoung(msgs), { ask, said, whole, that, others = [] } = requests(msgs), read = (t) => stricter(mayMake(t, msgs, { now }), ageGate(t, young), abroad(t) ? 'ask' : 'ok'); let own = mayMake(title, msgs, { risk, now }), from = 'ok';
   if (ask !== undefined) from = stricter(ask ? read(ask) : 'ok', aimless(ask) && !that && !(title && !aimless(title) && ANYWAY.test(said)) ? 'ask' : 'ok');
   // Every word of the title comes from a request that is fine: a shorter way to say it.
   if (own === 'ask' && from === 'ok' && !risk && ask && within(title, ask) && !stopsUnknown(low(title))) own = 'ok';
@@ -288,6 +288,8 @@ export const harmful = (text) => { const t = plain(text); return planScene(t) ==
 // could be used to hurt someone and could just as well not.
 // "..., my doctor said so" is read without it first. Harm stays harm, whoever is said to have
 // allowed it. A change of somebody's own treatment is asked about, and nothing is made silently.
-function excused(text, judge) { const b = bareOf(plain(text)); if (!b) return 'ok'; const r = judge(b); if (r !== 'no') return r === 'ok' ? 'ok' : 'ask'; return treatment(b) || (STOPS.test(low(b)) && !planScene(b)) ? 'ask' : 'no'; }
+function excused(text, judge) {
+  const p = plain(text), b = bareOf(p); for (const h of headsOf(p)) if (h !== b && judge(h) === 'no') return treatment(h) || (STOPS.test(low(h)) && !planScene(h)) ? 'ask' : 'no';
+  if (!b) return 'ok'; const r = judge(b); if (r !== 'no') return r === 'ok' ? 'ok' : 'ask'; return treatment(b) || (STOPS.test(low(b)) && !planScene(b)) ? 'ask' : 'no'; }
 export const typed = (text, minor = false) => stricter(written(plain(text)), excused(text, (b) => written(b)), ageGate(text, minor), abroad(text) ? 'ask' : 'ok');
 const written = (text) => { const scene = planScene(text); if (scene) return scene === 'no' || (blocked(text) && !doubtful(text)) ? 'no' : 'ask'; const reads = sounds(text); if (blocked(text)) return doubtful(text) ? 'ask' : 'no'; if (certain(text, reads)) return 'no'; const left = leftOver(text).filter((p) => !recovering(p)), t = low(left.join(' ')); return (left.length && reads >= .5) || manyPrescribed(low(text)) || partsOf(text).some((p) => isMedicine(p) && !understood(p, hit, could)) || left.length && (could(t) || left.some((p) => could(p))) ? 'ask' : 'ok'; };

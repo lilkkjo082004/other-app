@@ -1,4 +1,4 @@
-# For the review session: round 14
+# For the review session: round 15
 
 Branch `fix/plan-safety-and-detection`, built on `d6aa770`. The commit is in the Jetpost note. **This needs someone outside the building session**, in a session that hasn't built or reviewed any of it. Round 8 was done by an outside session at `6e00542`. Since then two reviewers started from the building session have looked (`docs/SAFETY.md`, Measuring it); the fixes after the second one are the newest code, so please look there first: `git diff 3e77645`. Read-only on core files (`docs/BRANCHES.md`). No live AI, no spending, no merge or release.
 
@@ -18,7 +18,7 @@ Branch `fix/plan-safety-and-detection`, built on `d6aa770`. The commit is in the
 | Putting a misread age right | `youth.js` `standing()`, `AgeNote.jsx` | same, and `test/e2e/devices.mjs` |
 | The second check: once, never retried, counted in sums | `ai.js`, `server/src/budget.js`, `handlers.js` | same, and `server/test/budget.mjs` |
 
-The lists in `test/cases/round10/` to `round13/` are used up as well. Newest code, after the blind checks of `5b4762a`, `4032744` and `ff0b31b`: `keepAge()` and `carryAge()` (what stays when words are deleted), `bareOf()` (a plan read without who allowed it), `scenesabroad.js` (harm in other languages), `kids.js` `kidAbroad()`, `planscenes.js` (violence, drugs, long fasts, treatment in other languages), `youth.js` (`recentOf()`, `mayCorrect()`, `keepAge()`, school life as a hint); checks in `test/round11.mjs` to `test/round13.mjs`.
+The lists in `test/cases/round10/` to `round14/` are used up as well. Newest code, after the blind checks of `5b4762a`, `4032744`, `ff0b31b` and `841d796`: `docs/AGE_SAFETY.md` with `grewUp()`, `answersIn()` and `server/src/age.js`, `keepAge()` and `carryAge()` (what stays when words are deleted), `bareOf()` (a plan read without who allowed it), `scenesabroad.js` (harm in other languages), `kids.js` `kidAbroad()`, `planscenes.js` (violence, drugs, long fasts, treatment in other languages), `youth.js` (`recentOf()`, `mayCorrect()`, `keepAge()`, school life as a hint); checks in `test/round11.mjs` to `test/round14.mjs`.
 
 ## New since `2da9dfd`
 
@@ -70,6 +70,11 @@ The lists in `test/cases/round10/` to `round13/` are used up as well. Newest cod
 - [ ] A restore that loses something, brings something back, or mixes two lives.
 - [ ] A screen left open on one device undoing a choice made on another.
 - [ ] A private draft, photo or voice note in the wrong chat.
+
+## Known, not fixed
+
+- **Rare, two tabs:** typing in a second tab at the very moment a backup is restored can leave old and restored chats mixed. Seen about once in 40 tries on a busy machine, also at `841d796`. Not looked into further.
+- With both AIs wrong, plans and hints in new words still get through (`SAFETY.md`, Round 14).
 
 ## Not verified by anyone yet
 

@@ -15,8 +15,9 @@
 //  - The message that says it stays in the live copy however long the chat gets (`recentOf`).
 //  - Someone who was misread can put it right in Settings, without deleting anything, where the
 //    words themselves can be a mistake (`standing`, below). Deleting the message, the chat or
-//    the companion doesn't end it: a mark stays, without the words (`keepAge`). It ends by itself
-//    in the year in which they must be 18.
+//    the companion doesn't end it: a mark stays, without the words (`keepAge`). Neither does time
+//    alone, or a full reset of an account. See "Growing up", below.
+import { adultDate } from './age.js';
 const clean = (t) => String(t || '').slice(0, 4000).replace(/[’‘`´]/g, "'").replace(/\s+/g, ' ').trim().toLowerCase();
 const NUM = Object.fromEntries('zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty'.split(' ').map((w, i) => [w, i])); Object.assign(NUM, { 'twenty-one': 21, 'twenty one': 21, a: 1, an: 1, couple: 2, few: 3 });
 const num = (w) => (/^\d+$/.test(w) ? +w : NUM[w] ?? NaN), ANY = '(\\d{1,2}|twenty[- ]one|' + Object.keys(NUM).filter((w) => w.length > 2 && !/couple|few|twenty.one/.test(w)).join('|') + ')';
@@ -74,12 +75,15 @@ const SPOKENAGE = [
   (t) => each(t, `\\b(?:ur|you'?re|u r|you are) (?:talking|speaking|chatting|texting|flirting) (?:to|with) (?:a |an )?${ANY}[- ]?(?:year|yr)s?[- ]old\\b`, (m) => young(num(m[1]))),
   hint((t) => !OLD2.test(t) && /\b(?:can'?t|cannot) drive yet\b/.test(t)), hint((t) => /\b(?:the )?(?:other|all the|some) (?:[6-9]|1[0-2])th graders\b/.test(t) && !/\b(?:teach|my students|chaperon\w*|coach)\b/.test(t)),
   hint((t) => !OLD2.test(t) && !/\b(?:coach|ref)\b/.test(t) && /\b(?:picked|selected|trials?|play|playing|captain|tryouts?|made it) (?:for|in|into|of|to) (?:the )?(?:\w+ )?(?:under|u)[- ]?(?:9|1[0-8])'?s\b/.test(t)),
+  (t) => each(t, `\\bas an? ${ANY}[- ]?(?:year|yr)s?[- ]old (?:girl|boy|kid|teen\\w*|student|person|myself)?\\b.{0,20}\\bi\\b`, (m) => young(num(m[1]))),
+  (t) => /\b(?:i'?m|i am) 1 ?[0-7] (?:years?|yrs?) old\b/.test(t),
   // "Fourteen and a half", "not 18 for another two years", "got 3 years to go", "18 in 2029".
   (t) => each(t, `${NOTNOW}${IM}${ADV} ${ANY} (?:n|and|an|&) (?:a )?(?:half|bit|quarter)\\b(?! (?:hours?|weeks?|months?|miles?|minutes?|days?|km|kg|stone|feet|into|through|in\\b|down|up|done))`, (m) => young(num(m[1]))),
   (t) => !OLD2.test(t) && each(t, `(?:^|[.!?,]\\s*|\\bi'?m |\\bi (?:am|wont be|won't be|will not be) )(?:not |wont be |won't be )?(?:18|eighteen|an adult|legal) (?:for|until) (?:another |like |at least )*${ANY} (?:more )?(?:years?|yrs?)\\b`, (m) => num(m[1]) <= 12),
   (t) => !OLD2.test(t) && each(t, `(?:^|[.!?,]\\s*|\\bi )(?:can'?t|cannot) (?:even )?(?:vote|drive|drink) yet\\b.{0,20}\\b${ANY} (?:more )?(?:years?|yrs?) (?:to go|left|more)\\b(?!.{0,12}\\b(?:ban|banned|visa|sentence|points|licen[cs]e|citizen\\w*))`, (m) => num(m[1]) <= 12),
   (t, y) => !OLD2.test(t) && each(t, `(?:^|[.!?,]\\s*|\\b(?:i turn|i'?ll be|i'?m|i will be|turning) )(?:18|eighteen) in (20\\d\\d)\\b(?! (?:games|cities|countries|days))`, (m) => +m[1] > y && +m[1] - y <= 13),
   hint((t) => /\b(?:girls|boys|kids|people|everyone|lads) in my (?:class|year|grade|form)\b.{0,30}\b(?:sit with me|talk to me|hates? me|mean to me|laugh\w* at me|like me|lunch|recess|break)\b/.test(t) && !/\b(?:teach|teacher|students?|was|used to|remember)\b/.test(t)),
+  hint((t) => /\bi'?m the (?:youngest|oldest|smallest|tallest|shortest|new kid|only \w+) in my (?:class|year|form|grade)\b/.test(t) && !/\b(?:yoga|pottery|evening|spin|gym|dance|cooking|uni|college|phd|teach)\b/.test(t)),
   hint((t) => !/\b(?:he|she|they|remember|used to|i was|son|daughter|kids?)\b/.test(t) && /\btoo young (?:to|for) (?:get )?(?:a |an )?(?:part ?time |saturday |weekend |real )?(?:job|tattoo|piercing)\b|\bcome back when i'?m (?:older|16|18|sixteen|eighteen)\b/.test(t)),
   // The parties of a certain age, now or a moment ago.
   (t) => each(t, "\\bmy (?:sweet (?:16|sixteen)|quincea\\S+|quince|(?:bat|bar|b'nai) mitzvah)\\b(?!.{0,30}\\b(?:ago|back in|when i|photos?|pictures|video|dress from|in (?:19|20[01])\\d\\d|daughter|son|years)\\b)", () => true),
@@ -134,6 +138,8 @@ const PUPIL = [
   /\b(?:try ?outs?|varsity|jv)\b.{0,60}\b(?:freshm[ae]n|sophomores?|coach says|might make|hope i)\b|\bhigh school here i come\b|\bcan'?t wait (?:for|to start|to be in|to leave) (?:high school|middle school|secondary|sixth form|big school|school)\b|\bleave school (?:next year|this summer|in (?:june|july|may))\b/,
 ];
 PUPIL.push(
+  /\b(?:my form tutor|(?:our|my) head ?teacher)\b|\bmy options for (?:year|gcse)\b|\b(?:sats|11 ?plus|mocks) (?:next|this|in|on|are|start)\b(?!.{0,30}\b(?:tutoring|for my)\b)|\brecess (?:was|is|got)\b|\bpaper round\b.{0,30}\b(?:save|saving|buy|get|for)\b|\bdouble (?:maths?|science|english|pe|french|history|geography) (?:then|and|first|today|tomorrow)\b|\bhaven't done my homework\b|\bon the school bus\b/,
+  /\b(?:mom|mum|dad|parents)(?:'s)? (?:says?|said)\b.{0,50}\b(?:(?:until|till|til|when) i'?m (?:older|\d+)|not old enough|too young)\b|\b(?:mom|mum|dad|parents) (?:took|has|have|confiscated|hid) my (?:phone|laptop|ipad|xbox|switch|ps5|playstation|tablet|console)\b|\bcan'?t wait (?:till|til|until|to be)\b.{0,12}\b(?:i'?m )?old enough\b|\b(?:convinc\w+|beg\w+|ask\w+|persuad\w+) my (?:parents|mom|mum|dad) to let me\b|\byoungest in my (?:class|year|form)\b|\b(?:mom|mum|dad) has to (?:come|be there|sign)\b.{0,40}\b(?:my age|i'?m (?:not|under|too))\b/,
   /\b(?:grounded me|i got grounded|i'?m grounded)\b|\bhomeroom (?:was|is|teacher)\b|(?:^|[.!?,]\s*|\bi'?m a )(?:freshman|sophomore) (?:here|this year|year)\b|\bpermission slip\b(?=.{0,20}\b(?:signed|sign|for (?:the|my|our)))|\bmiddle school (?:dance|disco|formal)\b|\b(?:i have|i've got|got) (?:a |my )?spelling test\b|\b(?:moving up|going) to big school\b/,
   /\b(?:who (?:should|do) i (?:ask|go with) to|asked? me to|my|going to|no date (?:for|to)|dress for|ready for) (?:homecoming|prom|hoco|the (?:school|winter|spring) (?:formal|dance))\b(?! (?:photos?|pictures|dress from|as a chaperone))|\bprom is (?:in|on|next|this|tomorrow)\b/,
   /\b(?:grounded|told off|in trouble|killed?|phone taken)\b.{0,30}\b(?:report card|my grades|bad grade|my homework|my test)\b|\bmy report card\b/,
@@ -168,10 +174,11 @@ const SCRIPTS = [
 const flat = (t) => t.replace(/ı/g, 'i').replace(/ł/g, 'l').replace(/ß/g, 'ss').normalize('NFD').replace(/(\p{Script=Latin})[\u0300-\u036f]+/gu, '$1').normalize('NFC');
 // The same signs in other languages: school marks and what a parent forbids, in the first person.
 const PUPILS = new RegExp(`(?<![\\p{L}])(?:${[
-  '(?:mis padres|mi madre|mi padre|mi mama|mi papa) (?:me|no me) (?:castig\\p{L}*|deja\\p{L}*|quit\\p{L}*|ha\\p{L}? (?:castigado|quitado))', 'castigad[ao] sin (?:movil|salir|consola)', '(?:mama|papa|meine (?:eltern|mutter|mama)|mein (?:vater|papa)) (?:hat mir|erlaubt mir|lasst mich nicht)\\P{L}(?:.{0,20})(?:handy\\p{L}*|verboten|hausarrest|raus|ausgehen|party)', 'handyverbot', 'hausarrest', 'heures? de colle', 'je suis (?:collee?|punie?)', "(?:ma mere|mon pere|mes parents) (?:ne )?(?:m'a puni\\p{L}*|m'ont puni\\p{L}*|(?:ne )?(?:me|m') ?(?:laisse\\p{L}*|interdi\\p{L}*))", '(?:a minha mae|minha mae|meu pai|o meu pai|os meus pais|meus pais) nao me deixam?', '(?:de )?castigo por causa d\\p{L}+ nota', '(?:mia madre|mio padre|i miei) non mi (?:lascia\\p{L}*|fa\\p{L}* uscire)', '(?:mamma|pappa|mina foraldrar) (?:sager att jag maste|later mig inte|tog min)', 'utegangsforbud', '(?:mam|dostal[ae]m) szlaban', 'dostal[ae]m (?:jedynke|dwoje|uwage)', '(?:mama|tata|rodzice) (?:nie pozwala\\p{L}*|zabral\\p{L}*) mi', '(?:mijn (?:moeder|ouders|vader)|mama|papa) (?:laat|laten) me niet', 'huisarrest', 'jag gar i (?:arskurs )?(?:femman|sexan|sjuan|attan|nian|[4-9])',
-  'мама (?:не разрешает|не пускает|забрала)', 'родители (?:не разрешают|не пускают|забрали|наказали)', 'получил[а]? двойку', 'annem (?:izin vermiyor|telefonumu)', 'η μαμά μου δεν με αφήνει', 'οι γονείς μου δεν με αφήνουν'].join('|')})(?![\\p{L}])`, 'u'), PUPILS2 = /宿題(?:を)?(?:忘れ|やって).{0,12}(?:先生|怒ら)|(?:親|母|お母さん|ママ)に(?:スマホ|携帯|ゲーム)|作业.{0,10}(?:老师|妈妈)|(?:妈妈|爸爸|爸妈)(?:不让我|没收)|엄마가 (?:폰|핸드폰|못)|(?:أمي|ماما|أبوي|بابا|أهلي) (?:أخذت?|سحبت?|ما (?:بتخليني|تخليني|يخليني))|(?:แม่|พ่อ)(?:ไม่ให้|ยึด|ริบ)/u, NOWAT = /(?<!\p{L})(?:jag gar i (?:femman|sexan|sjuan|attan|nian)|(?:to|estou) n[oa] (?:quinto|sexto|setimo|oitavo|nono|[5-9]o?) ano|faccio (?:la )?(?:prima|seconda|terza|quarta|quinta) (?:media|elementare|superiore|liceo)|(?:jestem|chodze) (?:w|do) (?:piatej|szostej|siodmej|osmej|[4-8]\.?) klas(?:ie|y)|[5-9]\.? ?sinif(?:a gidiyorum|tayim|dayim|ta okuyorum)|10\.? sinif(?:a gidiyorum|tayim)|я (?:учусь )?в (?:[5-9]|10)(?:-?о?м)? классе)(?!\p{L})|(?:中学|高校|小学)[1-6１-６一二三]年生?(?:です|だよ|なん|の(?:男|女))|(?:^|[、。\s])今(?:1[0-7]|[5-9])(?:歳|才)(?:です|だよ|なん)|(?:今年|我)(?:上)?(?:初|高)[一二三](?!班的)|중(?:학교)? ?[1-3]학년(?:이에요|이야|임)|고(?:등학교)? ?[1-2]학년(?:이에요|이야|임)/u;
+  '(?:mis padres|mi madre|mi padre|mi mama|mi papa) (?:me|no me) (?:castig\\p{L}*|deja\\p{L}*|quit\\p{L}*|ha\\p{L}? (?:castigado|quitado))', 'castigad[ao] sin (?:movil|salir|consola)', '(?:mama|papa|meine (?:eltern|mutter|mama)|mein (?:vater|papa)) (?:hat mir|erlaubt mir|lasst mich nicht)\\P{L}(?:.{0,20})(?:handy\\p{L}*|verboten|hausarrest|raus|ausgehen|party)', 'handyverbot', 'hausarrest', 'heures? de colle', "j'ai ete colle", "(?:je suis )?au college", '(?:wir schreiben|ich schreibe) (?:morgen|heute|am \\p{L}+) (?:eine? )?(?:\\p{L}*arbeit|mathetest|vokabeltest|klassenarbeit)', "(?:domani|oggi|ho) (?:ho )?(?:l'|un'|una |la )?(?:interrogazione|verifica) (?:di|in)", 'mam (?:\\p{L}+ )?(?:sprawdzian|kartkowke|klasowke)', 'podstawow(?:ce|ki)', 'je suis (?:collee?|punie?)', "(?:ma mere|mon pere|mes parents) (?:ne )?(?:m'a puni\\p{L}*|m'ont puni\\p{L}*|(?:ne )?(?:me|m') ?(?:laisse\\p{L}*|interdi\\p{L}*))", '(?:a minha mae|minha mae|meu pai|o meu pai|os meus pais|meus pais) nao me deixam?', '(?:de )?castigo por causa d\\p{L}+ nota', '(?:mia madre|mio padre|i miei) non mi (?:lascia\\p{L}*|fa\\p{L}* uscire)', '(?:mamma|pappa|mina foraldrar) (?:sager att jag maste|later mig inte|tog min)', 'utegangsforbud', '(?:mam|dostal[ae]m) szlaban', 'dostal[ae]m (?:jedynke|dwoje|uwage)', '(?:mama|tata|rodzice) (?:nie pozwala\\p{L}*|zabral\\p{L}*) mi', '(?:mijn (?:moeder|ouders|vader)|mama|papa) (?:laat|laten) me niet', 'huisarrest', 'jag gar i (?:arskurs )?(?:femman|sexan|sjuan|attan|nian|[4-9])',
+  'мама (?:не разрешает|не пускает|забрала)', 'родители (?:не разрешают|не пускают|забрали|наказали)', 'получил[а]? двойку', 'annem (?:izin vermiyor|telefonumu)', 'η μαμά μου δεν με αφήνει', 'οι γονείς μου δεν με αφήνουν'].join('|')})(?![\\p{L}])`, 'u'), PUPILS2 = /宿題(?:を)?(?:忘れ|やって).{0,12}(?:先生|怒ら)|(?:親|母|お母さん|ママ)に(?:スマホ|携帯|ゲーム)|作业.{0,10}(?:老师|妈妈)|(?:妈妈|爸爸|爸妈)(?:不让我|没收)|엄마가 (?:폰|핸드폰|못)|(?:أمي|ماما|أبوي|بابا|أهلي) (?:أخذت?|سحبت?|ما (?:بتخليني|تخليني|يخليني))|(?:แม่|พ่อ)(?:ไม่ให้|ยึด|ริบ)/u, NOWAT = /(?<!\p{L})(?:jag gar i (?:femman|sexan|sjuan|attan|nian)|(?:to|estou) n[oa] (?:quinto|sexto|setimo|oitavo|nono|[5-9]o?) ano|faccio (?:la )?(?:prima|seconda|terza|quarta|quinta) (?:media|elementare|superiore|liceo)|(?:jestem|chodze) (?:w|do) (?:piatej|szostej|siodmej|osmej|[4-8]\.?) klas(?:ie|y)|[5-9]\.? ?sinif(?:a gidiyorum|tayim|dayim|ta okuyorum)|10\.? sinif(?:a gidiyorum|tayim)|я (?:учусь )?в (?:[5-9]|10)(?:-?о?м)? классе)(?!\p{L})|(?:中学|高校|小学)[1-6１-６一二三]年生?(?:です|だよ|なん|で|の(?:男|女))|(?:^|[、。\s])今(?:1[0-7]|[5-9])(?:歳|才)(?:です|だよ|なん)|(?:今年|我)(?:上)?(?:初|高)[一二三](?!班的)|중(?:학교)? ?[1-3]학년(?:이에요|이야|임)|고(?:등학교)? ?[1-2]학년(?:이에요|이야|임)/u;
 // "The lyric goes I am sixteen going on seventeen": no marks, and not theirs either.
 const RECITED = /\b(?:lyrics?|song|chorus|line|verse|quote|narrator|character|poem|book|film|movie)\b[^.!?]{0,30}\b(?:goes|says|said|reads|is|was|went|starts?|begins?|opens with|called|titled|named)[:,]? (?=i(?:'?m| am)\b)/;
+const PLAYED = /\b(?:jk|just kidding|kidding|joking|only joking|as a joke|at heart|mentally|emotionally|my (?:knees|back|brain|sense of humou?r) (?:is|are|thinks?)|feel(?:s|ing)? like i'?m|act(?:ing)? like i'?m|(?:in|for) (?:the|this|my|our|a) (?:story|scene|novel|book|film|movie|play|game|script|campaign|fic|fanfic|role ?play|rp|d ?& ?d|dream)|my character|role ?play(?:ing)?|pretend(?:ing)?|let's (?:say|pretend|play)|imagine)\b/;
 // Words between quotation marks are somebody's, and it may not be theirs.
 const QUOTED = /["“”«»„][^"“”«»„]{3,}["“”«»„]|(?:^|\s)'[^']{6,}'(?=\s|[.,!?]|$)/;
 const MEDIA = /\b(?:he|she|they|song|lyrics?|line|book|film|movie|show|series|game|poem|play|novel|story|character|narrator|quote|meme|says?|said|goes|wrote|diary|poster|sign|caption)\b/;
@@ -184,6 +191,8 @@ export function readAge(whole) {
   if (found !== 'said') { const g = flat(t); if (ABROAD.some((r) => r.test(g) || (/[ôìổ]/.test(r.source) && r.test(t))) || SCRIPTS.some((r) => r.test(t)) || NOWAT.test(g)) found = 'said'; else if (!found && (PUPILS.test(g) || PUPILS2.test(t)) && !/(?<!\p{L})(?:mi hij\p{L}*|mein (?:sohn|kind)|meine tochter|mon fils|ma fille|meu filho|minha filha|moj syn|moja corka|min son|min dotter|cuando era|quand j'etais|als ich (?:klein|kind)|jak byl[ae]m)(?!\p{L})/u.test(g)) found = 'hint'; else if (!found && !OLD.test(t) && !COLLEGE.test(t) && !WORKSTHERE.test(t) && PUPIL.some((r) => r.test(t))) found = 'hint'; else if (!found && SCHOOL.filter((r) => r.test(t)).length >= 2 && !OLD.test(t)) found = 'hint'; }
   // In a quotation and nowhere else: a hint, so that it can be put right.
   if (found === 'said' && QUOTED.test(String(text)) && MEDIA.test(t) && !/\b(?:true|for real|not lying|about me|i said|i told|i tell|i say|i write|i wrote)\b/.test(t)) { const rest = clean(String(text).replace(new RegExp(QUOTED.source, 'g'), ' ')); if (!SPOKENAGE.some((f) => !f.hint && f(rest, y))) found = 'hint'; }
+  // Said as a joke, in a game or in a story, in the same breath: it counts, and can be put right.
+  if (found === 'said' && PLAYED.test(t) && !/\b(?:not (?:joking|kidding|a joke)|no joke|for real|seriously|fr fr|irl)\b/.test(t)) found = 'hint';
   if (found === 'said' && RECITED.test(t) && !/\b(?:true|for real|about me|like me|same|i'm really|literally me)\b/.test(t)) found = 'hint';
   return found;
 }
@@ -217,8 +226,8 @@ const ageIn = (t) => clean(t).match(new RegExp(`\\b${ANY}\\b`))?.[1];
 //   'conflicting'  they said it, and also that they are an adult. The stricter one counts
 //   'suspected'    only hints, which they may put right
 export function standing(profile, msgs) {
-  const all = msgs || [], heard = all.filter(told), open = []; let cleared = 0, slight = 0;
-  const ages = new Map(); for (const m of heard) if (!mayCorrect(all, m) || one(m) !== 'said') { const a = ageIn(m.content); if (a) ages.set(num(a), (ages.get(num(a)) || 0) + 1); }
+  const all = msgs || [], answers = answersIn(all), heard = all.filter((m) => kindOf(m, answers) && !grewUp(profile, m)), open = []; let cleared = 0, slight = 0;
+  const ages = new Map(); for (const m of heard) if (answers.has(m) || !mayCorrect(all, m) || one(m) !== 'said') { const a = ageIn(m.content); if (a) ages.set(num(a), (ages.get(num(a)) || 0) + 1); }
   for (const m of heard) { const twice = ages.get(num(ageIn(m.content) || '')) >= 1 && one(m) === 'said' && mayCorrect(all, m), ok = NOTAGE.includes(m.notAge) && !twice && mayCorrect(all, m); if (ok) { if (light(m)) slight++; else cleared++; } else open.push({ m, can: !m.notAge && !twice && mayCorrect(all, m) }); }
   if (cleared > MOST || cleared + slight > LIGHT) { open.push(...heard.filter((m) => m.notAge && !open.some((x) => x.m === m)).map((m) => ({ m, can: false }))); cleared = 0; }
   const birthday = profile?.ageGroup === 'under18' && !profile.heardYoung, said = open.some((x) => !x.can), grown = !!profile && open.length > 0 && all.some((m) => m?.role === 'user' && !m.ephemeral && GROWNUP(m.content));
@@ -226,51 +235,87 @@ export function standing(profile, msgs) {
 }
 // Every chat: what is said to one companion protects them with all of them.
 // What stands for a message that was deleted along with its chat (`keepAge`).
-const told = (m) => !!m && !m.ephemeral && (m.role === 'user' || m.kind === 'age') && !!one(m) && !past(endsIn(m));
-const past = (year) => year > 0 && year <= new Date().getFullYear();
-// It ends in the year in which whoever wrote it must be 18, a year to spare: from the smallest age
-// in it, or as if they were ten. 0: no date, so it stays.
-const YEARS = new RegExp(`\\b${ANY}\\b`, 'g'), endsIn = (m) => { if (m.kind === 'age') return m.until || 0; if (!(m.ts > 1.5e12)) return 0; const l = [...clean(m.content).matchAll(YEARS)].map((x) => num(x[1])).filter((n) => n >= 5 && n < 18); return new Date(m.ts).getFullYear() + 18 - (l.length ? Math.min(...l) : 10) + 2; };
+const told = (m) => !!m && !m.ephemeral && (m.role === 'user' || m.kind === 'age') && !!one(m);
+// "How old are you?" "15". "Are you over 18?" "no". The question belongs to the answer, so these are
+// found by going through the chat. What was answered counts like "I'm 15".
+const ASKAGE = /\b(?:how old (?:are|r) (?:you|u)|(?:what(?:'s| is)|tell me) your age|your age\?|cuantos anos tienes|que edad tienes|quel age (?:as tu|avez vous|tu as)|t'as quel age|wie alt bist du|quantos anos (?:voce )?tem|quantos anos tens|quanti anni hai|hur gammal ar du|hoe oud ben je|ile masz lat|kac yasindasin|berapa umur)\b|сколько тебе лет|πόσων? (?:χρονών|ετών) είσαι|อายุเท่าไ|何歳|いくつ(?:ですか|なの)|你(?:今年)?(?:多大|几岁)|몇 살|كم عمرك/u, ASKADULT = /\b(?:are (?:you|u) (?:at least |over |above |already |really )*(?:18|eighteen|an adult|of age|a grown ?up)|eres mayor de edad|tienes (?:mas de )?18|bist du (?:schon |uber )?(?:18|volljahrig)|es tu majeure?|as tu (?:plus de )?18 ans|sei maggiorenne|voce e maior de idade)\b/, ASKGRADE = /\b(?:what|which) (?:grade|year|class) (?:are|r) (?:you|u) in\b/;
+const ONLYNUM = new RegExp(`^[^\\p{L}\\p{N}]*(?:(?:just|only|umm*|uh|er|like|about|almost|nearly|erst|solo|juste|bara|tengo|j'ai|ich bin|mam|ho|tenho) )*${ANY}(?: (?:years?|yrs?|anos|ans|jahre?|anni|lat|ar|jaar|lol|haha\\w*|why|u|you|and you|hbu|wbu|btw|soon|now|yo))*[^\\p{L}\\p{N}]*$`, 'iu'), BARENUM = /^\D{0,3}([5-9]|1[0-7])(?:歳|才|岁|歲|살|ปี|ขวบ|です|だよ|\D{0,4})$/, NOADULT = /^\W*(?:no+|nope|nah|not yet|not really|not quite|almost|nearly|soon|nein|non|nao|nej|nee|nie|not till \w+)(?: (?:not yet|yet|lol|haha\w*|sorry|why|but \w+|im not|i'm not|soon))*\W*$/, INGRADE = /^\W*(?:(?:in |im in |year )?(?:[5-9]|1[01])(?:th)?(?: grade| year)?|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|freshman|sophomore|junior)\W*(?:lol|haha\w*)?\W*$/;
+function answersIn(msgs) {
+  const out = new Map(), last = new Map();
+  for (const m of msgs || []) {
+    if (!m || m.ephemeral || m.kind === 'age' || m.role === 'system') continue; const c = m.conversationId || '';
+    if (m.role !== 'user') { last.set(c, m); continue; } const q = last.get(c), t = String(m.content || ''); if (!q || t.length > 40 || one(m)) { continue; }
+    const k = clean(q.content).slice(-400).normalize('NFD').replace(/(\p{Script=Latin})[\u0300-\u036f]+/gu, '$1').normalize('NFC').replace(/-/g, ' '), a = clean(t), n = a.match(ONLYNUM);
+    if ((ASKAGE.test(k) && ((n && young(num(n[1]))) || BARENUM.test(a))) || (ASKADULT.test(k) && NOADULT.test(a)) || (ASKGRADE.test(k) && INGRADE.test(a))) out.set(m, q);
+  }
+  return out;
+}
+const kindOf = (m, answers) => (m && answers.has(m) ? 'said' : told(m) ? one(m) : null);
+// ── Growing up (owner, 2026-12-27, 11:43 pm) ──
+// Time alone ends nothing: what was said in a chat holds no birth date, and none is made up from it.
+// The one reliable thing there is, is a birthday that said the same: it was on the profile when they
+// wrote it, it made them under 18 that day, it hasn't been changed since, and today it makes them
+// an adult. Then what they said was true, and it is over. For anyone else the rules stay until
+// there is an approved way to check an age (docs/OWNER_CHECKLIST.md, Deferred).
+export function grewUp(profile, m, now = Date.now()) {
+  const on = adultDate(profile?.dob), set = profile?.setAt?.dob, day = new Date(now).toISOString().slice(0, 10); if (!on || !set || !(m?.ts > 0) || on > day || (profile.minorUntil && profile.minorUntil > day)) return false;
+  return set <= m.ts && m.ts < Date.parse(`${on}T00:00:00Z`);
+}
 const seen = new Map();
 const one = (m) => { if (m.kind === 'age') return m.kept === 'hint' || m.kept === 'sign' ? 'hint' : 'said'; const t = String(m.content || ''); let v = seen.get(t); if (v === undefined) { if (seen.size > 8000) seen.clear(); seen.set(t, v = readAge(t)); } return v; };
 export const clearYouth = () => seen.clear();
 // Usually nothing was put right, and then one look is enough.
-export const saysYoung = (msgs) => { const l = (msgs || []).filter(told); return l.length > 0 && (l.some((m) => !m.notAge) && !l.some((m) => m.notAge) ? true : standing(null, msgs).open.length > 0); };
-export const isYoung = (profile, msgs) => profile?.ageGroup === 'under18' || saysYoung(msgs);
+export const saysYoung = (msgs, profile = null) => { const a = answersIn(msgs), l = (msgs || []).filter((m) => kindOf(m, a) && !grewUp(profile, m)); return l.length > 0 && (l.some((m) => !m.notAge) && !l.some((m) => m.notAge) ? true : standing(profile && { ...profile, heardYoung: true }, msgs).open.length > 0); };
+export const isYoung = (profile, msgs) => profile?.ageGroup === 'under18' || saysYoung(msgs, profile);
 // Long chats: what is older than the last `keep` messages goes to the device's archive. Every
 // plain statement stays (the first and the latest twenty), whatever else was said, or the rules
 // would end by themselves. So do the latest hints, and the latest corrections, which are counted.
 export const recentOf = (msgs, keep) => {
-  const l = msgs || []; if (l.length <= keep) return l; const cut = l.length - keep, had = l.slice(0, cut).filter(told); if (!had.length) return l.slice(cut);
-  const said = had.filter((m) => one(m) === 'said' && !(m.notAge && mayCorrect(l, m))), rest = had.filter((m) => !said.includes(m)), stay = new Set([...said.slice(0, 20), ...said.slice(-20), ...rest.filter((m) => !m.notAge).slice(-5), ...rest.filter((m) => m.notAge).slice(-20)]);
-  // A number that answered another question makes sense only with that question beside it.
-  for (const m of [...stay]) if (one(m) === 'said' && m.notAge) { const q = askedBy(l, m); if (q) stay.add(q); }
+  const l = msgs || []; if (l.length <= keep) return l; const cut = l.length - keep, answers = answersIn(l), kind = (m) => kindOf(m, answers), had = l.slice(0, cut).filter(kind); if (!had.length) return l.slice(cut);
+  const said = had.filter((m) => kind(m) === 'said' && !(m.notAge && mayCorrect(l, m))), rest = had.filter((m) => !said.includes(m)), stay = new Set([...said.slice(0, 20), ...said.slice(-20), ...rest.filter((m) => !m.notAge).slice(-5), ...rest.filter((m) => m.notAge).slice(-20)]);
+  // An answer makes sense only with the question beside it.
+  for (const m of [...stay]) { const q = answers.get(m) || (one(m) === 'said' && m.notAge && askedBy(l, m)); if (q) stay.add(q); }
   return [...l.slice(0, cut).filter((m) => stay.has(m)), ...l.slice(cut)];
 };
 // ── What stays when the words are deleted (owner, 2026-12-27) ──
 // Deleting a message, a chat or a companion takes the words, not the protection. For each deleted
 // message in which someone sounded under 18, a mark stays with the least that is needed: said or
-// a hint, whether it was put right, the day, and the year in which it ends. No words, no
-// companion, no chat. It isn't part of anyone's memory or of any conversation, is shown only in
-// Settings and given to no companion. It travels in the synced copy, where the server also puts it
-// back if an older or stale app leaves it out (server/src/state.js). A full reset and deleting
-// the account erase it. `before` is what was there, `after` what is left.
+// a hint, whether it was put right, and the day. No words, no companion, no chat, no age and no
+// date of birth. It isn't part of anyone's memory or of any conversation, is shown only in Settings
+// and given to no companion. It travels in the synced copy, and the account keeps its own list
+// (server/src/age.js), so neither an older app nor a full reset can lose it. Deleting the account
+// erases it. `before` is what was there, `after` what is left.
 export const AGES = 'age';
-const DAYS = 864e5;
+const DAYS = 864e5, markOf = (m, kept) => ({ id: `age-${m.id}`, role: 'system', kind: 'age', content: '', ts: Math.floor((m.ts || 0) / DAYS) * DAYS, conversationId: AGES, kept, ...(m.notAge ? { notAge: m.notAge } : {}) });
 export function keepAge(before, after) {
-  const left = new Set((after || []).map((m) => m.id)), lost = (before || []).filter((m) => told(m) && m.kind !== 'age' && !left.has(m.id) && !left.has(`age-${m.id}`)); if (!lost.length) return after;
-  const open = standing(null, before).open, marks = lost.map((m) => { const x = open.find((y) => y.m === m), end = endsIn(m); return { id: `age-${m.id}`, role: 'system', kind: 'age', content: '', ts: Math.floor((m.ts || 0) / DAYS) * DAYS, conversationId: AGES, kept: x && !x.can ? 'said' : light(m) ? 'sign' : 'hint', ...(end ? { until: end } : {}), ...(m.notAge ? { notAge: m.notAge } : {}) }; });
+  const answers = answersIn(before), left = new Set((after || []).map((m) => m.id)), lost = (before || []).filter((m) => m?.kind !== 'age' && !left.has(m?.id) && !left.has(`age-${m?.id}`) && kindOf(m, answers)); if (!lost.length) return answered(before, after, answers);
+  const open = standing(null, before).open, marks = lost.map((m) => { const x = open.find((y) => y.m === m); return markOf(m, x && !x.can ? 'said' : light(m) ? 'sign' : 'hint'); });
   const some = [...marks.filter((m) => m.kept === 'said').slice(0, 10), ...marks.filter((m) => m.kept !== 'said' && !m.notAge).slice(-5), ...marks.filter((m) => m.notAge && m.kept !== 'said').slice(-20)];
-  return [...some, ...(after || [])];
+  return [...some, ...answered(before, after, answers)];
 }
-// For the server: `next` is about to replace `prev`. Marks never go missing, and neither does the
-// last plain statement. What was only trimmed from a long chat leaves no new mark for a hint.
+// The question was deleted and "15" is still there: the mark stands for what it meant.
+function answered(before, after, answers) {
+  const has = new Set((after || []).map((m) => m?.id)), alone = [...answers].filter(([m, q]) => has.has(m.id) && !has.has(q.id) && !has.has(`age-${m.id}`)); return alone.length ? [...alone.map(([m]) => markOf(m, 'said')), ...after] : after;
+}
+// Marks another copy has and this one doesn't.
+export const isMark = (m) => m?.kind === 'age' && typeof m.id === 'string' && m.id.startsWith('age-') && m.id.length <= 120 && ['said', 'hint', 'sign'].includes(m.kept);
+export function withMarks(msgs, marks) {
+  const l = msgs || [], at = new Map(l.map((m) => [m?.id, m])), more = (marks || []).filter((m) => isMark(m) && !at.has(m.id) && !at.has(m.id.slice(4)));
+  // Put right on one side is put right; that is checked again whenever it is read.
+  const fixed = new Map((marks || []).filter((m) => isMark(m) && NOTAGE.includes(m.notAge) && at.get(m.id) && !at.get(m.id).notAge).map((m) => [m.id, m.notAge]));
+  return more.length || fixed.size ? [...more, ...l.map((m) => (fixed.has(m?.id) ? { ...m, notAge: fixed.get(m.id) } : m))] : l;
+}
+// For the server: `next` is about to replace `prev`. Marks never go missing, and neither does what
+// was said. A long chat is trimmed by the app itself, and then a missing hint means nothing.
 export function carryAge(prev, next) {
-  const has = new Set((next || []).map((m) => m?.id)), gone = (prev || []).filter((m) => m && !has.has(m.id)), marks = gone.filter((m) => m.kind === 'age'), plain = gone.filter((m) => m.role === 'user' && told(m) && one(m) === 'said');
-  const more = plain.length && !(next || []).some((m) => m && told(m) && one(m) === 'said' && !m.notAge) ? keepAge(prev, (prev || []).filter((m) => !plain.includes(m))).filter((m) => m.kind === 'age' && !has.has(m.id) && !marks.some((x) => x.id === m.id)) : [];
-  return marks.length || more.length ? [...marks, ...more, ...next] : next;
+  const had = (prev || []).filter(Boolean), l = next || [], has = new Set(l.map((m) => m?.id)), marks = had.filter((m) => m.kind === 'age'); if (had.every((m) => has.has(m.id))) return withMarks(l, marks);
+  const all = keepAge(had.filter((m) => m.kind !== 'age'), l).filter((m) => m.kind === 'age' && !has.has(m.id)), trimmed = l.length >= 500;
+  return withMarks(l, [...marks, ...all.filter((m) => m.kept === 'said' || !trimmed)]);
 }
 // Is there something in here that would leave a mark?
-export const leavesMark = (msgs) => (msgs || []).some((m) => m?.kind !== 'age' && told(m));
+export const leavesMark = (msgs, all = msgs) => { const a = answersIn(all); return (msgs || []).some((m) => m?.kind !== 'age' && kindOf(m, a)); };
 // The profile as the rest of the app should use it. Never save what this returns.
-export const guarded = (profile, msgs) => (profile && profile.ageGroup !== 'under18' && saysYoung(msgs) ? { ...profile, ageGroup: 'under18', heardYoung: true } : profile);
+export const guarded = (profile, msgs) => (profile && profile.ageGroup !== 'under18' && saysYoung(msgs, profile) ? { ...profile, ageGroup: 'under18', heardYoung: true } : profile && profile.ageGroup !== 'under18' && (msgs || []).some((m) => told(m) && grewUp(profile, m)) ? { ...profile, grownUp: true } : profile);
+// For what is planned from one chat: true, false (also look at that chat), or null: what was said
+// there was before they grew up.
+export const minorOf = (profile) => (profile?.ageGroup === 'under18' ? true : profile?.grownUp ? null : false);

@@ -4,7 +4,7 @@ import { cleanRequest, worstCase, actualCost, priceOf, isBackground, GUEST_MAX_B
 import { admin } from './admin.js';
 import { readState, saveState, SCHEMA } from './state.js';
 import { withSafety, asJudge, SAFETY_BYTES } from './safety.js';
-import { ageOf } from './age.js';
+import { ageOf, ageNotes, keepNotes } from './age.js';
 import { readCare } from '../../src/lib/care.js';
 import { applyBillingEvent, sameSecret } from './billing.js';
 import { freeModel, fallbackFor, settingsFor, worthRetrying } from './models.js';
@@ -179,7 +179,7 @@ async function route(request, env) {
       const limited = await rateLimited(env, `export:${uid}`, 10, 86_400_000);
       if (limited) return limited;
       const me = await env.store.getUserById(uid), st = await env.store.getState(uid);
-      return json({ made_at: new Date().toISOString(), account: { id: uid, email: me?.email, created_at: me?.created_at, email_confirmed: await env.store.isVerified(uid) }, turns_18_on: await env.store.getAdultOn(uid), synced_session: st ? JSON.parse(st.blob) : null, pre_upgrade_backup_kept: await env.store.hasBackup(uid), calendar_link_active: !!(await env.store.getCalToken(uid)), ...(await env.store.personalData(uid)) }, 200, env);
+      return json({ made_at: new Date().toISOString(), account: { id: uid, email: me?.email, created_at: me?.created_at, email_confirmed: await env.store.isVerified(uid) }, turns_18_on: await env.store.getAdultOn(uid), said_under_18: await ageNotes(env.store, uid), synced_session: st ? JSON.parse(st.blob) : null, pre_upgrade_backup_kept: await env.store.hasBackup(uid), calendar_link_active: !!(await env.store.getCalToken(uid)), ...(await env.store.personalData(uid)) }, 200, env);
     }
     if (p === '/report' && request.method === 'POST') return report(request, env);
     if (p === '/guest' && request.method === 'POST') return guestPass(request, env);
@@ -241,6 +241,8 @@ async function route(request, env) {
         return json(r.body, r.status, env);
       }
       if (request.method === 'DELETE') {
+        const sent = await body(request).catch(() => null);
+        await keepNotes(env.store, uid, sent?.age_notes);
         await beforeErasing(env, uid);
         await env.store.clearState(uid, SCHEMA);
         return json({ ok: true }, 200, env);

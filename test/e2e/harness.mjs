@@ -12,6 +12,7 @@ import { execSync } from 'node:child_process';
 import { memoryStore } from '../../server/src/store-memory.js';
 import { handle } from '../../server/src/handlers.js';
 import { readState, saveState } from '../../server/src/state.js';
+import { keepNotes } from '../../server/src/age.js';
 
 function loadPlaywright() {
   const req = createRequire(import.meta.url);
@@ -46,7 +47,7 @@ export async function startServer(dist) {
       if (mock.oldServer) return send(req.method === 'PUT' ? (mock.puts.push(JSON.parse(raw)), { ok: true }) : { state: null, updated_at: null });
       let r;
       if (req.method === 'PUT') { r = await saveState({ store: mock.store, BACKUP_KEY: 'b'.repeat(40) }, 'u', JSON.parse(raw)); mock.puts.push({ status: r.status, body: JSON.parse(raw) }); }
-      else if (req.method === 'DELETE') { await mock.store.clearState('u', 2); r = { status: 200, body: { ok: true } }; }
+      else if (req.method === 'DELETE') { await keepNotes(mock.store, 'u', null); await mock.store.clearState('u', 2); r = { status: 200, body: { ok: true } }; }
       else { r = await readState(mock.store, 'u', Number(url.searchParams.get('schema')) || 1, url.searchParams.get('since')); await new Promise((x) => setTimeout(x, mock.stateDelayMs)); }
       return send(r.body, r.status);
     }

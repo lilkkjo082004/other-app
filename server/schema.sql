@@ -153,6 +153,10 @@ CREATE TABLE IF NOT EXISTS sign_ins (id TEXT PRIMARY KEY, user_id TEXT NOT NULL,
 -- The date each person turns 18, locked (src/age.js). Not the birth date.
 CREATE TABLE IF NOT EXISTS ages (user_id TEXT PRIMARY KEY, adult_on TEXT NOT NULL, updated_at INTEGER NOT NULL);
 
+-- That somebody said or showed in a chat that they are under 18 (src/age.js): said or a hint, whether
+-- it was put right, and the day. No words, no companion, no age. Outlasts a reset, not the account.
+CREATE TABLE IF NOT EXISTS age_notes (user_id TEXT PRIMARY KEY, notes TEXT NOT NULL, updated_at INTEGER NOT NULL);
+
 -- Billing events already handled, so none counts twice.
 CREATE TABLE IF NOT EXISTS billing_events (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, event_ts INTEGER NOT NULL, seen_at INTEGER NOT NULL);
 

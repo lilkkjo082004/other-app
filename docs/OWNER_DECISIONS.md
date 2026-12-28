@@ -229,6 +229,7 @@ How it works and how to set it up: `AI_BUDGET.md`.
 - **9 pm: a change of treatment a clinician asked for** stays possible, after a question. Dangerous misuse and unsafe stopping don't.
 - **9 pm: age correction in Settings,** without deleting conversations, for classifications that are demonstrably wrong. A credible statement of being under 18 stays. No identity documents, mandatory human review or outside age service without separate approval.
 - **11:05 pm: deleting ends nothing.** Deleting messages, chats or companions, or turning memory off, doesn't end the rules for under 18. Only the least that is needed is kept, never the words, across devices and backups; Settings and the delete questions say so; deleting the account erases it. *Received through the Jetpost note.*
+- **11:43 pm: age safety lifecycle.** An account keeps the minimal note through a full reset, and the reset says so first. Time alone never ends the protection, no birth date is made up from a chat, and a contradiction doesn't undo a credible statement. Jokes, quotations, fiction, the past and other people are told apart. No step that promises an age check that doesn't exist. *Received through the Jetpost note.* How it works: `AGE_SAFETY.md`.
 - **9 pm: second AI check:** targeted, with sums for cost, frequency, time and outcome. Inside the spending limits, no uncontrolled retries. No paid live test without approval.
 - Pull request 21 stays a draft. All four release blockers stay open.
 
@@ -238,7 +239,7 @@ How it works and how to set it up: `AI_BUDGET.md`.
 - **More questions or more misses?** With both AIs wrong, about one ordinary message in four gets the danger question, and one danger in eight gets nothing (`SAFETY.md`).
 - **A second paid AI call (about $0.0005)** for messages in doubt or in a language the app can't read. It stays inside the limits. Swedish, Greek and Thai no longer need it for every message.
 
-- **An adult who joked "I'm 15"** has no way back but a full reset, since deleting no longer ends the rules. Should there be one, and may a **full reset** keep ending them? The reset is as it was.
+- **An approved way to check an age.** Without one, an adult who joked "I'm 15" or was misread, and someone who typed an adult birthday and has since turned 18, stay under the stricter rules (`AGE_SAFETY.md`).
 - **How an adult proves a birthday was typed wrong**, and whether sign-up may show the age it works out to: `BIRTHDAY_CORRECTION.md`.
 - **For the owner and a clinician:** how long protection should last in the released app (six hours is interim), whether a chat should go back to normal sooner, and what "This isn't an emergency" should do when the danger was suicide. The careful interim rule is in `SAFETY.md`.
 - Which domain sends account emails, and whether the owner controls `other-app.com`. **Release blocker** (`release-blockers.json`).

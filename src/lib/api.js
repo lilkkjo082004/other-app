@@ -64,7 +64,8 @@ export async function deleteAccount() {
 // Synced session (lib/sync.js). Both name the schema this app understands.
 export const pullState = (since) => call(`/state?schema=${SCHEMA_VERSION}${since ? `&since=${since}` : ''}`);
 export const pushState = (body) => call('/state', { method: 'PUT', body });
-export const clearState = () => call('/state', { method: 'DELETE' });
+// `age_notes`: what must outlast a reset (youth.js keepAge).
+export const clearState = (age_notes = []) => call('/state', { method: 'DELETE', body: { age_notes } });
 
 export async function logMood(mood, { score, companionId } = {}) {
   try { await call('/mood', { method: 'POST', body: { mood, score, companionId } }); } catch (e) { /* best-effort */ }

@@ -220,7 +220,7 @@ function putRows(t, rows) {
   const c = st.openCursor(); c.onsuccess = () => { const cur = c.result; if (cur) { if (cur.value.id !== ORIGINAL && cur.value.id !== RESTORE) cur.delete(); cur.continue(); } else for (const m of rows) st.put(m); };
 }
 export async function restoreSession({ session, extra = {} }) {
-  const all = session.messages || [], cut = all.length > ARCHIVE_THRESHOLD ? all.length - KEEP_RECENT : 0, old = all.slice(0, cut), text = JSON.stringify({ ...session, messages: all.slice(cut) });
+  const all = session.messages || [], cut = all.length > ARCHIVE_THRESHOLD ? all.length - KEEP_RECENT : 0, old = all.slice(0, cut), text = JSON.stringify({ ...session, messages: cut ? recentOf(all, KEEP_RECENT) : all });      // what was said about being under 18 stays in reach
   const next = { [KEY]: text, [BACKUP]: null, ...extra }, mark = `${Math.random().toString(36).slice(2, 10)}|restore|1`, was = Object.fromEntries(Object.keys(next).map((k) => [k, localStorage.getItem(k)]));
   const noRoom = () => Object.assign(new Error('This backup is too big for this browser, so nothing was changed.'), { kept: true });
   held = true; setBusy(true);

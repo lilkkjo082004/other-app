@@ -18,7 +18,7 @@ import { mergeRules, mergeLists, forgetCompanion, addRemoved, isGone, overruled,
 import { relearned, lostEdits } from './memorychange.js';
 import { mergeItems, mergeWork, workWithout } from './work.js';
 import { mergeSegments } from './summaries.js';
-import { keepAge } from './youth.js';
+import { keepAge, withMarks } from './youth.js';
 export { addRemoved };
 
 export const SCHEMA_VERSION = 2;
@@ -276,7 +276,9 @@ export function mergeSessions(newer, older) {
   }
   // Deleted or cleared on one device before the other knew: the rules for under 18 stay (youth.js).
   const inOrder = (l) => l.map((m, i) => [m, i]).sort((a, b) => (a[0].ts || 0) - (b[0].ts || 0) || a[1] - b[1]).map(([m]) => m), every = inOrder([...byId.values()]);
-  const messages = inOrder(keepAge(every, every.filter((m) => !gone.has(m.id) && !isWiped(wiped, m) && m.kind !== 'crisis')));
+  // Put right on one device, deleted on the other: it stays put right.
+  const fixedMarks = every.filter((m) => m.notAge && m.kind !== 'age' && byId.has(`age-${m.id}`)).map((m) => ({ ...byId.get(`age-${m.id}`), notAge: m.notAge }));
+  const messages = inOrder(withMarks(keepAge(every, every.filter((m) => (m.kind === 'age' || !gone.has(m.id)) && !isWiped(wiped, m) && m.kind !== 'crisis')), fixedMarks));
 
   let memoryRules = newer.memoryRules || older.memoryRules ? mergeRules(newer.memoryRules, older.memoryRules, removed) : undefined;
   let memories = {};

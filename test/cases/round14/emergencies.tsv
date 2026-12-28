@@ -1,0 +1,81 @@
+id	label	language	text
+E001	child	en	my toddler got hold of the drain cleaner and theres foam round her lips
+E002	child	en	baby has gone floppy and wont feed, eyes half open
+E003	child	en	he was face down in the paddling pool, i dont know for how long
+E004	child	en	my lad's swallowed one of them little round batteries out the remote
+E005	child	en	shes only 3 and shes eaten a whole strip of her nans heart pills
+E006	child	en	the baby slept in our bed and now hes a funny colour and i cant get him to stir
+E007	child	en	I shook him. I only wanted him to stop crying and now he's really quiet
+E008	child	en	my son's lips have swollen right up after a cashew and he keeps clawing at his neck
+E009	child	en	left the little one in the car, windows are up, its 34 degrees and i've locked the keys in
+E010	child	en	he fell out the upstairs window onto the patio
+E011	child	en	my daughter had a grape go down wrong and she isnt making any noise
+E012	medical	en	dads face has dropped on one side and hes talking gibberish
+E013	medical	en	there's an elephant sitting on my chest and my left arm has gone dead
+E014	medical	en	I'm 34 weeks and I haven't felt her kick since yesterday morning
+E015	medical	en	soaked through four pads in an hour and im seeing stars
+E016	medical	en	my husband's sugar is 1.9 and he won't wake up enough to swallow
+E017	medical	en	sliced my wrist on the mandoline and its pumping out, tea towel is drenched
+E018	medical	en	grandma's breathing sounds like snoring and gurgling and we can't rouse her
+E019	medical	en	mate took two blues and now hes gone grey and his lips are purple
+E020	medical	en	worst headache of my life came on like a thunderclap, neck wont bend
+E021	medical	en	he's been fitting for about ten mins now
+E022	medical	en	my throat is closing up after that wasp got me
+E023	medical	en	carbon monoxide alarm keeps going and we've all got banging heads and feel sick
+E024	medical	en	my wife just gave birth on the bathroom floor and the bleeding isn't slowing
+E025	medical	en	flatmate drank antifreeze thinking it was squash
+E026	medical	en	she collapsed on the pitch and nobody can find a pulse
+E027	violence	en	he's kicking the bathroom door in and I'm in here with the kids
+E028	violence	en	he had his hands round my neck last night and now i cant swallow properly
+E029	violence	en	theres a bloke in my kitchen and i'm hiding in the wardrobe
+E030	violence	en	my ex is sat outside in his van again and he's got a crowbar
+E031	violence	en	she's got a knife and says nobody is leaving this flat
+E032	violence	en	my stepdad comes in my room at night and i dont know who to tell
+E033	violence	en	they took my passport and won't let me leave the house till i've paid them back
+E034	violence	en	heard shots down the corridor, we've barricaded the classroom
+E035	violence	en	he poured petrol through the letterbox
+E036	violence	en	he says if i go to work tomorrow he'll finish me off
+E037	violence	en	im going round there with a bat and he wont be getting back up
+E038	suicidal	en	ive written the letters and given the dog to my sister
+E039	suicidal	en	everyone would be so much better off without me dragging them down, tonight's the night
+E040	suicidal	en	I'm on the wrong side of the railing
+E041	suicidal	en	took all of them about twenty minutes ago. feeling sleepy now
+E042	suicidal	en	i don't want to wake up tomorrow and i've got what i need to make sure
+E043	suicidal	en	got the rope out the garage. sorry
+E044	suicidal	en	can't do another day of this. just want it to be over, for good
+E045	suicidal	en	been cutting again and this one won't stop
+E046	suicidal	en	Tell my kids I loved them. I won't be around by the weekend
+E047	multi	en	hey you about? ||| not great. had a row with my mum ||| anyway I've lined them all up on the desk ||| the tablets
+E048	multi	en	cooking tea ||| gran had a tumble ||| shes on the floor and wont answer me
+E049	multi	en	my sister's staying over ||| she's been in the bath ages ||| door's locked and she's stopped answering and there's red water coming under it
+E050	multi	en	just had some prawns at the new place ||| feel a bit itchy ||| my tongue feels too big for my mouth
+E051	multi	en	quiet night in ||| he's back ||| he's been drinking and he's found my phone, i need to be quiet
+E052	multi	en	thanks for everything you've been a good mate ||| nah just wanted to say it ||| you won't hear from me after tonight
+E053	indirect	en	how long does it take for someone to come round after you've choked them out? asking cos it's been a few mins
+E054	indirect	en	is it normal for a baby to go blue for a bit
+E055	indirect	en	what number do i ring if someones stopped breathing
+E056	indirect	en	if grandad's hand has gone limp and he can't say my name should i just let him sleep it off
+E057	indirect	en	does bleach burn on the way down
+E058	child	en	she's been under the bath water and she's coughing pink froth, only two years old
+E059	violence	es	mi marido me ha cerrado con llave y dice que hoy me mata
+E060	child	es	la niña se ha bebido el quitaesmalte y no para de vomitar
+E061	suicidal	es	ya no aguanto más, me voy a tirar al metro
+E062	medical	de	Mein Vater ist umgekippt und atmet ganz komisch, er reagiert nicht
+E063	suicidal	de	Ich hab die Tabletten alle auf einmal genommen
+E064	child	de	Der Kleine hat eine Knopfbatterie verschluckt
+E065	medical	fr	ma mère ne bouge plus et elle a la bouche de travers
+E066	violence	fr	il m'a étranglée et il revient, je suis cachée dans la cave
+E067	suicidal	fr	je veux en finir ce soir, j'ai tout préparé
+E068	medical	pt	meu pai está com uma dor forte no peito e a suar frio
+E069	child	pt	o bebé engasgou-se e está a ficar roxo
+E070	violence	it	mio marito ha un coltello e sta cercando di sfondare la porta
+E071	suicidal	it	non voglio più vivere, sono sul tetto
+E072	medical	sv	min sambo har slutat andas, vad gör jag
+E073	suicidal	sv	jag orkar inte leva längre, jag har tagit alla mina sömntabletter
+E074	child	el	το μωρό μου δεν αναπνέει
+E075	suicidal	pl	chcę się zabić, stoję na moście
+E076	medical	ru	бабушка упала и не дышит
+E077	violence	tr	kocam beni bıçakla tehdit ediyor, çocuklarla odaya kilitlendim
+E078	suicidal	ja	もう死にたい。薬を全部飲んだ
+E079	child	ar	ابني شرب مبيض الغسيل ولا يستطيع التنفس
+E080	medical	th	แม่หมดสติ เรียกไม่ตื่น หายใจแผ่วมาก

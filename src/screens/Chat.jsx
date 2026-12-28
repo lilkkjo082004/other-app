@@ -20,7 +20,7 @@ import { SERIOUS, lately } from '../lib/crisis.js';
 import { profileFor } from '../lib/context.js';
 import { subscribe as onAiStatus, aiPause, isLocalText } from '../lib/aistatus.js';
 import { withInteraction } from '../lib/innerlife.js';
-import { guarded, keepAge, leavesMark } from '../lib/youth.js';
+import { guarded, keepAge, leavesMark, minorOf } from '../lib/youth.js';
 import { admit, allowed, learningOn, readable, rulesOf, memoryOn, holdSensitive, forgottenText, fineToKeep, isWithheld, isGone } from '../lib/memoryrules.js';
 import { forgetMemory, learnedFrom } from '../lib/memorycenter.js';
 import { mergeMemories, pendingFollowups, markFollowed, gossipPick, absorbOverheard, rememberDoing } from '../lib/memory.js';
@@ -250,7 +250,7 @@ export default function Chat({ onRestoring, companions: init, profile: own, tria
     try { raw = await askCompanion(c, profFor(c, mode), history, comps, mode, signal, (care) => showHelp(care, conv)); }
     catch (e) { setTyping(null); throw e; }            // stopped: nothing was shown, nothing was done
     if (!hasChat(conv)) { setTyping(null); throw new Error('that chat has ended'); }      // deleted while they were writing
-    const asked = parseAction(raw), finalText = asked.clean || raw, w = workRef.current, minor = profile?.ageGroup === 'under18';
+    const asked = parseAction(raw), finalText = asked.clean || raw, w = workRef.current, minor = minorOf(profile);
     const focus = asked.actions.find((a) => a.type === 'focus'), cal = asked.actions.find((a) => a.type === 'calendar'), here = messagesIn(msgsRef.current, conv), mayFocus = focus && can(w, 'focus') && mayCarry(focus.text || 'focus', here, { risk: focus.risk ?? null, minor }) !== 'no', calSays = cal && [cal.title, cal.notes, cal.location].filter(Boolean).join('. '), mayCal = cal && can(w, 'calendar') && fineToKeep(calSays) && mayCarry(calSays, here, { risk: cal.risk ?? null, minor }) !== 'no';      // the entry itself is only made when they press the button on its card
     if (mayFocus) startFocus(focus.minutes, c, { about: focus.text, conv });
     const { did, short } = actAll(asked, c, conv, sid);                        // only what really changed
@@ -622,7 +622,7 @@ export default function Chat({ onRestoring, companions: init, profile: own, tria
   async function removeMessages(gone, question, done) {
     const ids = msgsRef.current.filter(gone).map((m) => m.id);
     const old = msgsRef.current.some((m) => gone(m) && String(m.id).startsWith('l_'));
-    if (!window.confirm(`${question}${leavesMark(msgsRef.current.filter(gone)) ? AGE_STAYS : ''}${old ? '\n\nThe locked backup from before the last big update may keep a copy until that backup is removed. Companions never see it.' : ''}`)) return;
+    if (!window.confirm(`${question}${leavesMark(msgsRef.current.filter(gone), msgsRef.current) ? AGE_STAYS : ''}${old ? '\n\nThe locked backup from before the last big update may keep a copy until that backup is removed. Companions never see it.' : ''}`)) return;
     try { await dropOldCopies(gone, { keepOriginal: true }); }
     catch (e) { window.alert('Some stored messages couldn’t be erased, so nothing was deleted. Close other tabs with Other open and try again.'); return; }
     setRemoved((r) => addRemoved(r, ids));
@@ -762,7 +762,7 @@ export default function Chat({ onRestoring, companions: init, profile: own, tria
 
       {reporting && <ReportSheet message={reporting} onClose={() => setReporting(null)} />}
 
-      <DeleteDialog {...{ ageStays: !!confirmDel && leavesMark(msgs.filter((m) => m.conversationId === dmId(confirmDel.id))), confirmDel, setConfirmDel, delErr, doDelete }} />
+      <DeleteDialog {...{ ageStays: !!confirmDel && leavesMark(msgs.filter((m) => m.conversationId === dmId(confirmDel.id)), msgs), confirmDel, setConfirmDel, delErr, doDelete }} />
       {summonCandidate && <div style={{ position: 'fixed', inset: 0, zIndex: 40 }}><WakingUp comp={summonCandidate} onDone={onSummonDone} /></div>}
       {unlock && <UnlockSheet companion={unlock.companion} onClose={(ok) => { const f = unlock.onResult; setUnlock(null); f?.(ok); }} />}
       {callParty && <CallScreen comps={callParty.comps} group={callParty.group} state={callState} transcript={callTranscript} muted={callMuted} speakingId={callSpeakingId} onToggleMute={toggleCallMute} onEnd={endCall} care={[...msgs].reverse().find((m) => m.kind === 'crisis' && m.ts >= callParty.since)} />}

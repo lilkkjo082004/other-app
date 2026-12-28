@@ -5,6 +5,7 @@ import { genComp } from './lib/companions.js';
 import { restoring, whoSaved, isMark, seen, newEra, finishRestore, loadSession, saveSession, backupSession, STORAGE_SOFT_LIMIT } from './lib/storage.js';
 import { cloudEnabled } from './config.js';
 import { withAgeVerification, adultDate } from './lib/age.js';
+import { keepAge, isMark as isAgeMark } from './lib/youth.js';
 import { fromScreen, editProfile, mergeProfile } from './lib/choices.js';
 import { habitPushSpec } from './lib/habits.js';
 import { Sync } from './lib/sync.js';
@@ -131,7 +132,7 @@ export default function App() {
 
   const handleOB = (a) => {
     const astro = getUserAstro(a.dob);
-    setProfile(withAgeVerification({ ...a, astrology: astro }));
+    setProfile(withAgeVerification({ ...a, astrology: astro, setAt: { ...(a.setAt || {}), dob: Date.now() } }));      // since when this birthday stands (youth.js grewUp)
     setScreen('zodiac');
   };
 
@@ -177,6 +178,8 @@ export default function App() {
     upload(session);
   }
 
+  // The account keeps that somebody said they are under 18, and nothing else, through a reset.
+  const ageNotes = () => keepAge((kept.current || loadSession())?.messages || [], []).concat(((kept.current || loadSession())?.messages || []).filter(isAgeMark));
   // Erase everything. With an account, the cloud copy goes first: if that fails
   // we stop and say so, because otherwise it would all come back at next sign-in.
   async function reset({ accountDeleted = false } = {}) {
@@ -186,7 +189,7 @@ export default function App() {
     try {
       const signedIn = cloudEnabled() && api.isAuthed() && !accountDeleted;
       if (signedIn) {
-        try { await api.clearState(); }
+        try { await api.clearState(ageNotes()); }
         catch (e) { throw new Error('Couldn’t reach the server to erase your synced copy, so nothing was deleted. Check your connection and try again.'); }
         try { await disablePush(); } catch (e) { /* no subscription on this device */ }
         api.logout();
@@ -236,7 +239,7 @@ export default function App() {
   // Remove the synced copy and stop syncing. Everything stays on this device.
   async function eraseCloud() {
     engine.current?.stop();
-    try { await api.clearState(); } catch (e) { startSync(loadSession()); throw new Error('Couldn’t reach the server, so nothing was erased. Try again.'); }
+    try { await api.clearState(ageNotes()); } catch (e) { startSync(loadSession()); throw new Error('Couldn’t reach the server, so nothing was erased. Try again.'); }
     try { await disablePush(); } catch (e) { /* none on this device */ }
     signOut();
   }

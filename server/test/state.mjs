@@ -204,8 +204,15 @@ for (const [label, make] of [['memory', memoryStore], ['sqlite', sqliteStore]]) 
     await put(st(m('1', 'im 15 btw'), m('2', 'nice weather'))); const was = await put(st(m('2', 'nice weather'))), l = await list();
     ok(was === 200 && l.length === 2 && l[0].kind === 'age' && l[0].kept === 'said' && !JSON.stringify(l).includes('im 15'), `${label}: a plain statement that vanishes leaves a mark on the server, without the words`);
     await put(st(m('3', 'hello'))); ok((await list()).filter((x) => x.kind === 'age').length === 1, `${label}: an app that leaves the mark out doesn’t remove it`);
-    await put(st(m('4', '7th grade is so annoying'))); await put(st(m('5', 'hello'))); ok((await list()).filter((x) => x.kind === 'age').length === 1, `${label}: a hint that was only trimmed leaves none`);
-    const gone = await call('DELETE', '/account', { password: 'longenough' }, token); ok(gone.status === 200 && !(await got()), `${label}: deleting the account erases it`);
+    await put(st(m('4', '7th grade is so annoying'))); await put(st(m('5', 'hello'))); ok((await list()).filter((x) => x.kind === 'age').length === 2, `${label}: a hint that an app deleted leaves one too`);
+    const many = (k) => Array.from({ length: 600 }, (_, i) => m(`${k}${i}`, 'hello')); await put(st(m('6', 'got detention again'), ...many('a'))); await put(st(...many('a'))); ok((await list()).filter((x) => x.kind === 'age').length === 2, `${label}: a hint that was only trimmed from a long chat leaves none`);
+    const full = await call('PUT', '/state', { state: st(...Array.from({ length: 300 }, (_, i) => m(`b${i}`, 'x'.repeat(6000)))), schema: 2, base: { rev: (await got()).rev } }, token); ok(full.status === 200 && full.d.age_notes?.length === 2 && (await call('GET', '/state?schema=2', null, token)).d.age_notes?.length === 2, `${label}: with no room left in the session, the account still has them and says so`);
+    await put(st(m('7', 'my age is 14'))); const wiped = await call('DELETE', '/state', { age_notes: [{ id: 'age-8', kind: 'age', kept: 'hint', content: 'secret words', ts: 5 }, { id: 'x', kept: 'said' }, 'junk'] }, token), seen = await call('GET', '/state?schema=2', null, token);
+    ok(wiped.status === 200 && seen.d.state === null && seen.d.age_notes.length === 4 && seen.d.age_notes.some((x) => x.id === 'age-7' && x.kept === 'said') && !/secret|14/.test(JSON.stringify(seen.d.age_notes.map((x) => [x.id, x.content, x.kept]))), `${label}: a full reset erases the session and keeps only the marks`);
+    await put(st(m('9', 'hello new life'))); ok((await list()).some((x) => x.kind === 'age' && x.kept === 'said'), `${label}: and a new start has them again`);
+    { const l = await list(); await put({ ...st(), messages: l.map((x) => (x.id === 'age-8' ? { ...x, notAge: 'past' } : x)) }); await put(st(m('10', 'hello'))); ok((await list()).find((x) => x.id === 'age-8')?.notAge === 'past', `${label}: a hint put right stays put right`); }
+    ok((await call('GET', '/account/export', null, token)).d.said_under_18?.length === 4, `${label}: the download of what the servers hold has them`);
+    const gone = await call('DELETE', '/account', { password: 'longenough' }, token); ok(gone.status === 200 && !(await got()) && !(await env.store.getAgeNotes(uid)), `${label}: deleting the account erases it all`);
   }
 }
 

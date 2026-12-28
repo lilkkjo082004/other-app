@@ -21,6 +21,7 @@ owner decisions in `docs/MASTER_ROADMAP.md`.
 | Correcting a birthday (design only) | `docs/BIRTHDAY_CORRECTION.md` |
 | Data, vault, privacy | `docs/SECURITY_AND_PRIVACY.md` |
 | **Someone in danger: the two safety checks** | `docs/SAFETY.md` |
+| When the rules for under 18 begin, last and end | `docs/AGE_SAFETY.md` |
 | Tasks, projects, notes of chats, abilities | `docs/PLAN_AND_ABILITIES.md` |
 | Memories: correcting, limiting, forgetting | `docs/MEMORY_CENTER.md` |
 | Companion identity, turns, evaluation | `docs/COMPANION_INTELLIGENCE.md`, `docs/INTELLIGENCE_BENCHMARK.md` |
@@ -60,13 +61,13 @@ owner decisions in `docs/MASTER_ROADMAP.md`.
 - **After a message that read like danger only `bareNo()` is a no.** An everyday word may turn help into the question, never into nothing (`readScene()`). The AI's half-noticed danger never leads to less than "none" would (`ai.js`).
 - **Age said in any chat counts everywhere** (`lib/youth.js`). Use `isYoung()`/`guarded()`, never save what `guarded()` returns, never tell a companion why, and trim messages only with `recentOf()`.
 - **Plans are judged by what they would do** in `lib/planscenes.js`. A 'no' there is final; a new scene needs ordinary plans with the same words in its test.
-- **The cases in `test/cases/round9/` to `round13/` are used up.** Never quote them as evidence of detection.
+- **The cases in `test/cases/round9/` to `round14/` are used up.** Never quote them as evidence of detection.
 - **What a companion saves goes through `mayCarry()`**, which also reads the person's own request, and what is sent goes through `heldBack()`. `lib/everyday.js` lists everyday things only: never add a medicine, device or treatment to it.
 - **Doubt is not detection** (`lib/gauge.js`, `lib/doubt.js`). It starts a second judgment or a question, never a card, and is never saved, sent or logged. Don't edit `gauge-model.js` or `gauge-plans.js`: change `scripts/gauge/data.mjs` and retrain. Never train on or read `server/evals/heldout/`.
 - **Anything written down automatically passes `tooClose()`** (`lib/memoryrules.js`).
 - **New facts go through `settle()`** (`lib/memorychange.js`). Never overwrite something the person confirmed.
 - **Never refuse a plan because two words stand in one sentence** (`lib/planscenes.js`): it depends on what is done to what. A reminder to take a medicine must not be lost. The food list in `lib/kids.js` and the list of what may follow an age in `lib/youth.js` can only grow with things that are certain.
-- **Deleting never ends the rules for under 18.** Whatever removes messages goes through `keepAge()` (`lib/youth.js`), and the mark it leaves holds no words, companion or chat.
+- **Deleting, time and a full reset never end the rules for under 18** (`docs/AGE_SAFETY.md`). Whatever removes messages goes through `keepAge()` (`lib/youth.js`). The mark it leaves holds no words, age, companion or chat; never make a birth date from a chat.
 - **A plain statement of being under 18 is never undone by a mark, a reason or "I'm 21"** (`standing()` in `lib/youth.js`). The second safety check is asked once and never retried, and only sums of it are stored (`secondCheck()`).
 - **Anything that becomes a plan goes through `mayMake()`; anything typed or notified through `harmful()`** (`lib/actiongate.js`). Asked when proposed and again before saving. 'ask' is never made silently, and a yes never allows 'no'. An exception must understand the whole part (`lib/requests.js`), never only how it begins, never with an open ending, and its repeats need a limit (a pattern once hung the server). Never drop a saved reminder silently: pause it and say so.
 - **Settings, status and profile are choices with a time** (`lib/choices.js`). Change the profile only with `editProfile()`, sending only what was changed. Never loosen `minorUntil`.

@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { isDm, dmCompanion, messagesIn, GROUP } from '../lib/conversations.js';
+import { minorOf } from '../lib/youth.js';
 import { workOf, carryOut, takeBack, tick, put } from '../lib/work.js';
 import { can, setCan } from '../lib/abilities.js';
 import { nextStretch, makeSegment } from '../lib/summaries.js';
@@ -22,7 +23,7 @@ export function useWork({ restored, setMsgs, setRemoved, comps, rulesNow, msgsRe
   // really happened; if nothing did, there is no card.
   function act(action, comp, conv, msgId, sure = false) {
     if (!PLAN.has(action?.type)) return null;
-    const r = carryOut(ref.current, action, { comp, conv, msgId, sure, msgs: messagesIn(msgsRef.current, conv), rules: rulesNow(), minor: profile?.ageGroup === 'under18', mode: isDm(conv) ? 'private' : 'group', living: comps.filter((c) => c.status !== 'deleted').map((c) => c.id) });
+    const r = carryOut(ref.current, action, { comp, conv, msgId, sure, msgs: messagesIn(msgsRef.current, conv), rules: rulesNow(), minor: minorOf(profile), mode: isDm(conv) ? 'private' : 'group', living: comps.filter((c) => c.status !== 'deleted').map((c) => c.id) });
     if (!r) return null;
     // Two companions asking about the same thing is one question.
     if (r.did.kind === 'held') { const k = `${conv}|${r.did.text.toLowerCase()}`; if (asking.current.k === k && Date.now() - asking.current.at < 6e5) return { same: true }; asking.current = { k, at: Date.now() }; }

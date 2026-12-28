@@ -10,7 +10,7 @@ export function memoryStore() {
   const calTokens = new Map(); // uid -> token
   const reminderSends = new Map(); // `${endpoint}\n${key}` -> sent_at
   const config = {}, configLog = [], budget = new Map(), usage = new Map(), alerts = new Map();
-  const backups = new Map(), exportsMade = [], signIns = new Map(), ages = new Map(), events = new Map(), reports = [], checks = new Map();
+  const backups = new Map(), exportsMade = [], signIns = new Map(), ages = new Map(), ageNotes = new Map(), events = new Map(), reports = [], checks = new Map();
   const requests = new Map(), dropWhere = (fn) => { for (const [k, r] of requests) if (fn(r)) requests.delete(k); };
   const tokens = new Map(), verified = new Set(), mailLog = [], erased = new Map(), holds = new Map(), held = [];
   const erase = (uid, what) => erased.set(`${uid}|${what}`, { user_id: uid, what, at: Date.now() });
@@ -97,6 +97,8 @@ export function memoryStore() {
     async userExists(uid) { return [...usersByEmail.values()].some((u) => u.id === uid); },
     async getAdultOn(uid) { return ages.get(uid) || null; },
     async setAdultOn(uid, on) { ages.set(uid, on); },
+    async getAgeNotes(uid) { return ageNotes.get(uid) || null; },
+    async setAgeNotes(uid, notes) { ageNotes.set(uid, notes); },
     async clearAge(uid) { ages.delete(uid); },
     async addCheck(month, add) { const r = checks.get(month) || {}; for (const [k, n] of Object.entries(add)) r[k] = (r[k] || 0) + n; checks.set(month, r); },
     async checksOf(month) { return checks.get(month) || null; },
@@ -140,7 +142,7 @@ export function memoryStore() {
     },
     async deleteAccount(uid) {
       for (const [email, u] of usersByEmail) if (u.id === uid) usersByEmail.delete(email);
-      states.delete(uid); v2.delete(uid); backups.delete(uid); ages.delete(uid); verified.delete(uid); erase(uid, 'account');
+      states.delete(uid); v2.delete(uid); backups.delete(uid); ages.delete(uid); ageNotes.delete(uid); verified.delete(uid); erase(uid, 'account');
       for (const [k, v] of tokens) if (v.uid === uid) tokens.delete(k);
       dropWhere((r) => r.user_id === uid);
       for (const [k, v] of signIns) if (v.user_id === uid) signIns.delete(k);

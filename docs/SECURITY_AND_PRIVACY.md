@@ -29,7 +29,7 @@
 | Address changes, and the old address for undoing one | D1 `email_requests` | n/a | Used once, 24 hours (change) or 3 days (undo), Delete account |
 | Whether the email is confirmed | D1 `verified_emails` | n/a | Delete account |
 | Count of emails sent, without addresses | D1 `email_log` | n/a | 30 days |
-| That someone said or showed they are under 18, after the message was deleted (no words, no companion; the day and the year it ends) | Synced session, in `messages` as kind `age` | Same | Full reset, delete account, or the year it ends |
+| That someone said or showed they are under 18, after the words were deleted (said or a hint, put right or not, the day; no words, age, companion or chat) | Synced session, in `messages` as kind `age`; D1 `age_notes` | Same | Delete account. A full reset doesn't (`AGE_SAFETY.md`) |
 | Random ids of erased accounts | D1 `erasures` | n/a | When no kept export needs them, 90 days at least |
 | Legal holds | D1 `legal_holds`, `held_records` | n/a | Off, empty (`LEGAL_HOLDS.md`) |
 | The date the person turns 18 | D1 `ages` | n/a | Delete account. The owner can clear a mistyped one |
@@ -42,7 +42,7 @@
 
 Chat text goes to the AI provider to generate replies, unless on-device AI is on. The backend stores synced sessions as readable text.
 
-**Reset** clears the cloud session first and stops if that fails, then erases this browser's data and checks that it is gone. It keeps the account and its mood log. Another signed-in device still holds its own copy, but doesn't upload it again unless the person asks.
+**Reset** clears the cloud session first and stops if that fails, then erases this browser's data and checks that it is gone. It keeps the account, its mood log and the minimal note about being under 18 (`AGE_SAFETY.md`). Another signed-in device still holds its own copy, but doesn't upload it again unless the person asks.
 
 ## Private vault
 

@@ -1,3 +1,4 @@
+import { keepAge, isMark, withMarks } from '../../src/lib/youth.js';
 // Age rules the server enforces itself. It keeps only the date someone turns 18,
 // worked out from the birth date in their synced profile, and that date is
 // locked: changing the birth date later can add protection but never remove it.
@@ -30,4 +31,25 @@ export async function ageOf(store, uid, now = Date.now()) {
   let dob = null;
   try { dob = JSON.parse((await store.getState(uid))?.blob || 'null')?.profile?.dob; } catch (e) { /* unknown */ }
   return dob ? noteAge(store, uid, dob, now) : status(null, now);
+}
+
+// ── What was said in a chat (owner, 2026-12-27, 11:43 pm) ──
+// The account's own list of the marks from src/lib/youth.js: said or a hint, whether it was put
+// right, and the day. No words, no companion, no age, and never a date of birth made up from them.
+// It stays when the session is trimmed, replaced by an older app, or erased in a full reset, and is
+// erased with the account. A mark only ever goes when a hint is put right.
+const MOST = 60, slim = ({ id, kept, notAge, ts }) => ({ id, role: 'system', kind: 'age', content: '', ts: Math.max(0, Number(ts) || 0), conversationId: 'age', kept, ...(typeof notAge === 'string' ? { notAge: notAge.slice(0, 20) } : {}) });
+export async function ageNotes(store, uid) { try { return JSON.parse(await store.getAgeNotes(uid) || '[]').filter(isMark); } catch (e) { return []; } }
+export async function noteMarks(store, uid, marks) {
+  const had = await ageNotes(store, uid), all = withMarks(had, (Array.isArray(marks) ? marks : []).filter(isMark).map(slim)); if (all === had) return had;
+  const plain = all.filter((m) => m.kept === 'said'), rest = all.filter((m) => m.kept !== 'said'), keep = [...plain.slice(0, MOST / 2), ...rest.slice(0, MOST / 2)];
+  await store.setAgeNotes(uid, JSON.stringify(keep)); return keep;
+}
+// Everything a session says about it, as marks: before the session is erased.
+export const marksOf = (messages) => { const l = Array.isArray(messages) ? messages.filter(Boolean) : []; return [...l.filter(isMark), ...keepAge(l.filter((m) => m.kind !== 'age'), []).filter(isMark)]; };
+// Before a full reset, or before the synced copy is erased. The account stays, and with it that
+// somebody said they are under 18. `sent`: what the device hadn't synced yet.
+export async function keepNotes(store, uid, sent) {
+  let had = []; try { had = JSON.parse((await store.getState(uid))?.blob || 'null')?.messages; } catch (e) { /* unreadable */ }
+  return noteMarks(store, uid, [...marksOf(had), ...(Array.isArray(sent) ? sent.slice(0, 100) : [])]);
 }
