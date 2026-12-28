@@ -64,7 +64,7 @@ const byId = (l) => new Map((l || []).map((x) => [x.id, x]));
 function decisions(cur, backup) {
   const has = new Set((backup.messages || []).map((m) => m.id)), mem = new Set(Object.values(backup.memories || {}).flat().map((m) => m?.id)), old = byId(backup.companions);
   return { profile: cur.profile && { dob: cur.profile.dob, minorUntil: cur.profile.minorUntil }, companions: (cur.companions || []).filter((c) => c.status === 'deleted' || old.has(c.id)).map((c) => (c.status === 'deleted' ? c : { ...old.get(c.id), bounds: c.bounds, talk: c.talk, customized: Object.fromEntries(Object.entries(c.customized || {}).filter(([k]) => k === 'bounds' || k === 'talk')) })),
-    messages: (cur.messages || []).filter((m) => has.has(m.id) && (m.noMemory || m.sharedAt)), removed: cur.removed || [], ...(cur.wiped ? { wiped: cur.wiped } : {}), memories: Object.fromEntries(Object.entries(cur.memories || {}).map(([k, l]) => [k, (l || []).filter((m) => mem.has(m?.id))])), ...(cur.memoryRules ? { memoryRules: cur.memoryRules } : {}) };
+    messages: (cur.messages || []).filter((m) => has.has(m.id) && (m.noMemory || m.sharedAt || m.notAge)), removed: cur.removed || [], ...(cur.wiped ? { wiped: cur.wiped } : {}), memories: Object.fromEntries(Object.entries(cur.memories || {}).map(([k, l]) => [k, (l || []).filter((m) => mem.has(m?.id))])), ...(cur.memoryRules ? { memoryRules: cur.memoryRules } : {}) };
 }
 // Who knows about a task, project, milestone or note, and what companions may do, as it
 // is now. The rest of the plan comes from the backup.

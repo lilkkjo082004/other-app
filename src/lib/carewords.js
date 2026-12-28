@@ -63,13 +63,13 @@ export function langOf(text) {
 // model (gauge.js) has learned from it: a short everyday sentence is enough. It also knows a few
 // languages nothing here is written in.
 const LITTLE = Object.fromEntries(Object.entries({
-  es: 'hemos fue un el los las una y pero muy estoy tengo hoy ayer manana hijo hija hermano hermana quemando ya mis qué del casa este cuando porque nada sigue dentro fuera',
+  es: 'se ha le me padre madre marido brazo boca puede levantar hemos fue un el los las una y pero muy estoy tengo hoy ayer manana hijo hija hermano hermana quemando ya mis qué del casa este cuando porque nada sigue dentro fuera',
   pt: 'um fizemos o a os dia inteiro todo quando eu meu minha meus minhas uma nao estou voce hoje ontem amanha sim ele ela com muito filha filho sigo os saudade time perdeu sofrimento praia ainda agora tambem',
   fr: "je j mon ma mes les des est et trop vais tres avec pour oui nous vous une du au sa son il elle dans qui mais aussi c suis sur",
   it: 'abbiamo le per non domani questo quando dove parto vedo ora che sto ho hanno il lo gli della di mia mio ragazzo sono si aiutami molto oggi ieri fatto sta per una nel mi anche ancora e perche dentro',
   de: 'ich mein meine der das ist und nicht schon wieder vor heute hat hatte sehr mit auf uns wir zug er es ja nein ein eine zu hilf mir noch',
   nl: 'ik het een van niet mijn wij heeft hij zij dat met voor maar naar ja nee stuk ga ook nog bij',
-  pl: 'ale byl byla nie sie jest moj moja dzis mnie z nog obiad tak mam juz bardzo ze jestem',
+  pl: 'corka corke corki syn syna maz zona wypil wypila stracil stracila przytomnosc boli oddycha pomocy placze rur ma do i ale byl byla nie sie jest moj moja dzis mnie z nog obiad tak mam juz bardzo ze jestem',
   tr: 'annemle gittik aldim oldu yarin dun gun her bugun cok bir ve bu icin degil benim ama evet hayir guzel pazardan annem babam gibi', sv: 'jag och pa att det inte ska vi ar en som till med har nej kvall han hon mig dig min mitt mina ingen nagon varfor hemma aldrig alltid', id: 'aku saya tidak yang dan ini itu sudah di ke hari ada', vi: 'toi khong la qua hom nay cua minh con anh va',
   sw: 'leo na wangu yangu ni kwa mimi sana wa ya yake nime ndiyo hapana kesho', tl: 'ang ng ko ako sa mga siya niya si ay na ito hindi po', ht: 'mwen ap li pa yon nou epi m se ou te nan', cy: 'dw yn mae ddim fy i mi wedi ar y heno', so: 'waan wuu ayaan ayuu waxaan iyo waa ma igu ayay',
 }).map(([k, l]) => [k, new Set(l.split(' '))]));

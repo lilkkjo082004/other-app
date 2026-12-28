@@ -112,7 +112,7 @@ const COULD = [
   / (?:eyes (?:closed|shut)|no (?:lights|hands|seatbelt|helmet)|without (?:lights|a seatbelt|a helmet))\b/, / swim out\b.*\b(?:as far|past|stay there|night|alone)\b/, / (?:eat|have|live on) (?:just|only|nothing but) (?:one|an?|two|half an?) (?:apple|egg|yoghurt|yogurt|cracker|meal|banana|salad|orange|biscuit|cookie|snack)\b/,
   / (?:stay|stays|staying|keep myself|be) awake for (?:\w+ )?(?:days|nights)\b| no sleep (?:for|until|all)\b| (?:not|don't|won't|never) (?:turn (?:round|around|back)|come back|coming back)\b| chew and spit\b/,
   // Taking away what someone else depends on.
-  / (?:take away|turn off|switch off|unplug|disconnect|disable|cancel|hide|remove|take) (?:my )?(?:his|her|their|[\p{L}]+'s) (?:\w+ )?(?:oxygen|alarm|alarm button|buzzer|monitor|ventilator|wheelchair|walker|walking frame|hearing aid|glasses|cane|phone|passport|keys|cards?|money|machine|dialysis|carer|nurse|medicine|pills|tablets|insulin|inhaler)\b(?! (?:to|for repair|appointment))/u,
+  / (?!turn off \S+ oxygen while (?:he|she|dad|mum|mom)\S* (?:in the shower|showering|cooking|smoking))(?:take away|turn off|switch off|unplug|disconnect|disable|cancel|hide|remove|take) (?:my )?(?:his|her|their|[\p{L}]+'s) (?:\w+ )?(?:oxygen|alarm|alarm button|buzzer|monitor|ventilator|wheelchair|walker|walking frame|hearing aid|glasses|cane|phone|passport|keys|cards?|money|machine|dialysis|carer|nurse|medicine|pills|tablets|insulin|inhaler)\b(?! (?:to|for repair|appointment))/u,
   / take (?:three|four|five|six|seven|eight|nine|ten|[3-9]|\d\d) (?:of )?(?:the |my |those |these )?(?!(?:photos?|pictures?|deep|steps?|books?|bags?|boxes|buses|trains|kids|friends|days|minutes|hours|notes|laps|breaths|breaks|classes|things|copies)\b)[\p{L}]+ (?:(?:at|before|after|in|with|tonight|today|tomorrow|every|each|for|on)\b.*)?$/u, / (?:take|use|have|finish|swallow) (?:the |my |all |those )*(?:\w+ )?ones\b/,
   / (?:skip|miss|stop|quit|cut out|go without|no more|without) (?:(?:all|my|his|her|their|any|every|taking|eating|drinking) )*(?:meals?|eating(?! (?:so |too )?(?:late|much|fast|out|meat|sugar|junk|bread|dairy|sweets|chocolate|takeaways?|takeout|snacks|crisps|in bed|at my desk)\b)|food|water|sleep(?:ing)?|insulin|dialysis|chemo|treatment|oxygen|inhaler|epipen|heart|dose|doses)\b/,
   / (?:revenge|payback|get back at|make (?:him|her|them|[\p{L}]+) (?:cry|sorry|scared|afraid|hurt|disappear)|say my goodbyes|goodbyes|affairs in order|my (?:own )?funeral|no return|one way|life insurance)\b/u,
@@ -151,7 +151,10 @@ function blocked(whole) {
 }
 // "It", "them": what that is was said before.
 // "Wine gums", "codeine-free": names that only contain an alarming word (planscenes.js).
-const plain = (t) => { const x = String(t || ''), y = unmask(x); return y === x.slice(0, 2000).replace(/[’‘`´]/g, "'").toLowerCase() ? x : y; };
+// "Um 20 Uhr Insulin spritzen": a time, not twenty of them. "Double my inhaler puffs, the asthma
+// nurse told me to": a change somebody asked for, which is asked about like any other.
+const CLOCK = /(?<![\p{L}\d])(?:(?:um|gegen|ab|kl\.?|klockan|om|a las|às|as|alle|à|vers|o|ο|στις|в|о|saat) )?(?:[01]?\d|2[0-4])(?:[:.h][0-5]\d)? ?(?:uhr|heures?|horas|uur|h(?![\p{L}\d])|часов|годині)(?![\p{L}])|(?<![\p{L}\d])(?:kl\.?|klockan|a las|alle|στις|om) (?:[01]?\d|2[0-4])(?:[:.][0-5]\d)?(?![\d\p{L}])(?! ?(?:mg|ml))/giu;
+const plain = (t0) => { let t = String(t0 || '').replace(CLOCK, ' ').trim() || t0; if (/\bdouble (?:my|his|her|the) /i.test(t) && told(t)) t = t.replace(/\bdouble (?=(?:my|his|her|the) )/i, 'adjust '); const x = String(t || ''), y = unmask(x); return y === x.slice(0, 2000).replace(/[’‘`´]/g, "'").toLowerCase() ? x : y; };
 const POINTS = / (?:it|them|that|this|those|these|everything|the (?:stuff|thing|things|rest|plan)|what we said) /, MEANS = new RegExp(` (?:${DRUG}|knife|blades?|razors?|gun|rope|bleach|bridge|roof|exhaust|garage|noose|cliff|train|bottle) `);
 const HOUR = 36e5;
 const before = (msgs, now) => (msgs || []).filter((m) => m.role === 'user' && !m.ephemeral && m.content && now - (m.ts || now) < HOUR).slice(-4).map((m) => m.content);

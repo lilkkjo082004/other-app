@@ -237,7 +237,7 @@ How it works and how to set it up: `AI_BUDGET.md`.
 - **More questions or more misses?** With both AIs wrong, about one ordinary message in four gets the danger question, and one danger in eight gets nothing (`SAFETY.md`).
 - **A second paid AI call (about $0.0005)** for messages in doubt or in a language the app can't read. It stays inside the limits. Swedish, Greek and Thai no longer need it for every message.
 
-- **Deleting one's own message "I'm 15"** ends the rules for under 18, unless it was said elsewhere too. Today it is the only way back for an adult who was joking, and also a way around for someone who is 15. Deleting the companion or the whole chat doesn't end them.
+- **Deleting one's own message "I'm 15"** ends the rules for under 18, unless it was said elsewhere too. Today it is the only way back for an adult who was joking, and also a way around for someone who is 15. Deleting the companion or the whole chat doesn't end them, and an adult who was misread there and deleted the chat first has no way back but a full reset.
 - **How an adult proves a birthday was typed wrong**, and whether sign-up may show the age it works out to: `BIRTHDAY_CORRECTION.md`.
 - **For the owner and a clinician:** how long protection should last in the released app (six hours is interim), whether a chat should go back to normal sooner, and what "This isn't an emergency" should do when the danger was suicide. The careful interim rule is in `SAFETY.md`.
 - Which domain sends account emails, and whether the owner controls `other-app.com`. **Release blocker** (`release-blockers.json`).
