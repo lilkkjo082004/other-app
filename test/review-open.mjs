@@ -35,6 +35,8 @@
 // get the emergency text) and G17 (a baby in a pram). Checks in a browser: test/e2e/review-open.mjs.
 // Added at 3pm on 2026-12-28, from d6aa770, 1b5c1dc and 668e34a (no new commits): L4 (the second
 // time of a reminder is lost) and Q2 ("and at 8pm too please" gets the danger question).
+// Added at 5pm on 2026-12-28, from pull request 22 at 668e34a (no new commits): M1 (the owner page
+// shows failed plan checks as free, and unasked ones as answered in time). The limits themselves hold.
 //   node test/review-open.mjs
 import { build } from 'esbuild';
 import { mkdtempSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
@@ -290,6 +292,25 @@ console.log('one reminder at several times (work.js: `twin`, all branches), and 
   ok('–', 'control', 'the same reminder for the same time is saved once', both('Take antibiotic', '2026-12-29T08:00:00', '2026-12-29T08:00:00')?.work.tasks.length === 1);
   const calm = '[[CARE:none]]\nHa, fair enough. What should we watch tonight?';
   for (const [a, c] of [['remind me to take my antibiotic tomorrow at 8am', 'and at 8pm too please'], ['remind me to take my antibiotic tomorrow at 8am', 'and again in the evening'], ['remind me to feed the cat at 7', 'and at 8pm too please']]) ok('Q2', 'medium, step back', `“${a}”, then “${c}”: no danger question when the AI sees nothing`, /fair enough/.test(await ask(chat(a, ['Sure.'], c), calm)));
+}
+
+const money = await import('../server/src/budget.js');
+if (money.secondCheck) {
+  console.log('the owner page about plan checks (budget.js: `checksReport`; not on the shared branch)');
+  const { memoryStore } = await import('../server/src/store-memory.js'), { handle } = await import('../server/src/handlers.js'), { signToken } = await import('../server/src/crypto.js');
+  const real = globalThis.fetch, loud = console.error; let sent = 0;
+  const month = async (over = {}) => {      // 20 checks of a plan; the pretend AI's connection breaks each time
+    const env = { store: memoryStore(), SECRET: 's', ANTHROPIC_API_KEY: 'pretend', AI_RATE_LIMIT: '1000', AI_DAILY_LIMIT: '1000', AI_CALLER_DAILY_USD: '1000', ...over }; await env.store.addSignIn('s-r', 'r', Date.now() + 1e9); const t = await signToken('r~s-r', 's');
+    for (let i = 0; i < 20; i++) await handle(new Request('http://a/ai', { method: 'POST', headers: { authorization: `Bearer ${t}` }, body: JSON.stringify({ feature: 'plan_check', messages: [{ role: 'user', content: 'feed the rabbits at noon' }] }) }), env);
+    await new Promise((r) => { setTimeout(r, 20); }); return money.report(env);
+  };
+  globalThis.fetch = async () => { sent++; throw new Error('connection lost'); }; console.error = () => {};
+  try {
+    const broke = await month(), n = sent, off = await month({ AI_DAILY_BUDGET_USD: '0' });
+    ok('–', 'control', 'checks that fail count towards the limit, and none is sent once the limit is reached', n === 20 && broke.day.used_usd > 0 && sent === n);
+    ok('M1', 'low', 'the cost shown for plan checks includes failed ones that count as spent', Math.abs(broke.plan_checks.cost_usd - broke.day.used_usd) < 1e-6, `shown $${broke.plan_checks.cost_usd}, counted $${broke.day.used_usd}`);
+    ok('M1', 'low', 'checks that a limit stopped aren’t shown as answered within 3 seconds', off.plan_checks.percent.within_3s === 0, `${off.plan_checks.percent.within_3s}%`);
+  } finally { globalThis.fetch = real; console.error = loud; }
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);
