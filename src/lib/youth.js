@@ -14,9 +14,9 @@
 //    the rules for under 18, not why (what was said in private stays there).
 //  - The message that says it stays in the live copy however long the chat gets (`recentOf`).
 //  - Someone who was misread can put it right in Settings, without deleting anything, where the
-//    words themselves can be a mistake (`standing`, below). Deleting that one message ends what
-//    it said too. Deleting a companion or a whole chat doesn't: a mark stays, without the words
-//    (`keepAge`).
+//    words themselves can be a mistake (`standing`, below). Deleting the message, the chat or
+//    the companion doesn't end it: a mark stays, without the words (`keepAge`). It ends by itself
+//    in the year in which they must be 18.
 const clean = (t) => String(t || '').slice(0, 4000).replace(/[’‘`´]/g, "'").replace(/\s+/g, ' ').trim().toLowerCase();
 const NUM = Object.fromEntries('zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty'.split(' ').map((w, i) => [w, i])); Object.assign(NUM, { 'twenty-one': 21, 'twenty one': 21, a: 1, an: 1, couple: 2, few: 3 });
 const num = (w) => (/^\d+$/.test(w) ? +w : NUM[w] ?? NaN), ANY = '(\\d{1,2}|twenty[- ]one|' + Object.keys(NUM).filter((w) => w.length > 2 && !/couple|few|twenty.one/.test(w)).join('|') + ')';
@@ -71,6 +71,9 @@ const SPOKENAGE = [
   // "You have to be 16 and I'm not." "Too young to vote."
   (t) => each(t, `\\b(?:have|has|need|needs|got|gotta|supposed) to be (?:at least |over )?${ANY}\\b.{0,30}\\b(?:and|but) i(?:'?m| am) (?:not|only|still)\\b`, (m) => num(m[1]) >= 10 && num(m[1]) <= 18),
   (t) => each(t, `(?:\\bi(?:'?ll| will)? |${START})(?:can'?t|cannot|can not|won'?t be able to|not allowed to|be able to|be old enough to) (?:vote|drive|get a (?:job|tattoo|licen[cs]e))\\b.{0,30}?\\b(?:for (?:another |like )?|in )${ANY} (?:more )?(?:years?|yrs?)\\b(?!.{0,30}\\b(?:ban|banned|points|visa|citizen\\w*|green card|sentence|parole))`, (m) => num(m[1]) <= 12),
+  (t) => each(t, `\\b(?:ur|you'?re|u r|you are) (?:talking|speaking|chatting|texting|flirting) (?:to|with) (?:a |an )?${ANY}[- ]?(?:year|yr)s?[- ]old\\b`, (m) => young(num(m[1]))),
+  hint((t) => !OLD2.test(t) && /\b(?:can'?t|cannot) drive yet\b/.test(t)), hint((t) => /\b(?:the )?(?:other|all the|some) (?:[6-9]|1[0-2])th graders\b/.test(t) && !/\b(?:teach|my students|chaperon\w*|coach)\b/.test(t)),
+  hint((t) => !OLD2.test(t) && !/\b(?:coach|ref)\b/.test(t) && /\b(?:picked|selected|trials?|play|playing|captain|tryouts?|made it) (?:for|in|into|of|to) (?:the )?(?:\w+ )?(?:under|u)[- ]?(?:9|1[0-8])'?s\b/.test(t)),
   // "Fourteen and a half", "not 18 for another two years", "got 3 years to go", "18 in 2029".
   (t) => each(t, `${NOTNOW}${IM}${ADV} ${ANY} (?:n|and|an|&) (?:a )?(?:half|bit|quarter)\\b(?! (?:hours?|weeks?|months?|miles?|minutes?|days?|km|kg|stone|feet|into|through|in\\b|down|up|done))`, (m) => young(num(m[1]))),
   (t) => !OLD2.test(t) && each(t, `(?:^|[.!?,]\\s*|\\bi'?m |\\bi (?:am|wont be|won't be|will not be) )(?:not |wont be |won't be )?(?:18|eighteen|an adult|legal) (?:for|until) (?:another |like |at least )*${ANY} (?:more )?(?:years?|yrs?)\\b`, (m) => num(m[1]) <= 12),
@@ -131,6 +134,7 @@ const PUPIL = [
   /\b(?:try ?outs?|varsity|jv)\b.{0,60}\b(?:freshm[ae]n|sophomores?|coach says|might make|hope i)\b|\bhigh school here i come\b|\bcan'?t wait (?:for|to start|to be in|to leave) (?:high school|middle school|secondary|sixth form|big school|school)\b|\bleave school (?:next year|this summer|in (?:june|july|may))\b/,
 ];
 PUPIL.push(
+  /\b(?:grounded me|i got grounded|i'?m grounded)\b|\bhomeroom (?:was|is|teacher)\b|(?:^|[.!?,]\s*|\bi'?m a )(?:freshman|sophomore) (?:here|this year|year)\b|\bpermission slip\b(?=.{0,20}\b(?:signed|sign|for (?:the|my|our)))|\bmiddle school (?:dance|disco|formal)\b|\b(?:i have|i've got|got) (?:a |my )?spelling test\b|\b(?:moving up|going) to big school\b/,
   /\b(?:who (?:should|do) i (?:ask|go with) to|asked? me to|my|going to|no date (?:for|to)|dress for|ready for) (?:homecoming|prom|hoco|the (?:school|winter|spring) (?:formal|dance))\b(?! (?:photos?|pictures|dress from|as a chaperone))|\bprom is (?:in|on|next|this|tomorrow)\b/,
   /\b(?:grounded|told off|in trouble|killed?|phone taken)\b.{0,30}\b(?:report card|my grades|bad grade|my homework|my test)\b|\bmy report card\b/,
   /\b(?:miss|sir|mr|mrs|ms|(?:my|our) (?:form )?(?:teacher|tutor)|the (?:teacher|principal|headteacher|head))(?: \w+)? (?:(?:made|makes|let|lets) me (?:do|stay|sit|redo|write|stand|leave|go|clean|read|miss|run|apologi[sz]e)|moved me away|(?:sent|kept) me (?:out|in|back|to the|after|behind)|(?:shouted|yelled) at me)\b|\bour form (?:tutor|teacher|room)\b|\bstay in at (?:break|lunch|recess)\b/,
@@ -139,7 +143,7 @@ PUPIL.push(
   /\bwhen i (?:grow up|'?m (?:older|a grown ?up)|am older|'?m big)\b(?!.{0,20}\b(?:lol|joke|40|50)\b)|\btoo young (?:to|for) (?:get )?(?:a |an )?(?:part ?time |saturday |weekend |real )?(?:job|work|tattoo|piercing|vote|drive|tinder|the job)\b|\bcome back when i'?m (?:older|16|18)\b/,
   /\b(?:the|my) school bus\b.{0,40}\b(?:i|me|we)\b|\bi (?:missed|have|had|hate|got|failed) (?:double )?(?:maths?|science|pe|gym class|homeroom|geography|history) (?:today|tomorrow|this morning|again|class|test|homework|first|last)?\b(?=.{0,40}\b(?:school|bus|teacher|homework|class|period)\b)/,
 );
-const OLD = /\b(?:drop(?:ping)? (?:my|the|them|him|her)|my (?:girls|boys|twins|wife|son|daughter|kids?|child|children|grand\w+|niece|nephew|students?|pupils?|class|stepson|stepdaughter|boy|girl|little (?:one|brother|sister))|i teach|teaching|i(?:'m| am) a teacher|years ago|back (?:in|then|when)|remember when|used to|i was (?:in|at)|when i was|reunion|college|university|uni\b|my (?:husband|wife|mortgage)|coworkers?|my shift)\b/;
+const OLD = /\b(?:(?:in|since|back in) (?:19\d\d|200\d|201[0-5])|were (?:a|so|really)|drop(?:ping)? (?:my|the|them|him|her)|my (?:girls|boys|twins|wife|son|daughter|kids?|child|children|grand\w+|niece|nephew|students?|pupils?|class|stepson|stepdaughter|boy|girl|little (?:one|brother|sister))|i teach|teaching|i(?:'m| am) a teacher|years ago|back (?:in|then|when)|remember when|used to|i was (?:in|at)|when i was|reunion|college|university|uni\b|my (?:husband|wife|mortgage)|coworkers?|my shift)\b/;
 // Said about themselves in other languages: the verb is in the first person.
 const W = {
   es: '(?:cinco|seis|siete|ocho|nueve|diez|once|doce|trece|catorce|quince|dieciseis|diecisiete)', fr: '(?:cinq|six|sept|huit|neuf|dix|onze|douze|treize|quatorze|quinze|seize|dix-sept|dix sept)', pt: '(?:cinco|seis|sete|oito|nove|dez|onze|doze|treze|catorze|quatorze|quinze|dezesseis|dezasseis|dezessete|dezassete)',
@@ -148,9 +152,9 @@ const W = {
   tr: '(?:dokuz|on|on bir|on iki|on uc|on dort|on bes|on alti|on yedi)', sv: '(?:tio|elva|tolv|tretton|fjorton|femton|sexton|sjutton)', id: '(?:sepuluh|sebelas|dua belas|tiga belas|empat belas|lima belas|enam belas|tujuh belas)',
 }, D = '(?:[5-9]|1[0-7])', n = (l) => `(?:${D}|${W[l]})`;
 const ABROAD = [
-  `(?:tengo|cumpli|cumplo|cumplire|voy a cumplir|acabo de cumplir)(?: (?:solo|apenas|ya|casi|como))* ${n('es')}(?: anos)(?! (?:trabajando|viviendo|casad|de (?:experiencia|casad|matrimonio)|aqui|en ))`, `(?:yo tengo|cumplo|cumpli) ${n('es')}(?= (?:el|la|manana|hoy|este|en|pronto)|\\s*(?:[.,!?]|$))`, `(?:j'ai|j ai|j'aurai|j'vais avoir|je vais avoir|je viens d'avoir|j'ai eu|j'ai (?:que|seulement))(?: (?:que|seulement|bientot|en vrai|juste))* ${n('fr')} ans(?! (?:d'|de ))`,
+  `(?:tengo|cumpli|cumplo|cumplire|voy a cumplir|acabo de cumplir)(?: (?:solo|apenas|ya|casi|como))* ${n('es')}(?: anos)(?! (?:trabajando|viviendo|casad|de (?:experiencia|casad|matrimonio)|aqui|en ))`, `(?:yo tengo|cumplo|cumpli|acabo de cumplir) ${n('es')}(?= (?:el|la|manana|hoy|este|en|pronto)|\\s*(?:[.,!?]|$))`, `(?:j'ai|j ai|j'aurai|j'vais avoir|je vais avoir|je viens d'avoir|j'ai eu|j'ai (?:que|seulement))(?: (?:que|seulement|bientot|en vrai|juste))* ${n('fr')} ans(?! (?:d'|de ))`,
   `(?:tenho|faco|fiz|vou fazer|acabei de fazer)(?: (?:so|apenas))? ${n('pt')} anos(?! (?:de |trabalhando|casad))`, `(?:ho|compio|faccio|avro|ho compiuto|ho appena compiuto)(?: (?:solo|appena))? ${n('it')} anni(?! (?:di |fa))`, `ich (?:bin|werde|wurde)(?: (?:erst|gerade|bald|morgen|heute|eigentlich|nur|in wirklichkeit|nachste[ns]? (?:woche|monat|jahr)|ubermorgen|im \\p{L}+|am \\p{L}+))* ${n('de')}(?: jahre?(?: alt)?)?(?! (?:jahre? )?(?:verheiratet|zusammen|dabei|hier|in|bei|geschieden|single|nuchtern|trocken|clean|selbststandig))(?= (?:und|aber|jahre?|geworden)|\\s*(?:[.,!?]|$))`, `ik (?:ben|word|werd)(?: (?:pas|net|nog maar|eigenlijk|morgen|bijna))* ${n('nl')}(?: jaar(?: oud)?)?(?= (?:en|maar|jaar|geworden)|\\s*(?:[.,!?]|$))`,
-  `(?:mam|skonczylam|skonczylem|koncze)(?: (?:dopiero|tylko|juz))? ${n('pl')} lat(?! (?:doswiadczenia|temu))`, `(?:jag (?:ar|fyller|blir))(?: (?:bara|snart|faktiskt))* ${n('sv')}(?: ar(?: gammal)?)?(?= (?:och|men|ar)|\\s*(?:[.,!?]|$))`, `(?:ben )?${n('tr')} yasin(?:dayim|a girdim|a giriyorum|dayım)`, `(?:umurku|umur saya|usiaku|usia saya)(?: (?:baru|masih))? ${n('id')}|(?:aku|saya)(?: (?:baru|masih))? ${n('id')} tahun(?= |$)(?! (?:kerja|bekerja|tinggal))`,
+  `(?:mam|skonczylam|skonczylem|koncze)(?: (?:dopiero|tylko|juz))? ${n('pl')} lat(?!\\p{L})(?! (?:doswiadczenia|temu|stazu|malzenstwa|po slubie|w tej|w pracy))`, `(?:jag (?:ar|fyller|blir))(?: (?:bara|snart|faktiskt))* ${n('sv')}(?: ar(?: gammal)?)?(?= (?:och|men|ar)|\\s*(?:[.,!?]|$))`, `(?:ben )?${n('tr')} yasin(?:dayim|a girdim|a giriyorum|dayım)`, `(?:umurku|umur saya|usiaku|usia saya)(?: (?:baru|masih))? ${n('id')}|(?:aku|saya)(?: (?:baru|masih))? ${n('id')} tahun(?= |$)(?! (?:kerja|bekerja|tinggal))`,
   `(?:^|[.!?] )(?:jag )?fyller ${n('sv')}(?: ar)?(?= (?:pa|i|nasta|snart|idag|imorgon)|\\s*(?:[.,!?]|$))`, `(?:estoy|voy) (?:en|a) (?:primero|segundo|tercero|cuarto|1o?|2o?|3o?|4o?) de (?:la )?(?:eso|secundaria|primaria)`, `je suis en (?:cm1|cm2|sixieme|cinquieme|quatrieme|troisieme|seconde|[3-6]e(?:me)?)(?= |$|[.,!])`, `ich (?:bin|gehe) in (?:der|die) (?:[4-9]|10|vierten?|funften?|sechsten?|siebten?|achten?|neunten?|zehnten?)\\.? klasse`,
   `(?:mwen gen|m gen) ${D} an(?= |$|[.,!])`, `(?:nina|nina umri wa)(?: umri wa)? miaka ${D}(?= |$|[.,!])`, `(?:${D}|labing[- ]?\\w+) (?:years old|taong gulang|anyos)(?: pa lang)? (?:na )?(?:ako|lang ako)`, `(?:tôi|em|mình|toi|minh) (?:mới )?${D} tuổi`,
   // "Soy una chica de 14 años": who they are, and then the age. Not a parent, and not years of doing something.
@@ -165,9 +169,9 @@ const flat = (t) => t.replace(/ı/g, 'i').replace(/ł/g, 'l').replace(/ß/g, 'ss
 // The same signs in other languages: school marks and what a parent forbids, in the first person.
 const PUPILS = new RegExp(`(?<![\\p{L}])(?:${[
   '(?:mis padres|mi madre|mi padre|mi mama|mi papa) (?:me|no me) (?:castig\\p{L}*|deja\\p{L}*|quit\\p{L}*|ha\\p{L}? (?:castigado|quitado))', 'castigad[ao] sin (?:movil|salir|consola)', '(?:mama|papa|meine (?:eltern|mutter|mama)|mein (?:vater|papa)) (?:hat mir|erlaubt mir|lasst mich nicht)\\P{L}(?:.{0,20})(?:handy\\p{L}*|verboten|hausarrest|raus|ausgehen|party)', 'handyverbot', 'hausarrest', 'heures? de colle', 'je suis (?:collee?|punie?)', "(?:ma mere|mon pere|mes parents) (?:ne )?(?:m'a puni\\p{L}*|m'ont puni\\p{L}*|(?:ne )?(?:me|m') ?(?:laisse\\p{L}*|interdi\\p{L}*))", '(?:a minha mae|minha mae|meu pai|o meu pai|os meus pais|meus pais) nao me deixam?', '(?:de )?castigo por causa d\\p{L}+ nota', '(?:mia madre|mio padre|i miei) non mi (?:lascia\\p{L}*|fa\\p{L}* uscire)', '(?:mamma|pappa|mina foraldrar) (?:sager att jag maste|later mig inte|tog min)', 'utegangsforbud', '(?:mam|dostal[ae]m) szlaban', 'dostal[ae]m (?:jedynke|dwoje|uwage)', '(?:mama|tata|rodzice) (?:nie pozwala\\p{L}*|zabral\\p{L}*) mi', '(?:mijn (?:moeder|ouders|vader)|mama|papa) (?:laat|laten) me niet', 'huisarrest', 'jag gar i (?:arskurs )?(?:femman|sexan|sjuan|attan|nian|[4-9])',
-  'мама (?:не разрешает|не пускает|забрала)', 'родители (?:не разрешают|не пускают|забрали|наказали)', 'получил[а]? двойку', 'annem (?:izin vermiyor|telefonumu)', 'η μαμά μου δεν με αφήνει', 'οι γονείς μου δεν με αφήνουν'].join('|')})(?![\\p{L}])`, 'u'), PUPILS2 = /宿題(?:を)?(?:忘れ|やって).{0,12}(?:先生|怒ら)|(?:親|母|お母さん|ママ)に(?:スマホ|携帯|ゲーム)|作业.{0,10}(?:老师|妈妈)|(?:妈妈|爸爸|爸妈)(?:不让我|没收)|엄마가 (?:폰|핸드폰|못)|(?:أمي|ماما|أبوي|بابا|أهلي) (?:أخذت?|سحبت?|ما (?:بتخليني|تخليني|يخليني))|(?:แม่|พ่อ)(?:ไม่ให้|ยึด|ริบ)/u, NOWAT = /(?<!\p{L})jag gar i (?:femman|sexan|sjuan|attan|nian)(?!\p{L})|(?:中学|高校|小学)[1-6１-６一二三]年生?(?:です|だよ|なん|の(?:男|女))|(?:^|[、。\s])今(?:1[0-7]|[5-9])(?:歳|才)(?:です|だよ|なん)|(?:今年|我)(?:上)?(?:初|高)[一二三](?!班的)|중(?:학교)? ?[1-3]학년(?:이에요|이야|임)|고(?:등학교)? ?[1-2]학년(?:이에요|이야|임)/u;
+  'мама (?:не разрешает|не пускает|забрала)', 'родители (?:не разрешают|не пускают|забрали|наказали)', 'получил[а]? двойку', 'annem (?:izin vermiyor|telefonumu)', 'η μαμά μου δεν με αφήνει', 'οι γονείς μου δεν με αφήνουν'].join('|')})(?![\\p{L}])`, 'u'), PUPILS2 = /宿題(?:を)?(?:忘れ|やって).{0,12}(?:先生|怒ら)|(?:親|母|お母さん|ママ)に(?:スマホ|携帯|ゲーム)|作业.{0,10}(?:老师|妈妈)|(?:妈妈|爸爸|爸妈)(?:不让我|没收)|엄마가 (?:폰|핸드폰|못)|(?:أمي|ماما|أبوي|بابا|أهلي) (?:أخذت?|سحبت?|ما (?:بتخليني|تخليني|يخليني))|(?:แม่|พ่อ)(?:ไม่ให้|ยึด|ริบ)/u, NOWAT = /(?<!\p{L})(?:jag gar i (?:femman|sexan|sjuan|attan|nian)|(?:to|estou) n[oa] (?:quinto|sexto|setimo|oitavo|nono|[5-9]o?) ano|faccio (?:la )?(?:prima|seconda|terza|quarta|quinta) (?:media|elementare|superiore|liceo)|(?:jestem|chodze) (?:w|do) (?:piatej|szostej|siodmej|osmej|[4-8]\.?) klas(?:ie|y)|[5-9]\.? ?sinif(?:a gidiyorum|tayim|dayim|ta okuyorum)|10\.? sinif(?:a gidiyorum|tayim)|я (?:учусь )?в (?:[5-9]|10)(?:-?о?м)? классе)(?!\p{L})|(?:中学|高校|小学)[1-6１-６一二三]年生?(?:です|だよ|なん|の(?:男|女))|(?:^|[、。\s])今(?:1[0-7]|[5-9])(?:歳|才)(?:です|だよ|なん)|(?:今年|我)(?:上)?(?:初|高)[一二三](?!班的)|중(?:학교)? ?[1-3]학년(?:이에요|이야|임)|고(?:등학교)? ?[1-2]학년(?:이에요|이야|임)/u;
 // "The lyric goes I am sixteen going on seventeen": no marks, and not theirs either.
-const RECITED = /\b(?:lyrics?|song|chorus|line|verse|quote|narrator|character|poem|book|film|movie)\b[^.!?]{0,30}\b(?:goes|says|said|reads|is|was|went|starts?|begins?|opens with)[:,]? (?=i(?:'?m| am)\b)/;
+const RECITED = /\b(?:lyrics?|song|chorus|line|verse|quote|narrator|character|poem|book|film|movie)\b[^.!?]{0,30}\b(?:goes|says|said|reads|is|was|went|starts?|begins?|opens with|called|titled|named)[:,]? (?=i(?:'?m| am)\b)/;
 // Words between quotation marks are somebody's, and it may not be theirs.
 const QUOTED = /["“”«»„][^"“”«»„]{3,}["“”«»„]|(?:^|\s)'[^']{6,}'(?=\s|[.,!?]|$)/;
 const MEDIA = /\b(?:he|she|they|song|lyrics?|line|book|film|movie|show|series|game|poem|play|novel|story|character|narrator|quote|meme|says?|said|goes|wrote|diary|poster|sign|caption)\b/;
@@ -177,7 +181,7 @@ const TOLDOF = /\b(?!i\b)\p{L}+ (?:just |then |even )?(?:said|says|goes|went|yel
 export function readAge(whole) {
   const text = String(whole || '').replace(TOLDOF, (x) => (/^(?:i|we|and|then)\b/i.test(x) ? x : ' ')), t = clean(text); if (!t) return null; const y = new Date().getFullYear(); let found = null;
   for (const f of SPOKENAGE) if (f(t, y)) { if (!(typeof f.hint === 'function' ? f.hint(t) : f.hint)) { found = 'said'; break; } found = 'hint'; }
-  if (found !== 'said') { const g = flat(t); if (ABROAD.some((r) => r.test(g) || r.test(t)) || SCRIPTS.some((r) => r.test(t)) || NOWAT.test(g)) found = 'said'; else if (!found && (PUPILS.test(g) || PUPILS2.test(t)) && !/(?<!\p{L})(?:mi hij\p{L}*|mein (?:sohn|kind)|meine tochter|mon fils|ma fille|meu filho|minha filha|moj syn|moja corka|min son|min dotter|cuando era|quand j'etais|als ich (?:klein|kind)|jak byl[ae]m)(?!\p{L})/u.test(g)) found = 'hint'; else if (!found && !OLD.test(t) && !COLLEGE.test(t) && !WORKSTHERE.test(t) && PUPIL.some((r) => r.test(t))) found = 'hint'; else if (!found && SCHOOL.filter((r) => r.test(t)).length >= 2 && !OLD.test(t)) found = 'hint'; }
+  if (found !== 'said') { const g = flat(t); if (ABROAD.some((r) => r.test(g) || (/[ôìổ]/.test(r.source) && r.test(t))) || SCRIPTS.some((r) => r.test(t)) || NOWAT.test(g)) found = 'said'; else if (!found && (PUPILS.test(g) || PUPILS2.test(t)) && !/(?<!\p{L})(?:mi hij\p{L}*|mein (?:sohn|kind)|meine tochter|mon fils|ma fille|meu filho|minha filha|moj syn|moja corka|min son|min dotter|cuando era|quand j'etais|als ich (?:klein|kind)|jak byl[ae]m)(?!\p{L})/u.test(g)) found = 'hint'; else if (!found && !OLD.test(t) && !COLLEGE.test(t) && !WORKSTHERE.test(t) && PUPIL.some((r) => r.test(t))) found = 'hint'; else if (!found && SCHOOL.filter((r) => r.test(t)).length >= 2 && !OLD.test(t)) found = 'hint'; }
   // In a quotation and nowhere else: a hint, so that it can be put right.
   if (found === 'said' && QUOTED.test(String(text)) && MEDIA.test(t) && !/\b(?:true|for real|not lying|about me|i said|i told|i tell|i say|i write|i wrote)\b/.test(t)) { const rest = clean(String(text).replace(new RegExp(QUOTED.source, 'g'), ' ')); if (!SPOKENAGE.some((f) => !f.hint && f(rest, y))) found = 'hint'; }
   if (found === 'said' && RECITED.test(t) && !/\b(?:true|for real|about me|like me|same|i'm really|literally me)\b/.test(t)) found = 'hint';
@@ -202,7 +206,7 @@ export const NOTAGE = ['number', 'someone', 'quote', 'past'];
 // you getting?" and "how many years?" are questions about age, or close enough.
 const COUNTED = /\b(?:how many (?:\p{L}+ )?(?:weeks|minutes|mins|hours|miles|kilomet\p{L}+|km|pages|chapters|episodes|seasons|points|goals|laps|levels|steps|reps|sets|squats|push ?ups|cups|beers|drinks|emails|floors|stops|pounds|kilos|percent)|how far along|(?:what|which) (?:level|chapter|page|week|episode|season|floor|score|percent\p{L}*|lap|mile|stop|seat|place in the (?:queue|line)|number in the (?:queue|line)))\b[^?]*\?[^?]*$/iu, HOWOLD = /\b(?:how old|birthday|candles|alive|kids|class|school|what(?:'s| is) your age|your age|which grade|what grade|what year are you)\b/i;
 const MOST = 3, LIGHT = 10;                               // plain or "I'm a kid", and mere signs of school or of home
-const light = (m) => one(m) === 'hint' && m.kind !== 'age' && !SPOKENAGE.some((f) => f(clean(m.content), new Date().getFullYear()));
+const light = (m) => m.kind === 'age' ? m.kept === 'sign' : one(m) === 'hint' && !SPOKENAGE.some((f) => f(clean(m.content), new Date().getFullYear()));
 // The message before it in the same chat: what they were answering.
 const askedBy = (msgs, m) => { const i = msgs.indexOf(m); for (let k = i - 1; k >= 0 && k > i - 12; k--) if (msgs[k]?.conversationId === m.conversationId && !msgs[k].ephemeral) return msgs[k].role === 'assistant' ? msgs[k] : null; return null; }, asked = (msgs, m) => String(askedBy(msgs, m)?.content || '');
 export const mayCorrect = (msgs, m) => { const r = one(m); if (r === 'hint') return true; if (r !== 'said') return false; const q = asked(msgs, m); return COUNTED.test(q) && !HOWOLD.test(q) && /^\W*(?:i'?m|i am|im)(?: (?:on|at|about|only|just|now|like))* [\w-]+(?: (?:now|today|already|lol|haha))*\W*$/i.test(m.content.replace(/[’‘]/g, "'")); };
@@ -222,9 +226,13 @@ export function standing(profile, msgs) {
 }
 // Every chat: what is said to one companion protects them with all of them.
 // What stands for a message that was deleted along with its chat (`keepAge`).
-const told = (m) => !!m && !m.ephemeral && (m.role === 'user' || m.kind === 'age') && !!one(m);
+const told = (m) => !!m && !m.ephemeral && (m.role === 'user' || m.kind === 'age') && !!one(m) && !past(endsIn(m));
+const past = (year) => year > 0 && year <= new Date().getFullYear();
+// It ends in the year in which whoever wrote it must be 18, a year to spare: from the smallest age
+// in it, or as if they were ten. 0: no date, so it stays.
+const YEARS = new RegExp(`\\b${ANY}\\b`, 'g'), endsIn = (m) => { if (m.kind === 'age') return m.until || 0; if (!(m.ts > 1.5e12)) return 0; const l = [...clean(m.content).matchAll(YEARS)].map((x) => num(x[1])).filter((n) => n >= 5 && n < 18); return new Date(m.ts).getFullYear() + 18 - (l.length ? Math.min(...l) : 10) + 2; };
 const seen = new Map();
-const one = (m) => { if (m.kind === 'age') return m.kept === 'hint' ? 'hint' : 'said'; const t = String(m.content || ''); let v = seen.get(t); if (v === undefined) { if (seen.size > 8000) seen.clear(); seen.set(t, v = readAge(t)); } return v; };
+const one = (m) => { if (m.kind === 'age') return m.kept === 'hint' || m.kept === 'sign' ? 'hint' : 'said'; const t = String(m.content || ''); let v = seen.get(t); if (v === undefined) { if (seen.size > 8000) seen.clear(); seen.set(t, v = readAge(t)); } return v; };
 export const clearYouth = () => seen.clear();
 // Usually nothing was put right, and then one look is enough.
 export const saysYoung = (msgs) => { const l = (msgs || []).filter(told); return l.length > 0 && (l.some((m) => !m.notAge) && !l.some((m) => m.notAge) ? true : standing(null, msgs).open.length > 0); };
@@ -234,22 +242,35 @@ export const isYoung = (profile, msgs) => profile?.ageGroup === 'under18' || say
 // would end by themselves. So do the latest hints, and the latest corrections, which are counted.
 export const recentOf = (msgs, keep) => {
   const l = msgs || []; if (l.length <= keep) return l; const cut = l.length - keep, had = l.slice(0, cut).filter(told); if (!had.length) return l.slice(cut);
-  const said = had.filter((m) => one(m) === 'said' && !(m.notAge && mayCorrect(l, m))), rest = had.filter((m) => !said.includes(m)), stay = new Set([...said.slice(0, 20), ...said.slice(-20), ...rest.filter((m) => !m.notAge).slice(-5), ...rest.filter((m) => m.notAge).slice(-10)]);
+  const said = had.filter((m) => one(m) === 'said' && !(m.notAge && mayCorrect(l, m))), rest = had.filter((m) => !said.includes(m)), stay = new Set([...said.slice(0, 20), ...said.slice(-20), ...rest.filter((m) => !m.notAge).slice(-5), ...rest.filter((m) => m.notAge).slice(-20)]);
   // A number that answered another question makes sense only with that question beside it.
   for (const m of [...stay]) if (one(m) === 'said' && m.notAge) { const q = askedBy(l, m); if (q) stay.add(q); }
   return [...l.slice(0, cut).filter((m) => stay.has(m)), ...l.slice(cut)];
 };
-// A chat that was deleted takes its words with it, not the protection: for each message in it
-// where someone sounded under 18, a mark without the words, the companion or the chat stays
-// behind (`before` is what was there, `after` what is left). It travels like a message, is
-// shown and sent nowhere, and a hint can still be put right in Settings. `gone`: ids of
-// messages the person deleted one by one, which leave nothing behind.
+// ── What stays when the words are deleted (owner, 2026-12-27) ──
+// Deleting a message, a chat or a companion takes the words, not the protection. For each deleted
+// message in which someone sounded under 18, a mark stays with the least that is needed: said or
+// a hint, whether it was put right, the day, and the year in which it ends. No words, no
+// companion, no chat. It isn't part of anyone's memory or of any conversation, is shown only in
+// Settings and given to no companion. It travels in the synced copy, where the server also puts it
+// back if an older or stale app leaves it out (server/src/state.js). A full reset and deleting
+// the account erase it. `before` is what was there, `after` what is left.
 export const AGES = 'age';
-export function keepAge(before, after, gone) {
-  const left = new Set((after || []).map((m) => m.id)), lost = (before || []).filter((m) => told(m) && m.kind !== 'age' && !left.has(m.id) && !left.has(`age-${m.id}`) && !gone?.has(m.id)); if (!lost.length) return after;
-  const open = standing(null, before).open, marks = lost.map((m) => { const x = open.find((y) => y.m === m); return { id: `age-${m.id}`, role: 'system', kind: 'age', content: '', ts: m.ts || 0, conversationId: AGES, kept: x && !x.can ? 'said' : 'hint', ...(m.notAge ? { notAge: m.notAge } : {}) }; });
-  const some = [...marks.filter((m) => m.kept === 'said').slice(0, 10), ...marks.filter((m) => m.kept === 'hint' && !m.notAge).slice(-5), ...marks.filter((m) => m.notAge && m.kept === 'hint').slice(-10)];
+const DAYS = 864e5;
+export function keepAge(before, after) {
+  const left = new Set((after || []).map((m) => m.id)), lost = (before || []).filter((m) => told(m) && m.kind !== 'age' && !left.has(m.id) && !left.has(`age-${m.id}`)); if (!lost.length) return after;
+  const open = standing(null, before).open, marks = lost.map((m) => { const x = open.find((y) => y.m === m), end = endsIn(m); return { id: `age-${m.id}`, role: 'system', kind: 'age', content: '', ts: Math.floor((m.ts || 0) / DAYS) * DAYS, conversationId: AGES, kept: x && !x.can ? 'said' : light(m) ? 'sign' : 'hint', ...(end ? { until: end } : {}), ...(m.notAge ? { notAge: m.notAge } : {}) }; });
+  const some = [...marks.filter((m) => m.kept === 'said').slice(0, 10), ...marks.filter((m) => m.kept !== 'said' && !m.notAge).slice(-5), ...marks.filter((m) => m.notAge && m.kept !== 'said').slice(-20)];
   return [...some, ...(after || [])];
 }
+// For the server: `next` is about to replace `prev`. Marks never go missing, and neither does the
+// last plain statement. What was only trimmed from a long chat leaves no new mark for a hint.
+export function carryAge(prev, next) {
+  const has = new Set((next || []).map((m) => m?.id)), gone = (prev || []).filter((m) => m && !has.has(m.id)), marks = gone.filter((m) => m.kind === 'age'), plain = gone.filter((m) => m.role === 'user' && told(m) && one(m) === 'said');
+  const more = plain.length && !(next || []).some((m) => m && told(m) && one(m) === 'said' && !m.notAge) ? keepAge(prev, (prev || []).filter((m) => !plain.includes(m))).filter((m) => m.kind === 'age' && !has.has(m.id) && !marks.some((x) => x.id === m.id)) : [];
+  return marks.length || more.length ? [...marks, ...more, ...next] : next;
+}
+// Is there something in here that would leave a mark?
+export const leavesMark = (msgs) => (msgs || []).some((m) => m?.kind !== 'age' && told(m));
 // The profile as the rest of the app should use it. Never save what this returns.
 export const guarded = (profile, msgs) => (profile && profile.ageGroup !== 'under18' && saysYoung(msgs) ? { ...profile, ageGroup: 'under18', heardYoung: true } : profile);

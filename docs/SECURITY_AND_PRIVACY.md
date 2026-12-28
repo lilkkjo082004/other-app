@@ -29,6 +29,7 @@
 | Address changes, and the old address for undoing one | D1 `email_requests` | n/a | Used once, 24 hours (change) or 3 days (undo), Delete account |
 | Whether the email is confirmed | D1 `verified_emails` | n/a | Delete account |
 | Count of emails sent, without addresses | D1 `email_log` | n/a | 30 days |
+| That someone said or showed they are under 18, after the message was deleted (no words, no companion; the day and the year it ends) | Synced session, in `messages` as kind `age` | Same | Full reset, delete account, or the year it ends |
 | Random ids of erased accounts | D1 `erasures` | n/a | When no kept export needs them, 90 days at least |
 | Legal holds | D1 `legal_holds`, `held_records` | n/a | Off, empty (`LEGAL_HOLDS.md`) |
 | The date the person turns 18 | D1 `ages` | n/a | Delete account. The owner can clear a mistyped one |

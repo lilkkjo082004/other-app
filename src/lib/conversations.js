@@ -274,9 +274,9 @@ export function mergeSessions(newer, older) {
     const undone = Array.isArray(m.did) && Array.isArray(o.did) && m.did.length === o.did.length ? { did: m.did.map((d, i) => (o.did[i]?.undone && !d.undone ? o.did[i] : d)) } : {};     // undone on either is undone
     byId.set(m.id, { ...m, ...undone, ...(o.noMemory ? { noMemory: true } : {}), ...(o.notAge && !m.notAge ? { notAge: o.notAge } : {}), ...(m.sharedWith || o.sharedWith ? { sharedWith: a > b ? x : b > a ? y : x.filter((k) => y.includes(k)) } : {}), ...(a || b ? { sharedAt: Math.max(a, b) } : {}) });
   }
-  // Cleared on one device before this one's messages were known there: the rules for under 18 stay.
+  // Deleted or cleared on one device before the other knew: the rules for under 18 stay (youth.js).
   const inOrder = (l) => l.map((m, i) => [m, i]).sort((a, b) => (a[0].ts || 0) - (b[0].ts || 0) || a[1] - b[1]).map(([m]) => m), every = inOrder([...byId.values()]);
-  const messages = inOrder(keepAge(every, every.filter((m) => !gone.has(m.id) && !isWiped(wiped, m) && m.kind !== 'crisis'), gone));
+  const messages = inOrder(keepAge(every, every.filter((m) => !gone.has(m.id) && !isWiped(wiped, m) && m.kind !== 'crisis')));
 
   let memoryRules = newer.memoryRules || older.memoryRules ? mergeRules(newer.memoryRules, older.memoryRules, removed) : undefined;
   let memories = {};

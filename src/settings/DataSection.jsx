@@ -78,6 +78,7 @@ export default function DataSection({ onReset, authed, onRestoring }) {
         </div>
       )}
       <p style={{ fontSize: 11, color: C.textDim, lineHeight: 1.5, marginTop: 12 }}>{authed ? 'Your data is stored on this device, with a copy on our server so it can sync. Your private vault never leaves this device.' : 'Your data is stored on this device. Messages you send are processed by our AI provider to generate replies.'}</p>
+      <p style={{ fontSize: 11, color: C.textDim, lineHeight: 1.5, marginTop: 12 }}>If you tell a companion that you’re under 18, the rules for under 18 apply everywhere. They stay if you delete the message, the chat or the companion: Other then keeps a small note with the day and the year it ends, without your words or who you told. It syncs with your account, companions never see it, and it’s erased when you reset everything or delete your account.</p>
       <p style={{ fontSize: 11, color: C.textDim, marginTop: 12 }}>Other · Extratac LLC</p>
     </>
   );

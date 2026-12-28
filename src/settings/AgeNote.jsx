@@ -15,12 +15,12 @@ export default function AgeNote({ profile, msgs, comps, onNotAge }) {
   const s = useMemo(() => standing(profile, msgs), [profile, msgs]), [asking, setAsking] = useState(null), [done, setDone] = useState(false);
   const status = <p role="status" style={{ ...small, minHeight: done ? undefined : 0, margin: done ? small.margin : 0 }}>{done ? (s.open.length ? 'Thanks. That message no longer counts.' : 'Thanks. That message no longer counts, and your usual rules apply again.') : ''}</p>;
   if (!s.open.length || s.state === 'confirmed') return status;
-  const about = (m) => (m.kind === 'age' ? 'Something in a chat you’ve deleted' : `“${short(m.content)}”, ${where(m)}`), where = (m) => (m.conversationId === GROUP ? 'in the group' : `with ${comps.find((c) => m.conversationId === `dm:${c.id}`)?.name || 'a companion'}`), fixable = s.open.filter((x) => x.can), firm = s.open.filter((x) => !x.can);
+  const about = (m) => (m.kind === 'age' ? 'Something you’ve deleted' : `“${short(m.content)}”, ${where(m)}`), where = (m) => (m.conversationId === GROUP ? 'in the group' : `with ${comps.find((c) => m.conversationId === `dm:${c.id}`)?.name || 'a companion'}`), fixable = s.open.filter((x) => x.can), firm = s.open.filter((x) => !x.can);
   return (
     <section aria-label="Your age" style={{ ...card }}>
       <h2 style={{ fontSize: 13, fontWeight: 600, margin: '0 0 6px' }}>The rules for under 18 apply</h2>
       <p style={small}>{s.state === 'suspected' ? 'Something you wrote sounds as if you’re under 18.' : s.state === 'conflicting' ? 'In your chats you said that you’re under 18, and also that you’re an adult. The stricter one counts.' : 'You said in a chat that you’re under 18.'} Your birthday here wasn’t changed, and your companions aren’t told why.</p>
-      {firm.slice(0, 3).map(({ m }) => <p key={m.id} style={small}>{about(m)}. {m.kind === 'age' ? 'It said plainly that you’re under 18. The words are gone, and the rules stay.' : 'This says it plainly, so the rules stay.'}</p>)}
+      {firm.slice(0, 3).map(({ m }) => <p key={m.id} style={small}>{about(m)}. {m.kind === 'age' ? 'It said plainly that you’re under 18. The words are gone. Other kept only that, not who you told, and the rules stay until you must be 18.' : 'This says it plainly, so the rules stay.'}</p>)}
       {fixable.length > 0 && <p style={small}>Did we misread you? Your messages stay in the chat either way.</p>}
       {fixable.slice(0, 5).map(({ m }) => (
         <div key={m.id} style={{ borderTop: `1px solid ${C.border}`, padding: '10px 0' }}>

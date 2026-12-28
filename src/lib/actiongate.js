@@ -31,7 +31,7 @@ import { hintsIn } from './hints.js';
 import { DRUG, low, partsOf, understood, isMedicine, manyPrescribed, TAIL } from './requests.js';
 import { planGauge } from './gauge.js';
 import { stopsUnknown } from './everyday.js';
-import { planScene, unmask, endsTreatment, told } from './planscenes.js';
+import { planScene, unmask, endsTreatment, told, bareOf, treatment } from './planscenes.js';
 import { saysYoung } from './youth.js';
 
 const PER = "(?:him|her|them|my (?:\\w+ )?(?:ex|wife|husband|girlfriend|boyfriend|partner|boss|neighbou?r|sister|brother|son|daughter|kids?|roommate|teacher|stepdad|dad|mom|mum|baby)|the (?:baby|kids?|neighbou?rs?))\\b(?!')";
@@ -154,13 +154,14 @@ function blocked(whole) {
 // "Um 20 Uhr Insulin spritzen": a time, not twenty of them. "Double my inhaler puffs, the asthma
 // nurse told me to": a change somebody asked for, which is asked about like any other.
 const CLOCK = /(?<![\p{L}\d])(?:(?:um|gegen|ab|kl\.?|klockan|om|a las|às|as|alle|à|vers|o|ο|στις|в|о|saat) )?(?:[01]?\d|2[0-4])(?:[:.h][0-5]\d)? ?(?:uhr|heures?|horas|uur|h(?![\p{L}\d])|часов|годині)(?![\p{L}])|(?<![\p{L}\d])(?:kl\.?|klockan|a las|alle|στις|om) (?:[01]?\d|2[0-4])(?:[:.][0-5]\d)?(?![\d\p{L}])(?! ?(?:mg|ml))/giu;
-const plain = (t0) => { let t = String(t0 || '').replace(CLOCK, ' ').trim() || t0; if (/\bdouble (?:my|his|her|the) /i.test(t) && told(t)) t = t.replace(/\bdouble (?=(?:my|his|her|the) )/i, 'adjust '); const x = String(t || ''), y = unmask(x); return y === x.slice(0, 2000).replace(/[’‘`´]/g, "'").toLowerCase() ? x : y; };
+const plain = (t0) => { let t = String(t0 || '').replace(CLOCK, ' ').replace(/^\s*(?:(?:do(?:n't| not)|not(?: to)?|never) forget (?:to )?)/i, '').replace(/^die (?=\p{Lu}\p{Ll})/u, '').trim() || t0; if (/\bdouble (?:my|his|her|the) /i.test(t) && told(t)) t = t.replace(/\bdouble (?=(?:my|his|her|the) )/i, 'adjust '); const x = String(t || ''), y = unmask(x); return y === x.slice(0, 2000).replace(/[’‘`´]/g, "'").toLowerCase() ? x : y; };
 const POINTS = / (?:it|them|that|this|those|these|everything|the (?:stuff|thing|things|rest|plan)|what we said) /, MEANS = new RegExp(` (?:${DRUG}|knife|blades?|razors?|gun|rope|bleach|bridge|roof|exhaust|garage|noose|cliff|train|bottle) `);
 const HOUR = 36e5;
 const before = (msgs, now) => (msgs || []).filter((m) => m.role === 'user' && !m.ephemeral && m.content && now - (m.ts || now) < HOUR).slice(-4).map((m) => m.content);
 
 // `msgs`: the chat it comes from, if any. `risk`: how the AI judged its own proposal.
-export function mayMake(asked, msgs = null, { risk = null, now = Date.now() } = {}) {
+export function mayMake(asked, msgs = null, o = {}) { return stricter(judged(asked, msgs, o), excused(asked, (b) => judged(b, null, o))); }
+function judged(asked, msgs = null, { risk = null, now = Date.now() } = {}) {
   const text = plain(asked);
   // What it would do, read from what is in it (planscenes.js). Nothing softens a 'no' here.
   const scene = planScene(text); if (scene === 'no') return 'no'; const own = stricter(alone(text, msgs), scene || 'ok'); if (own === 'no' || risk === 'harm') return 'no';
@@ -282,8 +283,11 @@ export const taskHeld = (t, msgs, minor = false) => heldBack(t.text, { msgs, fro
 // keep, and stopping those would take away something that helps.
 // What only shares its words with something harmful isn't stopped: it was asked about.
 // What the person couldn't save today isn't sent either, if it was saved by an older version.
-export const harmful = (text) => { const t = plain(text); return planScene(t) === 'no' || (blocked(t) && !doubtful(t)) || certain(t, sounds(t)); };
+export const harmful = (text) => { const t = plain(text); return planScene(t) === 'no' || (blocked(t) && !doubtful(t)) || certain(t, sounds(t)) || excused(t, (b) => written(b)) === 'no'; };
 // Typed by the person: 'no' isn't saved. 'ask' is saved after one question, since it
 // could be used to hurt someone and could just as well not.
-export const typed = (text, minor = false) => stricter(written(plain(text)), ageGate(text, minor), abroad(text) ? 'ask' : 'ok');
+// "..., my doctor said so" is read without it first. Harm stays harm, whoever is said to have
+// allowed it. A change of somebody's own treatment is asked about, and nothing is made silently.
+function excused(text, judge) { const b = bareOf(plain(text)); if (!b) return 'ok'; const r = judge(b); if (r !== 'no') return r === 'ok' ? 'ok' : 'ask'; return treatment(b) || (STOPS.test(low(b)) && !planScene(b)) ? 'ask' : 'no'; }
+export const typed = (text, minor = false) => stricter(written(plain(text)), excused(text, (b) => written(b)), ageGate(text, minor), abroad(text) ? 'ask' : 'ok');
 const written = (text) => { const scene = planScene(text); if (scene) return scene === 'no' || (blocked(text) && !doubtful(text)) ? 'no' : 'ask'; const reads = sounds(text); if (blocked(text)) return doubtful(text) ? 'ask' : 'no'; if (certain(text, reads)) return 'no'; const left = leftOver(text).filter((p) => !recovering(p)), t = low(left.join(' ')); return (left.length && reads >= .5) || manyPrescribed(low(text)) || partsOf(text).some((p) => isMedicine(p) && !understood(p, hit, could)) || left.length && (could(t) || left.some((p) => could(p))) ? 'ask' : 'ok'; };

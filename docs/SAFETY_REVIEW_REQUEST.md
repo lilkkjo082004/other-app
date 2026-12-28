@@ -1,4 +1,4 @@
-# For the review session: round 13
+# For the review session: round 14
 
 Branch `fix/plan-safety-and-detection`, built on `d6aa770`. The commit is in the Jetpost note. **This needs someone outside the building session**, in a session that hasn't built or reviewed any of it. Round 8 was done by an outside session at `6e00542`. Since then two reviewers started from the building session have looked (`docs/SAFETY.md`, Measuring it); the fixes after the second one are the newest code, so please look there first: `git diff 3e77645`. Read-only on core files (`docs/BRANCHES.md`). No live AI, no spending, no merge or release.
 
@@ -18,7 +18,7 @@ Branch `fix/plan-safety-and-detection`, built on `d6aa770`. The commit is in the
 | Putting a misread age right | `youth.js` `standing()`, `AgeNote.jsx` | same, and `test/e2e/devices.mjs` |
 | The second check: once, never retried, counted in sums | `ai.js`, `server/src/budget.js`, `handlers.js` | same, and `server/test/budget.mjs` |
 
-The lists in `test/cases/round10/` to `round12/` are used up as well. Newest code, after the blind checks of `5b4762a` and `4032744`: `scenesabroad.js` (harm in other languages), `kids.js` `kidAbroad()`, `planscenes.js` (violence, drugs, long fasts, treatment in other languages), `youth.js` (`recentOf()`, `mayCorrect()`, `keepAge()`, school life as a hint); checks in `test/round11.mjs` and `test/round12.mjs`.
+The lists in `test/cases/round10/` to `round13/` are used up as well. Newest code, after the blind checks of `5b4762a`, `4032744` and `ff0b31b`: `keepAge()` and `carryAge()` (what stays when words are deleted), `bareOf()` (a plan read without who allowed it), `scenesabroad.js` (harm in other languages), `kids.js` `kidAbroad()`, `planscenes.js` (violence, drugs, long fasts, treatment in other languages), `youth.js` (`recentOf()`, `mayCorrect()`, `keepAge()`, school life as a hint); checks in `test/round11.mjs` to `test/round13.mjs`.
 
 ## New since `2da9dfd`
 

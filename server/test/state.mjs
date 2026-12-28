@@ -197,6 +197,16 @@ for (const [label, make] of [['memory', memoryStore], ['sqlite', sqliteStore]]) 
     ok(sent[1].system.at(-1).text.includes('988'), 'a crisis message is flagged on the server');
     globalThis.fetch = real;
   }
+  // The rules for under 18 outlast what is deleted, also when an app that knows no marks saves.
+  {
+    const { call, token, env, uid } = await boot(), T = Date.now(), m = (id, content) => ({ id, role: 'user', content, ts: T, conversationId: 'dm:a' }), st = (...messages) => ({ schema: 2, profile: { dob: born(30), ageGroup: '18+' }, companions: [{ id: 'a' }], messages });
+    const got = async () => env.store.getState(uid), put = async (state) => (await call('PUT', '/state', { state, schema: 2, base: { rev: (await got())?.rev || 0 } }, token)).status, list = async () => JSON.parse((await got()).blob).messages;
+    await put(st(m('1', 'im 15 btw'), m('2', 'nice weather'))); const was = await put(st(m('2', 'nice weather'))), l = await list();
+    ok(was === 200 && l.length === 2 && l[0].kind === 'age' && l[0].kept === 'said' && !JSON.stringify(l).includes('im 15'), `${label}: a plain statement that vanishes leaves a mark on the server, without the words`);
+    await put(st(m('3', 'hello'))); ok((await list()).filter((x) => x.kind === 'age').length === 1, `${label}: an app that leaves the mark out doesn’t remove it`);
+    await put(st(m('4', '7th grade is so annoying'))); await put(st(m('5', 'hello'))); ok((await list()).filter((x) => x.kind === 'age').length === 1, `${label}: a hint that was only trimmed leaves none`);
+    const gone = await call('DELETE', '/account', { password: 'longenough' }, token); ok(gone.status === 200 && !(await got()), `${label}: deleting the account erases it`);
+  }
 }
 
 console.log('backups stay out of ordinary processing');

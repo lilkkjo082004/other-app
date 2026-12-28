@@ -20,7 +20,7 @@ import { SERIOUS, lately } from '../lib/crisis.js';
 import { profileFor } from '../lib/context.js';
 import { subscribe as onAiStatus, aiPause, isLocalText } from '../lib/aistatus.js';
 import { withInteraction } from '../lib/innerlife.js';
-import { guarded, keepAge } from '../lib/youth.js';
+import { guarded, keepAge, leavesMark } from '../lib/youth.js';
 import { admit, allowed, learningOn, readable, rulesOf, memoryOn, holdSensitive, forgottenText, fineToKeep, isWithheld, isGone } from '../lib/memoryrules.js';
 import { forgetMemory, learnedFrom } from '../lib/memorycenter.js';
 import { mergeMemories, pendingFollowups, markFollowed, gossipPick, absorbOverheard, rememberDoing } from '../lib/memory.js';
@@ -618,20 +618,21 @@ export default function Chat({ onRestoring, companions: init, profile: own, tria
   // Delete chosen messages here and, through `removed`, on every synced device.
   // The device archive goes first: if that fails, nothing is deleted.
   const [reporting, setReporting] = useState(null);
-  async function removeMessages(gone, question, done, whole) {
+  const AGE_STAYS = '\n\nWhat was said here about your age is deleted too, but the rules for under 18 stay. Other keeps a small note that says only that: not your words, and not who you told. You can see it in Settings.';
+  async function removeMessages(gone, question, done) {
     const ids = msgsRef.current.filter(gone).map((m) => m.id);
     const old = msgsRef.current.some((m) => gone(m) && String(m.id).startsWith('l_'));
-    if (!window.confirm(`${question}${old ? '\n\nThe locked backup from before the last big update may keep a copy until that backup is removed. Companions never see it.' : ''}`)) return;
+    if (!window.confirm(`${question}${leavesMark(msgsRef.current.filter(gone)) ? AGE_STAYS : ''}${old ? '\n\nThe locked backup from before the last big update may keep a copy until that backup is removed. Companions never see it.' : ''}`)) return;
     try { await dropOldCopies(gone, { keepOriginal: true }); }
     catch (e) { window.alert('Some stored messages couldn’t be erased, so nothing was deleted. Close other tabs with Other open and try again.'); return; }
     setRemoved((r) => addRemoved(r, ids));
-    done?.(); setMsgs((p) => { const left = p.filter((m) => !gone(m)); return whole ? keepAge(p, left) : left; });      // a whole chat: the rules for under 18 stay
+    done?.(); setMsgs((p) => keepAge(p, p.filter((m) => !gone(m))));      // the rules for under 18 stay (youth.js)
   }
   const removeOne = (m) => removeMessages((x) => x.id === m.id, 'Delete this message? It goes from this chat and your synced copy. Deleting a message isn’t the same as forgetting: what companions already remember stays until you remove it in Memories.');
   function clearChat() {
     setShowMenu(false);
     const conv = convOfMode(chatMode);
-    removeMessages((m) => m.conversationId === conv, `Delete every message in ${priv ? `your private chat with ${priv.name}` : 'the group chat'}? It can’t be undone. On your other devices it is deleted too, also what they hadn’t synced yet. What companions already remember stays until you remove it in Memories.`, () => { const upTo = msgsRef.current.reduce((t, m) => (m.conversationId === conv ? Math.max(t, m.ts || 0) : t), 1); setWiped((w) => wipedOf(w, { [conv]: upTo - CLOCKS })); setSummaries((s) => s?.filter((x) => x.conv !== conv)); }, true);
+    removeMessages((m) => m.conversationId === conv, `Delete every message in ${priv ? `your private chat with ${priv.name}` : 'the group chat'}? It can’t be undone. On your other devices it is deleted too, also what they hadn’t synced yet. What companions already remember stays until you remove it in Memories.`, () => { const upTo = msgsRef.current.reduce((t, m) => (m.conversationId === conv ? Math.max(t, m.ts || 0) : t), 1); setWiped((w) => wipedOf(w, { [conv]: upTo - CLOCKS })); setSummaries((s) => s?.filter((x) => x.conv !== conv)); });
   }
 
   function markPurchased(id) {
@@ -761,7 +762,7 @@ export default function Chat({ onRestoring, companions: init, profile: own, tria
 
       {reporting && <ReportSheet message={reporting} onClose={() => setReporting(null)} />}
 
-      <DeleteDialog {...{ confirmDel, setConfirmDel, delErr, doDelete }} />
+      <DeleteDialog {...{ ageStays: !!confirmDel && leavesMark(msgs.filter((m) => m.conversationId === dmId(confirmDel.id))), confirmDel, setConfirmDel, delErr, doDelete }} />
       {summonCandidate && <div style={{ position: 'fixed', inset: 0, zIndex: 40 }}><WakingUp comp={summonCandidate} onDone={onSummonDone} /></div>}
       {unlock && <UnlockSheet companion={unlock.companion} onClose={(ok) => { const f = unlock.onResult; setUnlock(null); f?.(ok); }} />}
       {callParty && <CallScreen comps={callParty.comps} group={callParty.group} state={callState} transcript={callTranscript} muted={callMuted} speakingId={callSpeakingId} onToggleMute={toggleCallMute} onEnd={endCall} care={[...msgs].reverse().find((m) => m.kind === 'crisis' && m.ts >= callParty.since)} />}

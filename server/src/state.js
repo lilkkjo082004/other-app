@@ -12,6 +12,7 @@
 import { seal, backupsReady } from './backups.js';
 import { noteAge } from './age.js';
 import { beforeErasing } from './holds.js';
+import { carryAge } from '../../src/lib/youth.js';
 
 export const SCHEMA = 2;
 export const MAX_STATE_BYTES = 1_900_000;      // D1 rows are limited to 2 MB
@@ -49,7 +50,9 @@ export async function saveState(env, uid, b) {
   // no key to encrypt it, wait rather than keep a readable copy.
   const legacy = rev === 0 ? await store.getLegacyState(uid) : null;
   if (legacy && !backupsReady(env)) { console.error('BACKUP_KEY is not set: upgrades are waiting'); return { status: 503, body: { error: 'Sync is paused. Your data is safe on this device.', code: 'sync_paused' } }; }
-  const next = await store.writeState(uid, blob, { schema, rev, legacyAt: Number(b.base?.legacy_at) || 0, backup: legacy ? await seal(env, uid, legacy.blob) : null });
+  // An older or stale app may not know the marks that keep the rules for under 18. They stay.
+  let kept = blob; if (cur && Array.isArray(b.state?.messages)) { const had = parse(cur.blob)?.messages, all = Array.isArray(had) ? carryAge(had, b.state.messages) : b.state.messages; if (all !== b.state.messages) { const more = JSON.stringify({ ...b.state, messages: all }); if (new TextEncoder().encode(more).length <= MAX_STATE_BYTES) kept = more; } }
+  const next = await store.writeState(uid, kept, { schema, rev, legacyAt: Number(b.base?.legacy_at) || 0, backup: legacy ? await seal(env, uid, legacy.blob) : null });
   if (next === null) return { status: 409, body: { error: 'A newer copy exists.', code: 'conflict', rev: cur?.rev || 0 } };
   if (b.drop_backup) { await beforeErasing(env, uid); await store.dropLegacyState(uid); }
   return { status: 200, body: { ok: true, rev: next } };

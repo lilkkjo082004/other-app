@@ -65,7 +65,7 @@ console.log('deleting the chat where it was said (Y3)');
   const h = eraseCompanion(base([say('h', 'im grounded so no phone')]), 'a'), fixed = { ...h, messages: h.messages.map((m) => (m.kind === 'age' ? { ...m, notAge: 'past' } : m)) };
   ok('a hint can still be put right after its chat is gone, and that syncs', young(h) && S(h).open[0].can && !young(fixed) && !young(mergeSessions(fixed, h)) && !young(mergeSessions(h, fixed)));
   const f = base([{ ...say('h', 'im grounded so no phone'), notAge: 'past' }]); ok('one put right before stays right', !young(f) && !young(eraseCompanion(f, 'a')) && !young(mergeSessions(eraseCompanion(f, 'a'), base([say('h', 'im grounded so no phone')]))));
-  ok('deleting that one message leaves nothing behind', !young(mergeSessions({ ...s, messages: s.messages.filter((m) => m.id !== 'y'), removed: ['y'] }, s)));
+  ok('deleting that one message doesn’t end them either (owner, 27 December)', young(mergeSessions({ ...s, messages: s.messages.filter((m) => m.id !== 'y'), removed: ['y'] }, s)));
   const g = eraseCompanion(base([]), 'a'); ok('an adult’s deleted companion leaves no mark', !young(g) && !g.messages.some((m) => m.kind === 'age'));
   const long = { ...gone, messages: [...gone.messages, ...Array.from({ length: 900 }, (_, i) => say(`l${i}`, 'nice weather', dmId('b')))] }; ok('it stays in a long chat', Y.isYoung(prof, Y.recentOf(long.messages, 600)));
   const file = { session: { ...base([]) } }; for (const cur of [s, gone]) for (const signed of [false, true]) { const p = M.backup.plan(file, { ...cur, savedAt: 2 }, signed); ok(`restoring an older backup keeps it (${p.kind})`, young(p.session)); } }

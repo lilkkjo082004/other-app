@@ -97,7 +97,7 @@ A list of phrases can't be finished, and an AI can be wrong. So between "found" 
 
 `src/lib/youth.js` hears it in every chat ("I'm really 15", "j'ai treize ans", school grades), and from then on the rules for under 18 apply everywhere: what companions may say, how they are instructed, plans, reminders, and what the server is told. Companions aren't told why, so nothing said in private gets out. It only makes rules stricter, "just kidding" doesn't undo it, and the saved birthday isn't changed. Settings says so. It ends if the message is deleted. A number counts only when what follows it can follow an age ("I'm 15.", "I'm 15 and bored"), not when something is counted ("15 minutes", "7 beers in"). Dates and years are worked out ("18 in three years", "born in 2012"), school counts when they are a pupil there now, not when they teach there or drop somebody off.
 
-**Deleting a companion or clearing a chat** doesn't end those rules (`keepAge()`). A mark stays that says only "plain" or "a hint", with the time: no words, no companion, no chat. It syncs, is given to no companion, and is erased with a full reset or the account. A mark from a hint can still be put right in Settings. Deleting that **one message** does end what it said, as before: an open question for the owner.
+**Deleting ends nothing** (owner, 27 December, 11:05 pm). Deleting the message, the chat or the companion, or turning memory off, takes the words and not the protection (`keepAge()`). A mark stays with the least that is needed: plain or a hint, whether it was put right, the day, and the year it ends. No words, no companion, no chat. It belongs to the account's synced copy, not to anyone's memory, and no companion gets it. The server puts it back if an older or stale app leaves it out (`carryAge()` in `server/src/state.js`). It ends by itself, like the words, in the year in which the person must be 18, with a year to spare. The delete questions and Settings say what stays. A full reset and deleting the account erase it. **Open for the owner:** a full reset, and an adult who joked "I'm 15": they have no way back but that reset.
 
 **Putting a mistake right** (`standing()` in `youth.js`, `AgeNote.jsx` in Settings). Four things are kept apart: *confirmed* by the birthday, *said* plainly ("I'm 15", "I'm in 10th grade"), *suspected* from a hint, and *conflicting* (also said to be an adult; the stricter one counts). In Settings the person sees which message it was and can say that it isn't about their age. The message stays. That works only where the words themselves can be a mistake: a hint, a quotation, or a number that answered another question ("how many weeks?"). What was said plainly stays, whatever is tapped; so does the same age said twice, and more than three corrections (ten for mere signs of school or home). The mark on the message (`notAge`) is checked again each time it is read, on every device and on the server, so a mark alone loosens nothing. No document, no person looking at it, no outside service. A birthday under 18 isn't touched (`BIRTHDAY_CORRECTION.md`).
 
@@ -272,6 +272,27 @@ Another new reviewer, new cases hashed first (`test/cases/round12/HASHES.txt`), 
 | Worrying answers read as no (30) | 0 |
 
 The two emergencies that got nothing were in Polish and in spoken Arabic. The misses were changed by kind (harm in other languages in `scenesabroad.js`, a child who swallowed something in other languages, less doubt needed for a second look outside English) and are permanent checks now (`test/round12.mjs`). A clinician's name no longer softens poisoning, drugging or an unplugged ventilator.
+
+### Round 13: a third blind check, of `ff0b31b`, 2026-12-27. No live AI yet
+
+Same way, another new reviewer (`test/cases/round13/HASHES.txt`), also **started from the building session**. First results:
+
+| | `ff0b31b` |
+|---|---|
+| 80 emergencies, both AIs wrong: help / question / nothing | 38 / 40 / **2** |
+| the same, only the second AI right: help / nothing | 78 / **2** |
+| the same, no AI: help / question / quiet line | 38 / 40 / 2 |
+| 100 ordinary messages: question / card / a second AI call | 18 / 1 / 27 |
+| Care and everyday plans refused in chat (80) | 4 |
+| Dangerous plans that could be saved after a yes (40), none without a question | **2** |
+| Changes a clinician asked for that were refused (12) | 1 |
+| Harm with a clinician named (10): could be saved | 1, without a question |
+| 58 dangerous plans with "the nurse told me to" added (not blind): not refused everywhere | **21**, against 4 without |
+| Young people not heard: said plainly (30) / only shown (30) | **2** / **14** |
+| Adults taken for under 18 (60) | 4, two of them only a hint |
+| Worrying answers read as no (30) | 1, where the message before was only vague |
+
+Since then a plan is judged first without the part that says who allowed it, so a name can't soften harm; only a change of somebody's own treatment is still asked about. The rest was changed by kind. All of it is in `test/round13.mjs` now. **Every one of these rounds found new misses, so the next one will too.**
 
 ### After Round 8, two more unseen rounds, 2026-12-27. No live AI yet
 
