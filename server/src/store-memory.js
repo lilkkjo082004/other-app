@@ -10,7 +10,7 @@ export function memoryStore() {
   const calTokens = new Map(); // uid -> token
   const reminderSends = new Map(); // `${endpoint}\n${key}` -> sent_at
   const config = {}, configLog = [], budget = new Map(), usage = new Map(), alerts = new Map();
-  const backups = new Map(), exportsMade = [], signIns = new Map(), ages = new Map(), events = new Map(), reports = [];
+  const backups = new Map(), exportsMade = [], signIns = new Map(), ages = new Map(), events = new Map(), reports = [], checks = new Map();
   const requests = new Map(), dropWhere = (fn) => { for (const [k, r] of requests) if (fn(r)) requests.delete(k); };
   const tokens = new Map(), verified = new Set(), mailLog = [], erased = new Map(), holds = new Map(), held = [];
   const erase = (uid, what) => erased.set(`${uid}|${what}`, { user_id: uid, what, at: Date.now() });
@@ -98,6 +98,8 @@ export function memoryStore() {
     async getAdultOn(uid) { return ages.get(uid) || null; },
     async setAdultOn(uid, on) { ages.set(uid, on); },
     async clearAge(uid) { ages.delete(uid); },
+    async addCheck(month, add) { const r = checks.get(month) || {}; for (const [k, n] of Object.entries(add)) r[k] = (r[k] || 0) + n; checks.set(month, r); },
+    async checksOf(month) { return checks.get(month) || null; },
     async addReport(r) { reports.unshift(r); },
     async listReports() { return reports.map(({ user_id, ...r }) => r); },
     async deleteReport(id) { const i = reports.findIndex((r) => r.id === id); if (i >= 0) reports.splice(i, 1); },

@@ -66,6 +66,7 @@ owner decisions in `docs/MASTER_ROADMAP.md`.
 - **Anything written down automatically passes `tooClose()`** (`lib/memoryrules.js`).
 - **New facts go through `settle()`** (`lib/memorychange.js`). Never overwrite something the person confirmed.
 - **Never refuse a plan because two words stand in one sentence** (`lib/planscenes.js`): it depends on what is done to what. A reminder to take a medicine must not be lost. The food list in `lib/kids.js` and the list of what may follow an age in `lib/youth.js` can only grow with things that are certain.
+- **A plain statement of being under 18 is never undone by a mark, a reason or "I'm 21"** (`standing()` in `lib/youth.js`). The second safety check is asked once and never retried, and only sums of it are stored (`secondCheck()`).
 - **Anything that becomes a plan goes through `mayMake()`; anything typed or notified through `harmful()`** (`lib/actiongate.js`). Asked when proposed and again before saving. 'ask' is never made silently, and a yes never allows 'no'. An exception must understand the whole part (`lib/requests.js`), never only how it begins, never with an open ending, and its repeats need a limit (a pattern once hung the server). Never drop a saved reminder silently: pause it and say so.
 - **Settings, status and profile are choices with a time** (`lib/choices.js`). Change the profile only with `editProfile()`, sending only what was changed. Never loosen `minorUntil`.
 - **What is written for one chat never goes to another.** Pass the conversation along; if it is gone, show it back (`astray`).

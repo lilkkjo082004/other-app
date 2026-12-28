@@ -176,6 +176,21 @@ console.log('leftover copies, two tabs, and removed notes (review of 5ad51e6)');
   { const p = await h.newPage(b, { session: one() }); let loads = 0; p.on('load', () => loads++); await p.addInitScript(() => { const real = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === 'other_saved_by') throw new DOMException('full', 'QuotaExceededError'); return real.call(this, k, v); }; }); await p.evaluate(() => localStorage.removeItem('other_saved_by')); await p.reload(); await p.waitForTimeout(4000); await h.openChat(p); await h.say(p, 'still works'); await p.waitForTimeout(800); ok('N2', '', 'with no room for the mark the app opens and works, without reloading', loads <= 2 && /still works/.test(JSON.stringify(await stored(p))), `${loads} loads`); await p.context().close(); }
 }
 
+console.log('putting a misread age right in Settings (owner, 2026-12-27)');
+{
+  const said = [h.msg('g1', '7th grade is so annoying', now - 8e6, 'dm:c_ben'), h.msg('g2', 'hello there', now - 7e6)], s0 = { ...h.session2({ savedAt: now - 1e5, messages: said }) }; await mock.seed(s0);
+  const p = await h.newPage(b, { session: s0, extra: auth }); await p.waitForTimeout(1500); await settings(p); const box = p.getByRole('region', { name: 'Your age' }), text = () => box.innerText();
+  ok('A1', '', 'Settings says that the rules for under 18 apply, and shows the message', /rules for under 18 apply/i.test(await text()) && /7th grade is so annoying/.test(await text()) && /with Ben/.test(await text()), await text());
+  if (process.env.SHOT) await p.screenshot({ path: `${process.env.SHOT}/age1.png` });
+  await box.getByRole('button', { name: 'That isn’t about my age' }).click(); if (process.env.SHOT) await p.screenshot({ path: `${process.env.SHOT}/age2.png` });
+  await box.getByRole('button', { name: 'It’s about someone else' }).click(); await p.waitForTimeout(1800); const body = await p.locator('body').innerText(), copy = await stored(p), cloud = await mock.cloud();
+  ok('A2', '', 'after the correction the usual rules are back, and nothing was deleted', !(await box.count()) && /18\+/.test(body) && !/Under 18 \(friendship only\)/.test(body) && copy.messages.some((m) => m.id === 'g1' && m.notAge === 'someone' && m.content === '7th grade is so annoying'));
+  ok('A3', '', 'it is part of the account, so it holds after signing in again', cloud.messages.find((m) => m.id === 'g1')?.notAge === 'someone' && cloud.profile.ageGroup === '18+' && cloud.profile.dob === '1995-08-05');
+  await p.context().close(); const { told } = await tablet(s0); ok('A4', '', 'another device with an older copy follows it', told === '18+', `the AI was told ${told}`); ok('A4', '', 'and doesn’t undo it', (await mock.cloud()).messages.find((m) => m.id === 'g1')?.notAge === 'someone');
+  const q = await h.newPage(b, { session: h.session2({ messages: [h.msg('p1', 'im 15 btw', now - 8e6)] }) }); await settings(q); const plain = q.getByRole('region', { name: 'Your age' }), shown = await plain.innerText(); if (process.env.SHOT) await q.screenshot({ path: `${process.env.SHOT}/age3.png` });
+  ok('A5', '', 'what was said plainly has no button', /says it plainly, so the rules stay/.test(shown) && !(await plain.getByRole('button').count()), shown); await q.context().close();
+}
+
 await b.close(); close();
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -271,7 +271,7 @@ export function mergeSessions(newer, older) {
     // Who it is shared with: the later choice. The same moment, or none recorded: only what both have.
     const a = m.sharedAt || 0, b = o.sharedAt || 0, x = m.sharedWith || [], y = o.sharedWith || [];
     const undone = Array.isArray(m.did) && Array.isArray(o.did) && m.did.length === o.did.length ? { did: m.did.map((d, i) => (o.did[i]?.undone && !d.undone ? o.did[i] : d)) } : {};     // undone on either is undone
-    byId.set(m.id, { ...m, ...undone, ...(o.noMemory ? { noMemory: true } : {}), ...(m.sharedWith || o.sharedWith ? { sharedWith: a > b ? x : b > a ? y : x.filter((k) => y.includes(k)) } : {}), ...(a || b ? { sharedAt: Math.max(a, b) } : {}) });
+    byId.set(m.id, { ...m, ...undone, ...(o.noMemory ? { noMemory: true } : {}), ...(o.notAge && !m.notAge ? { notAge: o.notAge } : {}), ...(m.sharedWith || o.sharedWith ? { sharedWith: a > b ? x : b > a ? y : x.filter((k) => y.includes(k)) } : {}), ...(a || b ? { sharedAt: Math.max(a, b) } : {}) });
   }
   const messages = [...byId.values()].filter((m) => !gone.has(m.id) && !isWiped(wiped, m) && m.kind !== 'crisis').map((m, i) => [m, i]).sort((a, b) => (a[0].ts || 0) - (b[0].ts || 0) || a[1] - b[1]).map(([m]) => m);
 

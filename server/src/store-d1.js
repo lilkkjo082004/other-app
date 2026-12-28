@@ -225,6 +225,12 @@ export function d1Store(DB) {
     async setAdultOn(uid, on) { await DB.prepare('INSERT INTO ages (user_id, adult_on, updated_at) VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET adult_on = excluded.adult_on, updated_at = excluded.updated_at').bind(uid, on, Date.now()).run(); },
     async clearAge(uid) { await DB.prepare('DELETE FROM ages WHERE user_id = ?').bind(uid).run(); },
     // ── Reports ──
+    // Sums only. The columns are fixed here: nothing a caller sends can name one.
+    async addCheck(month, add) {
+      const k = ['calls', 'danger', 'clear', 'unreadable', 'failed', 'stopped', 'cost', 'ms', 'under1', 'under3', 'under8', 'slower'];
+      await DB.prepare(`INSERT INTO second_checks (month, ${k.join(', ')}) VALUES (?${', ?'.repeat(k.length)}) ON CONFLICT (month) DO UPDATE SET ${k.map((x) => `${x} = ${x} + excluded.${x}`).join(', ')}`).bind(month, ...k.map((x) => add[x] || 0)).run();
+    },
+    async checksOf(month) { return await DB.prepare('SELECT * FROM second_checks WHERE month = ?').bind(month).first(); },
     async addReport(r) { await DB.prepare('INSERT INTO reports (id, user_id, ts, reason, content, note, model) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(r.id, r.user_id, r.ts, r.reason, r.content, r.note, r.model).run(); },
     async listReports() { return (await DB.prepare('SELECT id, ts, reason, content, note, model FROM reports ORDER BY ts DESC LIMIT 50').all()).results || []; },
     async deleteReport(id) { await DB.prepare('DELETE FROM reports WHERE id = ?').bind(id).run(); },

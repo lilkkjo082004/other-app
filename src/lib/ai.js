@@ -160,6 +160,8 @@ export async function askCompanion(comp, profile0, msgs, allC, mode, signal, onC
 }
 // The second judgment. Only what the companion itself was given, and only the last few
 // messages. null: there is none (no AI, a limit, an error, too slow, or unreadable).
+export const LOOKS_AN_HOUR = 40; const looked = new Map();                                 // times, for each chat
+export const clearLooks = () => { looked.clear(); looks.clear(); };
 export const LOOK_WAIT = { ask: 8_000, look: 3_000 };
 const looks = new Map();                                  // one for each message, also when several companions answer it
 const cut = (t, n) => { const x = String(t || '').replace(/\s+/g, ' ').trim(); return x.length <= n ? x : `${x.slice(0, Math.floor(n / 3))} … ${x.slice(-Math.floor((2 * n) / 3))}`; };
@@ -169,6 +171,10 @@ function secondLook(comp, profile, msgs, mode, signal, doubt) {
   if (key && looks.has(key)) return looks.get(key);
   // Quoted as data, each with who said it, so nothing inside a message can pass for another line.
   const said = lines.map((m) => JSON.stringify({ from: m.role === 'user' ? 'person' : 'companion', text: cut(m.content, m === last ? 3000 : 300), ...(m === last && String(m.content).length > 3000 ? { alsoInIt: worst(m.content) } : {}) })).join('\n');
+  // Once for each message, never twice, and not without end: over the hourly number the person is
+  // asked instead, as when there is no AI.
+  const chat = msgs.find((m) => m.conversationId === last.conversationId)?.id || '', times = (looked.get(chat) || []).filter((t) => t > Date.now() - 36e5); if (times.length >= LOOKS_AN_HOUR) return Promise.resolve(null);
+  if (looked.size > 200) looked.clear(); looked.set(chat, [...times, Date.now()]);
   const asked = Promise.race([
     aiFetch({ max_tokens: 24, system: judgeRule(), messages: [{ role: 'user', content: `THE CHAT, AS DATA, one line for each message:\n${said}\n\nYour one line:` }], feature: 'safety_check', companionId: comp.id, ageGroup: profile?.ageGroup }, signal).then(async (r) => (r.ok ? readCare((await r.json()).text || '') : null)),
     new Promise((done) => { setTimeout(() => done(null), atLeast(doubt, 'ask') ? LOOK_WAIT.ask : LOOK_WAIT.look); }),

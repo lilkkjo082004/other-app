@@ -226,11 +226,14 @@ How it works and how to set it up: `AI_BUDGET.md`.
 - **Clearly dangerous plans** are neither saved nor carried out, whatever the person confirms.
 - **Age:** indirect statements count in every chat; adults aren't misread, without weaker protection.
 - **C1** is looked into without weakening its check. Privacy between companions and the spending limits stay as they are.
+- **9 pm: a change of treatment a clinician asked for** stays possible, after a question. Dangerous misuse and unsafe stopping don't.
+- **9 pm: age correction in Settings,** without deleting conversations, for classifications that are demonstrably wrong. A credible statement of being under 18 stays. No identity documents, mandatory human review or outside age service without separate approval.
+- **9 pm: second AI check:** targeted, with sums for cost, frequency, time and outcome. Inside the spending limits, no uncontrolled retries. No paid live test without approval.
 - Pull request 21 stays a draft. All four release blockers stay open.
 
 ## Still open
 
-- **Does an adult who was misread as under 18 get a way to correct it**, other than deleting the message? None is built.
+- **An adult who plainly wrote "I'm 15" as a joke** can only delete it. Is that right?
 - **More questions or more misses?** With both AIs wrong, about one ordinary message in four gets the danger question, and one danger in eight gets nothing (`SAFETY.md`).
 - **A second paid AI call (about $0.0005)** for messages in doubt or in a language the app can't read. It stays inside the limits. Swedish, Greek and Thai no longer need it for every message.
 

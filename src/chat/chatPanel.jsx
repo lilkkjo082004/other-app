@@ -101,6 +101,7 @@ export function chatPanel({ onRestoring, panel, msgs, comps, profile, checkins, 
         onSleepAll={() => setComps((p) => p.map((c) => (c.status === 'awake' ? { ...c, status: 'sleeping' } : c)))}
         onWakeAll={() => setComps((p) => p.map((c) => (c.status === 'sleeping' ? { ...c, status: 'awake' } : c)))}
         onReset={onReset} work={work} onAbility={setAbility}
+        msgs={msgs} onNotAge={(id, why) => setMsgs((p) => p.map((x) => (x.id === id ? { ...x, notAge: why } : x)))}
         onBack={goBack}
       />
     );

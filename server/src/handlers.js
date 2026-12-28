@@ -1,10 +1,11 @@
 import { signToken, verifyToken } from './crypto.js';
 import { importVapid, sendPush } from './webpush.js';
-import { cleanRequest, worstCase, actualCost, priceOf, isBackground, GUEST_MAX_BYTES, reserve, settle, later, MICRO } from './budget.js';
+import { cleanRequest, worstCase, actualCost, priceOf, isBackground, GUEST_MAX_BYTES, reserve, settle, later, secondCheck, MICRO } from './budget.js';
 import { admin } from './admin.js';
 import { readState, saveState, SCHEMA } from './state.js';
 import { withSafety, asJudge, SAFETY_BYTES } from './safety.js';
 import { ageOf } from './age.js';
+import { readCare } from '../../src/lib/care.js';
 import { applyBillingEvent, sameSecret } from './billing.js';
 import { freeModel, fallbackFor, settingsFor, worthRetrying } from './models.js';
 import { sendToOwner } from './budget.js';
@@ -614,19 +615,24 @@ async function ai(request, env) {
     uid: judge ? null : uid, feature: judge ? 'chat' : feature, companionId: !judge && typeof b.companionId === 'string' ? b.companionId.slice(0, 64) : null,
     callerKey: uid || guest, guestNetwork: guest ? await networkOf(request, env) : null,
   };
+  // A second check is asked once. If it fails, the app asks the person instead (src/lib/ai.js):
+  // that is the safe way out, and it can't turn into a row of paid tries.
+  const from = Date.now(), counted = (outcome, cost = 0) => (judge ? secondCheck(env, { outcome, cost, ms: Date.now() - from }) : null);
   let r = await askModel(env, req, who, model, !!b.stream);
-  if (r.stop && worthRetrying(r.status)) {
+  if (r.stop && !judge && worthRetrying(r.status)) {
     const other = fallbackFor(env, model);
     if (other) r = await askModel(env, req, who, other, !!b.stream);
   }
-  if (r.stop) return r.stop;
+  if (r.stop) { counted(r.status || r.stop.status === 502 ? 'failed' : 'stopped'); return r.stop; }
   if (b.stream) return relayStream(r, env);
 
   const data = await r.up.json().catch(() => null);
   await settle(env, r.res, data?.usage ? actualCost(r.price, data.usage) : null, data?.usage || {});
-  if (!data) return json({ error: 'AI is unavailable right now.' }, 502, env);
+  const spent = data?.usage ? actualCost(r.price, data.usage) : 0;
+  if (!data) { counted('failed'); return json({ error: 'AI is unavailable right now.' }, 502, env); }
   let text = '';
   if (Array.isArray(data.content)) for (const blk of data.content) if (blk?.type === 'text' && typeof blk.text === 'string') text += blk.text;
+  if (judge) { const c = readCare(text); counted(!c ? 'unreadable' : c.kind ? 'danger' : 'clear', spent); }
   return json({ text: text.trim(), stop_reason: data.stop_reason }, 200, env);
 }
 

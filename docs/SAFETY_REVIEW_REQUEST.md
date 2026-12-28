@@ -15,6 +15,10 @@ Branch `fix/plan-safety-and-detection`, built on `d6aa770`. The commit is in the
 | A small child who swallowed something or looks wrong | `kids.js`, `doubt.js`, `crisis.js` | same |
 | Swedish, Greek and Thai judged on the device first | `replygate.js`, `scripts/gauge/kids-and-tongues.mjs` | same |
 
+| What a clinician asked for, and what only names one | `planscenes.js` `TOLD` | same |
+| Putting a misread age right | `youth.js` `standing()`, `AgeNote.jsx` | same, and `test/e2e/devices.mjs` |
+| The second check: once, never retried, counted in sums | `ai.js`, `server/src/budget.js`, `handlers.js` | same, and `server/test/budget.mjs` |
+
 The lists in `test/cases/round10/` are used up as well.
 
 ## New since `2da9dfd`

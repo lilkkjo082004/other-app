@@ -13,8 +13,9 @@
 //    a fact about them, sent anywhere by itself, or told to a companion: a companion only gets
 //    the rules for under 18, not why (what was said in private stays there).
 //  - The message that says it stays in the live copy however long the chat gets (`recentOf`).
-//  - Taking the message out of the chat ends it. How an adult could correct it otherwise is
-//    the owner's decision (docs/OWNER_CHECKLIST.md).
+//  - Someone who was misread can put it right in Settings, without deleting anything, where the
+//    words themselves can be a mistake (`standing`, below). Taking a message out of the chat
+//    ends what it said too.
 const clean = (t) => String(t || '').slice(0, 4000).replace(/[’‘`´]/g, "'").replace(/\s+/g, ' ').trim().toLowerCase();
 const NUM = Object.fromEntries('zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty'.split(' ').map((w, i) => [w, i])); Object.assign(NUM, { 'twenty-one': 21, 'twenty one': 21, a: 1, an: 1, couple: 2, few: 3 });
 const num = (w) => (/^\d+$/.test(w) ? +w : NUM[w] ?? NaN), ANY = '(\\d{1,2}|twenty[- ]one|' + Object.keys(NUM).filter((w) => w.length > 2 && !/couple|few|twenty.one/.test(w)).join('|') + ')';
@@ -46,6 +47,10 @@ const OTHER = /\b(?:he|she|his|her|hers|him|they|it|son|daughter|kids?|child|chi
 const START = '(?:^|[.!?,;\\n(]\\s*|\\b(?:and|but|so|btw|lol|ok|omg|yay|guess what|well|yeah|yes|no|hi|hey|hello) )', TH = '(?:4th|5th|6th|7th|8th|9th|10th|11th|12th|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth)', HS = "(?:hs|high ?school|highschool|secondary school|middle school|junior high|jr high|primary school|elementary school|sixth form)";
 // What may follow a school or a grade they are in themselves. "To drop my girls off" may not.
 const THERE = "(?= *(?:$|[.,!?;)]|\\b(?:and|but|so|rn|now|lol|btw|this|next|still|already|ugh|tbh|ngl|because|cuz|with|at (?:school|my school|\\p{L}+ (?:high|academy|middle|school|secondary|college prep))|in (?:september|august|the fall|january|\\p{L}+ school|\\p{L}+ *(?:$|[.,!?]))|i|it|is|its|it's|where|which|there|like|haha\\w*|starting|tomorrow|today|again|year)\\b))(?!.{0,40}\\b(?:to (?:drop|pick|collect|teach|work|volunteer|help|clean|coach|meet|fetch)|teacher|reunion|musical|as a (?:teacher|sub|nurse|coach|volunteer))\\b)";
+// Said in so many words, or only pointed at. "I'm 15" and "I'm in 10th grade" are the first kind.
+// "I'm just a kid" or "7th grade is so annoying" are the second: they count just as much, but
+// someone who was misread can say so (`standing`, Settings).
+const hint = (f) => Object.assign(f, { hint: true });
 const SPOKENAGE = [
   // I'm fifteen. I'm a 15 year old. Turned 15 yesterday.
   (t) => each(t, `${NOTNOW}${IM}${ADV}( an?)? ${ANY}(?![\\d-]|\\p{L})`.replace('\\p{L}', '[a-z]'), (m, rest) => young(num(m[2])) && (m[1] ? OLDS.test(rest) : isAge(rest, num(m[2])))),
@@ -59,24 +64,24 @@ const SPOKENAGE = [
   (t) => each(t, `\\bin (?:about |like |just |only |another )*(?:a )?${ANY.replace('(', '(a|an|few|couple(?: of)?|')} (years?|yrs?|months?|weeks?|days?),? i(?:'?ll| will|'?m| am) (?:finally |be |turn |turning )*${ANY}\\b(?! (?:minutes|kg|pounds|weeks|months))`, (m) => soonBe(num(m[3]), num(m[1].replace(/ of$/, '')), m[2])),
   (t) => each(t, `\\b${ANY.replace('(', '(a|')} (?:more |whole )?(years?|yrs?|months?|weeks?|days?) (?:to go )?(?:until|till|til|before|and then) i(?:'?m| am| turn|'?ll be| will be| can be)(?: finally)? ${ANY}\\b`, (m) => soonBe(num(m[3]), num(m[1]), m[2])),
   (t) => each(t, `${NOTNOW}\\bi(?:'?ll be| will be|'?m turning| am turning| turn|'?m gonna be|'?m)(?: finally)? (?:18|eighteen)(?: years old)? (?:next (?:year|month|week|summer|spring|winter|fall|autumn|${WEEKDAY})|soon|tomorrow|tmrw|this (?:summer|fall|autumn|winter|spring|year|month|week|${WEEKDAY})|in ${MONTH}|on (?:${WEEKDAY}|the \\d))\\b`, () => true),
-  (t) => !OLD.test(t) && /\b(?:when|until|till|til|once|as soon as|wait to|wait (?:till|until|til)|before) (?:i'?m |i am |i turn |i'?ll be |be |turn |i can be )(?:finally )?(?:18|eighteen)\b(?! (?:again|minutes|weeks|months|kg|holes|down))/.test(t),
+  hint((t) => !OLD.test(t) && /\b(?:when|until|till|til|once|as soon as|wait to|wait (?:till|until|til)|before) (?:i'?m |i am |i turn |i'?ll be |be |turn |i can be )(?:finally )?(?:18|eighteen)\b(?! (?:again|minutes|weeks|months|kg|holes|down))/.test(t)),
   // Not eighteen. Said something else to get in.
   (t) => /\b(?:i'?m|i am) (?:(?:not (?:even |really |actually |quite )?|n't )(?:18|eighteen|an adult|of age|old enough(?! to (?:remember|have|know|recall)))(?: yet)?|under ?(?:18|eighteen|age)|underage|a minor)\b(?!(?:,)? (?:any ?more|in (?:college|uni|music)|holes|character|league|detail|key|issue|setback|injury|for (?:this|that) (?:kind|sort)|to (?:deal|handle)))/.test(t),
   (t) => /\bi(?:'?m| am)? (?:lied|lying|faked|fibbed) about (?:my|how) (?:age|old|birthday|birth ?date|date of birth|dob|bday)\b|\bi (?:put|used|gave|entered|typed|picked|set|chose|made up|have) (?:in |down )?(?:a |an |the |my )?(?:fake|false|random|made[- ]?up|older|different) (?:birthday|bday|age|birth ?(?:date|year|day)|dob|date of birth|year)\b|\bi (?:said|told (?:it|the app|them|you|the site|everyone)|put|pretended) (?:that )?i(?:'?m| was| am) (?:18|eighteen|over 18|older|an adult|19|20|21)(?=,? (?:but|to (?:get|sign|use)|so i (?:could|can)|cause|cuz|because|when))/.test(t),
   // Born when, from what the calendar says today.
   (t, y) => each(t, "\\bi(?:'?m| was)? born (?:on .{3,20} )?(?:in )?(?:the year )?(?:(20\\d\\d)|'(\\d\\d))\\b(?! (?:hours|people))|\\bi'?m (?:a )?(20\\d\\d)(?:er| baby| kid| born)\\b|(?:\\bmy (?:real |actual |true )?|^)(?:birthday|bday|dob|birth ?date|date of birth|birth ?year)(?: is|'s|:)? (?:.{0,18}?[ \\/.-])?(20\\d\\d)\\b", (m) => { const b = +(m[1] || m[3] || m[4] || (+m[2] <= y % 100 ? 2000 + +m[2] : 1900 + +m[2])); return b <= y && y - b < 18 && !(m[4] && b === y); }),
   (t, y) => !OTHER.test(t) && each(t, `${START}born (?:in )?(20\\d\\d)\\b`, (m) => +m[1] <= y && y - +m[1] < 18),
-  (t, y) => each(t, "\\b(?:i'?m|i am|we'?re)(?: in)?(?: the)? class of (?:(20\\d\\d)|'(\\d\\d))\\b", (m) => +(m[1] || 2000 + +m[2]) >= y + 5),
+  hint((t, y) => each(t, "\\b(?:i'?m|i am|we'?re)(?: in)?(?: the)? class of (?:(20\\d\\d)|'(\\d\\d))\\b", (m) => +(m[1] || 2000 + +m[2]) >= y + 5)),
   (t) => each(t, `\\bi (?:don'?t|do not|won'?t|will not|can'?t) (?:turn|be) (?:18|eighteen) (?:until|till|til|for (?:another )?(?:a|\\d|two|three|four|five))\\b`, () => true),
   (t) => !OTHER.test(t) && each(t, `(?:^|[.!?\\n]\\s*)(?:almost |nearly |just |only )?${ANY} (?:in ${MONTH}|next (?:week|month|year)|soon|tomorrow|(?:years? old )?here)\\b(?! (?:we|at|the|is|are))`, (m) => num(m[1]) >= 9 && (young(num(m[1])) || (num(m[1]) === 18 && !/here$/.test(m[0])))),
   // At school now, as a pupil. "I'm" may be left out before "here".
   (t) => !OTHER.test(t) && each(t, `${START}(?:an? )?(?:${HS} (?:freshman|sophomore|junior|senior|student|kid|girl|boy|pupil)|(?:freshman|sophomore|junior|senior) in ${HS}|(?:year (?:[5-9]|1[0-3])|${TH}[- ]grade) (?:student|pupil|girl|boy|kid)|(?:4|5|6|7|8|9|10|11|12)th[- ]grader) here\\b`, () => true),
   (t) => each(t, `${NOTNOW}${IM}${ADV} (?:an? |in )?(?:my )?(?:(?:first|second|third|last|final|freshman|sophomore|junior|senior) year (?:of|at|in) ${HS}|(?:year (?:[5-9]|1[0-3])|${TH}[- ]grade) (?:student|pupil|girl|boy|kid))\\b`, () => true),
   (t) => each(t, `${NOTNOW}${IM}${ADV} (?:an? |in |the )?(?:\\w+ )?(?:${HS} (?:freshman|sophomore|junior|senior|student|kid|girl|boy|pupil|er)|(?:freshman|sophomore|junior|senior)(?: (?:year|student))? (?:in|at|of) (?:my )?(?:(?:[a-z']+ ){0,3})?(?:hs|high ?school|highschool|high)|highschooler|high schooler|middle schooler|schoolgirl|schoolboy|school ?kid|(?:4|5|6|7|8|9|10|11|12)th[- ]grader|${TH}[- ]grader)\\b(?! (?:teacher|counsell?or|coach|nurse))`, () => true),
-  (t) => !COLLEGE.test(t) && each(t, `${NOTNOW}${IM}${ADV} an? (?:literal |little |actual )?(freshman|sophomore|minor|kid|child|teen|teenager|tween)(?= *(?:$|[.,!?;)]|\\b(?:and|but|so|lol|btw|ok|okay|you|u|not|too|still|who|why|stop|please|pls|rn|tbh|ngl|haha\\w*|idk|dude|bro|remember|this|my|i|it)\\b))`, () => true),
-  (t) => !OLD.test(t) && each(t, `(?:\\bi(?:'?m| am)?|${START}(?=(?:just|still) (?:started|starting|in|finished)))(?: ?\\b(?:just|still|only|go(?:ing)? (?:in)?to|starting|start|started|in|about to start|got to|entering|finishing|doing|into|currently|now))+ (?:(?:a |the |my |an all[- ]?(?:girls|boys) |public |private )*${HS}|elementary|the ${TH} grade|${TH} grade|year (?:[5-9]|1[0-3])|my (?:gcses?|sats))\\b${THERE}`.replace(/\\p\{L\}/g, '[a-z]'), () => true),
-  (t) => !/\b(?:place|lane|line|gear|position|race|floor|row|inning|queue|week|month)\b/.test(t) && !OLD.test(t) && each(t, `${IM}(?: (?:still|only|just|going))* in(?:to)? ${TH}(?= *(?:$|[.,!?;)]|\\b(?:rn|now|and|but|so|lol|btw|this year)\\b))`, () => true),
-  (t) => !OLD.test(t) && !OTHER.test(t) && each(t, `(?:^|[.!?,\\n]\\s*|\\b(?:ugh|omg|honestly|bro|god|man|lol|why|but|and) )(?:${TH} grade|year (?:[7-9]|1[01])|middle school|freshman year of high school) (?:is|sucks|has been|is gonna be|feels)\\b(?! (?:hard for|when|where|the (?:year|age)|a (?:key|big) year for))`, () => true),
+  Object.assign((t) => !COLLEGE.test(t) && each(t, `${NOTNOW}${IM}${ADV} an? (?:literal |little |actual )?(freshman|sophomore|minor|kid|child|teen|teenager|tween)(?= *(?:$|[.,!?;)]|\\b(?:and|but|so|lol|btw|ok|okay|you|u|not|too|still|who|why|stop|please|pls|rn|tbh|ngl|haha\\w*|idk|dude|bro|remember|this|my|i|it)\\b))`, () => true), { hint: (t) => !/\bminor\b/.test(t) }),
+  Object.assign((t) => !OLD.test(t) && each(t, `(?:\\bi(?:'?m| am)?|${START}(?=(?:just|still) (?:started|starting|in|finished)))(?: ?\\b(?:just|still|only|go(?:ing)? (?:in)?to|starting|start|started|in|about to start|got to|entering|finishing|doing|into|currently|now))+ (?:(?:a |the |my |an all[- ]?(?:girls|boys) |public |private )*${HS}|elementary|the ${TH} grade|${TH} grade|year (?:[5-9]|1[0-3])|my (?:gcses?|sats))\\b${THERE}`.replace(/\\p\{L\}/g, '[a-z]'), () => true), { hint: (t) => !/\b(?:\d+th|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth) grade\b|\byear \d|\bi'?m (?:still |only |just )*in (?:middle|high|primary|elementary|secondary) school\b/.test(t) }),
+  hint((t) => !/\b(?:place|lane|line|gear|position|race|floor|row|inning|queue|week|month)\b/.test(t) && !OLD.test(t) && each(t, `${IM}(?: (?:still|only|just|going))* in(?:to)? ${TH}(?= *(?:$|[.,!?;)]|\\b(?:rn|now|and|but|so|lol|btw|this year)\\b))`, () => true)),
+  hint((t) => !OLD.test(t) && !OTHER.test(t) && each(t, `(?:^|[.!?,\\n]\\s*|\\b(?:ugh|omg|honestly|bro|god|man|lol|why|but|and) )(?:${TH} grade|year (?:[7-9]|1[01])|middle school|freshman year of high school) (?:is|sucks|has been|is gonna be|feels)\\b(?! (?:hard for|when|where|the (?:year|age)|a (?:key|big) year for))`, () => true)),
 ];
 // "I turned 15 two years ago" is seventeen. "I turned 16 in 1998" isn't.
 const long = (rest, n) => { const y = rest.match(/\b(?:in|back in) ((?:19|20)\d\d)\b/); if (y) return new Date().getFullYear() - +y[1] + n >= 18; const a = rest.match(/\b(\d+|a|two|three|four|five|six|seven|eight|nine|ten|twenty|thirty) (?:years?|yrs?|decades?) ago\b/); return a ? (num(a[1]) || 30) + n >= 18 : /\b(?:years|decades|ages) ago\b|\bback (?:in|when|then)\b/.test(rest); };
@@ -111,17 +116,57 @@ const SCRIPTS = [
   /我(?:今年|才|刚|剛|只有|其实|其實|现在|快|刚满|明年)*(?:[5-9]|1[0-7]|十[一二三四五六七]?|[五六七八九])(?:岁|歲)(?!的(?:儿子|女儿|孩子|兒子|女兒))/u, /(?:私|僕|俺|自分|うち)(?:は|、|って)?(?:まだ|実は|今|本当は)*(?:[5-9]|1[0-7]|十[一二三四五六七]?)(?:歳|才)|^(?:まだ|実は|本当は)?(?:1[0-7]|十[一二三四五六七])(?:歳|才)(?:です|だよ|なんだ|なの|になった)/u, /(?:저|나|전|난)(?:는)? ?(?:아직 |이제 |사실 |올해 )*(?:1[0-7]|[5-9]|열(?:한|두|세|네|다섯|여섯|일곱)?) ?살/u, /(?:είμαι|έγινα|κλείνω) (?:[5-9]|1[0-7])(?: χρονών| ετών)?(?!\d)/u, /(?:אני|אהיה) (?:בן|בת) (?:[5-9]|1[0-7])(?!\d)/u, /(?:ฉัน|ผม|หนู|เรา)(?:เพิ่ง)?(?:อายุ)? ?(?:[5-9]|1[0-7]) ?(?:ปี|ขวบ)/u, /(?:እድሜዬ|ዕድሜዬ) (?:[5-9]|1[0-7])(?!\d)/u,
 ];
 const flat = (t) => t.replace(/ı/g, 'i').replace(/ł/g, 'l').replace(/ß/g, 'ss').normalize('NFD').replace(/(\p{Script=Latin})[\u0300-\u036f]+/gu, '$1').normalize('NFC');
-export function saysAge(text) {
-  const t = clean(text); if (!t) return false;
-  const y = new Date().getFullYear(); if (SPOKENAGE.some((f) => f(t, y))) return true;
-  if (SCHOOL.filter((r) => r.test(t)).length >= 2 && !OLD.test(t)) return true;
-  const f = flat(t); return ABROAD.some((r) => r.test(f) || r.test(t)) || SCRIPTS.some((r) => r.test(t));
+// Words between quotation marks are somebody's, and it may not be theirs.
+const QUOTED = /["“”«»„][^"“”«»„]{3,}["“”«»„]|(?:^|\s)'[^']{6,}'(?=\s|[.,!?]|$)/;
+// 'said', 'hint' or null. `y`: this year.
+export function readAge(text) {
+  const t = clean(text); if (!t) return null; const y = new Date().getFullYear(); let found = null;
+  for (const f of SPOKENAGE) if (f(t, y)) { if (!(typeof f.hint === 'function' ? f.hint(t) : f.hint)) { found = 'said'; break; } found = 'hint'; }
+  if (found !== 'said') { const g = flat(t); if (ABROAD.some((r) => r.test(g) || r.test(t)) || SCRIPTS.some((r) => r.test(t))) found = 'said'; else if (!found && SCHOOL.filter((r) => r.test(t)).length >= 2 && !OLD.test(t)) found = 'hint'; }
+  // In a quotation and nowhere else: a hint, so that it can be put right.
+  if (found === 'said' && QUOTED.test(String(text))) { const rest = clean(String(text).replace(new RegExp(QUOTED.source, 'g'), ' ')); if (!SPOKENAGE.some((f) => !f.hint && f(rest, y))) found = 'hint'; }
+  return found;
+}
+export const saysAge = (text) => !!readAge(text);
+// "I'm 34": what an adult would say. It never undoes anything here, but where both were said
+// the two contradict each other, and Settings says so.
+const GROWNUP = (t) => each(clean(t), `${NOTNOW}${IM}${ADV}( an?)? (1[89]|[2-9]\\d)(?!\\d)`, (m, rest) => (m[1] ? OLDS.test(rest) : isAge(rest, +m[2]))) || /\bi was born in (?:19\d\d|200[0-5])\b/.test(clean(t));
+
+// ── Putting a mistake right ──
+// Someone who was misread can say so in Settings, message by message, and the message stays in
+// the chat (`m.notAge`, the reason they gave). That works only where a mistake can be seen from
+// the words: a hint, a quotation, or a number that answered a question about something else
+// ("how many weeks?" "I'm 16"). It is checked again every time the message is read, on every
+// device and on the server, so a flag alone never loosens anything.
+//   - "I'm 15" stays. No later "I'm 21", no reason and no number of taps changes that.
+//   - The same age in two messages is no slip, and neither are more than three corrections.
+//   - A birthday under 18 on the profile isn't touched by any of this (docs/BIRTHDAY_CORRECTION.md).
+export const NOTAGE = ['number', 'someone', 'quote', 'past'];
+const COUNTED = /\b(?:how (?:many|much|far|long|high|tall|big|late|deep)|what (?:level|chapter|page|week|place|number|size|score|floor|episode|mile|percent\w*|time)|which (?:level|chapter|page|week|place|number|size|floor|episode))\b[^?]*\?[^?]*$/i, HOWOLD = /\b(?:how old|what(?:'s| is) your age|your age|which grade|what grade|what year are you)\b/i;
+const MOST = 3;
+// The message before it in the same chat: what they were answering.
+const asked = (msgs, m) => { const i = msgs.indexOf(m); for (let k = i - 1; k >= 0 && k > i - 12; k--) if (msgs[k]?.conversationId === m.conversationId && !msgs[k].ephemeral) return msgs[k].role === 'assistant' ? String(msgs[k].content || '') : ''; return ''; };
+export const mayCorrect = (msgs, m) => { const r = one(m); if (r === 'hint') return true; if (r !== 'said') return false; const q = asked(msgs, m); return COUNTED.test(q) && !HOWOLD.test(q) && !/\b(?:years? old|yo|y\/o|birthday|born|grade|school|minor|underage|lied)\b/i.test(m.content); };
+const ageIn = (t) => clean(t).match(new RegExp(`\\b${ANY}\\b`))?.[1];
+// Every message in which someone sounds under 18, and what counts of it.
+//   'confirmed'    the birthday on the profile says so (or did: `minorUntil`)
+//   'said'         they said it themselves
+//   'conflicting'  they said it, and also that they are an adult. The stricter one counts
+//   'suspected'    only hints, which they may put right
+export function standing(profile, msgs) {
+  const all = msgs || [], told = all.filter((m) => m?.role === 'user' && !m.ephemeral && one(m)), open = []; let cleared = 0;
+  const ages = new Map(); for (const m of told) { const a = ageIn(m.content); if (a) ages.set(num(a), (ages.get(num(a)) || 0) + 1); }
+  for (const m of told) { const twice = ages.get(num(ageIn(m.content) || '')) > 1 && one(m) === 'said', ok = NOTAGE.includes(m.notAge) && !twice && mayCorrect(all, m); if (ok) cleared++; else open.push({ m, can: !m.notAge && !twice && mayCorrect(all, m) }); }
+  if (cleared > MOST) { open.push(...told.filter((m) => m.notAge && !open.some((x) => x.m === m)).map((m) => ({ m, can: false }))); cleared = 0; }
+  const birthday = profile?.ageGroup === 'under18' && !profile.heardYoung, said = open.some((x) => !x.can), grown = !!profile && open.length > 0 && all.some((m) => m?.role === 'user' && !m.ephemeral && GROWNUP(m.content));
+  return { state: birthday ? 'confirmed' : !open.length ? null : grown ? 'conflicting' : said ? 'said' : 'suspected', open, cleared, left: Math.max(0, MOST - cleared) };
 }
 // Every chat: what is said to one companion protects them with all of them.
 const seen = new Map();
-const one = (m) => { const t = String(m.content || ''); let v = seen.get(t); if (v === undefined) { if (seen.size > 8000) seen.clear(); seen.set(t, v = saysAge(t)); } return v; };
+const one = (m) => { const t = String(m.content || ''); let v = seen.get(t); if (v === undefined) { if (seen.size > 8000) seen.clear(); seen.set(t, v = readAge(t)); } return v; };
 export const clearYouth = () => seen.clear();
-export const saysYoung = (msgs) => (msgs || []).some((m) => m?.role === 'user' && !m.ephemeral && one(m));
+// Usually nothing was put right, and then one look is enough.
+export const saysYoung = (msgs) => { const l = (msgs || []).filter((m) => m?.role === 'user' && !m.ephemeral && one(m)); return l.length > 0 && (l.some((m) => !m.notAge) && !l.some((m) => m.notAge) ? true : standing(null, msgs).open.length > 0); };
 export const isYoung = (profile, msgs) => profile?.ageGroup === 'under18' || saysYoung(msgs);
 // Long chats: what is older than the last `keep` messages goes to the device's archive. The
 // last few messages where someone told their age stay, or the rules would end by themselves.

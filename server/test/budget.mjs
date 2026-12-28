@@ -62,6 +62,20 @@ for (const [label, makeStore] of [['memory', memoryStore], ['sqlite', sqliteStor
     const over = setup({ AI_DAILY_BUDGET_USD: '0' }); ok((await over.chat({ feature: 'safety_check' })).status === 429, 'and stops at the spending limit like everything else');
   }
   {
+    // The second safety check as a whole: counted by the month, never retried, nobody in it.
+    const t = setup({ FREE_MODEL_FALLBACK: 'claude-haiku-5-5' }), check = (o) => t.chat({ feature: 'safety_check', companionId: 'c_ava' }, o);
+    for (let i = 0; i < 19; i++) await check(); let r = await report(t.env);
+    ok(r.second_checks.enough === false && !('calls' in r.second_checks) && !('percent' in r.second_checks), 'fewer than 20 checks in a month: the report shows no numbers');
+    await check(); r = await report(t.env); const c = r.second_checks;
+    ok(c.enough && c.calls === 20 && c.cost_usd > 0 && c.average_ms >= 0 && c.percent.unreadable === 100 && c.percent_of_chat_calls === 100, 'from 20 on: how many, what share of calls, cost, time and what came out', JSON.stringify(c));
+    ok(!/u_me|c_ava|hello|1\.1\.1/.test(JSON.stringify(c)) && Object.keys(await t.env.store.checksOf(c.month)).every((k) => ['month', 'calls', 'danger', 'clear', 'unreadable', 'failed', 'stopped', 'cost', 'ms', 'under1', 'under3', 'under8', 'slower'].includes(k)), 'only sums for a month are stored: no person, chat, companion, day or text');
+    const n = t.sent(); t.state.status = 529; const bad = await check(); ok(bad.status >= 500 && t.sent() === n + 1, 'a check that fails is not tried again, with this model or another');
+    const m = t.sent(); await t.chat(); ok(t.sent() === m + 2, 'an ordinary reply still may use the other model once'); t.state.status = 200;
+    const lim = setup({ AI_DAILY_BUDGET_USD: '0' }); await lim.chat({ feature: 'safety_check' }); const row = await lim.env.store.checksOf((await report(lim.env)).month.key); ok(row.stopped === 1 && !row.cost && lim.sent() === 0, 'one stopped by a spending limit is counted as that, and costs nothing');
+    const broken = setup(); broken.env.store.addCheck = async () => { throw new Error('no table'); }; ok((await broken.chat({ feature: 'safety_check' })).status === 200, 'and if counting fails, the check still works');
+    await t.chat(); ok((await t.env.store.checksOf(c.month)).calls === 21, 'ordinary calls aren’t counted there');
+  }
+  {
     const t = setup({ AI_DAILY_BUDGET_USD: '0.25' });
     t.state.usage = { input_tokens: 0, output_tokens: 400 };     // each costs $0.002
     const rs = await Promise.all(Array.from({ length: 200 }, (_, i) => t.chat({}, { ip: `9.9.9.${i}` })));

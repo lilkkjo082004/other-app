@@ -17,8 +17,9 @@ import PlanSection from '../settings/PlanSection.jsx';
 import ComfortSection from '../settings/ComfortSection.jsx';
 import OnDeviceSection from '../settings/OnDeviceSection.jsx';
 import DataSection from '../settings/DataSection.jsx';
+import AgeNote from '../settings/AgeNote.jsx';
 
-export default function Settings({ onRestoring, work, onAbility, profile, comps, autoSpeak, trialStart, cloud, authed, email, onEmail, sync, onSignIn, onSignOut, onSignOutAll, onEraseCloud, onAutoSpeak, onUpdateProfile, voiceCall, onVoiceCall, pushFrequency, onPushFrequency, pushSchedule, onPushSchedule, ambientAlerts, onAmbientAlerts, onSleepAll, onWakeAll, onReset, onBack }) {
+export default function Settings({ msgs, onNotAge, onRestoring, work, onAbility, profile, comps, autoSpeak, trialStart, cloud, authed, email, onEmail, sync, onSignIn, onSignOut, onSignOutAll, onEraseCloud, onAutoSpeak, onUpdateProfile, voiceCall, onVoiceCall, pushFrequency, onPushFrequency, pushSchedule, onPushSchedule, ambientAlerts, onAmbientAlerts, onSleepAll, onWakeAll, onReset, onBack }) {
   const [editing, setEditing] = useState(false);
   const [ent, setEnt] = useState(null);
   const [showPaywall, setShowPaywall] = useState(false);
@@ -47,7 +48,7 @@ export default function Settings({ onRestoring, work, onAbility, profile, comps,
         </div>
         {profile.astrology && <div style={{ ...card, display: 'flex', justifyContent: 'space-between' }}><span style={{ color: C.textSoft, fontSize: 13 }}>Stars</span><span style={{ fontSize: 13, fontWeight: 500 }}>{profile.astrology.westernData.sym} {cap(profile.astrology.western)}</span></div>}
         <div style={{ ...card, display: 'flex', justifyContent: 'space-between' }}><span style={{ color: C.textSoft, fontSize: 13 }}>Mode</span><span style={{ fontSize: 13, fontWeight: 500 }}>{profile.ageGroup === 'under18' ? 'Under 18 (friendship only)' : (profile.ageVerified ? '18+ · verified' : '18+')}</span></div>
-        {profile.heardYoung && <p style={{ fontSize: 12, color: C.textSoft, lineHeight: 1.5, margin: '-4px 2px 12px' }}>You said in a chat that you’re under 18, so the rules for under 18 apply. Your birthday here wasn’t changed.</p>}
+        <AgeNote {...{ profile, msgs, comps, onNotAge }} />
         {onUpdateProfile && (
           <button onClick={() => setEditing(true)} style={{ ...card, width: '100%', textAlign: 'left', cursor: 'pointer', fontFamily: "'DM Sans',sans-serif", border: `1px solid ${C.glow1}55`, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <div><div style={{ fontSize: 13, color: C.link, fontWeight: 500 }}>Edit profile</div><div style={{ fontSize: 11, color: C.textDim }}>Update your details & preferences anytime</div></div>

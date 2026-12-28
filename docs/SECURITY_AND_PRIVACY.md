@@ -35,6 +35,8 @@
 | Reported messages, with reason and note | D1 `reports` | Only when the person sends one | Owner marks done, 180 days, Delete account |
 | Billing event ids | D1 `billing_events` | n/a | 400 days, Delete account |
 | AI cost records (no message content) | D1 `ai_usage` | n/a | Unlinked on Delete account; removed after 13 months |
+| How the second safety check is doing, in sums for a month: number, cost, time, outcome. No person, chat, day or text | D1 `second_checks` | n/a | Belongs to nobody; shown to the owner only from 20 a month on |
+| "That isn’t about my age", a mark on the person’s own message | With the message | With the account | Goes with the message, the chat or the account |
 | Entitlement | D1 `entitlements` | n/a | Delete account |
 
 Chat text goes to the AI provider to generate replies, unless on-device AI is on. The backend stores synced sessions as readable text.
