@@ -240,6 +240,19 @@ export function mergeSpace(newer, older) {
     // Same moment on both: pick the same one on every device, so they settle.
     if (tb > ta || (tb === ta && tb && JSON.stringify(b[k] ?? null) > JSON.stringify(a[k] ?? null))) { room.at[k] = tb; if (k in b) room[k] = b[k]; else delete room[k]; }
   }
+  // Each added room, and each name, by its own time. A room only one side knows is kept.
+  if (a.rooms || b.rooms) {
+    room.rooms = {};
+    for (const id of new Set([...Object.keys(a.rooms || {}), ...Object.keys(b.rooms || {})])) {
+      const has = (r) => !!r.rooms && Object.hasOwn(r.rooms, id), x = has(a) ? a.rooms[id] : null, y = has(b) ? b.rooms[id] : null, out = { ...(x || y) };
+      for (const [k, f] of [[`room:${id}`, 'layout'], [`name:${id}`, 'name']]) {
+        const ta = a.at?.[k] || 0, tb = b.at?.[k] || 0, vb = y?.[f];
+        if (vb !== undefined && (!x || x[f] === undefined || tb > ta || (tb === ta && tb && JSON.stringify(vb) > JSON.stringify(x[f])))) out[f] = vb;
+        if (Math.max(ta, tb)) room.at[k] = Math.max(ta, tb);
+      }
+      room.rooms[id] = out;
+    }
+  }
   return { ...newer, _room: room };
 }
 // Help cards are shown, never kept: whether someone was in danger is not saved.

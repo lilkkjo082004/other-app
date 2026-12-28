@@ -5,7 +5,9 @@ import SquishyBlob from '../components/SquishyBlob.jsx';
 import { BLOB_BOX } from '../components/JellyBlob.jsx';
 import ViewSheet from '../components/space/ViewSheet.jsx';
 import DecorPanel from '../components/space/DecorPanel.jsx';
-import { loadCatalog, loadPiece, loadShell, urlOf, viewOf } from '../components/space/assets.js';
+import PaintPanel from '../components/space/PaintPanel.jsx';
+import RoomBar from '../components/space/RoomBar.jsx';
+import { loadCatalog, loadPiece, loadRoomShell, urlOf, viewOf } from '../components/space/assets.js';
 import { appearanceOf, wearsNew, temperOf, FORMS } from '../lib/space/look.js';
 import { companionMood } from '../lib/mood.js';
 import { genAmbient, bumpBond } from '../lib/relationships.js';
@@ -16,7 +18,9 @@ import { seasonalTheme, seasonalParticles } from '../lib/seasonal.js';
 import { resumeAmbiance, stopAmbiance } from '../lib/ambiance.js';
 import { toScreen, toGrid, volume, depthOrder } from '../lib/space/iso.js';
 import { sizeOf } from '../lib/space/floor.js';
-import { MASTER, blocked, checkLayout, findSpot, floorOf, makeRoom, readLayout, readPositions, snap, solidsOf, starterLayout, themesIn, SNAP } from '../lib/space/room.js';
+import { MASTER, blocked, checkLayout, findSpot, floorOf, makeRoom, readPositions, snap, solidsOf, starterLayout, themesIn, SNAP } from '../lib/space/room.js';
+import { MAX_ROOMS, layoutKey, nameKey, newName, patchRoom, readRooms, writeRooms } from '../lib/space/rooms.js';
+import { SURFACES } from '../lib/space/paint.js';
 import { createWorld, ACTIVITIES } from '../lib/space/world.js';
 import { PHASES, lightFor, phaseAt, lampsOf, paintLit, paintSky, roomSurface, splitSway, standingSurface, turnXY } from '../lib/space/light.js';
 
@@ -43,6 +47,7 @@ const PET = {
   dreamy: { glyphs: ['✧', '♡'], words: ['floaty', 'ooh', 'like a cloud', '♡'], burst: 3, look: 'happy' },
 };
 const rimClip = (a) => { const pts = ['0px ' + a.height + 'px', `0px ${a.anchor[1] - a.rim.z * 98}px`]; for (let i = 0; i <= 24; i++) { const t = Math.PI * (1 - i / 24); pts.push(`${(a.anchor[0] + Math.cos(t) * a.rim.w * 113).toFixed(1)}px ${(a.anchor[1] - a.rim.z * 98 + Math.sin(t) * a.rim.r * 56.6).toFixed(1)}px`); } pts.push(`${a.width}px ${a.anchor[1] - a.rim.z * 98}px`, `${a.width}px ${a.height}px`); return `polygon(${pts.join(',')})`; };
+const artKey = (it, paint) => `${it.asset}|${it.turn}|${paint[`item:${it.id}`] || ''}`;
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
 export default function RoomSpace({ comps, bonds, positions, onPositions, onBonds, onInteract, lore, onBack, onOpenProfile, onToday, onCheckIn, onChat }) {
@@ -50,8 +55,9 @@ export default function RoomSpace({ comps, bonds, positions, onPositions, onBond
   const theme = seasonalTheme(), particles = useMemo(() => seasonalParticles({ ...theme, glyphs: theme.glyphs.filter((g) => g.length === 1) }, 10), [theme.key]);
   const still = useMemo(reduced, []), kept = positions?._room || {};
 
-  const [suite, setSuite] = useState(() => readSuite(kept.layout));
-  const [layout, setLayout] = useState(() => readPaintedLayout(kept.layout));
+  // `rooms` is what is saved; `layout` is the open room as it looks now, also while decorating.
+  const [rooms, setRooms] = useState(() => readRooms(kept)), hereNow = rooms.list.find((r) => r.id === rooms.here);
+  const [layout, setLayout] = useState(() => hereNow.layout);
   const [cat, setCat] = useState(null), [room, setRoom] = useState(null), [art, setArt] = useState(null);   // art: images for exactly `room`
   const [failed, setFailed] = useState(false);
   const [box, setBox] = useState({ w: 0, h: 0 });
@@ -72,15 +78,22 @@ export default function RoomSpace({ comps, bonds, positions, onPositions, onBond
   const stageRef = useRef(null), sceneRef = useRef(null), worldRef = useRef(null), els = useRef({}), itemEls = useRef({}), poses = useRef({}), pops = useRef({}), painted = useRef({});
   const pointers = useRef(new Map()), touches = useRef(new Map()), centre = useRef({ x: 0, y: 130 }), camRef = useRef({}), timers = useRef([]), dragItem = useRef(null);
   const bondsRef = useRef(bonds); bondsRef.current = bonds;
-  const prefs = useRef({}); prefs.current = { light: lightPref, names, motion: motionPref, layout: packSuite(suite, decorating ? decor.before : layout) };
+  const prefs = useRef({}); prefs.current = { light: lightPref, names, motion: motionPref, ...writeRooms(rooms) };
   const saved = useRef(positions), at = useRef({ ...kept.at });
   // Another device changed the room or the view while this one was open: take the
   // later choice, so saving here can't put the old one back.
   useEffect(() => {
-    const p = positions?._room, fresh = ROOM_CHOICES.filter((k) => (p?.at?.[k] || 0) > (at.current[k] || 0)); if (!fresh.length) return;
+    const p = positions?._room, fresh = Object.keys(p?.at || {}).filter((k) => (ROOM_CHOICES.includes(k) || /^(room|name):/.test(k)) && (p.at[k] || 0) > (at.current[k] || 0)); if (!fresh.length) return;
+    const theirs = readRooms(p); let mine = rooms;
+    for (const r of theirs.list) {
+      const l = fresh.includes(layoutKey(r.id)), n = fresh.includes(nameKey(r.id)); if (!l && !n) continue;
+      if (!mine.list.some((x) => x.id === r.id)) mine = { ...mine, list: [...mine.list, r] };
+      mine = patchRoom(mine, r.id, { ...(l ? { layout: r.layout } : {}), ...(n ? { name: r.name } : {}) });
+      if (l && r.id === rooms.here) { if (decorating) setDecor((d) => ({ ...d, message: 'This room was just changed on another device. Saving here will replace that version.' })); else setLayout(r.layout); }
+    }
+    if (mine !== rooms) { setRooms(mine); prefs.current = { ...prefs.current, ...writeRooms(mine) }; }
     for (const k of fresh) {
       at.current = { ...at.current, [k]: p.at[k] };
-      if (k === 'layout') { const l = readPaintedLayout(p.layout); const incoming = readSuite(p.layout); setSuite(incoming); prefs.current = { ...prefs.current, layout: p.layout }; if (decorating && incoming.id === suite.id) setDecor((d) => ({ ...d, before: l, message: 'This room was just changed on another device. Saving here will replace that version.' })); else { setDecor(null); setLayout(l); } }
       if (k === 'light') { const v = PHASES.includes(p.light) ? p.light : 'auto'; prefs.current = { ...prefs.current, light: v }; setLightPref(v); }
       if (k === 'names') { const v = ['always', 'selected', 'hidden'].includes(p.names) ? p.names : names; prefs.current = { ...prefs.current, names: v }; setNames(v); }
       if (k === 'motion') { const v = p.motion !== false; prefs.current = { ...prefs.current, motion: v }; setMotionPref(v); }
@@ -107,13 +120,13 @@ export default function RoomSpace({ comps, bonds, positions, onPositions, onBond
   useEffect(() => {
     if (!cat || themesIn(layout).some((t) => !cat[`${t}:shell`])) return undefined; let live = true; const next = makeRoom(layout, cat);
     (async () => {
-      const images = { _shell: await loadShell(cat, next.walls, next.floor) }; await Promise.all([...new Set(next.items.map((i) => `${i.asset}|${i.turn}`))].map(async (k) => { const [a, t] = k.split('|'); images[k] = await loadPiece(cat[a], +t); }));
-      if (live) { setArt(images); setRoom(next); setFailed(false); }
+      const images = { _shell: await loadRoomShell(cat, next) }; await Promise.all([...new Set(next.items.map((i) => artKey(i, next.paint)))].map(async (k) => { const [a, t, color] = k.split('|'); images[k] = await loadPiece(cat[a], +t, color); }));
+      if (live) { setArt(images); setRoom({ ...next, of: layout }); setFailed(false); }
     })().catch(() => live && setFailed(true));
     return () => { live = false; };
   }, [cat, layout]);
 
-  const shell = room && cat[`${room.walls}:shell`], ready = !!(room && art && shell);
+  const shell = room && cat[`${room.walls}:shell`], ready = !!(room && art && shell), settled = ready && room.of === layout;
   const fit = shell && box.w ? Math.min((box.w - 12) / shell.width, (box.h - 12) / shell.height, 1) : 0;
   // The whole room shows first, on every screen (owner decision). The immersive
   // view and zoom come closer.
@@ -129,38 +142,12 @@ export default function RoomSpace({ comps, bonds, positions, onPositions, onBond
     onPositions?.(saved.current = { ...old, _room: { v: 2, ...prefs.current, at: at.current, pos } }); }, [onPositions]);
   const keep = (patch) => { for (const k of Object.keys(patch)) at.current = { ...at.current, [k]: nextStamp(at.current[k]) }; prefs.current = { ...prefs.current, ...patch }; save(); };
 
-  function chooseRoom(id) {
-    if (suite.id === id) return;
-    const next = suite.others.find((entry) => entry.id === id);
-    if (next) enterRoom(next);
-  }
-
-  function enterRoom(next) {
-    const following = {
-      id: next.id,
-      name: next.name,
-      others: [...suite.others.filter((entry) => entry.id !== next.id), { id: suite.id, name: suite.name, layout }],
-    };
-    setSuite(following);
-    setLayout(next.layout);
-    setFocus(null);
-    setSay(null);
-    setZoomBy(null);
-    keep({ layout: packSuite(following, next.layout) });
-  }
-
-  function addRoom() {
-    if (suite.others.length >= MAX_ROOMS - 1) return;
-    enterRoom({ id: self.crypto.randomUUID(), name: 'Sunroom', layout: starterLayout('botanical-sanctuary') });
-  }
-
-  function renameRoom(name) {
-    const clean = name.trim();
-    if (!clean || clean === suite.name) return;
-    const next = { ...suite, name: clean };
-    setSuite(next);
-    keep({ layout: packSuite(next, layout) });
-  }
+  // Only what changed gets a new time: opening a room changes nothing on other devices.
+  function keepRooms(next, keys = []) { setRooms(next); for (const k of keys) at.current = { ...at.current, [k]: nextStamp(at.current[k]) }; prefs.current = { ...prefs.current, ...writeRooms(next) }; save(); }
+  function openRoom(next, keys) { setLayout(next.list.find((r) => r.id === next.here).layout); setFocus(null); setSay(null); worldRef.current?.endTalk(); setZoomBy(null); keepRooms(next, keys); }
+  const chooseRoom = (id) => { if (id !== rooms.here && rooms.list.some((r) => r.id === id)) openRoom({ ...rooms, here: id }); };
+  function addRoom() { if (rooms.list.length >= MAX_ROOMS) return; const id = self.crypto?.randomUUID?.() || `r${Date.now().toString(36)}${Math.floor(Math.random() * 46656).toString(36)}`; openRoom({ here: id, list: [...rooms.list, { id, name: newName(rooms.list), layout: starterLayout('botanical-sanctuary'), made: Date.now() }] }, [layoutKey(id), nameKey(id)]); }
+  const renameRoom = (name) => { if (name !== hereNow.name) keepRooms(patchRoom(rooms, rooms.here, { name }), [nameKey(rooms.here)]); };
 
   // The simulation outlives re-renders. A new layout starts a fresh one, with
   // everyone where they stood; while decorating, companions wait.
@@ -180,30 +167,21 @@ export default function RoomSpace({ comps, bonds, positions, onPositions, onBond
   useEffect(() => {
     if (!ready || !paintScale) return;
     const L = lightFor(phase, shell), lamps = lampsOf(room, cat, L.lamps), all = JSON.stringify([phase, paintScale, room.walls, lamps]), was = painted.current, now = {};
-    const surfacePaint = ['leftWall', 'rightWall', 'floor'].map((k) => layout.paint?.[k] || '');
-    const shellSig = JSON.stringify([all, room.floor, surfacePaint]);
+    const shellSig = JSON.stringify([all, room.floor, ...SURFACES.map(([k]) => room.paint[k])]);
     if (was._shell !== shellSig) {
       const sky = itemEls.current._sky, q = paintSky(sky, room, L, paintScale); Object.assign(sky.style, { left: `${q.left}px`, top: `${q.top}px`, width: `${q.width}px`, height: `${q.height}px` });
       paintLit(itemEls.current._shell, art._shell.img, art._shell.glow, shell, { x: -shell.anchor[0], y: -shell.anchor[1] }, roomSurface(room), L, lamps, room.window, paintScale);
-      if (surfacePaint.some(Boolean)) {
-        const where = roomSurface(room), point = {};
-        tintCanvas(itemEls.current._shell, surfacePaint, (x, y) => {
-          where(x / paintScale - shell.anchor[0], y / paintScale - shell.anchor[1], point);
-          return point.nz ? 2 : point.nx ? 0 : 1;
-        });
-      }
       for (const s of [-1, 1]) { const el = itemEls.current[`_curtain${s}`]; if (el) { el.width = itemEls.current._shell.width; el.height = itemEls.current._shell.height; el.getContext('2d').drawImage(itemEls.current._shell, 0, 0); } }
     }
     now._shell = shellSig;
     for (const it of room.items) {
-      const tint = layout.paint?.[`item:${it.id}`], el = itemEls.current[it.id], sig = JSON.stringify([all, it.asset, it.turn, it.gx, it.gy, tint]); now[it.id] = sig; if (was[it.id] === sig || !el) continue;
-      const a = viewOf(cat[it.asset], it.turn), p = toScreen(it.gx, it.gy), im = art[`${it.asset}|${it.turn}`]; if (!im) continue;
+      const key = artKey(it, room.paint), el = itemEls.current[it.id], sig = `${all}|${key}|${it.gx}|${it.gy}`; now[it.id] = sig; if (was[it.id] === sig || !el) continue;
+      const a = viewOf(cat[it.asset], it.turn), p = toScreen(it.gx, it.gy), im = art[key]; if (!im) continue;
       paintLit(el, im.img, im.glow, a, { x: p.x - a.anchor[0], y: p.y - a.anchor[1] }, a.flat ? roomSurface(room) : standingSurface(it.gx, it.gy), L, lamps, room.window, paintScale);
-      if (tint) tintCanvas(el, [tint]);
       const rim = itemEls.current[`${it.id}-rim`], sway = itemEls.current[`${it.id}-sway`]; if (rim) { rim.width = el.width; rim.height = el.height; rim.getContext('2d').drawImage(el, 0, 0); } if (sway) splitSway(el, sway, (a.anchor[1] - a.sway * 98) * paintScale);
     }
     painted.current = now;
-  }, [ready, art, room, phase, paintScale, lively, cat, shell, layout.paint]);
+  }, [ready, art, room, phase, paintScale, lively, cat, shell]);
 
   // One frame loop: advance the simulation, place companions, resolve depth.
   useEffect(() => {
@@ -336,10 +314,15 @@ export default function RoomSpace({ comps, bonds, positions, onPositions, onBond
 
   // ---- decorating ----
   const placeEl = (it) => { const a = viewOf(cat[it.asset], it.turn), p = toScreen(it.gx, it.gy); for (const k of ['', '-rim', '-sway']) { const el = itemEls.current[it.id + k]; if (el) Object.assign(el.style, { left: `${p.x - a.anchor[0]}px`, top: `${p.y - a.anchor[1]}px` }); } };
-  function change(fn, message = null, sel) { const next = fn(layout); setDecor((d) => ({ ...d, past: [...d.past.slice(-49), layout], future: [], message, sel: sel === undefined ? d.sel : sel })); setLayout(next); }
-  function openDecor() { setImmersive(false); setFocus(null); setSay(null); worldRef.current?.endTalk(); setZoomBy(null); setDecor({ past: [], future: [], before: layout, sel: null, message: null }); }
-  function closeDecor(ok) { const l = ok ? layout : decor.before; if (!ok) setLayout(l); setDecor(null); setZoomBy(null); if (ok) keep({ layout: packSuite(suite, l) }); }
-  const step = (back) => { const from = back ? decor.past : decor.future; if (!from.length) return; const l = back ? from[from.length - 1] : from[0]; setDecor((d) => ({ ...d, past: back ? d.past.slice(0, -1) : [...d.past, layout], future: back ? [layout, ...d.future] : d.future.slice(1), message: null, sel: l.items.some((i) => i.id === d.sel) ? d.sel : null })); setLayout(l); };
+  // `run`: many small steps of one movement, such as sliding through colours, are undone as one.
+  function change(fn, message = null, sel, run = null) { const next = fn(layout), now = Date.now(); setDecor((d) => ({ ...d, past: run && d.run === run && now - d.runAt < 1500 ? d.past : [...d.past.slice(-49), layout], future: [], message, sel: sel === undefined ? d.sel : sel, run, runAt: now })); setLayout(next); }
+  function paintIt(keys, color, sliding) {
+    if (keys.every((k) => (layout.paint?.[k] || null) === color)) return;
+    change((l) => { const { paint: old, ...rest } = l, paint = { ...old }; for (const k of keys) if (color) paint[k] = color; else delete paint[k]; return Object.keys(paint).length ? { ...rest, paint } : rest; }, null, undefined, sliding ? keys.join() : null);
+  }
+  function openDecor() { setImmersive(false); setFocus(null); setSay(null); worldRef.current?.endTalk(); setZoomBy(null); setDecor({ past: [], future: [], sel: null, message: null }); }
+  function closeDecor(ok) { if (!ok) setLayout(hereNow.layout); setDecor(null); setZoomBy(null); if (ok) keepRooms(patchRoom(rooms, rooms.here, { layout }), [layoutKey(rooms.here)]); }
+  const step = (back) => { const from = back ? decor.past : decor.future; if (!from.length) return; const l = back ? from[from.length - 1] : from[0]; setDecor((d) => ({ ...d, past: back ? d.past.slice(0, -1) : [...d.past, layout], future: back ? [layout, ...d.future] : d.future.slice(1), message: null, run: null, sel: l.items.some((i) => i.id === d.sel) ? d.sel : null })); setLayout(l); };
   function addPiece(asset) { const id = `p${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`, spot = findSpot(makeRoom(layout, cat), cat, { id, asset, turn: 0 }); if (!spot) { setDecor((d) => ({ ...d, message: `There’s no room for the ${cat[asset].name.toLowerCase()}. Move or remove something first.` })); return; } change((l) => ({ ...l, items: [...l.items, spot] }), null, id); }
   const selItem = decorating && layout.items.find((i) => i.id === decor.sel), selAsset = selItem && cat?.[selItem.asset];
   function tryPlace(it) { const why = blocked(room, cat, it); if (why) setDecor((d) => ({ ...d, message: why })); else change((l) => ({ ...l, items: l.items.map((i) => (i.id === it.id ? it : i)) })); }
@@ -384,24 +367,10 @@ export default function RoomSpace({ comps, bonds, positions, onPositions, onBond
             {!decorating && <div style={{ fontSize: 12, color: C.textSoft, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{L.label}, {theme.label}</div>}
           </div>
           <button className="sp-chip" onClick={() => setViewOpen(true)} aria-haspopup="dialog">View</button>
-          {!decorating && <button className="sp-chip" onClick={openDecor} disabled={!ready}>Decorate</button>}
+          {!decorating && <button className="sp-chip" onClick={openDecor} disabled={!settled}>Decorate</button>}
         </div>)}
 
-      {!immersive && !decorating && <div style={ROOM_CONTROLS}>
-        <label>Room <select aria-label="Room" value={suite.id} disabled={!ready} onChange={(e) => chooseRoom(e.target.value)}>
-          {[suite, ...suite.others].map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
-        </select></label>
-        <form key={suite.id + suite.name} onSubmit={(e) => { e.preventDefault(); renameRoom(new FormData(e.currentTarget).get('name')); }} style={ROOM_ROW}>
-          <input name="name" aria-label="Room name" defaultValue={suite.name} required maxLength={48} size={16} />
-          <button className="sp-chip" disabled={!ready}>Rename</button>
-        </form>
-        <button className="sp-chip" disabled={!ready || suite.others.length >= MAX_ROOMS - 1} onClick={addRoom}>Add Sunroom</button>
-        {suite.id !== 'retreat' && <div style={ROOM_ROW} aria-label="Room shortcuts">
-          {onToday && <button className="sp-chip" onClick={onToday}>Today’s tasks</button>}
-          {onCheckIn && <button className="sp-chip" onClick={onCheckIn}>Check in</button>}
-          {onChat && <button className="sp-chip" onClick={onChat}>Open Chat</button>}
-        </div>}
-      </div>}
+      {!immersive && !decorating && <RoomBar rooms={rooms} busy={!ready || (!settled && !failed)} onChoose={chooseRoom} onRename={renameRoom} onAdd={addRoom} onToday={onToday} onCheckIn={onCheckIn} onChat={onChat} />}
 
       <div className="sp-stage" ref={stageRef} tabIndex={0} role="group" aria-label="The room. Arrow keys look around, plus and minus zoom, zero shows the whole room." onKeyDown={stageKeys} onPointerDown={stageDown} onPointerMove={stageMove} onPointerUp={stageUp} onPointerCancel={stageUp}>
         {/* Season drifts past outside the room, behind the diorama. */}
@@ -411,6 +380,7 @@ export default function RoomSpace({ comps, bonds, positions, onPositions, onBond
         </div>
         {!ready && !failed && <div role="status" style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', color: C.textSoft, fontSize: 13 }}>Turning on the lamps…</div>}
         {failed && !ready && <div role="alert" style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', color: C.textSoft, fontSize: 13, padding: 30, textAlign: 'center' }}>The room couldn’t load. Check your connection, then open The Space again.</div>}
+        {failed && ready && !settled && <div role="alert" className="sp-note" style={{ position: 'absolute', top: 10, left: 14, right: 14, zIndex: 7 }}>“{hereNow.name}” couldn’t load. Check your connection, then switch to another room and back.</div>}
         {ready && (
           <div className="sp-scene" ref={sceneRef}>
               <canvas ref={(el) => { itemEls.current._sky = el; }} style={{ zIndex: 0 }} />
@@ -468,15 +438,7 @@ export default function RoomSpace({ comps, bonds, positions, onPositions, onBond
       </div>
 
       {viewOpen && <ViewSheet light={lightPref} names={names} motion={motionPref} reduced={still} onLight={(v) => { setLightPref(v); keep({ light: v }); }} onNames={(v) => { setNames(v); keep({ names: v }); }} onMotion={(v) => { setMotionPref(v); keep({ motion: v }); }} onImmersive={goImmersive} onClose={() => setViewOpen(false)} />}
-      {decorating && <PaintPanel paint={layout.paint} selected={selAsset && { id: selItem.id, name: selAsset.name }}
-        onPaint={(keys, color) => change((current) => {
-          const paint = { ...current.paint };
-          for (const key of keys) {
-            if (color) paint[key] = color;
-            else delete paint[key];
-          }
-          return { ...current, paint };
-        })} />}
+      {decorating && <PaintPanel paint={layout.paint} selected={selAsset && { id: selItem.id, name: selAsset.name }} onPaint={paintIt} />}
       {decorating && <DecorPanel layout={layout} count={layout.items.length} selected={selAsset} canUndo={decor.past.length > 0} canRedo={decor.future.length > 0} notes={notes} message={decor.message} onCatalog={(c) => setCat((o) => ({ ...o, ...c }))}
         onAdd={addPiece} onTurn={turnPiece} onRemove={removePiece} onUndo={() => step(true)} onRedo={() => step(false)} onWalls={(t) => change((l) => ({ ...l, walls: t }))} onFloor={(t) => change((l) => ({ ...l, floor: t }))} onRoom={(t) => change(() => starterLayout(t), null, null)} onSave={() => closeDecor(true)} onCancel={() => closeDecor(false)} />}
       {/* Invitations: a gentle suggestion for whoever is selected. */}
@@ -532,74 +494,4 @@ function Stars({ win }) {
 function drape(shell, win, s) {
   const edge = win.cy + s * (win.w / 2 + .52), inner = edge - s * .74, top = 3.2, pt = (y, z) => { const p = toScreen(.15, y, z); return `${(p.x + shell.anchor[0]).toFixed(1)}px ${(p.y + shell.anchor[1]).toFixed(1)}px`; }, o = toScreen(.15, edge, top);
   return { clipPath: `polygon(${pt(edge, top)},${pt(inner, top)},${pt(inner, 1.55)},${pt(edge - s * .5, 1.3)},${pt(edge - s * .6, .06)},${pt(edge, .06)})`, transformOrigin: `${o.x + shell.anchor[0]}px ${o.y + shell.anchor[1]}px` };
-}
-
-const MAX_ROOMS = 12;
-const SURFACES = [['leftWall', 'Left wall'], ['rightWall', 'Right wall'], ['floor', 'Floor']];
-const ROOM_ROW = { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' };
-const ROOM_CONTROLS = { ...ROOM_ROW, padding: '6px 14px' };
-const validPaint = (color) => typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color);
-
-function readPaintedLayout(saved) {
-  const layout = readLayout(saved);
-  const keys = [...SURFACES.map(([key]) => key), ...layout.items.map(({ id }) => `item:${id}`)];
-  return { ...layout, paint: Object.fromEntries(keys.filter((key) => validPaint(saved?.paint?.[key])).map((key) => [key, saved.paint[key]])) };
-}
-
-function readSuite(saved) {
-  const validId = (id) => typeof id === 'string' && /^[a-z0-9-]{1,40}$/i.test(id);
-  const nameOf = (name, fallback) => typeof name === 'string' && name.trim() ? name.trim().slice(0, 48) : fallback;
-  const id = validId(saved?.active) ? saved.active : 'retreat';
-  const seen = new Set([id]);
-  const others = [];
-  for (const entry of Array.isArray(saved?.others) ? saved.others.slice(0, MAX_ROOMS - 1) : []) {
-    if (!validId(entry?.id) || seen.has(entry.id)) continue;
-    seen.add(entry.id);
-    others.push({ id: entry.id, name: nameOf(entry.name, 'Room'), layout: readPaintedLayout(entry.layout) });
-  }
-  return { id, name: nameOf(saved?.name, 'Celestial Retreat'), others };
-}
-
-function packSuite(suite, layout) {
-  return { ...layout, active: suite.id, name: suite.name, others: suite.others };
-}
-
-function tintCanvas(canvas, colors, surfaceAt = () => 0) {
-  const rgb = colors.map((hex) => validPaint(hex) ? [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) : null);
-  const ctx = canvas.getContext('2d');
-  const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
-  const data = pixels.data;
-  for (let y = 0; y < canvas.height; y++) {
-    for (let x = 0; x < canvas.width; x++) {
-      const at = (y * canvas.width + x) * 4;
-      if (!data[at + 3]) continue;
-      const tint = rgb[surfaceAt(x, y)];
-      if (!tint) continue;
-      const shade = (0.2126 * data[at] + 0.7152 * data[at + 1] + 0.0722 * data[at + 2]) / 255;
-      for (let c = 0; c < 3; c++) data[at + c] = tint[c] * shade * 0.8 + data[at + c] * 0.15 + shade * 35;
-    }
-  }
-  ctx.putImageData(pixels, 0, 0);
-}
-
-function PaintPanel({ paint, selected, onPaint }) {
-  const [target, setTarget] = useState('leftWall');
-  const itemKey = selected ? `item:${selected.id}` : '';
-  const chosen = target === 'furniture' && !itemKey ? 'leftWall' : target;
-  const keys = chosen === 'room' ? SURFACES.map(([key]) => key) : [chosen === 'furniture' ? itemKey : chosen];
-  return <form aria-label="Paint room" style={ROOM_CONTROLS} onSubmit={(event) => {
-    event.preventDefault();
-    const color = new FormData(event.currentTarget).get('paint').trim();
-    if (validPaint(color)) onPaint(keys, color.toLowerCase());
-  }}>
-    <label>Paint <select value={chosen} onChange={(e) => setTarget(e.target.value)}>
-      {SURFACES.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-      <option value="room">Walls and floor</option>
-      {selected && <option value="furniture">{selected.name}</option>}
-    </select></label>
-    <label>Color <input type="color" aria-label="Pick paint color" value={paint?.[keys[0]] || '#a4b8aa'} onChange={(e) => onPaint(keys, e.target.value)} /></label>
-    <input key={keys[0] + (paint?.[keys[0]] || '')} name="paint" aria-label="Custom hex color" placeholder="#a4b8aa" defaultValue={paint?.[keys[0]] || ''} size={8} required pattern="#[0-9a-fA-F]{6}" />
-    <button className="sp-chip" type="submit">Apply hex</button>
-    <button className="sp-chip" type="button" onClick={() => onPaint(keys, null)}>Reset paint</button>
-  </form>;
 }

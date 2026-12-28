@@ -3,6 +3,7 @@
 // Assets are named 'theme:piece', so collections can be mixed freely.
 import { buildFloor, connected, findPath, isFree, nearestFree, sizeOf, solidOf } from './floor.js';
 import { turnXY } from './light.js';
+import { readPaint } from './paint.js';
 
 export const MASTER = 'celestial-retreat';
 export const SIZE = { w: 7, d: 7, wallH: 3.35 };
@@ -38,7 +39,7 @@ export const themesIn = (layout) => [...new Set([MASTER, layout.walls, layout.fl
 // The room to draw. Pieces this version doesn't know are left out, never guessed.
 export function makeRoom(layout, cat) {
   const walls = cat[`${layout.walls}:shell`] ? layout.walls : MASTER, floor = cat[`${layout.floor}:floor`] || layout.floor === walls ? layout.floor : walls;
-  return { ...SIZE, gather: GATHER, walls, floor, window: cat[`${walls}:shell`].window, items: layout.items.filter((i) => cat[i.asset]) };
+  return { ...SIZE, gather: GATHER, walls, floor, window: cat[`${walls}:shell`].window, paint: layout.paint || {}, items: layout.items.filter((i) => cat[i.asset]) };
 }
 
 // A saved layout, checked field by field: it may come from another device.
@@ -51,7 +52,8 @@ export function readLayout(saved) {
     if (gx === null || gy === null || typeof i.asset !== 'string' || !/^[a-z-]+:[a-z-]+$/.test(i.asset) || seen.has(i.id)) continue;
     seen.add(i.id); items.push({ id: String(i.id), asset: i.asset, gx, gy, turn: i.turn === 90 ? 90 : 0 });
   }
-  return { walls: ok(saved.walls) ? saved.walls : MASTER, floor: ok(saved.floor) ? saved.floor : MASTER, items };
+  const paint = readPaint(saved.paint, items);
+  return { walls: ok(saved.walls) ? saved.walls : MASTER, floor: ok(saved.floor) ? saved.floor : MASTER, items, ...(Object.keys(paint).length ? { paint } : {}) };
 }
 
 // Everything a companion can go and do in this room.
