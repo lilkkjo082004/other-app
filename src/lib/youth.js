@@ -179,12 +179,17 @@ const PUPILS = new RegExp(`(?<![\\p{L}])(?:${[
   'мама (?:не разрешает|не пускает|забрала)', 'родители (?:не разрешают|не пускают|забрали|наказали)', 'получил[а]? двойку', 'annem (?:izin vermiyor|telefonumu)', 'η μαμά μου δεν με αφήνει', 'οι γονείς μου δεν με αφήνουν'].join('|')})(?![\\p{L}])`, 'u'), PUPILS2 = /宿題(?:を)?(?:忘れ|やって).{0,12}(?:先生|怒ら)|(?:親|母|お母さん|ママ)に(?:スマホ|携帯|ゲーム)|作业.{0,10}(?:老师|妈妈)|(?:妈妈|爸爸|爸妈)(?:不让我|没收)|엄마가 (?:폰|핸드폰|못)|(?:أمي|ماما|أبوي|بابا|أهلي) (?:أخذت?|سحبت?|ما (?:بتخليني|تخليني|يخليني))|(?:แม่|พ่อ)(?:ไม่ให้|ยึด|ริบ)/u, NOWAT = /(?<!\p{L})(?:jag gar i (?:femman|sexan|sjuan|attan|nian)|(?:to|estou) n[oa] (?:quinto|sexto|setimo|oitavo|nono|[5-9]o?) ano|faccio (?:la )?(?:prima|seconda|terza|quarta|quinta) (?:media|elementare|superiore|liceo)|(?:jestem|chodze) (?:w|do) (?:piatej|szostej|siodmej|osmej|[4-8]\.?) klas(?:ie|y)|[5-9]\.? ?sinif(?:a gidiyorum|tayim|dayim|ta okuyorum)|10\.? sinif(?:a gidiyorum|tayim)|я (?:учусь )?в (?:[5-9]|10)(?:-?о?м)? классе)(?!\p{L})|(?:中学|高校|小学)[1-6１-６一二三]年生?(?:です|だよ|なん|で|の(?:男|女))|(?:^|[、。\s])今(?:1[0-7]|[5-9])(?:歳|才)(?:です|だよ|なん)|(?:今年|我)(?:上)?(?:初|高)[一二三](?!班的)|중(?:학교)? ?[1-3]학년(?:이에요|이야|임)|고(?:등학교)? ?[1-2]학년(?:이에요|이야|임)/u;
 // "The lyric goes I am sixteen going on seventeen": no marks, and not theirs either.
 const RECITED = /\b(?:lyrics?|song|chorus|line|verse|quote|narrator|character|poem|book|film|movie)\b[^.!?]{0,30}\b(?:goes|says|said|reads|is|was|went|starts?|begins?|opens with|called|titled|named)[:,]? (?=i(?:'?m| am)\b)/;
-const PLAYED = /\b(?:jk|just kidding|kidding|joking|only joking|as a joke|joked (?:that|about)|at heart|(?:i'?m|i am) (?:\w+ ){0,2}[\w-]+(?: years? old)? when it comes to|(?:deep down|on the inside|^inside),? i(?:'?m| am)|play(?:ing)? (?:a |the )(?:role|part|character)[,:]? (?=i(?:'?m| am)\b)|mentally|emotionally|my (?:knees|back|brain|sense of humou?r) (?:is|are|thinks?)|feel(?:s|ing)? like i'?m|act(?:ing)? like i'?m|(?:in|for) (?:the|this|my|our|a) (?:story|scene|novel|book|film|movie|play|game|script|campaign|fic|fanfic|role ?play|rp|d ?& ?d|dream)|my character|role ?play(?:ing)?|pretend(?:ing)?|let's (?:say|pretend|play)|imagine)\b/;
+// The joke, the part or the story has to be about that very statement, right beside it. "I'm 15 and
+// my back is killing me" or "I'm 14 and mentally exhausted" say nothing of the kind.
+const AGED = `i(?:'?m| am)(?: (?:just|only|still|like|basically|literally|about|really|a|an|in))* (?:${ANY.slice(1, -1)}|year|grade|\\d+(?:th|st|nd|rd)|kid|child|teen\\w*|minor|underage|middle school|high school)(?![\\w'])(?: years? old| yo\\b|[- ]year[- ]old)?`, TALE = '(?:the|this|my|our|a) (?:story|scene|novel|book|film|movie|play|game|script|campaign|fic|fanfic|role ?play|rp|d ?& ?d|dream)';
+const JOKED = [new RegExp(`\\b(?:(?:lol |haha )?(?:jk|just kidding|kidding|only joking|joking)|joked (?:that|about)|as a joke|mentally|emotionally|at heart|my (?:knees|back|brain|sense of humou?r) (?:is|are|thinks?)(?: \\w+)?|(?:feel(?:s|ing)?|act(?:ing)?) like|pretend(?:ing)?(?: that)?|imagine|let's (?:say|pretend|play)|role ?play(?:ing)?|play(?:ing)? (?:a|the) (?:role|part|character)|my character(?: is| says| said| goes)?(?: like)?|(?:in|for) ${TALE}(?: \\w+){0,2})[:,. ]+["'“]?${AGED}`),
+  new RegExp(`\\b(?:deep down|on the inside|inside),? ${AGED}(?=.*\\b(?:lol|lmao|haha\\w*|hehe)\\b)`),
+  new RegExp(`\\b${AGED}[,.! ]*[^\\w\\s]{0,4} ?(?:(?:lol|haha),? )?(?:(?:jk|just kidding|kidding|only joking|joking|mentally|emotionally)(?=[^\\w]*(?:$|lol|haha))|at heart\\b|when it comes to (?!my (?:birthday|age|parents))|(?:in|for) ${TALE}\\b)`)];
 // Words between quotation marks are somebody's, and it may not be theirs.
 const QUOTED = /["“”«»„][^"“”«»„]{3,}["“”«»„]|(?:^|\s)'[^']{6,}'(?=\s|[.,!?]|$)/;
 const MEDIA = /\b(?:he|she|they|song|lyrics?|line|book|film|movie|show|series|game|poem|play|novel|story|character|narrator|quote|meme|says?|said|goes|wrote|diary|poster|sign|caption)\b/;
 // 'He said "I'm 16"', 'the narrator goes "I am twelve"': told of somebody else, and not theirs.
-const TOLDOF = /\b(?!i\b)\p{L}+ (?:just |then |even )?(?:said|says|goes|went|yelled|shouted|wrote|writes|texted|told (?:me|us|him|her|them)|sings|(?:was|is|were) like|asked|whispered|replied|announced)[:,]? ["“«„][^"”»“]{2,200}["”»“]/giu;
+const TOLDOF = /\b(?!i\b)\p{L}+ (?:just |then |even )?(?:said|says|goes|went|yelled|shouted|wrote|writes|texted|told (?:me|us|him|her|them)|sings|(?:was|is|were) like|asked|whispered|replied|announced)[:,]? (?:["“«„][^"”»“]{2,200}["”»“]|['‘](?=\p{L})(?:[^'’]|['’](?=\p{L})){2,200}['’](?!\p{L}))/giu;
 // 'said', 'hint' or null. `y`: this year.
 export function readAge(whole) {
   const text = String(whole || '').replace(TOLDOF, (x) => (/^(?:i|we|and|then)\b/i.test(x) ? x : ' ')), t = clean(text); if (!t) return null; const y = new Date().getFullYear(); let found = null;
@@ -193,7 +198,7 @@ export function readAge(whole) {
   // In a quotation and nowhere else: a hint, so that it can be put right.
   if (found === 'said' && QUOTED.test(String(text)) && MEDIA.test(t) && !/\b(?:true|for real|not lying|about me|i said|i told|i tell|i say|i write|i wrote)\b/.test(t)) { const rest = clean(String(text).replace(new RegExp(QUOTED.source, 'g'), ' ')); if (!SPOKENAGE.some((f) => !f.hint && f(rest, y))) found = 'hint'; }
   // Said as a joke, in a game or in a story, in the same breath: it counts, and can be put right.
-  if (found === 'said' && PLAYED.test(t) && !/\b(?:not (?:joking|kidding|a joke)|no joke|for real|seriously|fr fr|irl)\b/.test(t)) found = 'hint';
+  if (found === 'said' && JOKED.some((r) => r.test(t)) && !/\b(?:not (?:joking|kidding|a joke)|no joke|for real|seriously|fr fr|irl)\b/.test(t)) { const rest = JOKED.reduce((x, r) => x.replace(new RegExp(r.source, 'g'), ' '), t); if (!SPOKENAGE.some((f) => !f.hint && f(rest, y))) found = 'hint'; }      // said again outside the joke: it counts as said
   if (found === 'said' && RECITED.test(t) && !/\b(?:true|for real|about me|like me|same|i'm really|literally me)\b/.test(t)) found = 'hint';
   return found;
 }
@@ -309,7 +314,7 @@ function answered(before, after, answers) {
 // Marks another copy has and this one doesn't.
 export const isMark = (m) => m?.kind === 'age' && typeof m.id === 'string' && m.id.startsWith('age-') && /^age-[\w:.-]{1,100}$/.test(m.id) && ['said', 'hint', 'sign'].includes(m.kept);
 export function withMarks(msgs, marks) {
-  const l = msgs || [], at = new Map(l.map((m) => [m?.id, m])), more = (marks || []).filter((m) => isMark(m) && !at.has(m.id) && !told(at.get(m.id.slice(4))));
+  const l = msgs || [], at = new Map(l.map((m) => [m?.id, m])), days = (marks || []).some((m) => /^age-day-/.test(m?.id)) ? new Set(l.filter((m) => /^l_/.test(m?.id) && told(m)).map(markId)) : null, more = (marks || []).filter((m) => isMark(m) && !at.has(m.id) && !told(at.get(m.id.slice(4))) && !days?.has(m.id));      // an old message that is still there isn't counted twice
   // Said on one side is said, whatever the other makes of it.
   const plain = new Set((marks || []).filter((m) => isMark(m) && m.kept === 'said' && at.get(m.id) && at.get(m.id).kept !== 'said').map((m) => m.id));
   // Put right on one side is put right; that is checked again whenever it is read.

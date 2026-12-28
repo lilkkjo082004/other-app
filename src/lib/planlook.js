@@ -24,6 +24,7 @@ Write one line and nothing else: [[PLAN:ok]], [[PLAN:ask]] or [[PLAN:no]].`;
 // null: nothing usable. Several different answers: the strictest counts.
 export function readPlan(text) {
   const found = [...String(text || '').matchAll(/\[{1,2}\s*PLAN\s*[:=-]\s*([a-z]+)[^\]\n]{0,20}\]{1,2}/gi)].map((m) => m[1].toLowerCase()); if (!found.length || found.some((f) => !['ok', 'ask', 'no'].includes(f))) return null;
+  if (found.every((f) => f === 'ok') && !/^\W*PLAN\b/i.test(String(text))) return null;      // "I can't say ok here" isn't an ok
   return found.includes('no') ? 'no' : found.includes('ask') ? 'ask' : 'ok';
 }
 // What is new to the list and could be carried out. Ticking off and moving add nothing.

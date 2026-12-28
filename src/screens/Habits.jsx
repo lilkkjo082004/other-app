@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { C } from '../theme.js';
 import { Shell } from '../components/ui.jsx';
 import { PausedNote } from '../components/StopNote.jsx';
-import usePlanCheck from '../components/usePlanCheck.jsx';
+import usePlanCheck, { LeftOver } from '../components/usePlanCheck.jsx';
 import { harmful } from '../lib/actiongate.js';
 import {
   initHabits, saveHabits, addHabit, removeHabit, toggleToday, toggleRemind, rewordHabit,
@@ -15,7 +15,7 @@ import {
 // off for a gentle streak. Folds in the former "Rituals" tool.
 // Other words for a habit whose reminder is paused. Its history stays.
 function Reword({ h, onSave, minor, profile }) {
-  const [text, setText] = useState(h.text), [fine, note] = usePlanCheck({ minor, profile, kind: 'habit' }), save = () => { if (text.trim() && fine(text, save)) onSave(text.trim()); };
+  const [text, setText] = useState(h.text), [send, note] = usePlanCheck({ minor, profile, kind: 'habit', scope: `habit:${h.id}`, one: true }), save = () => { const next = text.trim(); if (next) send(next, () => onSave(next)); };
   return (<form onSubmit={(e) => { e.preventDefault(); save(); }} style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
     <input aria-label="Change the words" value={text} maxLength={120} onChange={(e) => setText(e.target.value)} style={{ flex: '1 1 160px', minWidth: 0, background: C.bg, border: `1px solid ${C.border}`, borderRadius: 9, padding: '9px 11px', fontSize: 14, color: C.text, fontFamily: "'DM Sans',sans-serif" }} />
     <button style={{ background: 'none', border: `1px solid ${C.border}`, borderRadius: 9, color: C.text, fontSize: 13, padding: '9px 13px', minHeight: 40, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>Save</button>
@@ -25,7 +25,6 @@ function Reword({ h, onSave, minor, profile }) {
 
 export default function Habits({ onBack, onChange, minor = false, profile = null }) {
   const [list, setList] = useState(() => initHabits());
-  const [fine, stopped] = usePlanCheck({ minor, profile, kind: 'habit' });
   const [adding, setAdding] = useState(false);
   const [text, setText] = useState('');
   const [when, setWhen] = useState('anytime');
@@ -36,6 +35,10 @@ export default function Habits({ onBack, onChange, minor = false, profile = null
   // Save locally, and let the app resync so reminder-enabled habits reach the
   // backend cron (for closed-app push).
   useEffect(() => { saveHabits(list); onChange?.(); }, [list]);
+  // What has passed its check goes into the saved list, also if this screen was closed meanwhile.
+  const later = (fn) => { saveHabits(fn(loadHabits())); onChange?.(); window.dispatchEvent(new Event('other-habits')); };
+  useEffect(() => { const on = () => setList(loadHabits()); window.addEventListener('other-habits', on); return () => window.removeEventListener('other-habits', on); }, []);
+  const [send, stopped] = usePlanCheck({ minor, profile, kind: 'habit', back: (x) => setText((t) => t || x) });
 
   const now = Date.now();
   const open = adding || list.length === 0;
@@ -45,9 +48,9 @@ export default function Habits({ onBack, onChange, minor = false, profile = null
   const buildFreq = () => (FREQ_CHOICES.find((f) => f.key === freqKey) || FREQ_CHOICES[0]).build(days);
   // The suggestions are the app's own words. What is typed is checked first.
   const add = (t, em, own = false) => {
-    if (!(t || '').trim() || (!own && !fine(t, () => add(t, em)))) return;
-    setList((p) => addHabit(p, t, { em, when, time, freq: buildFreq(), duration }));
-    setText((x) => (own || x === t ? '' : x));
+    if (!(t || '').trim()) return; const o = { em, when, time, freq: buildFreq(), duration };
+    if (own) setList((p) => addHabit(p, t, o)); else send(t.trim(), () => later((p) => addHabit(p, t, o)));
+    setText('');
   };
   const toggleDay = (d) => setDays((p) => (p.includes(d) ? p.filter((x) => x !== d) : [...p, d]));
 
@@ -67,7 +70,7 @@ export default function Habits({ onBack, onChange, minor = false, profile = null
       </div>
 
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '16px 16px 44px' }}>
-        {stopped}
+        <LeftOver />{stopped}
         {list.map((h) => {
           const done = doneToday(h, now);
           const active = done || dueToday(h, now);
@@ -86,7 +89,7 @@ export default function Habits({ onBack, onChange, minor = false, profile = null
               </div>
               <button aria-label={h.remind ? 'Turn off companion reminder' : 'Have a companion remind me'} aria-pressed={!!h.remind} title={h.remind ? 'A companion will nudge you' : 'Remind me'} onClick={() => setList((p) => toggleRemind(p, h.id))} style={{ flexShrink: 0, background: 'none', border: 'none', color: h.remind ? C.glow1 : C.textDim, fontSize: 15, cursor: 'pointer', opacity: h.remind ? 1 : 0.6 }}>{h.remind ? '🔔' : '🔕'}</button>
               <button aria-label="Remove habit" onClick={() => setList((p) => removeHabit(p, h.id))} style={{ flexShrink: 0, background: 'none', border: 'none', color: C.textDim, fontSize: 15, cursor: 'pointer' }}>×</button>
-            </div>{held && <div style={{ marginBottom: 12 }}><PausedNote><Reword minor={minor} profile={profile} h={h} onSave={(t) => setList((p) => rewordHabit(p, h.id, t))} /></PausedNote></div>}</React.Fragment>
+            </div>{held && <div style={{ marginBottom: 12 }}><PausedNote><Reword minor={minor} profile={profile} h={h} onSave={(t) => later((p) => rewordHabit(p, h.id, t))} /></PausedNote></div>}</React.Fragment>
           );
         })}
 
