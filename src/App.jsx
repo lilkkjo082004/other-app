@@ -2,7 +2,8 @@ import { clearHeard } from './lib/memoryrules.js';
 import React, { useState, useEffect, useRef } from 'react';
 import { getUserAstro, pickSigns } from './lib/zodiac.js';
 import { genComp } from './lib/companions.js';
-import { restoring, whoSaved, isMark, seen, newEra, finishRestore, loadSession, saveSession, backupSession, STORAGE_SOFT_LIMIT } from './lib/storage.js';
+import { wasMissed, restoring, whoSaved, isMark, seen, newEra, finishRestore, loadSession, saveSession, backupSession, STORAGE_SOFT_LIMIT } from './lib/storage.js';
+import { clearPlanJobs } from './components/usePlanCheck.jsx';
 import { cloudEnabled } from './config.js';
 import { withAgeVerification, adultDate } from './lib/age.js';
 import { keepAge, isMark as isAgeMark } from './lib/youth.js';
@@ -52,7 +53,11 @@ export default function App() {
 
   const [epoch, setEpoch] = useState(0);
   // Closed in the middle of restoring a backup: finish it, then start fresh.
-  useEffect(() => { finishRestore().then((again) => { if (again) window.location.reload(); }); }, []);
+  // Looked at again some seconds later: another tab may still have been saving (storage.js).
+  useEffect(() => {
+    const look = (sure) => finishRestore(sure).then((r) => { if (r === true) { wiping.current = true; window.location.reload(); } else if (r === 'full') setStorageWarn('full'); if (r !== true && wasMissed() && kept.current && !wiping.current) saveSession(kept.current); });
+    look(false); const t = setTimeout(() => look(true), 5000); return () => clearTimeout(t);
+  }, []);
   // Cloud sync. Nothing is uploaded until this device has read the cloud copy
   // and combined the two — otherwise a device that has been closed for a week
   // would overwrite everything newer the moment it opened.
@@ -104,7 +109,7 @@ export default function App() {
   function withOtherTab(session) {
     const who = whoSaved(); if (who === 'mine' || restoring()) return session;
     // Start again, but never in a circle.
-    if (who === 'gone') { let last = 0; try { last = Number(sessionStorage.getItem('other_again')) || 0; sessionStorage.setItem('other_again', String(Date.now())); } catch (e) { last = Date.now(); } if (Date.now() - last > 8000) { wiping.current = true; engine.current?.stop(); window.location.reload(); return null; } seen(); return session; }
+    if (who === 'gone') { let last = 0; try { last = Number(sessionStorage.getItem('other_again')) || 0; sessionStorage.setItem('other_again', String(Date.now())); } catch (e) { last = Date.now(); } if (Date.now() - last > 8000) { wiping.current = true; engine.current?.stop(); window.location.reload(); return null; } wiping.current = true; engine.current?.stop(); setTimeout(() => window.location.reload(), 8200 - (Date.now() - last)); return null; }      // never saved over the newer life: this tab waits, then starts again
     const theirs = loadSession(); if (!sameLife(theirs, session)) return session;      // also when their last companion was deleted
     const next = mergeSessions(session, theirs); prof.current = next.profile; setProfile(next.profile); setIncoming(next); return next;
   }
@@ -120,7 +125,7 @@ export default function App() {
 
   function applyState(s) {
     setIncoming(null);
-    clearHeard();                                  // what was judged about the previous chats doesn't carry over
+    clearHeard(); clearPlanJobs();                                  // what was judged about the previous chats doesn't carry over
     kept.current = s; reported.current = null; prof.current = withAgeVerification(s.profile);
     setProfile(withAgeVerification(s.profile));
     setSelC(s.companions || []);
@@ -183,7 +188,7 @@ export default function App() {
   // Erase everything. With an account, the cloud copy goes first: if that fails
   // we stop and say so, because otherwise it would all come back at next sign-in.
   async function reset({ accountDeleted = false } = {}) {
-    clearHeard();
+    clearHeard(); clearPlanJobs();
     engine.current?.stop();
     wiping.current = true;                       // no save may recreate the data
     try {
@@ -227,7 +232,7 @@ export default function App() {
   }
 
   function signOut() {
-    clearHeard();
+    clearHeard(); clearPlanJobs();
     engine.current?.stop(); engine.current = null;
     try { localStorage.removeItem('other_sync_rev'); } catch (e) { /* no-op */ }
     api.logout();

@@ -174,6 +174,22 @@ console.log('leaving the chat and coming back, and an editor that was left open 
   await p.getByTitle('Stop sharing with the group').first().click(); await p.getByRole('button', { name: 'don’t remember' }).first().click(); await p.waitForTimeout(1200); await p.reload(); await p.waitForTimeout(1200); await settings(p); const m = (await backup(p)).messages.find((x) => x.id === 'OLD0'); ok('7, 8', '', '“don’t remember” and “stop sharing” also reach a message in the archive', !(m.sharedWith || []).length && m.noMemory === true, JSON.stringify([m.sharedWith, m.noMemory])); await p.context().close();
 }
 
+console.log('life goes on while a plan is being checked');
+{
+  const task = (id, text) => ({ id, text, at: null, due: null, done: false, with: 'all', ts: T, updatedAt: T }), work = { can: {}, projects: [], tasks: [task('e1', 'feed the cat'), task('e2', 'sweep the porch'), task('e3', 'old name')] };
+  const p = await h.newPage(b, { session: h.session2({ messages: [h.msg('z', 'hi', T)], work }) }), tasks = async () => (await stored(p)).work.tasks, tab = (x) => p.locator('nav[aria-label=Main]').getByRole('button', { name: x, exact: true }).click(); await p.waitForTimeout(500); await tab('Plan'); mock.plan = '[[PLAN:ok]]'; mock.planDelayMs = 1500;
+  const box = p.getByLabel('Add a task'); await box.fill('buy stamps'); await box.press('Enter'); await p.waitForTimeout(100); await p.getByRole('checkbox', { name: 'Done: feed the cat' }).click(); await box.fill('buy envelopes'); await box.press('Enter');
+  await p.getByRole('button', { name: /old name/ }).click(); await p.getByLabel('Task', { exact: true }).fill('new name'); await p.getByLabel('Task', { exact: true }).press('Tab'); await p.waitForTimeout(100); await p.getByRole('button', { name: 'Delete', exact: true }).click(); await p.waitForTimeout(2600);
+  let l = await tasks(), t = JSON.stringify(l); ok('CE1', '', 'two entries one after the other are both added', /buy stamps/.test(t) && /buy envelopes/.test(t), t); ok('CE2', '', 'something ticked off meanwhile stays ticked off', l.find((x) => x.id === 'e1')?.done === true, t); ok('CE3', '', 'something deleted while its new name was checked stays deleted', !/old name|new name/.test(t), t);
+  await box.fill('call the plumber'); await box.press('Enter'); await p.waitForTimeout(100); await tab('Home'); await p.waitForTimeout(2200); ok('CE4', '', 'leaving the screen doesn’t lose the entry', /call the plumber/.test(JSON.stringify(await tasks())));
+  await tab('Plan'); mock.plan = '[[PLAN:no]]'; await box.fill('the indigo drops at noon'); await box.press('Enter'); await p.waitForTimeout(100); await tab('Home'); await p.waitForTimeout(2200); await tab('Plan'); await p.waitForTimeout(300); ok('CE5', '', 'refused after leaving: not added, and it says so when they come back', !/indigo/.test(JSON.stringify(await tasks())) && (await p.getByRole('alert').count()) === 1);
+  mock.plan = '[[PLAN:ok]]'; mock.planDelayMs = 0; await p.context().close();
+  // Six plans in one reply: the second AI reads four. The others are asked about, never added by themselves.
+  const q = await h.newPage(b, { session: one() }); await h.openChat(q); mock.plans.length = 0; const six = ['water the ferns', 'post the parcel', 'ring the bank', 'book the MOT', 'buy bread', 'return the library book'], when = new Date(Date.now() + 864e5).toISOString(); mock.reply = (x) => (x.care ? `Done.\n${six.map((s) => `[[ACTION:${JSON.stringify({ type: 'reminder', text: s, at: when })}]]`).join('\n')}` : 'ok');
+  await h.say(q, `remind me tomorrow to ${six.join(', ')}`); await q.waitForTimeout(2500); const got = JSON.stringify((await stored(q)).work?.tasks || []); ok('SK1', '', 'six at once: four for each companion are checked and none of the rest is added by itself', mock.plans.length % 4 === 0 && mock.plans.length > 0 && !/buy bread|library book/.test(got) && (await q.getByRole('button', { name: 'Yes, add it' }).count()) >= 1, `${mock.plans.length} ${got}`);
+  mock.reply = 'mm, I hear you.'; await q.context().close();
+}
+
 console.log('leftover copies, two tabs, and removed notes (review of 5ad51e6)');
 {
   // Account A receives a change from another device, signs out, and account B signs in.

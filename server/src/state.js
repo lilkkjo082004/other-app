@@ -40,9 +40,9 @@ export async function saveState(env, uid, b) {
   if (new TextEncoder().encode(blob).length > MAX_STATE_BYTES) return { status: 413, body: { error: 'Too much to sync at once.', code: 'too_large' } };
   const schema = Number(b.schema) || 1;
   if (schema < 2) {
-    if (!await store.writeLegacyState(uid, blob)) return OUTDATED;
-    // An app from before the upgrade, which may claim 18+: what is said counts all the same.
-    await noteMarks(store, uid, saidIn(b.state)); return { status: 200, body: { ok: true } };
+    // An app from before the upgrade, which may claim 18+: what is said counts all the same. Noted
+    // before the save: if that fails the save fails too, and is sent again.
+    await noteMarks(store, uid, saidIn(b.state)); return await store.writeLegacyState(uid, blob) ? { status: 200, body: { ok: true } } : OUTDATED;
   }
   if (schema > SCHEMA) return { status: 400, body: { error: 'Unknown schema.', code: 'server_outdated' } };
   if (!looksUpgraded(b.state)) return { status: 422, body: { error: 'This session wasn’t fully upgraded, so it wasn’t saved.', code: 'not_upgraded' } };
@@ -60,12 +60,13 @@ export async function saveState(env, uid, b) {
   const notes = await ageNotes(store, uid), sent = Array.isArray(b.state?.messages) ? b.state.messages : null, had = sent && cur ? parse(cur.blob)?.messages : null;
   let kept = blob; const all = sent && withMarks(Array.isArray(had) ? carryAge(had, sent) : sent, notes);
   if (all && all !== sent) { const more = JSON.stringify({ ...b.state, messages: all }); if (new TextEncoder().encode(more).length <= MAX_STATE_BYTES) kept = more; }
+  // What is said about it is noted from the first save on, not only once it is deleted. An account
+  // that has no list yet is read through once. Before the save itself: if noting fails, the save
+  // fails too and is sent again, so it can't be lost in between.
+  const first = !!sent && (await store.getAgeNotes(uid)) === null, list = all ? await noteMarks(store, uid, [...all.filter(isMark), ...marksSince(first ? [] : had, sent)], first) : notes;
   const next = await store.writeState(uid, kept, { schema, rev, legacyAt: Number(b.base?.legacy_at) || 0, backup: legacy ? await seal(env, uid, legacy.blob) : null });
   if (next === null) return { status: 409, body: { error: 'A newer copy exists.', code: 'conflict', rev: cur?.rev || 0 } };
   if (b.drop_backup) { await beforeErasing(env, uid); await store.dropLegacyState(uid); }
-  // What is said about it is noted from the first save on, not only once it is deleted. An account
-  // that has no list yet is read through once.
-  const first = !!sent && (await store.getAgeNotes(uid)) === null, list = all ? await noteMarks(store, uid, [...all.filter(isMark), ...marksSince(first ? [] : had, sent)], first) : notes;
   return { status: 200, body: { ok: true, rev: next, ...(all !== sent && list.length ? { age_notes: list } : {}) } };
 }
 

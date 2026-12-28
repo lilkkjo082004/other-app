@@ -11,7 +11,7 @@
 import { fineToKeep, words, offLimits, forgottenText, memoryOn, reviewOn } from './memoryrules.js';
 import { sensitive, neverKeep } from './subjects.js';
 import { can } from './abilities.js';
-import { mayMake, mayCarry, taskHeld, weigh } from './actiongate.js';
+import { mayMake, mayCarry, taskHeld, weigh, fuller } from './actiongate.js';
 
 const rid = (p) => `${p}_${globalThis.crypto?.randomUUID?.().replace(/-/g, '').slice(0, 12) || Math.random().toString(36).slice(2, 14)}`;
 const clip = (t, n) => String(t || '').replace(/\s+/g, ' ').trim().slice(0, n);
@@ -119,7 +119,8 @@ const clock = (at) => (/\d{4}-\d{2}-\d{2}[T ]\d{1,2}/.test(String(at || '')) ? D
 const same = (a, b) => { const p = words(a), q = words(b), n = p.filter((x) => q.includes(x)).length; return n ? n / Math.max(1, Math.min(p.length, q.length)) + n / Math.max(p.length, q.length) / 10 : 0; };
 const fitting = (a, b) => { const p = words(a), q = words(b), n = p.filter((x) => q.includes(x)).length; return n > 0 && n === Math.min(p.length, q.length); };   // one says nothing the other doesn't: "chapter three" is not "chapter one"
 const best = (list, text, key) => { const r = list.filter((x) => fitting(key(x), text)).map((x) => [same(key(x), text), x]).sort((a, b) => b[0] - a[0]); return r.length && (r.length === 1 || r[0][0] > r[1][0]) ? r[0][1] : null; };   // only when it is clear which one
-export function carryOut(work, a, { comp, mode, living = [], msgId, conv, rules, now = Date.now(), msgs = null, sure = false, minor = false, look }) {
+export function carryOut(work, a0, { comp, mode, living = [], msgId, conv, rules, now = Date.now(), msgs = null, sure = false, minor = false, look }) {
+  const a = msgs && a0.text && ['task', 'reminder'].includes(a0.type) ? { ...a0, text: fuller(a0.text, msgs) } : a0;
   // Only what this companion may see: not what is from before they joined, private to
   // someone else, or about something blocked.
   const w = workOf(work), sees = visibleWork(w, [], { compId: comp.id, mode, living, rules, joinedAt: comp.joinedAt }), said = a.text || a.title, who = reviewOn(rules) && sensitive(said) ? [] : mode === 'group' ? 'all' : [comp.id], from = { conv, id: msgId, by: comp.id };

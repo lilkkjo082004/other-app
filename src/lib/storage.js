@@ -87,21 +87,30 @@ export async function loadFullSession(o) {
 // Returns { ok, bytes }. ok:false means the write failed (quota / private mode),
 // so callers can warn the user to export a backup before anything is lost.
 // While a backup is being put in place nothing else may write (restoreSession).
-let held = false;
+let held = false, missed = false;
+// Something wasn't saved while saving was held back: it is to be saved now.
+export const wasMissed = () => { const m = missed; missed = false; return m; };
 // ── Two tabs ──
 // Each save leaves a small mark: which life this is (`era`, new after a restore, a reset
 // or another account), and who wrote last. A tab that finds someone else's mark knows
 // its own copy is behind before it writes over anything.
-const MARK = 'other_saved_by', BUSY = 'other_restoring', me = Math.random().toString(36).slice(2, 10); let n = 0;
+const MARK = 'other_saved_by', BUSY = 'other_restoring', PUT = 'other_put_back', me = Math.random().toString(36).slice(2, 10); let n = 0;
 const markNow = () => { try { return localStorage.getItem(MARK); } catch (e) { return null; } };
 // Which life this tab opened with is fixed when it opens, not at its first save.
 let wrote = markNow(), era = wrote?.split('|')[0] || null;
+// The saved copy also says which life it belongs to. The mark alone can't show that: another tab
+// may put its old copy under a new mark, a moment after a backup was put in place.
+const lifeOf = (raw) => { try { return raw ? JSON.parse(raw).savedIn || null : null; } catch (e) { return null; } };
+const written = (session) => { era = era || Math.random().toString(36).slice(2, 10); return JSON.stringify({ ...session, savedIn: era }); };
 function leaveMark() {
   era = era || Math.random().toString(36).slice(2, 10); const next = `${era}|${me}|${++n}`;
   // No room for even this: then there is no mark to go by, and that must not look like
   // "erased somewhere else".
   try { localStorage.setItem(MARK, next); wrote = next; } catch (e) { wrote = markNow(); }
 }
+// A backup was just put in place, and what is stored isn't it: nothing is saved until
+// finishRestore() has looked, or the old copy would pass for the new one.
+try { const put = localStorage.getItem(PUT); if (put && lifeOf(localStorage.getItem(KEY)) !== put) held = true; } catch (e) { /* no storage at all */ }
 // 'mine', 'other' (another tab saved since: combine first), or 'gone' (erased, restored or
 // replaced in another tab: nothing here may be saved, start again).
 export function whoSaved() { const m = markNow(); if (m === wrote) return 'mine'; if (m === null) return 'gone'; const e = m.split('|')[0]; if (era === null) return 'other'; return e === era ? 'other' : 'gone'; }
@@ -117,7 +126,7 @@ export const holdSaves = (on) => { held = on; };
 // another tab may have started, or finished, putting a backup in place. Then this copy is the old one.
 const late = () => held || restoring() || whoSaved() === 'gone';
 export function saveSession(session) {
-  if (held || restoring()) return { ok: true, bytes: 0 };
+  if (held || restoring()) { missed = true; return { ok: true, bytes: 0 }; }
   try {
     let toStore = session;
     const msgs = session?.messages;
@@ -128,9 +137,9 @@ export function saveSession(session) {
       // then both are kept, unless there is no room.
       const trimmed = { ...session, messages: recentOf(msgs, KEEP_RECENT) };
       if (overflow.every((m) => isIn(archived, m))) toStore = trimmed;
-      else { try { const all = JSON.stringify(session); if (late()) return { ok: true, bytes: 0 }; localStorage.setItem(KEY, all); leaveMark(); return { ok: true, bytes: all.length }; } catch (e) { toStore = trimmed; } }
+      else { try { const all = written(session); if (late()) { missed = true; return { ok: true, bytes: 0 }; } localStorage.setItem(KEY, all); leaveMark(); return { ok: true, bytes: all.length }; } catch (e) { toStore = trimmed; } }
     }
-    const s = JSON.stringify(toStore); if (late()) return { ok: true, bytes: 0 };
+    const s = written(toStore); if (late()) { missed = true; return { ok: true, bytes: 0 }; }
     localStorage.setItem(KEY, s); leaveMark();
     return { ok: true, bytes: s.length };
   } catch (e) {
@@ -184,7 +193,8 @@ export async function dropOldCopies(isGone, { keepOriginal = false } = {}) {
 export function loadSession() {
   try {
     const raw = localStorage.getItem(KEY);
-    return raw ? migrateSession(JSON.parse(raw)) : upgradeFromOld();
+    if (!raw) return upgradeFromOld();
+    const s = migrateSession(JSON.parse(raw)); delete s.savedIn; return s;
   } catch (e) {
     return null;
   }
@@ -223,8 +233,8 @@ function putRows(t, rows) {
   const c = st.openCursor(); c.onsuccess = () => { const cur = c.result; if (cur) { if (cur.value.id !== ORIGINAL && cur.value.id !== RESTORE) cur.delete(); cur.continue(); } else for (const m of rows) st.put(m); };
 }
 export async function restoreSession({ session, extra = {} }) {
-  const all = session.messages || [], cut = all.length > ARCHIVE_THRESHOLD ? all.length - KEEP_RECENT : 0, old = all.slice(0, cut), text = JSON.stringify({ ...session, messages: cut ? recentOf(all, KEEP_RECENT) : all });      // what was said about being under 18 stays in reach
-  const next = { [KEY]: text, [BACKUP]: null, ...extra }, mark = `${Math.random().toString(36).slice(2, 10)}|restore|1`, was = Object.fromEntries(Object.keys(next).map((k) => [k, localStorage.getItem(k)]));
+  const all = session.messages || [], cut = all.length > ARCHIVE_THRESHOLD ? all.length - KEEP_RECENT : 0, old = all.slice(0, cut), life = Math.random().toString(36).slice(2, 10), text = JSON.stringify({ ...session, savedIn: life, messages: cut ? recentOf(all, KEEP_RECENT) : all });      // what was said about being under 18 stays in reach
+  const next = { [BACKUP]: null, [KEY]: text, ...extra, [PUT]: life }, mark = `${life}|restore|1`, left = lifeOf(localStorage.getItem(KEY)) || era, was = Object.fromEntries(Object.keys(next).map((k) => [k, localStorage.getItem(k)]));
   const noRoom = () => Object.assign(new Error('This backup is too big for this browser, so nothing was changed.'), { kept: true });
   held = true; setBusy(true);
   try {
@@ -234,34 +244,46 @@ export async function restoreSession({ session, extra = {} }) {
     if (typeof indexedDB === 'undefined') { if (cut) throw Object.assign(new Error('This browser can’t store that much history, so nothing was changed.'), { kept: true }); setAll({ ...next, [MARK]: mark }); return; }
     let db; try { db = await openArchive(); } catch (e) { throw Object.assign(new Error('This browser’s storage couldn’t be opened, so nothing was changed. Close other tabs with Other open and try again.'), { kept: true }); }
     try {
-      const rows = await new Promise((res, rej) => { const r = db.transaction(ASTORE, 'readonly').objectStore(ASTORE).getAll(); r.onsuccess = () => res(r.result.filter((m) => m.id !== ORIGINAL && m.id !== RESTORE)); r.onerror = () => rej(r.error); });
+      let last = null; const rows = await new Promise((res, rej) => { const r = db.transaction(ASTORE, 'readonly').objectStore(ASTORE).getAll(); r.onsuccess = () => { last = r.result.find((m) => m.id === RESTORE); res(r.result.filter((m) => m.id !== ORIGINAL && m.id !== RESTORE)); }; r.onerror = () => rej(r.error); });
       const v1 = await loadArchivedMessages({ strict: true }), seen = new Set(rows.map((m) => m.id)), before = [...rows, ...v1.filter((m) => !seen.has(m.id))];
-      const note = { id: RESTORE, next: { ...next, [MARK]: mark }, was, rows: before };
+      // `left`: the life before, and the ones before that if backups are put in place within seconds.
+      const note = { id: RESTORE, next: { ...next, [MARK]: mark }, life, left: [left, ...(last?.left || [])], was, rows: before }, ids = new Set(all.map((m) => m.id));
+      let mine = []; try { mine = JSON.parse(was[KEY] || '{}').messages || []; } catch (e) { /* nothing readable there */ }
+      const old2 = [...new Set([...[...before, ...mine].map((m) => m.id), ...(last?.old || [])])].filter((id) => id && !ids.has(id));      // what must not come back into the archive
       try { await tx(db, (t) => { t.objectStore(ASTORE).put(note); putRows(t, old); }); }
       catch (e) { throw noRoom(); }
       const n = await new Promise((res, rej) => { const r = db.transaction(ASTORE, 'readonly').objectStore(ASTORE).getAllKeys(); r.onsuccess = () => res(new Set(r.result)); r.onerror = () => rej(r.error); });
       try { if (old.some((m) => !n.has(m.id))) throw new Error('readback'); setAll({ ...next, [MARK]: mark }); }
       catch (e) { for (const k of Object.keys(next)) localStorage.removeItem(k); setAll(was); await tx(db, (t) => { t.objectStore(ASTORE).delete(RESTORE); putRows(t, before); }); throw Object.assign(new Error('The backup couldn’t be written, so everything was put back as it was.'), { kept: true }); }
-      // The note stays until the next start has seen that this is still what is stored: another tab,
-      // typing at this very moment, may put its old copy back a moment later.
-      await tx(db, (t) => { t.objectStore(ASTORE).put({ ...note, was: null, rows: [], done: true }); });
+      // The note stays until a start has seen, and seen again some seconds later, that this is still
+      // what is stored: another tab, typing at this very moment, may put its old copy back.
+      await tx(db, (t) => { t.objectStore(ASTORE).put({ ...note, was: null, rows: [], old: old2, done: true }); });
     } finally { db.close(); }
   } catch (e) { held = false; throw e; } finally { setBusy(false); }      // on success it stays held: the app reloads now
 }
 // Closed in the middle of a restore: the archive is already the new one, so finish it.
 // If that isn't possible, everything goes back. Returns true if the app should reload.
-export async function finishRestore() {
+// Asked twice: at the start, and with `sure` some seconds later. 'full': the other tab's copy
+// can't be replaced any more, for want of room; the person is told that saving is in trouble.
+export async function finishRestore(sure = false) {
+  if (sure && (restoring() || typeof indexedDB === 'undefined')) return false;
   // The filler that tries whether a backup fits, left behind if the app was closed just then.
   try { localStorage.removeItem('other_room'); } catch (e) { /* no storage at all */ }
-  if (typeof indexedDB === 'undefined') return false;
-  let db; try { db = await openArchive(); } catch (e) { return false; }
+  if (typeof indexedDB === 'undefined') { held = false; return false; }
+  let db; try { db = await openArchive(); } catch (e) { held = false; return false; }
   try {
     const r = await new Promise((res, rej) => { const q = db.transaction(ASTORE, 'readonly').objectStore(ASTORE).get(RESTORE); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
-    if (!r) return false;
-    if (r.done && markNow()?.split('|')[0] === r.next[MARK].split('|')[0]) { await tx(db, (t) => { t.objectStore(ASTORE).delete(RESTORE); }); return false; }      // as it should be
+    const sweep = (t) => { for (const id of r?.old || []) t.objectStore(ASTORE).delete(id); }, forget = async () => { await tx(db, (t) => { sweep(t); t.objectStore(ASTORE).delete(RESTORE); }); localStorage.removeItem(PUT); };
+    if (!r) { localStorage.removeItem(PUT); held = false; return false; }
+    if (r.done) {
+      const now = lifeOf(localStorage.getItem(KEY));
+      if (now === r.life) { if (r.left.includes(markNow()?.split('|')[0])) setAll({ [MARK]: r.next[MARK] }); held = false; if (sure) await forget(); return false; }      // as it should be
+      if (now && !r.left.includes(now)) { r.old = []; await forget(); held = false; return false; }      // a newer life: another backup, another account, a new start
+    }
     held = true;
-    try { setAll(r.next); await tx(db, (t) => { t.objectStore(ASTORE).delete(RESTORE); }); }
-    catch (e) { if (r.done) return false; for (const k of Object.keys(r.next)) localStorage.removeItem(k); setAll(r.was); await tx(db, (t) => { t.objectStore(ASTORE).delete(RESTORE); putRows(t, r.rows); }); }
+    // Kept until the second look, if it was the other tab.
+    try { setAll(r.next); await tx(db, (t) => { if (r.done) sweep(t); else t.objectStore(ASTORE).delete(RESTORE); }); }
+    catch (e) { if (r.done) { r.old = []; await forget().catch(() => {}); held = false; return 'full'; } for (const k of Object.keys(r.next)) localStorage.removeItem(k); setAll(r.was); await tx(db, (t) => { t.objectStore(ASTORE).delete(RESTORE); putRows(t, r.rows); }); }
     return true;
   } catch (e) { held = false; return false; } finally { db.close(); setBusy(false); }
 }

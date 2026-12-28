@@ -6,6 +6,7 @@ import CallScreen from '../components/CallScreen.jsx';
 import { genAmbient, bumpBond } from '../lib/relationships.js';
 import { askCompanion, lookAtPlan, greetCompanion, proactiveCompanion, ambientThreadAI, extractMemories } from '../lib/ai.js';
 import Paywall from '../components/Paywall.jsx';
+import { PlanWaiting, setPlanHost } from '../components/usePlanCheck.jsx';
 import { useWork } from '../chat/useWork.js';
 import { claimsDone, beforeJoining } from '../lib/work.js';
 import { can, mayBring } from '../lib/abilities.js';
@@ -257,9 +258,9 @@ export default function Chat({ onRestoring, companions: init, profile: own, tria
     const asked = parseAction(raw);
     // Whatever it wants to write down is read by a second AI first, with what was really asked for
     // (lib/planlook.js). Four at most; more than that are asked about like one that couldn't be read.
-    const news = asked.actions.filter((a) => NEEDS_LOOK.has(a.type)).slice(0, 4), looks = new Map(); if (news.length) { const view = profFor(c, mode); await Promise.all(news.map(async (a) => looks.set(a, await lookAtPlan(a, { comp: c, profile: view, msgs: history, mode, signal })))); if (signal?.aborted) { setTyping(null); throw Object.assign(new Error('stopped'), { name: 'AbortError' }); } if (!hasChat(conv)) { setTyping(null); throw new Error('that chat has ended'); } }
+    const fresh = asked.actions.filter((a) => NEEDS_LOOK.has(a.type)), news = fresh.slice(0, 4), looks = new Map(fresh.slice(4).map((a) => [a, 'ask'])); if (news.length) { const view = profFor(c, mode); await Promise.all(news.map(async (a) => looks.set(a, await lookAtPlan(a, { comp: c, profile: view, msgs: history, mode, signal })))); if (signal?.aborted) { setTyping(null); throw Object.assign(new Error('stopped'), { name: 'AbortError' }); } if (!hasChat(conv)) { setTyping(null); throw new Error('that chat has ended'); } }
     const finalText = asked.clean || raw, w = workRef.current, minor = minorOf(profile), clear = (a, words, here) => weigh(mayCarry(words, here, { risk: a.risk ?? null, minor }), looks.get(a) ?? null, words, here);
-    const focus = asked.actions.find((a) => a.type === 'focus'), cal = asked.actions.find((a) => a.type === 'calendar'), here = messagesIn(msgsRef.current, conv), mayFocus = focus && can(w, 'focus') && ['ok', 'ask'].includes(clear(focus, focus.text || 'focus', here)), calSays = cal && [cal.title, cal.notes, cal.location].filter(Boolean).join('. '), mayCal = cal && can(w, 'calendar') && fineToKeep(calSays) && ['ok', 'ask'].includes(clear(cal, calSays, here));      // the entry itself is only made when they press the button on its card
+    const focus = asked.actions.find((a) => a.type === 'focus'), cal = asked.actions.find((a) => a.type === 'calendar'), here = messagesIn(msgsRef.current, conv), mayFocus = focus && can(w, 'focus') && clear(focus, focus.text || 'focus', here) === 'ok', calSays = cal && [cal.title, cal.notes, cal.location].filter(Boolean).join('. '), mayCal = cal && can(w, 'calendar') && fineToKeep(calSays) && ['ok', 'ask'].includes(clear(cal, calSays, here));      // the entry itself is only made when they press the button on its card
     if (mayFocus) startFocus(focus.minutes, c, { about: focus.text, conv });
     const { did, short } = actAll(asked, c, conv, sid, looks);                        // only what really changed
     // A plan the second AI refuses could hurt someone: where to turn, not only a plan that isn't made.
@@ -695,6 +696,9 @@ export default function Chat({ onRestoring, companions: init, profile: own, tria
     } catch (e) { /* ignore */ }
   }
 
+  // Where Plan puts what has passed its check, also when another screen is open by then.
+  setPlanHost({ change: changeWork, setGoals });
+
   // ── Panels (full-screen views) ──
   const panelView = panel ? chatPanel({ onRestoring, panel, msgs, comps, profile, checkins, setPanel, openPanel, onPersist, buildPersistState, goBack, lore, jokes, journal, setJournal, goals, setGoals, logCheckin, shareCosmicCard, setMsgs, setLore, setJokes, startFocus, endFocus, post, bonds, spacePos, setSpacePos, setBonds, bumpCloseness, autoSpeak, trialStart, cloud, authed, email, onEmail, sync, onSignIn, onSignOut, onSignOutAll, onEraseCloud, setAutoSpeak, onUpdateProfile, voiceCall, setVoiceCall, pushFreq, setPushFreq, pushSched, setPushSched, ambientAlerts, setAmbientAlerts, setComps, onReset, memOf, living, setMemStore, setRemoved, setChatMode, togSleep, delComp, setUnlock, markPurchased, memStore, memRules, changeMemories, removeOne, didTogether, work, changeWork, tickTask, forgetIdsOf, setAbility, summaries, setSummaries, upcoming, talkAbout }) : null;
   if (panelView) return panelView;
@@ -728,6 +732,8 @@ export default function Chat({ onRestoring, companions: init, profile: own, tria
       <ChatBanners {...{ focusUntil, focusBuddy, endFocus, online, cloudPause, pauseSeen, cloud, authed, onSignIn, setPauseSeen, sync, onSyncAgain, storageWarn, openPanel, onDismissStorageWarn, listening, blind: !online || !!cloudPause || onlyBuiltIn(messagesIn(msgs, convOfMode(chatMode)).filter((m) => m.role === 'assistant').at(-1)), watch: helpInView(messagesIn(msgs, convOfMode(chatMode))), sos: placeOf(regionNow()).sos?.split(' or ')[0], onNotEmergency: messagesIn(msgs, convOfMode(chatMode)).some((m) => m.kind === 'crisis') ? null : () => notEmergency({ conversationId: convOfMode(chatMode) }) }} />
 
       {focusProject && work?.projects.some((p) => p.id === focusProject) && <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 14px', fontSize: 13, background: `${C.glow1}18`, borderBottom: `1px solid ${C.glow1}44` }}><span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Working on: {work.projects.find((p) => p.id === focusProject).name}</span><button onClick={() => openPanel({ project: focusProject })} style={{ background: 'none', border: 'none', color: C.text, fontSize: 13, textDecoration: 'underline', cursor: 'pointer', minHeight: 32 }}>Open</button><button aria-label="Stop working on this" onClick={() => setFocusProject(null)} style={{ background: 'none', border: 'none', color: C.textSoft, fontSize: 17, cursor: 'pointer', minWidth: 32, minHeight: 32 }}>×</button></div>}
+
+      <PlanWaiting onOpen={() => openPanel('plan')} />
 
       <SearchBar {...{ search, setSearch, searchAll, setSearchAll, searching, totalResults, dayJump, jumpTo }} />
 

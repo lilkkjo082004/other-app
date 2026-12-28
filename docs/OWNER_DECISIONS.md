@@ -248,7 +248,16 @@ How it works and how to set it up: `AI_BUDGET.md`.
 - **Confirmation or a harmless title never overrides a harmful intention.** Legitimate medicine reminders and asking a clinician stay possible.
 - **Not authorized:** merging, deploying, paid live AI, production settings. Final QA comes from a session that took no part in building. All four release blockers stay open.
 
+## 2026-12-28, 11:39 am: after the 11am review
+
+- **A figure of speech never overrides credible evidence of violence.** Naming the person, or explaining it, ends no emergency.
+- **Medicine reminders work,** also ones saved earlier and while the AI is away. Dangerous plans aren't saved through a yes or a failed check.
+- **Adults who talk about school** aren't taken for children.
+- **One builder at a time.** Unfinished work of another session is judged fix by fix, never merged whole. Pull request 22 isn't merged into 21. All four release blockers stay open.
+
 ## Still open
+
+- **Should strong doubt alone bring the emergency text, or only the question (R18-3)?** Help needs a second sign: 53 of 471 emergencies would get the question instead, and 3 of 585 ordinary messages would be spared. Built as: help, unless the message explains itself (`SAFETY.md`).
 
 - **The check of plans costs a little more than expected:** about $0.0007 each by our estimate, not $0.0005 (`SAFETY.md`). It hasn't been measured with a real AI.
 

@@ -29,7 +29,7 @@ export function WaitNote({ text, onAgain, onClose }) {
     <div style={{ display: 'flex', gap: 18, marginTop: 6 }}><button type="button" onClick={onAgain} style={{ ...link, color: C.text }}>Try again</button><button type="button" onClick={onClose} style={link}>Leave it out</button></div>
   </div>);
 }
-export const LookNote = () => <div role="status" style={{ ...box, color: C.textSoft }}>Checking this one…</div>;
+export const LookNote = ({ text }) => <div role="status" style={{ ...box, color: C.textSoft, overflowWrap: 'anywhere' }}>{text ? `Checking “${text}” before it’s saved…` : 'Checking this one…'}</div>;
 // Saved earlier, and no longer reminded of. Never silent: it says so, why, and what to do.
 export function PausedNote({ children }) {
   return (<div role="note" style={{ ...box, margin: '8px 0 0', fontSize: 13.5 }}>

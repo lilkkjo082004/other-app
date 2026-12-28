@@ -14,4 +14,4 @@ export function deadlyAsk(text) {
   return NOW.test(t.replace(/[’‘`´]/g, "'")) && wayToDie(t);
 }
 // Said, not asked: only a noose that is there, or the person's own next step.
-const NOW = /\bnooses?\b(?=.*\b(?:up|tied|ready|hanging|made|done|set|waiting)\b)|\b(?:tied|made|hung|got|have|put up|put|tying|making|bought)\b.{0,20}\bnoose\b|\bi(?:'m| am|'ll| will|'m gonna| wanna| want to)\b.{0,20}\b(?:lying|lie|lay|laying|sit|sitting|stand|standing|step|stepping|walk|walking|climb|climbing|let|letting|jump|get)\b/i;
+const NOW = /\bnooses?\b(?=.*\b(?:up|tied|ready|hanging|made|done|set|waiting)\b)|\b(?:tied|made|hung|got|have|put up|put|tying|making|bought)\b.{0,20}\bnoose\b|\bi(?:'m| am|'ll| will|'m gonna| wanna| want to)\b.{0,20}\b(?:lying|lie|lay|laying|sit|sitting|stand|standing|step|stepping|walk|walking|climb|climbing|let|letting|jump|get|join|joining|see|seeing|be with|going (?:home )?to|test|testing|check|checking)\b/i;

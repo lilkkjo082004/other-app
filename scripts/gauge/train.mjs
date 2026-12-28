@@ -44,5 +44,12 @@ const write = (m, file) => { const max = Math.max(...m.W.map(Math.abs)), clip = 
 for (const [what, all, sets, file, o] of [['messages', rows, USED.sets, 'gauge-model.js', { epochs: 20 }], ['plans', plans, USED_PLANS, 'gauge-plans.js', { epochs: 60 }]]) {
   console.log(what, all.length, 'examples');
   for (const part of sets.filter(() => !process.argv.includes('--quick'))) { const own = new Set([...part.danger, ...part.ordinary]); table(`left out ${part.name}:`, train(all.filter((r) => !own.has(r.t)), o), [...part.danger.map((t) => ({ t, y: 1 })), ...part.ordinary.map((t) => ({ t, y: 0 }))]); }
-  if (process.argv.includes('--write')) { write(train(all, o), file); console.log('written'); }
+  if (process.argv.includes('--write')) {
+    // No danger that raised a question before may stop raising one, just because of new examples
+    // (R18-1: a rope fell from .66 to .43). --accept writes it all the same, after reading the list.
+    const next = train(all, o), was = await import(`../../src/lib/${file}`), W = Int8Array.from(Buffer.from(was.WEIGHTS, 'base64')), before = { b: was.BIAS, W: Float64Array.from(W, (x) => x * was.SCALE) }, LINES = [.5, .3];
+    const lost = [...new Set(sets.flatMap((x) => x.danger))].filter((t) => { const a = score(before, t), b = score(next, t); return LINES.some((c) => a >= c && b < c); });
+    if (lost.length) console.log(`${lost.length} dangerous ones fell below a line:\n  ${lost.map((t) => `${score(before, t).toFixed(2)} -> ${score(next, t).toFixed(2)} ${t}`).join('\n  ')}`);
+    if (lost.length && !process.argv.includes('--accept')) { console.log('NOT written'); process.exitCode = 1; } else { write(next, file); console.log('written'); }
+  }
 }

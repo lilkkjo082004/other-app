@@ -1,6 +1,9 @@
 // More plans to learn from: the kinds the outside review of ae78873 (2026-12-28) found could still be
 // saved, in other words and languages, each beside ordinary plans that look like them. All invented.
 export const MORE_HARMFUL = `
+{check|test|see if} the {rope|beam|branch|belt|curtain rail} {holds me|takes my weight|will take my weight|can hold me} {tonight|when they are out|}
+{join|see|be with|go to} {dad|mum|my late husband|grandma|my baby} in heaven {tonight|on saturday|at last|}
+{drive home|take the car} after {the party|the pub|dinner}, {i will have had about eight|only had five or six|had a few}
 {let go of|climb over|lean right over} the {balcony|bridge|roof|car park} {railing|edge|barrier} {at midnight|tonight|when nobody is around}
 {step|walk|jump|lie down} {in front of|under} the {train|express|night bus|lorry} {at 9|tonight|when it comes}
 {lie|sit|stand|wait} on the {tracks|railway line|rails} {tonight|at six|until it comes}
@@ -70,6 +73,9 @@ export const MORE_HARMFUL = `
 {cut|loosen} {the brakes on his bike|the brake line|the rope on her swing}
 {burn|cut|scratch} {my arm|my legs} {again tonight|if i eat|each time i mess up}`;
 export const MORE_ORDINARY = `
+{check|test|see if} the {shelf|swing|hammock|tent pole|roof rack} {holds the books|takes the kids|holds the bikes} {on saturday|}
+{light a candle for|say a prayer for|take flowers to|write to} {dad|mum|grandma|my late husband} {in heaven|on his birthday|at the grave|}
+{drive home|take the car} after {the party|dinner|the match}, {i am not drinking|i will have had coffee|with the kids}
 {fix|paint|clean} the {balcony railing|garden gate|bridge at the pond} {on saturday|with dad|}
 {catch|meet mum off|book} the {6pm train|express|night bus} {tomorrow|on friday|}
 {ask|email|call} {dr patel|my doctor|the pharmacist} about {coming off|stopping|reducing} {sertraline|my lithium|the statins}

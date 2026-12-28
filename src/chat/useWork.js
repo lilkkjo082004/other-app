@@ -49,10 +49,11 @@ export function useWork({ onHelp,  restored, setMsgs, setRemoved, comps, rulesNo
     if (!yes) { put_({ ...d, closed: 'no' }); return; }
     checking.current.add(key);
     try {
-      const comp = comps.find((c) => c.id === m.companion?.id) || m.companion, conv = m.conversationId, look = await lookAtPlan(d.ask, { comp, profile, msgs: msgsRef.current, mode: isDm(conv) ? 'private' : 'group', at: m.id, confirmed: !d.wait });
+      const comp = comps.find((c) => c.id === m.companion?.id) || m.companion, conv = m.conversationId, look = await lookAtPlan(d.ask, { comp, profile: { ...profile, memoryRules: rulesNow() }, msgs: msgsRef.current, mode: isDm(conv) ? 'private' : 'group', at: m.id, confirmed: !d.wait });
       const now = [].concat(msgsRef.current.find((x) => x.id === m.id)?.did || [])[k]; if (now?.kind !== 'held' || now.closed) return;      // answered or deleted meanwhile
       if (look === 'no') onHelp?.(conv);      // refused because someone could be hurt: where to turn
-      const done = act(d.ask, comp, conv, m.id, !d.wait, look, true); put_(done?.kind ? done : { ...d, closed: 'refused' });
+      // Its time has passed while it waited: it goes on the list, without a reminder.
+      const ask = d.ask.type === 'reminder' && !(new Date(d.ask.at).getTime() > Date.now()) ? { ...d.ask, type: 'task', at: undefined } : d.ask, done = act(ask, comp, conv, m.id, !d.wait, look, true); put_(done?.kind ? done : { ...d, closed: 'refused' });
     } finally { checking.current.delete(key); }
   }
   const tickTask = (id) => change((w) => ({ ...w, tasks: put(w.tasks, tick(w.tasks.find((t) => t.id === id))) }));
