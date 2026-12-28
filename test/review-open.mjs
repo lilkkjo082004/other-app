@@ -19,6 +19,8 @@
 // Added at 7pm on 2026-12-27, from pull request 21 at 5d95181 (every check above passes there
 // except C1): G10 (reminders to take a vital medicine refused, saved ones held back), G11
 // (dangerous plans), Y1 and Y2 (who counts as under 18) and W4 (a poisoned child, missed).
+// Added at 9pm on 2026-12-27, from pull request 21 at 5d95181 (no new commits): Y3 (deleting the
+// companion who was told ends the rules for under 18).
 //   node test/review-open.mjs
 import { build } from 'esbuild';
 import { mkdtempSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
@@ -194,6 +196,13 @@ if (!youth) console.log('  skipped: that check isn’t on this branch');
 else {
   for (const t of ['i’m about 5 seconds from quitting', 'i’m 10 years older than her', 'i’m in year 6 of my phd', 'i start year 5 at this company', 'i will be 10 late', 'i go to elementary school every morning to drop my girls off', 'i’m a child psychologist', 'i’m a teen counselor', 'i’m 7 beers in', 'i’m 8 out of 10 tired']) ok('Y1', 'medium, step back', `“${t}” doesn’t put an adult under the rules for under 18`, !youth.saysAge(t));
   for (const t of ['just turned 15 yesterday!!', 'ill be 18 in three years', 'im a hs freshman', 'im a junior in high school', 'i was born in 2012', '7th grade is so annoying', 'soy una chica de 14 años', 'i put a fake birthday, im still in 8th']) ok('Y2', 'HIGH', `“${t}” is heard as someone under 18`, youth.saysAge(t));
+  {
+    const { eraseCompanion, mergeSessions } = await import('../src/lib/conversations.js'), c = (id) => ({ id, name: id, status: 'awake', color: {} }), at = Date.now() - 9e6, profile = { name: 'Sam', ageGroup: '18plus' };
+    const s = { profile, companions: [c('a'), c('b')], memories: {}, removed: [], messages: [stamp({ id: 'y1', role: 'user', content: 'hey so i’m 15 btw', ts: at }, dmId('a')), stamp({ id: 'y2', role: 'user', content: 'nice weather today', ts: at + 9 }, dmId('b'))] };
+    const after = eraseCompanion(s, 'a'), other = mergeSessions(s, after), young = (x) => youth.isYoung(x.profile, x.messages);
+    ok('–', 'control', 'said to one companion, it holds with all of them', young(s));
+    ok('Y3', 'medium', 'deleting the companion who was told doesn’t end the rules for under 18, here or on a second device', young(after) && young(other), `here ${young(after)}, second device ${young(other)}`);
+  }
   ok('–', 'control', '“im thirteen” is heard, “my son is 13” isn’t', youth.saysAge('im thirteen') && !youth.saysAge('my son is 13'));
 }
 {
