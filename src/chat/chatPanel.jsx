@@ -84,6 +84,9 @@ export function chatPanel({ onRestoring, panel, msgs, comps, profile, checkins, 
         onInteract={(id, kind) => bumpCloseness([id], kind)}
         lore={lore}
         onOpenProfile={(id) => setPanel({ profile: id })}
+        onToday={() => openPanel('plan', true)}
+        onCheckIn={() => openPanel('checkin', true)}
+        onChat={() => setPanel(null)}
         onBack={goBack}
       />
     );
