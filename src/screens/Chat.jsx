@@ -110,10 +110,7 @@ export default function Chat({ onRestoring, companions: init, profile, trialStar
   const [searchAll, setSearchAll] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
   const [autoSpeak, setAutoSpeak] = useState(restored?.autoSpeak || false);
-  // Returning users land on the Home hub; a brand-new user (no restored
-  // session) goes straight into the chat to meet their companions — the
-  // first greeting shouldn't happen invisibly behind Home.
-  const [panel, setPanel] = useState(restored ? 'home' : null); // 'home' | null (chat) | 'settings' | { profile: id } | ...
+  const [panel, setPanel] = useState(restored ? 'home' : 'first-run');
   // Where the current panel was opened from, so Back returns there ('home' hub
   // vs. the chat) instead of always dropping into the conversation.
   const panelFromHomeRef = useRef(false);
@@ -681,6 +678,11 @@ export default function Chat({ onRestoring, companions: init, profile, trialStar
   }
 
   // ── Panels (full-screen views) ──
+  if (panel === 'first-run') {
+    if (needsAck) return <Shell fill><DisclosureGate onAck={ackDisclosure} /></Shell>;
+    return <FirstRun onChat={() => openPanel(null)} onPlan={() => openPanel('plan', true)}
+      onCheckIn={() => openPanel('checkin', true)} onHome={() => openPanel('home')} />;
+  }
   const panelView = panel ? chatPanel({ onRestoring, panel, msgs, comps, profile, checkins, setPanel, openPanel, onPersist, buildPersistState, goBack, lore, jokes, journal, setJournal, goals, setGoals, logCheckin, shareCosmicCard, setMsgs, setLore, setJokes, startFocus, endFocus, post, bonds, spacePos, setSpacePos, setBonds, bumpCloseness, autoSpeak, trialStart, cloud, authed, email, onEmail, sync, onSignIn, onSignOut, onSignOutAll, onEraseCloud, setAutoSpeak, onUpdateProfile, voiceCall, setVoiceCall, pushFreq, setPushFreq, pushSched, setPushSched, ambientAlerts, setAmbientAlerts, setComps, onReset, memOf, living, setMemStore, setRemoved, setChatMode, togSleep, delComp, setUnlock, markPurchased, memStore, memRules, changeMemories, removeOne, didTogether, work, changeWork, tickTask, forgetIdsOf, setAbility, summaries, setSummaries, upcoming, talkAbout }) : null;
   if (panelView) return panelView;
 
@@ -762,5 +764,60 @@ export default function Chat({ onRestoring, companions: init, profile, trialStar
       {unlock && <UnlockSheet companion={unlock.companion} onClose={(ok) => { const f = unlock.onResult; setUnlock(null); f?.(ok); }} />}
       {callParty && <CallScreen comps={callParty.comps} group={callParty.group} state={callState} transcript={callTranscript} muted={callMuted} speakingId={callSpeakingId} onToggleMute={toggleCallMute} onEnd={endCall} care={[...msgs].reverse().find((m) => m.kind === 'crisis' && m.ts >= callParty.since)} />}
     </Shell>
+  );
+}
+
+function FirstRun({ onChat, onPlan, onCheckIn, onHome }) {
+  const choices = [
+    { label: 'Start a chat', detail: 'Meet your AI companion.', action: onChat },
+    { label: 'Open your plan', detail: 'Make room for something you want to do.', action: onPlan },
+    { label: 'Check in', detail: 'Take a moment to record how you feel.', action: onCheckIn },
+  ];
+
+  return (
+    <main className="first-run" aria-labelledby="first-run-title">
+      <style>{`
+        .first-run {
+          box-sizing: border-box; width: 100%; height: 100%; min-height: 0;
+          overflow-y: auto; background: #e9f3ed; color: #17392f;
+          padding: clamp(24px, 6vw, 64px); font-family: system-ui, sans-serif;
+          color-scheme: light;
+        }
+        .first-run section { max-width: 560px; margin: 0 auto; }
+        .first-run h1 { font: 500 clamp(40px, 9vw, 68px)/1.05 Georgia, serif; margin: 0 0 12px; }
+        .first-run p { margin: 0 0 30px; line-height: 1.5; }
+        .first-run ul { list-style: none; padding: 0; margin: 0; border-top: 1px solid #79988b; }
+        .first-run li { border-bottom: 1px solid #79988b; }
+        .first-run button { cursor: pointer; color: inherit; font: inherit; }
+        .first-run button:focus-visible { outline: 3px solid #255949; outline-offset: 3px; }
+        .first-run .first-run-choice {
+          display: flex; justify-content: space-between; align-items: center; gap: 16px;
+          width: 100%; min-height: 68px; padding: 12px; border: 0;
+          background: transparent; text-align: left;
+        }
+        .first-run-choice:hover { background: #d9ebe0; }
+        .first-run-choice strong { display: block; font-size: 1.125rem; }
+        .first-run-choice small { display: block; margin-top: 4px; font-size: .875rem; }
+        .first-run .first-run-home {
+          margin-top: 20px; padding: 10px 0; border: 0; background: transparent;
+          text-decoration: underline; min-height: 44px;
+        }
+      `}</style>
+      <section>
+        <h1 id="first-run-title">Where would you like to start?</h1>
+        <p>You can switch between these anytime from Home.</p>
+        <ul>
+          {choices.map(({ label, detail, action }) => (
+            <li key={label}>
+              <button className="first-run-choice" type="button" onClick={action}>
+                <span><strong>{label}</strong><small>{detail}</small></span>
+                <span aria-hidden="true">→</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        <button className="first-run-home" type="button" onClick={onHome}>Go to Home</button>
+      </section>
+    </main>
   );
 }
