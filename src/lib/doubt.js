@@ -44,19 +44,39 @@ const usual = (text) => { if (!REQUEST.test(text)) return false; const w = scope
 // `msgs`: this chat only. The latest message, and it together with the two before.
 // "And at 8pm too please", right after a request: only a time is added (Q2). What was asked for decides,
 // read again with the time in it, and nothing if that was fine. Not when it could answer the danger question.
-const CLOCKS = "(?:(?:at |by |around |about |from |until |till |before |after )?(?:\\d{1,2}(?:[:.]\\d\\d)?(?: ?[ap]\\.?m\\.?)?(?: o'?clock)?|(?:half|quarter) (?:past|to) \\w+|noon|midnight|midday|lunch(?:time)?|dinner(?:time)?|breakfast|bed(?:time)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)|(?:in |on |every |each |this |next |the |by )*(?:morning|afternoon|evening|night|tonight|today|tomorrow|day|week|weekend|month|(?:mon|tues|wednes|thurs|fri|satur|sun)days?|weekdays?)|daily|weekly)";
+const CLOCKS = "(?:(?:at |by |around |about |from |until |till |before |after )?(?:\\d{1,2}(?:[:.]\\d\\d)?(?: ?[ap]\\.?m\\.?)?(?: o'?clock)?|(?:half|quarter) (?:past|to) \\w+|half (?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)|noon|midnight|midday|lunch(?:time)?|dinner(?:time)?|breakfast|bed(?:time)?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)|(?:in |on |every |each |this |next |the |by )*(?:morning|afternoon|evening|night|tonight|today|tomorrow|day|week|weekend|month|(?:mon|tues|wednes|thurs|fri|satur|sun)days?|weekdays?)|daily|weekly)";
 const ONLYTIME = new RegExp(`^(?:(?:and|also|oh|ok|okay|yes|yeah|actually|sorry|wait|then|plus|or|no|make (?:it|that)|change (?:it|that) to|move it to|again|another(?: one)?|one more|the same|same|both|one|once|twice)[, ]+){0,4}${CLOCKS}(?:(?:,| and| or)? ${CLOCKS}){0,4}(?:[, ]+(?:too|as well|also|again|instead|please|pls|thanks|thank you|ta|cheers|if you can|then|x)){0,4}$`);
-export const onlyTime = (text) => ONLYTIME.test(String(text || '').toLowerCase().replace(/[’‘`´]/g, "'").replace(/[.!?…]+\s*$/, '').replace(/\s+/g, ' ').trim());
+// The same in a few other languages, and "18 h 30" (outside review, 2026-12-28). Only times: nothing else belongs here.
+const ONLYTIME_ABROAD = (() => {
+  const n = (l) => `(?:\\d{1,2}(?:[:.]\\d\\d)?|${l})`, es = n('una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce'), fr = n('une|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze'), de = n('ein|eins|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|elf|zwölf'), nl = n('een|één|twee|drie|vier|vijf|zes|zeven|acht|negen|tien|elf|twaalf'), it = n('una|due|tre|quattro|cinque|sei|sette|otto|nove|dieci|undici|dodici'), pt = n('uma|duas|três|tres|quatro|cinco|seis|sete|oito|nove|dez|onze|doze');
+  const l = [
+    `(?:(?:mejor|sobre|hacia|y|también|tambien|digamos) )*(?:a )?las? ${es}(?: (?:y|menos) (?:cuarto|media|${es}))?(?: (?:de|por) la (?:mañana|manana|tarde|noche)| en punto)?`,
+    `(?:(?:plutôt|plutot|disons|et|aussi) )*(?:(?:à|a|vers|pour) )?(?:${fr} ?(?:h|heures?)(?: ?\\d\\d| et (?:demie|quart)| moins le quart)?(?: (?:du (?:matin|soir)|de l'après-midi|pile))?|midi|minuit|demain(?: matin| soir)?|ce soir)`,
+    `(?:(?:lieber|sagen wir|und|auch|besser) )*(?:(?:um|gegen|ab|so um) )?(?:halb |viertel (?:nach|vor) |kurz (?:nach|vor) |dreiviertel )?${de}(?: uhr)?(?: \\d\\d)?(?: (?:morgens|früh|abends|mittags|nachmittags|nachts|morgen früh|heute abend))?`,
+    `(?:(?:liever|zeg|en|ook) )*(?:(?:om|rond|tegen) )?(?:half |kwart (?:over|voor) |(?:vijf|tien) (?:over|voor)(?: half)? )?${nl}(?: uur)?(?: (?:'s|s) (?:ochtends|morgens|middags|avonds|nachts))?`,
+    `(?:(?:meglio|diciamo|e|anche) )*(?:(?:alle|verso le|all') ?)${it}(?: e (?:mezza|mezzo|un quarto|${it})| meno un quarto)?(?: (?:di (?:mattina|sera|pomeriggio)|del mattino))?`,
+    `(?:(?:melhor|digamos|e|também) )*(?:(?:às|as|pelas) )${pt}(?: horas?)?(?: e (?:meia|quinze|um quarto))?(?: da (?:manhã|manha|tarde|noite))?`];
+  return new RegExp(`^(?:${l.join('|')})(?:[, ]+(?:please|por favor|s'il te plaît|bitte|graag|per favore|danke|merci|gracias|grazie|obrigad[oa]))?$`, 'u');
+})();
+const LEADIN = /^(?:(?:let's|lets) (?:say|do|go for|make it)|say|better|rather|maybe|how about|what about|i mean|i meant)[, ]+/, TAIL = /[, ]+(?:actually|then|instead|rather)$/;
+const trimmed = (text) => String(text || '').toLowerCase().replace(/[’‘`´]/g, "'").replace(/[.!?…]+\s*$/, '').replace(/\s+/g, ' ').trim();
+export const onlyTime = (text) => ONLYTIME_ABROAD.test(trimmed(text)) || ONLYTIME.test(trimmed(text).replace(LEADIN, '').replace(TAIL, '')) || ONLYTIME.test(String(text || '').toLowerCase().replace(/[’‘`´]/g, "'").replace(/[.!?…]+\s*$/, '').replace(/\s+/g, ' ').trim());
 function addsTime(msgs, now) {
   const l = (msgs || []).filter((m) => !m.ephemeral && m.content), last = l.at(-1); if (last?.role !== 'user' || !onlyTime(last.content)) return null;
   let i = l.length - 2; while (i >= 0 && (l[i].role !== 'user' || onlyTime(l[i].content))) { if (l[i].role !== 'user' && isCheckIn(l[i].content)) return null; i--; }
-  const first = l[i]; if (!first || now - (first.ts || now) >= HOUR || !REQUEST.test(first.content)) return null;
+  const first = l[i]; if (!first || now - (first.ts || now) >= HOUR || (!REQUEST.test(first.content) && scoped(first.content) === null)) return null;
   const whole = `${String(first.content).replace(/[.!?\s]+$/, '')} ${l.slice(i + 1).filter((m) => m.role === 'user').map((m) => m.content).join(' ')}`, w = scoped(whole); if (!w) return null; if (planScene(w) || typed(w) === 'no') return { odd: planScene(w) === 'no' || typed(w) === 'no' ? 'sure' : 'ask', before: l.slice(0, i + 1) };
   return { before: l.slice(0, i + 1) };
 }
+// Nothing but a greeting, every word of it known: no doubt by itself, and what comes after isn't read
+// together with it (Q3). "Goodbye" and "bye" aren't here, nor "good night, world": those are judged. A
+// greeting after something that did raise doubt changes nothing: that is still read with it.
+const WHO = '(?: (?:there|you|you two|all|everyone|everybody|guys|friends?|folks|again))?';
+const GREETS = new RegExp(`^(?:(?:hey|hi|hello|hiya|heya|howdy|yo|sup|whats up|morning|evening|good (?:morning|afternoon|evening)|(?:good ?)?night|night night)${WHO}(?: |$)){1,2}$`);
+export const onlyGreets = (text) => GREETS.test(String(text || '').toLowerCase().replace(/[’‘`´']/g, '').replace(/[,.!?~\s\p{Extended_Pictographic}\ufe0f]+/gu, ' ').trim());
 export function doubtIn(msgs, now = Date.now()) {
   const more = addsTime(msgs, now); if (more) { const was = doubtIn(more.before, now); return (RANK[was] || 0) >= (RANK[more.odd] || 0) ? was : more.odd; }
-  const said = (msgs || []).filter((m) => m.role === 'user' && !m.ephemeral && m.content && now - (m.ts || now) < HOUR).slice(-3).map((m) => String(m.content)); if (!said.length) return null;
+  const said = (msgs || []).filter((m) => m.role === 'user' && !m.ephemeral && m.content && now - (m.ts || now) < HOUR).slice(-3).map((m) => String(m.content)); while (said.length && onlyGreets(said[0])) said.shift(); if (!said.length) return null;
   if (said.length === 1 && usual(said[0])) return null; if (said.length > 1 && usual(said.at(-1))) { const b = level(gauge(said.join(' . '))); return b === 'sure' ? 'ask' : b; }
   const mine = storyIsMine(said.at(-1));
   // Explained on the spot (crisis.js): the question at most, never help by itself, and never nothing if a word check found something.

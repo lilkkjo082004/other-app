@@ -11,7 +11,7 @@ import { calmEnabled } from '../lib/comfort.js';
 import { speakAs } from '../lib/voice.js';
 
 // What companions write and think between visits. At most 3 AI calls per open.
-export function useInnerLife({ may = () => true, comps, restored, setComps, profile, lore, setLore, jokes, setJokes, post, homeOf, profFor, autoSpeak, rulesNow, didTogether }) {
+export function useInnerLife({ freshen = async () => {}, may = () => true, comps, restored, setComps, profile, lore, setLore, jokes, setJokes, post, homeOf, profFor, autoSpeak, rulesNow, didTogether }) {
   // Inner life (once on open): give each companion a stable self if missing, and
   // let them write a journal entry when due. Sequential to avoid an AI burst.
   useEffect(() => {
@@ -107,6 +107,7 @@ export function useInnerLife({ may = () => true, comps, restored, setComps, prof
         if (c) {
           gens++;
           const conv = homeOf(c); const mode = modeOfConv(conv);
+          await freshen();
           const t = await proactiveCompanion(c, profFor(c, mode), mode, comps, restored?.messages || [], 'voicenote').catch(() => null);   // cloud AI paused
           if (fine(c, t, mode)) {
             markVoiceNote();

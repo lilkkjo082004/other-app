@@ -121,6 +121,8 @@ export default function App() {
     window.addEventListener('storage', on); return () => window.removeEventListener('storage', on);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // Before a companion is told anything (Chat.jsx): this device hears first what another one changed.
+  const fresh = async () => { const was = kept.current; await engine.current?.fresh(); return kept.current !== was; };
   const upload = (session) => { if (cloudEnabled() && api.isAuthed()) engine.current?.push(session); };
 
   function applyState(s) {
@@ -283,7 +285,7 @@ export default function App() {
   // Then it starts from what is stored now, never from what the app was opened with:
   // that would put back deleted things and drop everything said since.
   const live = reported.current && kept.current ? kept.current : null;
-  if (screen === 'chat') return <Chat key={epoch} companions={live ? live.companions : selC} profile={profile} trialStart={live ? live.trialStart || null : trialStart} restored={live ? forChat(live) : restored} onPersist={persist} onReset={reset} onUpdateProfile={updateProfile} storageWarn={storageWarn} onDismissStorageWarn={() => setStorageWarn(null)} {...accountProps} />;
+  if (screen === 'chat') return <Chat key={epoch} companions={live ? live.companions : selC} profile={profile} trialStart={live ? live.trialStart || null : trialStart} restored={live ? forChat(live) : restored} onPersist={persist} onFresh={fresh} onReset={reset} onUpdateProfile={updateProfile} storageWarn={storageWarn} onDismissStorageWarn={() => setStorageWarn(null)} {...accountProps} />;
   if (screen === 'welcome') return <Welcome onStart={() => setScreen('onboarding')} onSignIn={cloudEnabled() ? () => setScreen('auth') : undefined} />;
   if (screen === 'onboarding') return <Onboarding onComplete={handleOB} />;
   if (screen === 'zodiac') return <ZodiacReveal profile={profile} onContinue={() => setScreen('preference')} />;

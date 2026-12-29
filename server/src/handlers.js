@@ -400,7 +400,7 @@ async function askModel(env, req, who, model, stream) {
     });
   } catch (e) {
     await settle(env, hold.res, null);                // may have been processed: assume it was
-    return { stop: json({ error: 'AI is unavailable right now.' }, 502, env) };
+    return { spent: hold.res.cost, stop: json({ error: 'AI is unavailable right now.' }, 502, env) };
   }
   if (!up.ok || !up.body) {
     await settle(env, hold.res, 0, {}, 'failed');     // rejected requests aren't billed
@@ -626,12 +626,12 @@ async function ai(request, env) {
     const other = fallbackFor(env, model);
     if (other) r = await askModel(env, req, who, other, !!b.stream);
   }
-  if (r.stop) { counted(r.status || r.stop.status === 502 ? 'failed' : 'stopped'); return r.stop; }
+  if (r.stop) { counted(r.status || r.stop.status === 502 ? 'failed' : 'stopped', r.spent || 0); return r.stop; }
   if (b.stream) return relayStream(r, env);
 
   const data = await r.up.json().catch(() => null);
   await settle(env, r.res, data?.usage ? actualCost(r.price, data.usage) : null, data?.usage || {});
-  const spent = data?.usage ? actualCost(r.price, data.usage) : 0;
+  const spent = data?.usage ? actualCost(r.price, data.usage) : r.res.cost;      // no word of what it cost: counted in full, as in the limit
   if (!data) { counted('failed'); return json({ error: 'AI is unavailable right now.' }, 502, env); }
   let text = '';
   if (Array.isArray(data.content)) for (const blk of data.content) if (blk?.type === 'text' && typeof blk.text === 'string') text += blk.text;

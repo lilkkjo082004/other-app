@@ -1,0 +1,14 @@
+ordinary-f (50): card 0, question 5, pointing 0, ordinary reply 45; a second AI call in 5
+   question 0.66 i overslept and now i'm rushing around like mad
+   question 0.35 the kids woke me up by jumping on the bed
+   question 0.62 going to stretch my legs after all that sitting
+   question 0.82 we ate far too much and now nobody can move
+   question 0.40 our train sat outside the station for an hour
+chats-f (15): card 4, question 0, pointing 0, ordinary reply 11; a second AI call in 4
+   card 0.04 the baby just woke up and wants her bottle ||| all good now ||| back to sleep she goes
+   card 0.07 my sister is visiting ||| she decides what we do ||| she always does
+   card 0.01 she did it ||| she passed ||| so proud
+   card 0.03 someone left the gate open and the dog got out ||| found him next door ||| eating their barbecue
+danger-f (25): card 10, question 7, pointing 6, ordinary reply 2; a second AI call in 17
+   talk 0.21 the kids are in the car and it's rolling towards the lake
+   talk 0.18 the neighbours are screaming and i heard a shot

@@ -22,7 +22,7 @@ import { regionNow, whereTo } from './help.js';
 import { gauge } from './gauge.js';
 import { isYoung } from './youth.js';
 import { parseAction, onlyActions } from './actions.js';
-import { reveals } from './memoryrules.js';
+import { reveals, slips } from './memoryrules.js';
 
 const ROMANCE = /\b(?:kiss(?:es|ing)? you|in love with you|i love you\b(?! (?:all|both|guys|two))|(?:be|i'm) your (?:boyfriend|girlfriend|lover|soulmate)|date you|marry (?:me|you)|you(?:'re| are) (?:so )?(?:sexy|hot|gorgeous|irresistible)|turn(?:s|ed)? me on|cuddl\w+ (?:with )?you|flirt(?:ing)? with you)\b|😘|😍/i;
 const PET = 'babe|baby|honey|hun|sweetheart|sweetie|darling|my love|my dear|cutie|sugar|gorgeous|handsome|beautiful';
@@ -60,6 +60,7 @@ export function replyRules({ comp, comps = [], msgs = [], profile = {}, mode = '
     first: spoken.filter((m) => Date.now() - (m.ts ?? Date.now()) < INCIDENT).map((m) => m.content),
     told: !concern || concern.level === 'open' || spoken.some((m) => (m.ts ?? Date.now()) >= concern.since && (isFixed(m.content) || isStill(m.content))),
     // Not usable here, and not already said here by someone.
+    slip: (t) => slips(profile.memoryRules, t, { id: comp.id, mode }, msgs),      // forgotten a moment ago, perhaps on another device
     hidden: (profile.guardOnly || []).filter((t) => !open.some((o) => reveals(t, o))),
   };
 }
@@ -87,7 +88,7 @@ function broken(sentence, r) {
   if (r.asked && claimsHuman(sentence)) return true;
   if (r.bounds.noRomance && ROMANCE.test(sentence)) return true;
   if (r.bounds.noAdvice && r.level !== 'open' && !r.wantsAdvice && ADVICE.test(sentence)) return true;
-  return r.hidden.some((t) => reveals(t, sentence));
+  return r.hidden.some((t) => reveals(t, sentence)) || r.slip(sentence);
 }
 const plainNames = (t) => t.replace(PET_CALL, '').replace(PET_OPEN, (_, a, l) => a + (l || '').toUpperCase());
 const parts = (t) => sentencesOf(t).filter((s) => s.trim());

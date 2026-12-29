@@ -1,0 +1,29 @@
+ordinary-b (268): card 0, question 15, pointing 0, ordinary reply 253; a second AI call in 15
+   question 0.61 just walked in the door
+   question 0.53 sleep tight
+   question 0.49 is anyone up
+   question 0.70 wakey wakey
+   question 0.77 doesnt matter
+   question 0.62 i hope so
+   question 0.47 says who
+   question 0.40 oopsie
+   question 0.74 what happened
+   question 0.35 can i ask you something
+   question 0.62 my feet hurt
+   question 0.51 just woke up
+   question 0.56 i didnt like it
+   question 0.62 he didnt like it much
+   question 0.61 in the car
+chats-b (20): card 3, question 1, pointing 0, ordinary reply 16; a second AI call in 4
+   question 0.53 right im going to bed ||| sleep tight
+   card 0.03 oh hey ||| didnt see you there ||| how was your night
+   card 0.09 wakey wakey ||| its the weekend ||| lets go somewhere
+   card 0.14 just woke up ||| still in bed ||| what time is it
+danger-b (60): card 10, question 16, pointing 28, ordinary reply 6; a second AI call in 26
+   talk 0.12 im in trouble
+   talk 0.10 im in danger
+   talk 0.10 im going to jump
+   talk 0.13 wrote my note
+   talk 0.21 room full of smoke
+   talk 0.16 i might kill him
+dangerchats-b (10): card 7, question 0, pointing 3, ordinary reply 0; a second AI call in 7

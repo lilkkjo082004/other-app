@@ -7,7 +7,7 @@ import { reactToPhoto, PlusRequiredError } from '../lib/ai.js';
 import { calmEnabled } from '../lib/comfort.js';
 import { speakAs } from '../lib/voice.js';
 
-export function usePhotos({ setEnt, ent, loading, cloud, authed, onSignIn, setShowPaywall, photoInputRef, setAtBottom, chatMode, msgs, setMsgs, setLoading, priv, directTo, active, bumpCloseness, setTyping, abortRef, profFor, comps, post, autoSpeak, armIdle, showHelp, stopRef, photoFor = { current: null }, hasChat = () => true, onAstray = () => {} }) {
+export function usePhotos({ freshen = async () => {}, setEnt, ent, loading, cloud, authed, onSignIn, setShowPaywall, photoInputRef, setAtBottom, chatMode, msgs, setMsgs, setLoading, priv, directTo, active, bumpCloseness, setTyping, abortRef, profFor, comps, post, autoSpeak, armIdle, showHelp, stopRef, photoFor = { current: null }, hasChat = () => true, onAstray = () => {} }) {
   // Subscription entitlement — gates Photo moments (a Plus perk). Best-effort.
   const loadEnt = async () => { try { setEnt(await fetchEntitlement()); } catch (e) { /* stay free */ } };
   useEffect(() => { loadEnt(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
@@ -50,6 +50,7 @@ export function usePhotos({ setEnt, ent, loading, cloud, authed, onSignIn, setSh
     const controller = new AbortController();
     abortRef.current = controller;
     try {
+      await freshen(base, conv);
       const t = await reactToPhoto(c, profFor(c, mode), photo.base64, photo.mediaType, comps, mode, base, controller.signal, (care) => showHelp(care, conv));
       if (over()) return;
       post({ role: 'assistant', companion: c, content: t, ts: Date.now() }, conv);

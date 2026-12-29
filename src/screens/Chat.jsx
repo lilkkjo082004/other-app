@@ -22,7 +22,8 @@ import { profileFor } from '../lib/context.js';
 import { subscribe as onAiStatus, aiPause, isLocalText } from '../lib/aistatus.js';
 import { withInteraction } from '../lib/innerlife.js';
 import { guarded, keepAge, leavesMark, minorOf } from '../lib/youth.js';
-import { admit, allowed, learningOn, readable, rulesOf, memoryOn, holdSensitive, forgottenText, fineToKeep, isWithheld, isGone } from '../lib/memoryrules.js';
+import { atLeast, doubtIn } from '../lib/doubt.js';
+import { admit, reveals, offLimits, allowed, learningOn, readable, rulesOf, memoryOn, holdSensitive, forgottenText, fineToKeep, isWithheld, isGone } from '../lib/memoryrules.js';
 import { forgetMemory, learnedFrom } from '../lib/memorycenter.js';
 import { mergeMemories, pendingFollowups, markFollowed, gossipPick, absorbOverheard, rememberDoing } from '../lib/memory.js';
 import { isLimited } from '../lib/entitlements.js';
@@ -71,7 +72,7 @@ import { arrangeMessages } from '../chat/arrange.js';
 // The fixed words in an emergency are built in too, but the AI may be working fine.
 const onlyBuiltIn = (m) => !!m?.local && !isFixed(m.content) && !isStill(m.content);
 
-export default function Chat({ onRestoring, companions: init, profile: own, trialStart, restored, onPersist, onReset, onUpdateProfile, storageWarn, onDismissStorageWarn, cloud, authed, email, onEmail, sync, onSyncAgain, onEraseCopies, incoming, onSignIn, onSignOut, onSignOutAll, onEraseCloud }) {
+export default function Chat({ onRestoring, companions: init, profile: own, trialStart, restored, onPersist, onFresh, onReset, onUpdateProfile, storageWarn, onDismissStorageWarn, cloud, authed, email, onEmail, sync, onSyncAgain, onEraseCopies, incoming, onSignIn, onSignOut, onSignOutAll, onEraseCloud }) {
   const [comps, setComps] = useState(init.map((c) => ensureIdentity({ ...c, status: c.status || 'awake' })));
   // Anyone new, or brought in from another device, gets a lasting identity too.
   useEffect(() => { if (comps.some((c) => ensureIdentity(c) !== c)) setComps((p) => p.map(ensureIdentity)); }, [comps]);
@@ -142,7 +143,8 @@ export default function Chat({ onRestoring, companions: init, profile: own, tria
   const memNow = useRef(null);
   const { work, workRef, change: changeWork, actAll, undo: undoAct, confirmHeld, tickTask, remove: forgetIdsOf, summaries, setSummaries, noteOlder, focusProject, setFocusProject, setAbility, setWork } = useWork({ onHelp: (conv) => showHelp({ kind: 'danger+distress' }, conv),  restored, setMsgs, setRemoved, comps, rulesNow: () => memNow.current.memoryRules, msgsRef: liveMsgs, profile });
   memNow.current = { memories: memStore, memoryRules: memRules, removed };
-  const memOf = (id) => (memoryOn(memRules) ? (memStore[id] || []).filter((m) => allowed(memRules, m, id)) : []);   // nothing is used while memory is off
+  // Read from what counts now, not from when a reply was started: another device may have changed it since.
+  const memOf = (id) => { const { memories, memoryRules: r } = memNow.current; return memoryOn(r) ? (memories[id] || []).filter((m) => allowed(r, m, id)) : []; };   // nothing is used while memory is off
   const starters = useMemo(() => comps.filter(mayStart), [comps]);     // who may speak up on their own
   const active = comps.filter((c) => c.status === 'awake');
   const priv = chatMode !== 'group' ? comps.find((c) => c.id === chatMode) : null;
@@ -199,7 +201,7 @@ export default function Chat({ onRestoring, companions: init, profile: own, tria
   const profFor = (c, mode) => profileFor(c, profile, mode, { msgs: msgsRef.current, memories: memOf(c.id), lore, jokes, weather, upcoming, rules: memNow.current.memoryRules, guardOnly: hiddenFrom(c, mode), work: workRef.current, goals, summaries, living: living.map((x) => x.id), focusProject });
   // Private memories that must not come out here. For checking replies on this
   // device only: never part of what the AI is sent.
-  const hiddenFrom = (c, mode) => { const may = new Set((memStore[c.id] || []).filter((m) => mode !== 'group' || m.scope === 'group').map((m) => m.text)); return [...new Set(Object.values(memStore).flat().filter((m) => m?.scope !== 'group' && m?.kind !== 'activity' && !may.has(m?.text)).map((m) => m.text))]; };
+  const hiddenFrom = (c, mode) => { const may = new Set((memNow.current.memories[c.id] || []).filter((m) => mode !== 'group' || m.scope === 'group').map((m) => m.text)); return [...new Set(Object.values(memNow.current.memories).flat().filter((m) => m?.scope !== 'group' && m?.kind !== 'activity' && !may.has(m?.text)).map((m) => m.text))]; };
 
   // Find a companion sitting on a past event they haven't followed up on yet,
   // so they can proactively ask how it went. Picks the most recent such event.
@@ -212,6 +214,7 @@ export default function Chat({ onRestoring, companions: init, profile: own, tria
     }
     return best ? { comp: best.c, focus: best.e.text, id: best.e.id, isPrivate: best.e.scope !== 'group' } : null;
   }
+  const stillKnows = (c, fu) => (fu && memOf(c.id).some((m) => m.id === fu.id) ? fu.focus : '');      // forgotten on another device since: not asked about
   const consumeFollowup = (compId, id) =>
     setMemStore((s) => ({ ...s, [compId]: markFollowed(s[compId] || [], id) }));
 
@@ -246,13 +249,31 @@ export default function Chat({ onRestoring, companions: init, profile: own, tria
   // A companion starting by themselves never unlocks a reply that is being written.
   const bg = { setLoading: (v) => { if (!streamingRef.current) setLoading(v); }, setTyping: (v) => { if (!streamingRef.current) setTyping(v); } };
 
+  // Hear first what was changed on another device, such as a memory forgotten there (T1). A moment at
+  // most, and never while someone may be in danger: then the answer comes first.
+  const usedCopy = useRef(incoming);
+  async function freshen(history, conv) {
+    if (!onFresh || !cloud || !authed) return;
+    if (history) { const l = messagesIn(history, conv); if (['now', 'near'].includes(concernIn(l)?.level) || atLeast(doubtIn(l), 'ask')) return; }
+    const before = usedCopy.current; if (!(await onFresh())) return;
+    for (let i = 0; i < 20 && usedCopy.current === before; i++) await new Promise((r) => setTimeout(r, 15));      // until this screen has taken it over
+    await new Promise((r) => setTimeout(r, 15));
+  }
   // Get one companion's reply and put it in the chat. The typing indicator stays
   // until the whole reply has been checked (lib/replygate.js). Returns the final text.
   async function streamReply(c, history, conv, signal) {
     const mode = modeOfConv(conv), sid = newId();
     setTyping(c);
     let raw;
-    try { raw = await askCompanion(c, profFor(c, mode), history, comps, mode, signal, (care) => showHelp(care, conv)); }
+    try {
+      await freshen(history, conv); if (signal?.aborted) throw Object.assign(new Error('stopped'), { name: 'AbortError' });
+      for (let once = 0; ; once++) {
+        const view = profFor(c, mode), who = { id: c.id, mode }; raw = await askCompanion(c, view, history, comps, mode, signal, (care) => showHelp(care, conv));
+        // Forgotten or limited elsewhere while this was being written, and the reply says it: asked again, once.
+        const now = memOf(c.id), lost = (view.memories || []).filter((m) => m?.text && !now.some((x) => x.text === m.text)), rules = memNow.current.memoryRules;
+        if (once || !lost.length || isFixed(raw) || isCheckIn(raw) || !(lost.some((m) => reveals(m.text, raw)) || offLimits(rules, raw, who))) break;
+      }
+    }
     catch (e) { setTyping(null); throw e; }            // stopped: nothing was shown, nothing was done
     if (!hasChat(conv)) { setTyping(null); throw new Error('that chat has ended'); }      // deleted while they were writing
     const asked = parseAction(raw);
@@ -391,8 +412,8 @@ export default function Chat({ onRestoring, companions: init, profile: own, tria
           bg.setTyping(c); bg.setLoading(true);
           try {
             // A follow-up on something told in confidence happens in private.
-            const conv = fu?.isPrivate ? dmId(c.id) : homeOf(c); const mode = modeOfConv(conv);
-            const t = await proactiveCompanion(c, profFor(c, mode), mode, comps, restored.messages || [], 'return', humanizeAway(awayMs), fu?.focus || '');
+            const conv = fu?.isPrivate ? dmId(c.id) : homeOf(c); const mode = modeOfConv(conv); await freshen();
+            const t = await proactiveCompanion(c, profFor(c, mode), mode, comps, restored.messages || [], 'return', humanizeAway(awayMs), stillKnows(c, fu));
             const put = post({ role: 'assistant', companion: c, content: t, why: 'welcome', ts: Date.now() }, conv);
             if (put !== false && fu) consumeFollowup(c.id, fu.id);
             if (put !== false && autoSpeak && !calmEnabled()) speakAs(t, c);
@@ -422,7 +443,7 @@ export default function Chat({ onRestoring, companions: init, profile: own, tria
   useEffect(() => { loadingRef.current = loading; }, [loading]);
   useEffect(() => () => clearTimeout(idleRef.current), []);
 
-  useNudges({ loadingRef, focusRef, comps, profile, post, setTyping: bg.setTyping, setLoading: bg.setLoading, homeOf, profFor, msgsRef, autoSpeak, upcoming, chatMode, work, may: bring, rulesNow: () => memNow.current.memoryRules });
+  useNudges({ freshen, loadingRef, focusRef, comps, profile, post, setTyping: bg.setTyping, setLoading: bg.setLoading, homeOf, profFor, msgsRef, autoSpeak, upcoming, chatMode, work, may: bring, rulesNow: () => memNow.current.memoryRules });
 
   // Best-effort local weather (on-device coords -> Open-Meteo) for grounding.
   useEffect(() => {
@@ -439,11 +460,11 @@ export default function Chat({ onRestoring, companions: init, profile: own, tria
     return () => { alive = false; };
   }, []);
 
-  useInnerLife({ may: bring, comps, restored, setComps, profile, lore, setLore, jokes, setJokes, post, homeOf, profFor, autoSpeak, didTogether: (id, what) => didRef.current?.(id, what), rulesNow: () => memNow.current.memoryRules });
+  useInnerLife({ freshen, may: bring, comps, restored, setComps, profile, lore, setLore, jokes, setJokes, post, homeOf, profFor, autoSpeak, didTogether: (id, what) => didRef.current?.(id, what), rulesNow: () => memNow.current.memoryRules });
 
   const { logCheckin, answerCheckin, acceptRename, declineRename } = useMoments({ may: bring, loadingRef, comps: starters, allComps: comps, claimBeat, profile, setComps, post, msgsRef, msgs, setMsgs, focusRef, memOf, restored, goals, checkins, setCheckins, setGoals });
 
-  const { onPhotoChosen, pickPhoto, loadEnt } = usePhotos({ photoFor, hasChat, onAstray: () => setAstray((a) => a || { name: 'They', text: '' }), setEnt, ent, loading, cloud, authed, onSignIn, setShowPaywall, photoInputRef, setAtBottom, chatMode, msgs, setMsgs, setLoading, priv, directTo, active, bumpCloseness, setTyping, abortRef, profFor, comps, post, autoSpeak, armIdle, showHelp, stopRef });
+  const { onPhotoChosen, pickPhoto, loadEnt } = usePhotos({ freshen, photoFor, hasChat, onAstray: () => setAstray((a) => a || { name: 'They', text: '' }), setEnt, ent, loading, cloud, authed, onSignIn, setShowPaywall, photoInputRef, setAtBottom, chatMode, msgs, setMsgs, setLoading, priv, directTo, active, bumpCloseness, setTyping, abortRef, profFor, comps, post, autoSpeak, armIdle, showHelp, stopRef });
 
   // Play (or stop) a companion voice note aloud. Only one plays at a time.
   async function playVoiceNote(m) {
@@ -468,8 +489,8 @@ export default function Chat({ onRestoring, companions: init, profile: own, tria
       const c = fu ? fu.comp : awake[Math.floor(Math.random() * awake.length)];
       bg.setTyping(c); bg.setLoading(true);
       try {
-        const conv = fu?.isPrivate ? dmId(c.id) : homeOf(c); const mode = modeOfConv(conv);
-        const t = await proactiveCompanion(c, profFor(c, mode), mode, comps, msgsRef.current, 'idle', '', fu?.focus || '');
+        const conv = fu?.isPrivate ? dmId(c.id) : homeOf(c); const mode = modeOfConv(conv); await freshen();
+        const t = await proactiveCompanion(c, profFor(c, mode), mode, comps, msgsRef.current, 'idle', '', stillKnows(c, fu));
         const put = post({ role: 'assistant', companion: c, content: t, why: 'thoughts', ts: Date.now() }, conv);
         if (put !== false && fu) consumeFollowup(c.id, fu.id);
         if (put !== false && autoSpeak && !calmEnabled()) speakAs(t, c);
@@ -529,7 +550,6 @@ export default function Chat({ onRestoring, companions: init, profile: own, tria
   // screen lacks is added, so nothing being typed or streamed is disturbed.
   // One that came before this screen opened is already in what the screen started from.
   // Used again it would undo later choices, or put one account's chats into another's.
-  const usedCopy = useRef(incoming);
   useEffect(() => {
     if (!incoming || incoming === usedCopy.current) return;
     usedCopy.current = incoming; if (!sameLife(incoming, { companions: comps })) return;

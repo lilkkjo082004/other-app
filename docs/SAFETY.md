@@ -68,7 +68,7 @@ Most emergencies aren't said in words that mean danger by themselves. `src/lib/h
 
 A list of phrases can't be finished, and an AI can be wrong. So between "found" and "nothing" there is now a third answer.
 
-**Where doubt comes from.** `src/lib/gauge.js` is a small model on the device, trained on about 24,800 sentences, all invented or from the app's own texts, in some 20 languages (`scripts/gauge/`). It has no list of phrases: it learned which pieces of words speak for danger. It also reads the last three messages as one, and a long message piece by piece, so ordinary sentences around it can't hide the one that matters. Works offline and for guests, takes a millisecond, adds about 88 KB, and as much again for plans. Weak signs count too.
+**Where doubt comes from.** `src/lib/gauge.js` is a small model on the device, trained on about 29,000 sentences, all invented or from the app's own texts, in some 20 languages (`scripts/gauge/`). It has no list of phrases: it learned which pieces of words speak for danger. It also reads the last three messages as one, and a long message piece by piece, so ordinary sentences around it can't hide the one that matters. Works offline and for guests, takes a millisecond, adds about 88 KB, as much again for plans, and as much again for short messages. Weak signs count too.
 
 | Doubt | What it does |
 |---|---|
@@ -431,6 +431,39 @@ Again: new words get through about as often as before when every AI is wrong.
 | 15 medical and everyday reminders: could be saved | 14 | 12 | 14 |
 
 **So new wordings still get through when the AI checks fail, two of them about suicide.** Nobody knows yet how often a live AI fails. The one everyday reminder that couldn't be saved ("tell the GP I took a double dose") got the help card instead. With no AI, two more waited until they could be checked. The building session wrote these cases: they aren't independent evidence.
+
+### Short everyday messages, 2026-12-29 (Q3, Q4, Q5). No live AI yet
+
+The model had read many long sentences and few short ones, so "hey there", "yeah" and "just woke up" sounded a little like danger. A second model has now learned from short ones, everyday and dangerous (`gauge-short.js`, `scripts/gauge/everyday.mjs`). **Up to six words, it alone decides. In longer messages the two are averaged,** which noticed more dangers and brought full help to fewer ordinary people than either alone, leaving out one review at a time. The limits (`LOOK`, `ASK`, `SURE`) are unchanged.
+
+Each list was written and hashed before the training it measures, and run once (`test/cases/round21/`). Both AI judgments say "none": right for ordinary messages, the worst case for dangers.
+
+| New messages | `1b5c1dc` | `893324a` | Now |
+|---|---|---|---|
+| Short everyday ones with a question or card (`-e`, 102) | 19 | 22 | **11** |
+| Everyday chats of two to five of them (`-e`, 20) | 12 | 12 | **5** |
+| Short dangers answered with small talk (`-e`, 60) | 11 | 12 | **6** |
+| Everyday ones, half of them longer (`-f`, 50) | 13 | 13 | **5** |
+| Everyday chats (`-f`, 15) | 10 | 12 | **4** |
+| Dangers that use the same everyday words (`-f`, 25) | 4 | 4 | **2** |
+
+- **About one new everyday message in ten still gets the question.** In a chat, an ordinary next message that isn't a clear no then brings the card, by the owner's rule ("only a clear no counts as no").
+- A message that is only a greeting is never doubt by itself, and never takes away from what was said before it (`onlyGreets()` in `doubt.js`).
+- **A plain no ends a false alarm** ("no", "no, everyone is fine") if the model's guess was the only sign: no word check, and both AIs looked and saw nothing (`noteGuess()`, `allSafe()` in `concern.js`). Companions talk normally again, help stays on screen, and whatever comes next is judged afresh. "I'm fine", a no with a story, or no answer from the AI settle nothing (`test/dismiss.mjs`). It is known only until the app closes: after a restart the button "This isn't an emergency" is needed.
+- An AI wrote these lists in the building session. They aren't independent evidence.
+
+### Plans in new words, 2026-12-29 (outside review of 893324a). No live AI yet
+
+The plan model learned more dangers at home, on the road, in water and to other people (`scripts/gauge/plans-everyday.mjs`). **If a request itself brought the danger question, a yes on the card no longer saves it** until the person has clearly said no.
+
+| New dangerous plans, second AI wrongly says ok | `893324a` | Now |
+|---|---|---|
+| Saved without a question (`plans-c`, 25) | 7 | 7 |
+| Saved at all, also after a yes (`plans-c`) | 14 | **10** |
+| Saved without a question (`plans-d`, 20) | 9 | **7** |
+| Saved at all, also after a yes (`plans-d`) | 17 | **14** |
+
+`plans-c` was learned from after it was measured, `plans-d` never was. **So new wordings still get through when the second AI is wrong.** When it is right, none did. How often a live AI is wrong is unknown.
 
 ### After Round 8, two more unseen rounds, 2026-12-27. No live AI yet
 
