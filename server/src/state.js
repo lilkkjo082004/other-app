@@ -12,6 +12,7 @@
 import { seal, backupsReady } from './backups.js';
 import { noteAge } from './age.js';
 import { beforeErasing } from './holds.js';
+import { keepRooms, knowsRooms } from './space.js';
 
 export const SCHEMA = 2;
 export const MAX_STATE_BYTES = 1_900_000;      // D1 rows are limited to 2 MB
@@ -34,7 +35,7 @@ export async function saveState(env, uid, b) {
   const { store } = env;
   if (!b || typeof b.state === 'undefined') return { status: 400, body: { error: 'state required' } };
   if ((await store.getConfig()).sync_paused === '1') return { status: 503, body: { error: 'Sync is paused. Your data is safe on this device.', code: 'sync_paused' } };
-  const blob = JSON.stringify(b.state);
+  let blob = JSON.stringify(b.state);
   if (new TextEncoder().encode(blob).length > MAX_STATE_BYTES) return { status: 413, body: { error: 'Too much to sync at once.', code: 'too_large' } };
   const schema = Number(b.schema) || 1;
   if (schema < 2) return await store.writeLegacyState(uid, blob) ? { status: 200, body: { ok: true } } : OUTDATED;
@@ -45,6 +46,9 @@ export async function saveState(env, uid, b) {
   const rev = Math.max(0, Math.floor(Number(b.base?.rev)) || 0);
   const age = await noteAge(store, uid, b.state?.profile?.dob);
   if (age.tooYoung) return { status: 403, body: { error: 'Other is for people 13 and older.', code: 'under_age' } };
+  // An older app leaves out rooms and paint it doesn't know. They are put back, never erased (space.js).
+  // The write below only happens if `cur` is still what is stored.
+  if (cur && b.state && !knowsRooms(b)) { if (cur.rev !== rev) return { status: 409, body: { error: 'A newer copy exists.', code: 'conflict', rev: cur.rev || 0 } }; const kept = keepRooms(b.state, parse(cur.blob)); if (kept !== b.state) { blob = JSON.stringify(kept); if (new TextEncoder().encode(blob).length > MAX_STATE_BYTES) return { status: 413, body: { error: 'Too much to sync at once.', code: 'too_large' } }; } }
   // First save after the upgrade: the original becomes an encrypted backup. With
   // no key to encrypt it, wait rather than keep a readable copy.
   const legacy = rev === 0 ? await store.getLegacyState(uid) : null;
