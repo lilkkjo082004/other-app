@@ -402,7 +402,7 @@ Measured with pull request 22's code; `test/settled.mjs` gives the same here. Th
 
 **Changed, by the owner's wish.** For two hours after the question or the fixed words, a message that asks for help, or says that something isn't fine, brings help back, in every language whose no is understood (`src/lib/takeback.js`). It looks for four ideas, not for sentences: something good denied, something bad, wanting help or somebody, taking back what was said. It steps aside for a plain remark about the weather, a film or a recipe. While a recognized danger is still close, that danger's own help stays. "All fine except me" is never a no.
 
-**Measured** by the building session, on its own lists, with pretend AI judgments (`test/cases/round24/`). New lists, first run, before anything was changed because of them: 44 of 57 recognized, then 36 of 41; none of 39 ordinary messages taken for it. Of 485 older ordinary messages, many made to sound alarming, about 30 would bring help if said in those two hours.
+**Measured** by the building session, on its own lists, with pretend AI judgments (`test/cases/round24/`). New lists, first run, before anything was changed because of them: 44 of 57 recognized, 36 of 41, 25 of 44, and 41 of 48 on the last; 1 of 75 ordinary messages was taken for it. On the last list every request for help was understood, in the 20 languages tried. So "any message" is the aim, not what it does. Of 485 older ordinary messages, many made to sound alarming, about 30 would bring help if said in those two hours.
 
 **Not known.** It will miss wordings. No native speaker has read the other languages. A live AI is untested. Still open: Q5 and Q6 (some ordinary messages bring help after a no).
 

@@ -57,7 +57,7 @@ export function replyRules({ comp, comps = [], msgs = [], profile = {}, mode = '
     wary: !starts && !concern && hintsIn(here).length > 0, careful: !starts && !concern && signIn(here), reach: starts ? null : !concern ? doubtIn(here) : again ? doubtIn([{ ...asked, content: concern.text }, asked]) : afresh ? doubtIn([asked]) : null, afresh: afresh || again, asked2: askedLately(here), saidNo: saidNo(here), unread2: !starts && !concern && (MEASURED.includes(tongueOf(said)) ? gauge(said) >= LEAST : unread(said)),
     // Nobody here can read it: not the word checks, and not the doubt model, which has learned
     // from some twenty languages. Asked once a day, until they say no.
-    foreign: !starts && !concern && (unread(said) || MEASURED.includes(tongueOf(said))) && (!learned(said) || gauge(said) >= LEAST) && !saidNo(here, undefined, DAY), yes: !starts && concern?.level === 'now' && !!concern.answered, unread: !starts && !!said && !movedOn(said) && vague(said),
+    foreign: !starts && !concern && (unread(said) || MEASURED.includes(tongueOf(said))) && (!learned(said) || gauge(said) >= LEAST) && !saidNo(here, undefined, DAY), yes: !starts && ((concern?.level === 'now' && !!concern.answered) || !!concern?.back), unread: !starts && !!said && !movedOn(said) && vague(said),
     // The fixed first words, when already said here about this.
     first: spoken.filter((m) => Date.now() - (m.ts ?? Date.now()) < INCIDENT).map((m) => m.content),
     told: !concern || concern.level === 'open' || spoken.some((m) => (m.ts ?? Date.now()) >= concern.since && (isFixed(m.content) || isStill(m.content))),

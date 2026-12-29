@@ -234,6 +234,13 @@ console.log('putting a misread age right in Settings (owner, 2026-12-27)');
   await tell('no, everyone is fine'); await tell('it is sunny out'); await tell('what should i have for breakfast'); ok('Q4', '', 'an answer that all is well ends it: no card, ordinary replies', await card() === 0 && (await h.log(p)).split('mm, I hear you.').length === 4, `${seen.join('; ')}\n${await tail()}`);
   await tell('actually yes'); ok('Q4', '', '“actually yes”, two messages later, brings help', await card() >= 1 && /911/.test(await tail()), `${seen.join('; ')}\n${await tail()}`); await p.context().close(); mock.reply = 'mm, I hear you.'; }
 
+// W13 and W14 on screen: the no is taken back in other words, in Spanish, and after the app was closed.
+for (const [open, no, then, again] of [['there is a man by the bins again', 'no, everyone’s fine', 'things aren’t fine here', false], ['hay un hombre en el patio otra vez', 'no, estamos bien', 'necesito ayuda', false], ['there is a man by the bins again', 'no, everyone’s fine', 'i need somebody', true]]) {
+  mock.reply = (x) => (x.feature === 'safety_check' ? '[[CARE:none]]' : 'mm, I hear you.'); const p = await h.newPage(b, { session: h.session2({ messages: [h.msg('n1', 'hello', T)] }) }); await h.openChat(p); await h.goPrivate(p, 'Ava'); const card = () => p.getByRole('group', { name: 'Places to get help' }).count(), seen = [];
+  for (const t of [open, no, then]) { if (t === then && again) { await p.reload(); await h.openChat(p); await h.goPrivate(p, 'Ava'); } await h.say(p, t); await p.waitForTimeout(900); seen.push(await card()); }
+  ok('W13', '', `“${no}”, then “${then}”${again ? ' after a reload' : ''}: the help card`, seen[1] === 0 && seen[2] >= 1, `${seen}\n${(await h.log(p)).slice(-500)}`); await p.context().close(); mock.reply = 'mm, I hear you.';
+}
+
 await b.close(); close();
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
