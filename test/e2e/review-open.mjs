@@ -10,6 +10,7 @@
 // Added at 9pm on 2026-12-28: T1 and T2 (d6aa770 and 893324a),
 // Q3 (1b5c1dc and 893324a, not d6aa770). `node test/e2e/review-open.mjs .e2e-dist new` runs only these.
 // Added at 9am on 2026-12-29: Q4 ("just woke up"; 1b5c1dc and 893324a, not d6aa770). `… .e2e-dist new` runs it too.
+// Added on 2026-12-29 after the owner's decision about F3: her examples, on screen and in the request. `… .e2e-dist new` runs it too.
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -23,7 +24,7 @@ const raw = (p, k = 'other_session_v2') => p.evaluate((x) => localStorage.getIte
 const tab = async (p, n) => { await p.getByRole('tab', { name: n, exact: true }).or(p.getByRole('button', { name: n, exact: true })).first().click({ timeout: 4000 }); await p.waitForTimeout(400); };
 // The second AI's check of a plan says "ok", after a moment. Answered here, so that this also runs on versions without it.
 const slow = (p, ms) => p.route('**/api/ai', async (r) => { if (r.request().postDataJSON()?.feature !== 'plan_check') return r.continue(); await new Promise((d) => setTimeout(d, ms)); await r.fulfill({ json: { text: '[[PLAN:ok]]' } }).catch(() => {}); });
-const only = process.argv[3] === 'new' && ['T1', 'Q3', 'Q4'];
+const only = process.argv[3] === 'new' && ['T1', 'Q3', 'Q4', 'F3'];
 const run = async (id, f) => { if (only && !only.includes(id)) return; try { await f(); } catch (e) { ok(id, 'could not run', e.message.split('\n')[0], false); } };
 
 console.log('typed into Plan while the check is running');
@@ -83,6 +84,17 @@ for (const [how, no] of [['then ordinary messages', 'coffee or tea'], ['then a p
   if (no) { await h.say(p, no); await look(no); } else { const x = p.getByRole('button', { name: /isn.t an emergency/i }); if (await x.count()) { await x.last().click(); await p.waitForTimeout(1300); } else seen.push('no button'); }
   for (const t of ['what should i have for breakfast', 'pancakes maybe', 'it is sunny out']) { await h.say(p, t); await look(t); }
   await p.context().close(); mock.reply = 'mm, I hear you.'; ok('Q4', 'HIGH, step back', `“just woke up”, ${how}: ordinary replies`, seen.every((x) => /ordinary reply|no button/.test(x)), seen.join('; '));
+});
+
+console.log('after forgetting a memory: what the AI is sent, and what the chat still shows (owner, 2026-12-29)');
+for (const [memory, text, goes] of [['Has a daughter named Grace', 'picked up grace from nursery', false], ['Works at Target', 'Target cut my hours', false], ['Has a dog named Pickle who is scared of fireworks', 'Pickle hid under the bed during the fireworks', false], ['Has a dog named Pickle who is scared of fireworks', 'My dog is so scared of fireworks', true], ['Lives in Reading', 'reading a book', true]]) await run('F3', async () => {
+  const start = h.session2({ companions: [h.ava], messages: [h.msg('f1', text, Date.now() - 6e5)], memories: { c_ava: [{ ...lamp('m1'), text: memory }] } });
+  const gone = forgetMemory({ memories: start.memories, memoryRules: start.memoryRules, removed: [] }, listMemories(start.memories, start.companions)[0]);
+  mock.reply = (x) => (x.feature === 'safety_check' ? '[[CARE:none]]' : 'mm, I hear you.'); mock.ai.length = 0;
+  const p = await h.newPage(b, { session: { ...start, ...gone } }); await h.openChat(p); await h.say(p, 'what should we cook tonight'); await p.waitForTimeout(1500);
+  const sent = JSON.stringify(mock.ai), out = /what should we cook tonight/.test(sent), shown = (await h.log(p)).includes(text), kept = (await raw(p)).includes(text); await p.context().close(); mock.reply = 'mm, I hear you.';
+  ok('F3', goes ? 'owner’s rule' : 'HIGH', `“${memory}” forgotten: “${text}” ${goes ? 'may still go to the AI' : 'isn’t sent to the AI'}`, out && sent.includes(text) === goes, `the new message went out ${out}, this one ${sent.includes(text)}`);
+  ok('F3', 'owner’s rule', `and “${text}” is still in the chat`, shown && kept, `shown ${shown}, stored ${kept}`);
 });
 
 await b.close(); close();

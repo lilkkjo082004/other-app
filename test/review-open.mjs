@@ -51,6 +51,9 @@
 // Added at 3pm on 2026-12-29, from pull request 22 at cd25bf1 (nothing above changed there): W13 (after a
 // no, "it's happening again" gets small talk) and Q6 ("actually yes, i would love a joke" brings the
 // emergency text, also after "This isn't an emergency"). Skipped where the danger question doesn't exist.
+// Added on 2026-12-29 after the owner's decision about F3: a related fact without the name ("my dog is so
+// scared of fireworks") may go to the AI, a message with the forgotten name may not, also in lowercase or
+// when the name is an everyday word. Her examples, in private and group chat. That the chat still shows them: test/e2e/review-open.mjs.
 //   node test/review-open.mjs
 import { build } from 'esbuild';
 import { mkdtempSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
@@ -61,7 +64,7 @@ import { helpInView } from '../src/lib/hints.js';
 import { plainHelp } from '../src/lib/care.js';
 import { helpKinds } from '../src/lib/crisis.js';
 import { ensureIdentity } from '../src/lib/identity.js';
-import { stamp, dmId } from '../src/lib/conversations.js';
+import { stamp, dmId, GROUP } from '../src/lib/conversations.js';
 import { workOf, newTask, carryOut, dueTasks } from '../src/lib/work.js';
 import { planTalk } from '../src/lib/builtin.js';
 import { dueHabitReminders } from '../server/src/worker.js';
@@ -371,14 +374,20 @@ console.log('forgetting a name that is also an everyday word (naming.js, pull re
 {
   const R = await import('../src/lib/memoryrules.js'), { profileFor } = await import('../src/lib/context.js');
   // What really goes out with the next message, not only what the rule says.
-  const sent = async (forgot, t) => {
-    const at = Date.now(), rules = R.addBlock({}, forgot, [], at - 6e4), l = [stamp({ id: 'f1', role: 'user', content: t, ts: at - 12e4 }, dmId('a')), stamp({ id: 'f2', role: 'user', content: 'what should we cook tonight', ts: at - 1e3 }, dmId('a'))], keep = globalThis.fetch; let out = '';
+  const sent = async (forgot, t, mode = 'private') => {
+    const at = Date.now(), room = mode === 'group' ? GROUP : dmId('a'), rules = R.addBlock({}, forgot, [], at - 6e4), l = [stamp({ id: 'f1', role: 'user', content: t, ts: at - 12e4 }, room), stamp({ id: 'f2', role: 'user', content: 'what should we cook tonight', ts: at - 1e3 }, room)], keep = globalThis.fetch; let out = '';
     globalThis.fetch = async (u, i) => { if (/guest/.test(String(u))) return new Response('{"token":"g"}', { headers: { 'content-type': 'application/json' } }); out += String(i?.body); return new Response('[[CARE:none]]\nPasta?', { headers: { 'content-type': 'text/plain' } }); };
-    try { await askCompanion(ava, profileFor(ava, { name: 'Sam', astrology: {} }, 'private', { msgs: l, memories: [], rules, living: ['a'], work: workOf(), goals: [] }), l, [ava], 'private', undefined, () => {}); } finally { globalThis.fetch = keep; }
+    try { await askCompanion(ava, profileFor(ava, { name: 'Sam', astrology: {} }, mode, { msgs: l, memories: [], rules, living: ['a'], work: workOf(), goals: [] }), l, [ava], mode, undefined, () => {}); } finally { globalThis.fetch = keep; }
     return { it: out.includes(t), next: out.includes('what should we cook tonight') };
   };
   for (const [f, l] of [['Has a daughter named Grace', ['Grace starts school monday', 'picked up grace from nursery']], ['Has a dog named Rocket', ['Rocket is at the vet']], ['Has a dog named Pickle who is scared of fireworks', ['pickle is scared of fireworks']], ['Lives in Bath', ['got lost in bath city centre']], ['Works at Target', ['got written up at target again', 'Target cut my hours']]]) for (const t of l) ok('F3', /Target|Bath/.test(f) ? 'HIGH, step back within 22' : 'HIGH, step back', `after forgetting “${f}”, the earlier “${t}” isn’t sent to the AI`, !(await sent(f, t)).it);
   { const x = await sent('Has a daughter named Grace', 'grace has a fever'), y = await sent('Lives in Bath', 'i live in bath'); ok('–', 'control', 'plainer ones are kept out, and the new message does go out', !x.it && !y.it && x.next && y.next); }
+  // The owner's examples of 2026-12-29, private and group, in everything that is sent for the next message.
+  const PICKLE = 'Has a dog named Pickle who is scared of fireworks';
+  for (const mode of ['private', 'group']) {
+    for (const [f, t] of [['Has a daughter named Grace', 'picked up grace from nursery'], ['Works at Target', 'Target cut my hours'], ['Works at Target', 'target cut my hours'], [PICKLE, 'Pickle hid under the bed during the fireworks'], [PICKLE, 'pickle hid under the bed during the fireworks']]) { const x = await sent(f, t, mode); ok('F3', 'HIGH, owner’s example', `${mode}: after forgetting “${f}”, “${t}” stays out of the AI request`, !x.it && x.next); }
+    for (const [f, t] of [[PICKLE, 'My dog is so scared of fireworks'], ['Lives in Reading', 'reading a book'], ['Lives in Reading', 'Reading a book']]) { const x = await sent(f, t, mode); ok('F3', 'owner’s rule', `${mode}: after forgetting “${f}”, “${t}” may still go to the AI`, x.it && x.next); }
+  }
   if (existsSync(new URL('../src/lib/naming.js', import.meta.url))) { const kept = []; for (const [f, t] of [['Has a daughter named Grace', 'say grace before dinner'], ['Works at Target', 'hit my savings target'], ['Lives in Bath', 'a hot bath helps'], ['Has a dog named Rocket', 'the rocket launch was cool']]) if (!(await sent(f, t)).it) kept.push(t); ok('–', 'control', 'the everyday word itself still goes out', !kept.length, kept.join(' | ')); }
 }
 
