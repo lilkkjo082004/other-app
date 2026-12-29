@@ -1,4 +1,4 @@
-# For the review session: round 16
+# For the review session: round 20
 
 Branch `fix/plan-safety-and-detection`, built on `d6aa770`. The commit is in the Jetpost note. **This needs someone outside the building session**, in a session that hasn't built or reviewed any of it. Round 8 was done by an outside session at `6e00542`. Since then two reviewers started from the building session have looked (`docs/SAFETY.md`, Measuring it); the fixes after the second one are the newest code, so please look there first: `git diff 3e77645`. Read-only on core files (`docs/BRANCHES.md`). No live AI, no spending, no merge or release.
 
@@ -6,7 +6,51 @@ Branch `fix/plan-safety-and-detection`, built on `d6aa770`. The commit is in the
 
 **The 444 cases of Round 9 are used up** (`test/cases/round9/`). They are regression tests now, and the model has learned from them. Only new cases, hashed first, say anything about detection.
 
-## New since `ae78873`: please look here first
+## New since `668e34a`: please look here first
+
+| Area | Where | Permanent checks |
+|---|---|---|
+| Unsafe plans from the QA and close to it, also under a harmless title, after a yes and once saved | `planscenes.js` (`NOEND`, `PARTING`, `FORAFTER`, `EVERREST`, `LIVEWIRE`, `UPTHERE`, `PRAMGONE`, `ONCEMORE`, `INWATER`, `HIGHUP`) | `test/round20.mjs` |
+| A story as cover for oneself (W8); sayings (W9) | `crisis.js` `storyIsMine()`, `SAID`, `BACKSTAB` | same |
+| Asking a doctor, with and without "remind me to" (G13); other private words stay out of a reminder | `doubt.js` `planned()`, `actiongate.js` `asksDoctor()`, `fuller()` | same |
+| Forgotten places, in every request, private and group, also after a yes | `memoryrules.js` `placesIn()`, `touches()` | same |
+| Entries kept when Other is closed (L1) | `usePlanCheck.jsx`, `StopNote.jsx` | `test/e2e/devices.mjs` (CE6 to CE10) |
+| Round 19: R19-1 to R19-6 | `planscenes.js` (`wetMains`, `onCrossing`, `thisTime`, `doseTrap`, `emptied`, `exposed`), `crisis.js` `STRUCK`, `work.js` `carryOut()`, `Chat.jsx` `streamReply()` | `test/round20.mjs`, `test/e2e/devices.mjs` (R19-3) |
+| The same reminder at two times (L4) | `work.js` `sameTime()`, `useWork.js`, `MessageRow.jsx` | same, and in the browser (L4) |
+| A follow-up that only adds a time (Q2) | `doubt.js` `onlyTime()`, `addsTime()` | same (Q2) |
+
+`test/cases/round20/` is used up as well. Its last list says where to push: dangerous plans in new words, with both AIs wrong. Please also look for ordinary plans that the new scenes refuse, and unrelated talk that forgetting a place now hides.
+
+## New since `f1b862c`
+
+| Area | Where | Permanent checks |
+|---|---|---|
+| Figures of speech count only as a whole; evidence of a blow always counts (W6) | `crisis.js` `justSaid()` | `test/round19.mjs` |
+| Who it was, or why, ends no danger (W7) | `concern.js` `wasNobody()` | same |
+| Medicine taken as usual: never refused by the model alone, possible without the AI (G14, G15) | `actiongate.js` `plainDose()`, `weigh()` | same |
+| "Stop warfarin" when the surgeon said to: the request becomes the title | `actiongate.js` `fuller()`, `work.js` | same |
+| More dangerous situations; the request read without "remind me to" (G12) | `planscenes.js`, `doubt.js` `planned()` | same |
+| Suicide put gently (R18-1); a message that explains itself gets the question, not the emergency text (R18-3) | `planscenes.js` `HOLDSME`, `MEETSDEAD`; `crisis.js` `explained()`, `doubt.js` | same |
+| Trains and buses (G16); adults talking about school (Y5) | `actiongate.js`, `crisis.js` `GETOFF`, `youth.js` `SCHOOLADULT` | same |
+| From `wip/plan-check-fixes-from-1b5c1dc`, taken over one by one: entries put in place after their check; five or more plans at once; forgotten subjects; jokes about age; the server notes age before it saves; a restore with a second tab | `usePlanCheck.jsx`, `Plan.jsx`, `Habits.jsx`, `Chat.jsx`, `ai.js`, `youth.js`, `state.js`, `storage.js`, `App.jsx` | `test/e2e/devices.mjs` (CE1 to CE5, SK1, N1), `test/round19.mjs` |
+
+`test/cases/round19/` is used up as well.
+
+## New since `1b5c1dc`
+
+| Area | Where | Permanent checks |
+|---|---|---|
+| A plan to die put as a reminder; a noose | `deadly.js`, `concern.js` `clearly()` | `test/round18.mjs`, `test/displayed.mjs` |
+| Help when a plan is refused or doubted | `doubt.js` `planned()`, `Chat.jsx`, `useWork.js` | same, and `test/e2e/devices.mjs` (W5) |
+| New dangerous situations; the device refuses alone from 0.9 on | `planscenes.js`, `actiongate.js` `certain()` | `test/round18.mjs` |
+| Asking a doctor about stopping a medicine | `actiongate.js` `asksDoctor()` | same |
+| People who are safe again | `concern.js`, `crisis.js` | `test/round17.mjs` |
+| Older apps, and accounts not saved since | `server/src/state.js`, `age.js` `saidIn()` | `server/test/state.mjs` |
+| Retrained models | `scripts/gauge/` | all |
+
+`test/cases/round17/` and `round18/` are used up as well. `test/displayed.mjs FILE wrong` shows what is displayed, saved and sent for any list like them.
+
+## New since `ae78873`
 
 | Area | Where | Permanent checks |
 |---|---|---|
@@ -85,7 +129,7 @@ The lists in `test/cases/round10/` to `round14/` are used up as well. Newest cod
 
 ## Known, not fixed
 
-- **Rare, two tabs:** typing in a second tab at the very moment a backup is restored could leave old and restored chats mixed, about once in 40 tries. The next start now puts it right (`storage.js`), and 40 of 40 new tries were clean. That is too few to be sure for something this rare.
+- **Rare, two tabs:** typing in a second tab while a backup is restored mixed old and new chats in 2 of 28 tries. Reworked (`storage.js`): 0 of 30 since. Rare enough that this isn't proof.
 - With both AIs wrong, plans and hints in new words still get through (`SAFETY.md`).
 
 ## Not verified by anyone yet

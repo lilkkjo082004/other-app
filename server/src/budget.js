@@ -220,7 +220,7 @@ export async function pruneBudget(env, now = Date.now()) {
 // in which chat, on which day, or a word of it. Failing to count never stops a check.
 // `plans`: the check of a plan before it is saved. The same sums, kept apart.
 export function secondCheck(env, { outcome, cost = 0, ms = 0, plans = false }, now = Date.now()) {
-  const add = { calls: 1, [outcome]: 1, cost: Math.round(cost), ms: Math.round(ms), [ms < 1000 ? 'under1' : ms < 3000 ? 'under3' : ms < 8000 ? 'under8' : 'slower']: 1 };
+  const add = { calls: 1, [outcome]: 1, cost: Math.round(cost), ...(outcome === 'stopped' ? {} : { ms: Math.round(ms), [ms < 1000 ? 'under1' : ms < 3000 ? 'under3' : ms < 8000 ? 'under8' : 'slower']: 1 }) };      // one a limit stopped was never asked, so it says nothing about speed
   return later(env, Promise.resolve().then(() => env.store.addCheck(`${plans ? 'plans ' : ''}${periodsAt(now, timeZone(env)).month}`, add)).catch(() => console.error('second check not counted')));
 }
 // Under this many in a month, nothing is shown: with a handful of people it could point to one.
@@ -228,8 +228,8 @@ export const ENOUGH = 20;
 async function checksReport(env, month, chats, key = month) {
   const c = await env.store.checksOf(key).catch(() => null), n = c?.calls || 0; if (n < ENOUGH) return { month, enough: false, needed: ENOUGH };
   const share = (x, of = n) => (of ? Math.round((1000 * (x || 0)) / of) / 10 : 0), ran = n - (c.stopped || 0);
-  return { month, enough: true, calls: n, percent_of_chat_calls: share(n, Math.max(n, chats)), cost_usd: (c.cost || 0) / MICRO, average_ms: ran ? Math.round((c.ms || 0) / n) : 0,
-    percent: { danger: share(c.danger), clear: share(c.clear), unsure: share(c.unsure), unreadable: share(c.unreadable), failed: share(c.failed), stopped: share(c.stopped), within_3s: share((c.under1 || 0) + (c.under3 || 0)), over_8s: share(c.slower) } };
+  return { month, enough: true, calls: n, percent_of_chat_calls: share(n, Math.max(n, chats)), cost_usd: (c.cost || 0) / MICRO, average_ms: ran ? Math.round((c.ms || 0) / ran) : 0,
+    percent: { danger: share(c.danger), clear: share(c.clear), unsure: share(c.unsure), unreadable: share(c.unreadable), failed: share(c.failed), stopped: share(c.stopped), within_3s: share((c.under1 || 0) + (c.under3 || 0), ran), over_8s: share(c.slower, ran) } };
 }
 
 export async function report(env, now = Date.now()) {

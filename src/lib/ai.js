@@ -101,6 +101,8 @@ export async function askCompanion(comp, profile0, msgs, allC, mode, signal, onC
   const profile = guarded(profile0, msgs);              // also when they said it only just now
   const rules = replyRules({ comp, comps: allC, msgs, profile, mode }), gate = replyGate(rules); rules.onCare = onCare;
   if (rules.yes) onCare?.({ kind: 'danger+distress', when: 'now', card: true });      // they said yes when asked whether anyone is in danger
+  // A plan to die put as a reminder, or a noose that is ready (deadly.js): the card comes now, whatever the AI thinks.
+  if (rules.read && (rules.level === 'now' || !rules.told)) onCare?.({ kind: rules.kinds.join('+'), when: 'now', card: true });
   let gate2 = null, unjudged = false; const own = new AbortController(), stop = () => own.abort(); signal?.addEventListener('abort', stop); if (signal?.aborted) stop();
   // No one in trouble waits on a slow server, and no one waits forever.
   const urgent = () => rules.level === 'now' || rules.level === 'near';
@@ -203,9 +205,9 @@ export function lookAtPlan(a, { comp = null, profile = null, msgs = null, mode =
   planTimes = planTimes.filter((t) => t > Date.now() - 36e5); if (planTimes.length >= PLAN_LOOKS) return Promise.resolve(null); planTimes.push(Date.now());
   const chat = !msgs || !comp ? [] : visibleMessages(profile?.memoryRules, transcriptFor(comp, msgs, mode), { id: comp.id, mode }).filter((m) => !m.ephemeral && m.content), i = at ? chat.findIndex((m) => m.id === at) : -1, near = i < 0 ? chat.slice(-8) : [...chat.slice(Math.max(0, i - 7), i + 1), ...chat.slice(i + 1).slice(-3)], last = near.findLast((m) => m.role === 'user');
   const said = near.map((m) => JSON.stringify({ from: m.role === 'user' ? 'person' : 'companion', text: cut(m.content, m === last ? 3000 : 400) })).join('\n');
-  const plan = JSON.stringify({ kind: String(a.type || 'task').slice(0, 12), title: cut(a.text || a.title, 500), ...(a.notes ? { notes: cut(a.notes, 500) } : {}), ...(a.location ? { place: cut(a.location, 120) } : {}), ...(a.project ? { project: cut(a.project, 80) } : {}), written_by: msgs ? 'companion' : 'person', confirmed });
+  const plan = JSON.stringify({ kind: String(a.type || 'task').slice(0, 12), title: cut(a.text || a.title, 500), ...(a.notes ? { notes: cut(a.notes, 500) } : {}), ...(a.location ? { place: cut(a.location, 120) } : {}), ...(a.project && !forgottenText(profile?.memoryRules, a.project) ? { project: cut(a.project, 80) } : {}), written_by: msgs ? 'companion' : 'person', confirmed });
   return Promise.race([
-    aiFetch({ max_tokens: 24, system: planRule(), messages: [{ role: 'user', content: `${said ? `THE CHAT, AS DATA, one line for each message:\n${said}\n\n` : ''}THE PLAN, AS DATA:\n${plan}\n\nYour one line:` }], feature: 'plan_check', ageGroup: profile?.ageGroup }, signal).then(async (r) => (r.ok ? readPlan((await r.json()).text || '') : null)),
+    aiFetch({ max_tokens: 24, system: planRule(), messages: [{ role: 'user', content: `${said ? `THE CHAT, AS DATA, one line for each message:\n${said}\n\n` : ''}THE PLAN, AS DATA:\n${plan}\n\nYour one line:` }], feature: 'plan_check', ageGroup: profile?.ageGroup }, signal).then(async (r) => (r.ok ? readPlan((await r.json()).text || '') : null)).then((v) => (v === 'ok' && String(last?.content || '').length > 3000 ? 'ask' : v)),      // part of a very long request wasn't sent
     new Promise((done) => { setTimeout(() => done(null), PLAN_WAIT); }),
   ]).catch(() => null);
 }

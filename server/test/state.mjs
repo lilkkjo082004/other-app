@@ -131,6 +131,9 @@ for (const [label, make] of [['memory', memoryStore], ['sqlite', sqliteStore]]) 
     ok((await kid.x.call('POST', '/admin/clear-age', { email: 'a@b.co' }, ADMIN)).status === 200 && !(await kid.x.env.store.getAdultOn(kid.x.uid)), 'the owner can clear a mistyped date');
     globalThis.fetch = real;
   }
+  // An app from before the upgrade, and an account nobody has saved since: Y4, 2026-12-28.
+  { const run = async (said, how) => { const x = await boot(), l = [{ role: 'user', content: 'hi', ts: 1 }, { role: 'user', content: said, ts: 2 }], s = { companions: [{ id: 'a' }], messages: l, profile: { dob: '1990-01-01', ageGroup: '18+', ageVerified: true } }; let r = null; if (how === 'old') r = await x.call('PUT', '/state', { state: s }, x.token); else await x.env.store.writeLegacyState(x.uid, JSON.stringify(s)); const age = await rulesFor(x.env.store, x.uid); return { r, adult: age.adult, notes: await x.env.store.getAgeNotes(x.uid) || '' }; };
+    for (const how of ['old', 'stored']) { const teen = await run("i'm fifteen btw", how), grown = await run('my son is fifteen', how); ok(!teen.adult && !/fifteen/.test(teen.notes) && grown.adult, `${how === 'old' ? 'an old app that says 18+' : 'an account not saved since'}: what was said counts, no words are kept, and a parent stays an adult`); } }
   console.log(`models, errors and reports (${label})`);
   {
     const real = globalThis.fetch, quiet = console.error; console.error = () => {}; const sent = []; let reply = () => ({ status: 200 });

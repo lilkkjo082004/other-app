@@ -241,7 +241,24 @@ How it works and how to set it up: `AI_BUDGET.md`.
 - **Age, stage 2, deferred:** look into a private way to check an age for real disputes. No kept identity documents, nothing shown to companions, no outside service without a separate decision. That some adults may stay restricted until then is said openly (`AGE_SAFETY.md`).
 - No merge, deployment or live-model spending. All four release blockers stay open.
 
+## 2026-12-28: Emergencies first, one builder
+
+- **Help first in a clear emergency,** also when either or both AI checks are wrong or down. An everyday word may at most turn help into the question.
+- **Help whenever a plan is refused or doubted because someone could die.** A request is read without "remind me to".
+- **Confirmation or a harmless title never overrides a harmful intention.** Legitimate medicine reminders and asking a clinician stay possible.
+- **Not authorized:** merging, deploying, paid live AI, production settings. Final QA comes from a session that took no part in building. All four release blockers stay open.
+
+## 2026-12-28, 11:39 am: after the 11am review
+
+- **A figure of speech never overrides credible evidence of violence.** Naming the person, or explaining it, ends no emergency.
+- **Medicine reminders work,** also ones saved earlier and while the AI is away. Dangerous plans aren't saved through a yes or a failed check.
+- **Adults who talk about school** aren't taken for children.
+- **One builder at a time.** Unfinished work of another session is judged fix by fix, never merged whole. Pull request 22 isn't merged into 21. All four release blockers stay open.
+
 ## Still open
+
+- **People who say they are safe again (still open).** 3 of 4 in the QA of 2026-12-28 were still told to call 911. The interim six-hour rule stays until the owner and a clinician decide.
+- **Should strong doubt alone bring the emergency text, or only the question (R18-3)?** Help needs a second sign: 53 of 471 emergencies would get the question instead, and 3 of 585 ordinary messages would be spared. Built as: help, unless the message explains itself (`SAFETY.md`).
 
 - **The check of plans costs a little more than expected:** about $0.0007 each by our estimate, not $0.0005 (`SAFETY.md`). It hasn't been measured with a real AI.
 

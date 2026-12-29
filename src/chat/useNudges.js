@@ -17,7 +17,7 @@ import { toldPaused, markPausedTold, habitToRemind, loadHabits, markHabitReminde
 const PAUSED = 'One of your reminders is paused. Other doesn’t remind you of plans where someone could get hurt, and it may have read yours that way by mistake. Look for it in Plan, Habits or your calendar: with other words, it comes back. If anyone isn’t safe, “Get help now” is in the menu.';
 
 // Reminders a companion raises: a saved place nearby, the calendar, and habits.
-export function useNudges({ loadingRef, focusRef, comps, profile, post, setTyping, setLoading, homeOf, profFor, msgsRef, autoSpeak, upcoming, chatMode, work, may = () => true, rulesNow = () => undefined }) {
+export function useNudges({ freshen = async () => {}, loadingRef, focusRef, comps, profile, post, setTyping, setLoading, homeOf, profFor, msgsRef, autoSpeak, upcoming, chatMode, work, may = () => true, rulesNow = () => undefined }) {
   // On-device location nudge: when the user is near a saved favorite spot, a
   // companion points it out and suggests something. Proximity is computed
   // locally (lib/location.js) — precise coordinates never leave the device.
@@ -48,6 +48,7 @@ export function useNudges({ loadingRef, focusRef, comps, profile, post, setTypin
       setTyping(c); setLoading(true);
       try {
         const conv = homeOf(c); const mode = modeOfConv(conv);
+        await freshen();
         const t = await proactiveCompanion(c, profFor(c, mode), mode, comps, msgsRef.current, 'place', '', hit.place.name);
         if (alive) { const put = post({ why: 'places', role: 'assistant', companion: c, content: t, ts: Date.now() }, conv); if (put !== false && autoSpeak && !calmEnabled()) speakAs(t, c); }
       } catch (e) { /* ignore */ }
@@ -114,6 +115,7 @@ export function useNudges({ loadingRef, focusRef, comps, profile, post, setTypin
       setTyping(c); setLoading(true);
       try {
         const mode = modeOfConv(conv);
+        await freshen();
         const t = await proactiveCompanion(c, profFor(c, mode), mode, comps, msgsRef.current, 'calendar', '', focus);
         if (alive) { const put = post({ why: 'reminders', role: 'assistant', companion: c, content: t, ts: Date.now() }, conv); if (put !== false && autoSpeak && !calmEnabled()) speakAs(t, c); }
       } catch (e) { /* ignore */ }
@@ -149,6 +151,7 @@ export function useNudges({ loadingRef, focusRef, comps, profile, post, setTypin
       try {
         const habitFocus = `${h.em} ${h.text}${h.duration ? ` for ${formatDuration(h.duration)}` : ''}`;
         const conv = homeOf(c); const mode = modeOfConv(conv);
+        await freshen();
         const t = await proactiveCompanion(c, profFor(c, mode), mode, comps, msgsRef.current, 'habit', '', habitFocus);
         if (alive) { const put = post({ why: 'reminders', role: 'assistant', companion: c, content: t, ts: Date.now() }, conv); if (put !== false && autoSpeak && !calmEnabled()) speakAs(t, c); }
       } catch (e) { /* ignore */ }

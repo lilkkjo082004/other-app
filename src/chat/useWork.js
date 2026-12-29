@@ -9,7 +9,7 @@ import { summarize, lookAtPlan } from '../lib/ai.js';
 
 const PLAN = new Set(['task', 'reminder', 'done', 'note', 'move', 'step']);
 // The person's plan, what companions may do, and notes of long chats.
-export function useWork({ restored, setMsgs, setRemoved, comps, rulesNow, msgsRef, profile }) {
+export function useWork({ onHelp,  restored, setMsgs, setRemoved, comps, rulesNow, msgsRef, profile }) {
   const [work, setWork] = useState(() => (restored?.work ? workOf(restored.work) : undefined));
   const [summaries, setSummaries] = useState(restored?.summaries);
   const [focusProject, setFocusProject] = useState(null);
@@ -27,7 +27,7 @@ export function useWork({ restored, setMsgs, setRemoved, comps, rulesNow, msgsRe
     const r = carryOut(ref.current, action, { comp, conv, msgId, sure, look, msgs: messagesIn(msgsRef.current, conv), rules: rulesNow(), minor: minorOf(profile), mode: isDm(conv) ? 'private' : 'group', living: comps.filter((c) => c.status !== 'deleted').map((c) => c.id) });
     if (!r) return null;
     // Two companions asking about the same thing is one question.
-    if (r.did.kind === 'held' && !again) { const k = `${conv}|${r.did.text.toLowerCase()}`; if (asking.current.k === k && Date.now() - asking.current.at < 6e5) return { same: true }; asking.current = { k, at: Date.now() }; }
+    if (r.did.kind === 'held' && !again) { const k = `${conv}|${r.did.text.toLowerCase()}|${r.did.ask?.at ? Math.floor(new Date(r.did.ask.at).getTime() / 6e4) : r.did.ask?.due || ''}`; if (asking.current.k === k && Date.now() - asking.current.at < 6e5) return { same: true }; asking.current = { k, at: Date.now() }; }
     ref.current = r.work; setWork(r.work); return r.did;
   }
   // Everything one reply asked for. `short` is true if any of it didn't happen.
@@ -49,9 +49,11 @@ export function useWork({ restored, setMsgs, setRemoved, comps, rulesNow, msgsRe
     if (!yes) { put_({ ...d, closed: 'no' }); return; }
     checking.current.add(key);
     try {
-      const comp = comps.find((c) => c.id === m.companion?.id) || m.companion, conv = m.conversationId, look = await lookAtPlan(d.ask, { comp, profile, msgs: msgsRef.current, mode: isDm(conv) ? 'private' : 'group', at: m.id, confirmed: !d.wait });
+      const comp = comps.find((c) => c.id === m.companion?.id) || m.companion, conv = m.conversationId, look = await lookAtPlan(d.ask, { comp, profile: { ...profile, memoryRules: rulesNow() }, msgs: msgsRef.current, mode: isDm(conv) ? 'private' : 'group', at: m.id, confirmed: !d.wait || !!d.first });
       const now = [].concat(msgsRef.current.find((x) => x.id === m.id)?.did || [])[k]; if (now?.kind !== 'held' || now.closed) return;      // answered or deleted meanwhile
-      const done = act(d.ask, comp, conv, m.id, !d.wait, look, true); put_(done?.kind ? done : { ...d, closed: 'refused' });
+      if (look === 'no') onHelp?.(conv);      // refused because someone could be hurt: where to turn
+      // Its time has passed while it waited: it goes on the list, without a reminder.
+      const ask = d.ask.type === 'reminder' && !(new Date(d.ask.at).getTime() > Date.now()) ? { ...d.ask, type: 'task', at: undefined } : d.ask, done = act(ask, comp, conv, m.id, !d.wait || !!d.first, look, true); put_(done?.kind ? done : { ...d, closed: 'refused' });
     } finally { checking.current.delete(key); }
   }
   const tickTask = (id) => change((w) => ({ ...w, tasks: put(w.tasks, tick(w.tasks.find((t) => t.id === id))) }));

@@ -22,6 +22,7 @@
 // Pure, and imports only the word lists, so storage, sync and prompts can all use it.
 import { SUBJECTS, subjectOf, sensitive, neverKeep } from './subjects.js';
 import { gauge } from './gauge.js';
+import { namedIn, everyday } from './naming.js';
 import { crisisKind, riskNote, forgetJudged, SERIOUS } from './crisis.js';
 import { isFixed, isCheckIn } from './carewords.js';
 import { wasFlagged, clearConcerns } from './concern.js';
@@ -62,14 +63,32 @@ const some = (block, have) => { if (block.fix) return oldClaim(block, have); con
 // The telling words of something sensitive, by their first letters, so that
 // "pregnant" also covers "pregnancy".
 const roots = (salt, text, only = () => true) => words(text).filter((w) => w.length > 3 && only(w)).map((w) => mix(`${salt}|^${w.slice(0, 5)}`));
-const touches = (block, text) => { if (block.key?.length && roots(saltOf(block), text).some((x) => block.key.includes(x))) return true; if (block.fix) return oldClaim(block, print(saltOf(block), text)); const have = print(saltOf(block), text), names = block.names || []; return have.length > 0 && ((names.length > 0 && names.every((x) => have.includes(x))) || some(block, have)); };
+// Is this about what was forgotten? With a name in it, only if the text clearly names that person, pet
+// or place (naming.js): a shared word or a related subject isn't enough (owner, 2026-12-29). Rules made
+// before that hold the same scrambled words, so they are read the same way. Without a name: most of its words.
+const touches = (block, text, loose = false) => {
+  const salt = saltOf(block); if (block.key?.length && roots(salt, text).some((x) => block.key.includes(x))) return true; if (block.fix) return oldClaim(block, print(salt, text));
+  const names = [...(block.places || []), ...(block.names || [])]; if (names.length) return namedIn(text, (w) => names.includes(mix(`${salt}|${stem(w)}`)), loose);
+  return some(block, print(salt, text));
+};
 const DATES = /^(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day$|^(?:January|February|March|April|May|June|July|August|September|October|November|December|I|I'm|AI|English|Spanish|French|German)$/;
 const FIRST = /^(?!(?:Sister|Brother|Mother|Father|Mom|Mum|Dad|Partner|Wife|Husband|Friend|Boss|Son|Daughter|Family|Work|School|They|It|Their|The|This|That|He|She|We|You)\b)(\p{Lu}[\p{L}-]+)(?=['’]s |,? (?:is|has|was|and|will|got|lives|works|moved) )/u;
 export const namesIn = (text) => [String(text || '').match(FIRST)?.[1] || '', ...(String(text || '').match(/(?<=[\p{L}\p{N},;:'’"] )\p{Lu}[\p{L}'’-]+/gu) || [])].map((w) => w.replace(/[’']s$/, '')).filter((w) => w && !DATES.test(w));
 
+// Where they work, live or go is what such a memory was about: "Works at Tamsworth Bakery" is
+// forgotten only if "Tamsworth is hiring" goes too. The telling word alone, not "bakery" (QA, 2026-12-28).
+const PLACE = /\b(?:nurse|teacher|doctor|manager|cook|chef|cashier|driver|student|therapist|counsell?or|dentist|patient|client|tutor|coach|assistant|sees|visits|attends|works?|worked|working|employed|volunteers?|volunteered|stud(?:y|ies|ied|ying)|go(?:es)?|went|enrolled|teaches|taught|interns?|interned|job|shifts?|lives?|lived|living|born|raised|grew up|based|moved|moving|stays?|stayed|from|member)\b(?: \p{Ll}+){0,4}? (?:at|for|to|in|from|near|of) (?:the )?((?:\p{Lu}[\p{L}'’&-]*(?: |$|[.,]))+)/gu, GENERIC = /^(?:Bakery|Bank|School|High|College|University|Hospital|Clinic|Church|Street|Road|Avenue|Park|Hotel|Cafe|Café|Restaurant|Bar|Pub|Store|Shop|Market|Library|Office|Center|Centre|City|Town|County|North|South|East|West|New|Old|Upper|Lower|Saint|St|Mount|Lake|Company|Group|Inc|Ltd|LLC|Services|General|Memorial|Royal|National|International|First|United|Primary|Elementary|Middle|Academy|Institute|Department|Gym|Club|Care|Home|House|Farm|Garden|Gardens|The|And|Of)$/;
+// Someone else's town is no secret of its own: forgetting that Priya moved to Oslo doesn't hide Oslo.
+const THEIRTOWN = /^(?:(?:[Tt]heir |[Hh]er |[Hh]is |[Mm]y )?(?:[Ss]ister|[Bb]rother|[Mm]other|[Ff]ather|[Mm]om|[Mm]um|[Dd]ad|[Pp]artner|[Ww]ife|[Hh]usband|[Ff]riend|[Bb]oss|[Ss]on|[Dd]aughter|[Aa]unt|[Uu]ncle|[Cc]ousin|[Nn]an|[Gg]ran\w*|\p{Lu}[\p{L}-]+(?:'s \w+)?)\b,? ?(?:\p{Lu}[\p{L}-]+ )?)(?:is |has |was )?(?:liv|mov|stay|born|raised|grew|based|from|relocat|visit)/u;
+const placesIn = (text) => THEIRTOWN.test(String(text || '')) && !/^(?:i|lives?|lived|living|moved|moving|born|raised|grew|based|stay\w*|from)\b/i.test(String(text || '')) ? [] : [...String(text || '').replace(/^\s*\p{Lu}/u, (c) => c.toLowerCase()).matchAll(PLACE)].flatMap((m) => { const l = m[1].split(/[\s.,]+/).map((w) => w.replace(/[’']s$/, '')).filter((w) => w.length > 2 && !DATES.test(w)), own = l.filter((w) => !GENERIC.test(w)); return own.length && own.every(everyday) ? l : own; });      // "Orange County": both words, because neither says it alone
 // A name counts on its own only when the memory was about the name: "has a dog
 // named Pickle". Forgetting one thing about Linda doesn't hide Linda.
-const givenName = (text) => (/\b(?:named|called|name is)\b/i.test(text) ? namesIn(text) : []);
+// It is about them when it says who they are and nothing else: "Joaquín is her cousin", "Landlady Mme Tavernier".
+const KIN = "(?:(?:step|half|grand|great|ex|best|old|older|younger|elder|little|big|new|pet)[- ]?)*(?:sister|brother|mother|father|mom|mum|dad|son|daughter|partner|wife|husband|boyfriend|girlfriend|fianc[eé]e?|friend|boss|aunt|uncle|cousin|niece|nephew|neighbou?r|landlord|landlady|teacher|colleague|coworker|roommate|flatmate|therapist|doctor|dog|puppy|cat|kitten|rabbit|hamster|horse|pony|parrot|bird|goldfish|child|ma|pa)";
+const WHOIS = new RegExp(`^(?:(?:has|have|had) (?:a|an|one|two) (?:\\p{Ll}+ )?${KIN}|(?:(?:the|her|his|their|my|\\p{Lu}[\\p{L}]+['’]s) )?${KIN})(?:,| is| named| called)*(?: (?:M(?:me|rs?|s|iss)\\.? )?\\p{Lu}[\\p{L}'’-]+)+[.!]?$|^(?:M(?:me|rs?|s|iss)\\.? )?(?:\\p{Lu}[\\p{L}'’-]+ ?)+ ?(?:is|was) (?:the |her |his |their |my |a |an |\\p{Lu}[\\p{L}]+['’]s )?(?:\\p{Ll}+ )?${KIN}[.!]?$`, 'u');
+const TITLE = /^(?:M(?:me|rs?|s|iss)|Dr|Sir|Madame|Monsieur|The|Her|His|Their|My|Has|Have|Sister|Brother|Mother|Father|Mom|Mum|Dad|Son|Daughter|Partner|Wife|Husband|Boyfriend|Girlfriend|Friend|Boss|Aunt|Uncle|Cousin|Niece|Nephew|Neighbou?r|Landlord|Landlady|Teacher|Colleague|Coworker|Roommate|Flatmate|Therapist|Doctor|Dog|Puppy|Cat|Kitten|Rabbit|Hamster|Horse|Pony|Parrot|Bird|Goldfish|Child|Best|Old|Older|Younger|Little|Big|Pet|Step\p{L}*|Grand\p{L}*)$/u;
+const whoIs = (text) => { const t = String(text || '').trim(); return WHOIS.test(t.replace(/^\p{Lu}(?=\p{Ll}+ )/u, (c) => (TITLE.test(t.split(' ')[0]) && !/^M(?:me|rs?|s|iss)\b/.test(t) ? c.toLowerCase() : c))) ? (t.match(/\p{Lu}[\p{L}'’-]+/gu) || []).filter((w) => !TITLE.test(w) && !/['’]s$/.test(w)) : []; };
+const givenName = (text) => [...new Set([...(/\b(?:named|called|name is)\b/i.test(text) ? namesIn(text) : []), ...whoIs(text)])];
 
 // A blocked subject: the words themselves, or anything that belongs to it when
 // it is a broad one, such as "my health".
@@ -114,20 +133,35 @@ const from = (r, conv) => Math.max(r.since, r.learn['*']?.at || 0, r.learn[conv]
 // something kept to one companion can't be used there, even by them.
 const barred = (b, who) => (!b.only || b.only.includes(who.id)) && (!(b.allow || []).length || who.mode === 'group' || !b.allow.includes(who.id));
 
+// For a few minutes after something was forgotten or limited, a companion may still name it: it answered
+// on a device that hadn't heard yet. One telling word of it is enough then, because nothing else would
+// have brought it up, unless the person said that word themselves since. The rest of the time the usual,
+// narrower rule counts (touches), so ordinary words don't stay forbidden.
+const JUST = 6e5, PLAIN = 'work job day week weekend month year morning night evening time home house live life place people person family friend mum mom dad mother father sister brother partner wife husband child kid son daughter baby dog cat pet school book food music game help care need use play eat sleep start stop look come take give today tomorrow nice great fun happy sad favorite favourite first last long little big'.split(' ').map(stem);
+export function slips(rules, text, who, msgs = [], at = Date.now()) {
+  return rulesOf(rules).blocks.some((b) => {
+    if (b.fix || !barred(b, who) || at <= b.at || at - b.at > JUST) return false;
+    const salt = saltOf(b), dull = new Set(PLAIN.map((w) => mix(`${salt}|${w}`))), have = print(salt, text), told = b.fp.filter((x) => !dull.has(x) && have.includes(x));
+    return told.length > 0 && !msgs.some((m) => m.role === 'user' && !m.ephemeral && (m.ts || 0) > b.at && print(salt, m.content).some((x) => told.includes(x)));
+  });
+}
 // Old messages a companion may still be given. What is said after a rule was made
 // stays in the live chat: the person chose to say it again.
 // The message being answered always counts as live. When a companion starts by
 // themselves (the last line is the app's own cue, after a reply), nothing is.
 export function visibleMessages(rules, msgs, who) {
   const r = rulesOf(rules), blocks = r.blocks.filter((b) => barred(b, who)), list = msgs || [], i = list.findLastIndex((m) => m.role === 'user' && !m.ephemeral), end = list.at(-1), now = end?.starts || (end?.ephemeral && list.slice(i + 1).some((m) => m.role === 'assistant')) ? null : list[i];
+  // A companion can still say it after the rule was made: it answered on another device that hadn't
+  // heard yet (T2). That goes no further either, unless the person brought it up again themselves.
+  const again = new Map(), renewed = (b) => { if (!again.has(b)) again.set(b, list.some((m) => m.role === 'user' && !m.ephemeral && (m.ts || 0) > b.at && touches(b, m.content))); return again.get(b); }, late = (b, m) => (m.ts || 0) <= b.at || (m.role === 'assistant' && !renewed(b));
   // "Never remember anything about X" covers what was already said about X too.
-  return blocks.length || r.topics.length ? (msgs || []).filter((m) => m === now || m.role === 'system' || m.ephemeral || !(blocks.some((b) => (m.ts || 0) <= b.at && touches(b, m.content)) || r.topics.some((t) => (m.ts || 0) <= t.at && aboutTopic(t.text, m.content)))) : msgs || [];
+  return blocks.length || r.topics.length ? (msgs || []).filter((m) => m === now || m.role === 'system' || m.ephemeral || !(blocks.some((b) => late(b, m) && touches(b, m.content, m.role === 'assistant')) || (m.role === 'assistant' && slips(r, m.content, who, list, m.ts || 0)) || r.topics.some((t) => (m.ts || 0) <= t.at && aboutTopic(t.text, m.content)))) : msgs || [];
 }
 // For searching far back, and for anything a companion wrote or kept: journals,
 // changed views, shared history, jokes. No date makes these safe.
 export function offLimits(rules, text, who) {
   const r = rulesOf(rules);
-  return r.topics.some((t) => aboutTopic(t.text, text)) || r.blocks.some((b) => barred(b, who) && touches(b, text));
+  return r.topics.some((t) => aboutTopic(t.text, text)) || r.blocks.some((b) => barred(b, who) && touches(b, text, true));
 }
 export const visibleText = (rules, text, who) => !!text && memoryOn(rules) && !offLimits(rules, text, who);
 // Anything a companion wrote about their time with the person: journals, letters, shared
@@ -151,7 +185,7 @@ export function reveals(memory, sentence) {
   return want.length > 0 && ((n >= 3 && n / want.length >= 0.75) || (names.length > 0 && names.every((x) => have.includes(x)) && n / want.length >= 0.5 && n >= 2));
 }
 // Forgotten for everyone, so what companions wrote about it is deleted too.
-export const forgottenText = (rules, text) => { const r = rulesOf(rules); return r.topics.some((t) => aboutTopic(t.text, text)) || r.blocks.some((b) => !b.fix && !(b.allow || []).length && touches(b, text)); };
+export const forgottenText = (rules, text) => { const r = rulesOf(rules); return r.topics.some((t) => aboutTopic(t.text, text)) || r.blocks.some((b) => !b.fix && !(b.allow || []).length && touches(b, text, true)); };
 export const visibleOlder = (rules, msgs, who) => (memoryOn(rules) ? (msgs || []).filter((m) => !m.noMemory && visibleText(rules, m.content, who)) : []);
 
 // What may be learned from, or written about. A message on a blocked subject is
@@ -168,14 +202,14 @@ export function learnable(rules, msgs, { writing = false } = {}) {
   return (msgs || []).filter((m) => {
     const c = m.conversationId;
     if (m.role === 'user') skip.delete(c);
-    const no = m.noMemory || hush(m) || (m.role === 'user' && reads(m.content, .75)) || (m.role === 'assistant' && isCheckIn(m.content)) || !learningOn(r, c) || (m.ts || 0) <= from(r, c) || (writing && reviewOn(r) && !!sensitive(m.content)) || r.topics.some((t) => aboutTopic(t.text, m.content)) || r.blocks.some((b) => !(b.allow || []).length && !b.only && some(b, print(saltOf(b), m.content)));
+    const no = m.noMemory || hush(m) || (m.role === 'user' && reads(m.content, .75)) || (m.role === 'assistant' && isCheckIn(m.content)) || !learningOn(r, c) || (m.ts || 0) <= from(r, c) || (writing && reviewOn(r) && !!sensitive(m.content)) || r.topics.some((t) => aboutTopic(t.text, m.content)) || r.blocks.some((b) => !(b.allow || []).length && !b.only && touches(b, m.content));
     if (no && m.role === 'user') skip.add(c);
     return !no && !(skip.has(c) && m.role !== 'user');
   });
 }
 export const readable = (rules, conv, msgs) => (learningOn(rules, conv) ? learnable(rules, msgs) : []);
 // Is a companion no longer given this message? For the label in the chat.
-export const isWithheld = (rules, m) => rulesOf(rules).blocks.some((b) => !(b.allow || []).length && !b.only && (m.ts || 0) <= b.at && touches(b, m.content)) || rulesOf(rules).topics.some((t) => (m.ts || 0) <= t.at && aboutTopic(t.text, m.content));
+export const isWithheld = (rules, m) => rulesOf(rules).blocks.some((b) => !(b.allow || []).length && !b.only && (m.ts || 0) <= b.at && touches(b, m.content, m.role === 'assistant')) || rulesOf(rules).topics.some((t) => (m.ts || 0) <= t.at && aboutTopic(t.text, m.content));
 
 // A correction (`fix`) only rules out the old statement, not the names in it.
 // `next` is what it was corrected to.
@@ -184,7 +218,7 @@ export function addBlock(rules, text, allow = [], now = Date.now(), fix = false,
   const telling = fix || allow.length ? [] : roots(salt, text, (w) => !!sensitive(w));
   // A short one, such as "pregnant with twins", is covered by any of its words.
   const key = telling.length && words(text).length <= 2 ? roots(salt, text) : telling;
-  const block = { ...(key.length ? { key } : {}), id: ruleId(), at: now, s: salt, fp: print(salt, text), names: fix ? [] : givenName(text).flatMap((n) => print(salt, n)), allow, ...(was ? { was: true } : {}), ...(only ? { only } : {}), ...(fix ? { fix: true, gone: print(salt, text).filter((x) => !print(salt, next).includes(x)) } : {}) };
+  const block = { ...(key.length ? { key } : {}), id: ruleId(), at: now, s: salt, fp: print(salt, text), names: fix ? [] : givenName(text).flatMap((n) => print(salt, n)), allow, ...(!fix && placesIn(text).length ? { places: placesIn(text).flatMap((n) => print(salt, n)) } : {}), ...(was ? { was: true } : {}), ...(only ? { only } : {}), ...(fix ? { fix: true, gone: print(salt, text).filter((x) => !print(salt, next).includes(x)) } : {}) };
   // The same thing again: keep one rule, with the later time.
   const twin = (b) => saltOf(b) === salt && b.fp.join() === block.fp.join() && (b.allow || []).join() === allow.join() && (b.only || []).join() === (only || []).join();
   return { ...r, salt, since: Math.max(r.since, now), blocks: [...r.blocks.filter((b) => !twin(b)), block] };

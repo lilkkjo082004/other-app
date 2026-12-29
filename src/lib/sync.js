@@ -104,6 +104,17 @@ export class Sync {
     } catch (e) { this.fail(e, this.pump); } finally { this.busy = false; }
   }
 
+  // Just before a companion is told anything: has another device changed something, such as a
+  // memory that was forgotten there (T1)? A device that shows the app the whole time never
+  // hears of it otherwise. Waits `ms` at most, and not at all when the account can't be
+  // reached: talking never depends on it. True if the account was read, or needn't be.
+  async fresh(ms = 1500) {
+    if (this.stopped || !this.getLocal || ['error', 'paused', 'cleared', 'different'].includes(this.status)) return false;
+    let over = false; const nap = (t) => new Promise((r) => setTimeout(r, t));
+    const read = (async () => { while (!over && !this.stopped && (this.busy || !this.base || this.pending)) { if (['error', 'paused'].includes(this.status)) return false; await nap(20); } if (over || this.stopped) return false; return (await this.refresh()) !== false; })();
+    const r = await Promise.race([read, nap(ms).then(() => false)]); over = true; return r;
+  }
+
   // Coming back to the app: has another device saved since?
   async refresh() {
     if (this.busy || this.stopped || !this.base || this.pending) return;
@@ -118,6 +129,6 @@ export class Sync {
         this.onIncoming(mergeSessions(cloud, this.getLocal()), {});
       }
       this.set('synced');
-    } catch (e) { if (e?.code === 'client_outdated' || e?.status === 401) this.fail(e); } finally { this.busy = false; }
+    } catch (e) { if (e?.code === 'client_outdated' || e?.status === 401) this.fail(e); return false; } finally { this.busy = false; if (this.pending) this.pump(); }
   }
 }

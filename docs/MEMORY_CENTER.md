@@ -94,6 +94,7 @@ Card, account and ID numbers, and passwords. Not even when typed into the Memory
 
 ## Limits to be honest about
 
+- **Names of places.** Forgetting "Works at Tamsworth Bakery" also covers "Tamsworth is hiring", but not every bakery. This holds for where the person works, studies, lives or goes. Someone else's town stays free: "Sister Priya moved to Oslo" doesn't hide Oslo. Things forgotten before 2026-12-28 don't have this; forgetting them again adds it.
 - **Entirely different words can slip through.** "Sister Priya moved to Oslo" catches "Priya lives in Oslo" and "their sister has moved to Oslo", but not "her sibling emigrated to Norway". "Never remember" with the name is stronger.
 - **Contradictions are recognized for common facts**: home, job, hours, relationship, age, study, birthday, likes, numbers, and names of pets. Others are kept side by side.
 - A memory keeps its latest 20 earlier versions.
@@ -117,3 +118,16 @@ Short notes of older parts of a chat, listed under Memories. The rules they foll
 - **An automatic change keeps the audience the person chose**, and merging never opens it up (`test/merge-random.mjs`, three devices in random order).
 - **A correction made after a forget on another device** isn't lost and doesn't bring anything back: the person is asked once whether to keep their own later words.
 - **What companions write** (journals, letters, gifts, shared history, jokes, tasks and notes they made) is held to the same rules when written, used and synced: `fineToKeep()` and `mayUseWriting()`. Existing ones about danger are removed. What the person wrote is never touched.
+
+## What forgetting covers in earlier messages
+
+Owner, 2026-12-29: an earlier message is left out of what the AI is sent only if it **clearly names** the forgotten person, pet or place. A related subject or a shared word isn't enough. After "Lives in Reading", "I live in Reading" is left out and "Reading a book tonight" stays. `src/lib/naming.js` decides it from the sentence: most names count however they are typed; a name that is also an everyday word needs a sign that it is meant as a name. Rules from before this version are read the same way. What is on screen never changes.
+
+- **Same rule in every request:** reply, safety check, plan check, and the check after a yes, private and group (`test/round22.mjs`).
+- **One fact about somebody doesn't hide them.** Forgetting "Plays tennis with Linda" keeps "Linda called". Forgetting who somebody is ("Cousin Joaquín") hides messages that name him.
+- What companions wrote themselves (journals, jokes) is held to the stricter side: a capital letter is enough.
+- For ten minutes after something is forgotten or limited, a companion's sentence that names it is left out, and never sent again (`slips()`), unless the person said that word again.
+
+## A change made on another device
+
+Before a companion is told anything, the app asks the account whether something changed there, for at most 1.5 seconds and never while someone may be in danger (`fresh()` in `sync.js`, `freshen()` in `Chat.jsx`). On a slower connection the change counts from the next message on.
