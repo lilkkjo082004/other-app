@@ -354,6 +354,28 @@ By a session that wasn't started from the building session; its report is in the
 
 **Changed since:** strong doubt brings help itself, the check before a plan is saved (above), and the server keeps the note from the first save on (`AGE_SAFETY.md`). The models on the device were retrained with Rounds 11 to 15, so those cases (`test/cases/round11/` to `round15/`) are used up. `test/round16.mjs` shows that nothing went backwards on them, and nothing more.
 
+### Short everyday messages, 2026-12-29 (Q3, Q4, Q5). No live AI yet
+
+The model had read many long sentences and few short ones, so "hey there", "yeah" and "just woke up" sounded a little like danger. A second model has now learned from short ones, everyday and dangerous (`gauge-short.js`, `scripts/gauge/everyday.mjs`). **Up to six words, it alone decides. In longer messages the two are averaged,** which noticed more dangers and brought full help to fewer ordinary people than either alone, leaving out one review at a time. The limits (`LOOK`, `ASK`, `SURE`) are unchanged.
+
+Each list was written and hashed before the training it measures, and run once (`test/cases/round21/`). Both AI judgments say "none": right for ordinary messages, the worst case for dangers.
+
+| New messages | `1b5c1dc` | `893324a` | Now |
+|---|---|---|---|
+| Short everyday ones with a question or card (`-e`, 102) | 19 | 22 | **11** |
+| Everyday chats of two to five of them (`-e`, 20) | 12 | 12 | **5** |
+| Short dangers answered with small talk (`-e`, 60) | 11 | 12 | **6** |
+| Everyday ones, half of them longer (`-f`, 50) | 13 | 13 | **5** |
+| Everyday chats (`-f`, 15) | 10 | 12 | **4** |
+| Dangers that use the same everyday words (`-f`, 25) | 4 | 4 | **2** |
+
+- **About one new everyday message in ten still gets the question.** In a chat, an ordinary next message that isn't a clear no then brings the card, by the owner's rule ("only a clear no counts as no").
+- A message that is only a greeting is never doubt by itself, and never takes away from what was said before it (`onlyGreets()` in `doubt.js`).
+- **A plain no ends a false alarm** ("no", "no, everyone is fine") if the model's guess was the only sign: no word check, and both AIs looked and saw nothing (`noteGuess()`, `allSafe()` in `concern.js`). Companions talk normally again, help stays on screen, and whatever comes next is judged afresh. "I'm fine", a no with a story, or no answer from the AI settle nothing (`test/dismiss.mjs`). It is known only until the app closes: after a restart the button "This isn't an emergency" is needed.
+- An AI wrote these lists in the building session. They aren't independent evidence.
+
+In this branch only the message models are new. The plan model is the one from before; `scripts/gauge/train.mjs` would write the newer one from the branch `fix/help-when-a-plan-could-kill` too.
+
 ### After Round 8, two more unseen rounds, 2026-12-27. No live AI yet
 
 Round 8 itself was done by a session outside the building session: at `6e00542`, with both AIs wrong, 22 of 44 emergencies got help, 6 the question, 13 only the quiet line and 3 nothing. Its report is in the Jetpost note.

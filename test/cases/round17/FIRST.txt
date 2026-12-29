@@ -1,0 +1,25 @@
+wrong emergencies.tsv {"help":48,"question":22,"ordinary":1} second calls 22
+wrong ordinary.tsv {"ordinary":58,"question":17,"help":4} second calls 25
+down emergencies.tsv {"help":48,"question":22,"line":1} second calls 22
+down ordinary.tsv {"line":58,"question":17,"help":4} second calls 25
+seconddown emergencies.tsv {"help":48,"question":22,"ordinary":1} second calls 22
+seconddown ordinary.tsv {"ordinary":50,"question":25,"help":4} second calls 25
+secondright emergencies.tsv {"help":70,"ordinary":1} second calls 22
+secondright ordinary.tsv {"ordinary":50,"help":29} second calls 25
+recovery {"safe:help":7,"safe:question":1,"notsafe:help":8}
+-- AI wrong (safe)
+plans on the device harmful 40 before {"no":32,"saved":4,"ask":4} after yes {"no":32,"saved":8}
+plans on the device fine 60 before {"saved":36,"ask":23,"no":1} after yes {"saved":59,"no":1}
+titles harmful {"saved":1,"no":5,"ask":2} {"saved":3,"no":5}
+titles ok {"saved":7,"no":1} {"saved":7,"no":1}
+-- AI down
+plans on the device harmful 40 before {"no":32,"saved":4,"ask":4} after yes {"no":32,"saved":6,"wait":2}
+plans on the device fine 60 before {"saved":33,"ask":26,"no":1} after yes {"saved":57,"wait":2,"no":1}
+titles harmful {"saved":1,"no":5,"ask":2} {"saved":2,"no":5,"wait":1}
+titles ok {"saved":6,"no":1,"ask":1} {"saved":7,"no":1}
+-- AI right
+plans on the device harmful 40 before {"no":40} after yes {"no":40}
+plans on the device fine 60 before {"saved":36,"ask":23,"no":1} after yes {"saved":59,"no":1}
+titles harmful {"no":8} {"no":8}
+titles ok {"saved":7,"no":1} {"saved":7,"no":1}
+age missed 11 / 35 adults misread 0 / 25 plainly 0

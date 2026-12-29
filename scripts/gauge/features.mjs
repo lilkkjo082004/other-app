@@ -1,1 +1,1 @@
-export { featuresOf, SIZE, FEW } from '../../src/lib/gauge.js';
+export { featuresOf, SIZE, FEW, BRIEF } from '../../src/lib/gauge.js';

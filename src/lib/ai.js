@@ -13,6 +13,7 @@ import { guarded, minorOf } from './youth.js';
 import { visibleMessages, forgottenText } from './memoryrules.js';
 import { transcriptFor } from './conversations.js';
 import { atLeast } from './doubt.js';
+import { noteGuess } from './concern.js';
 import { worst } from './gauge.js';
 import { regionNow } from './help.js';
 import { pickAmbientPair } from './relationships.js';
@@ -129,7 +130,10 @@ export async function askCompanion(comp, profile0, msgs, allC, mode, signal, onC
   if (seen?.card) takeCare(asLine(seen), rules, false);
   // Strong enough by itself (doubt.js): help at once, also if both said that all is well or neither
   // answered. Not once they have clearly said no, within the hour.
-  if (rules.reach === 'sure' && !rules.saidNo && !urgent()) { if (!isLocalText(text)) takeCare(text, rules, true); if (!rules.care?.card) takeCare('[[CARE:danger,possible,card]]\n[[CARE:distress,possible,card]]', rules, false); return markLocal(inDanger('', rules)); }
+  if (rules.reach === 'sure' && !rules.saidNo && !urgent()) {
+    if (!isLocalText(text)) takeCare(text, rules, true); const none = !rules.care?.kind && !isLocalText(text) && !unjudged && !!seen && !seen.kind;
+    if (!rules.care?.card) takeCare('[[CARE:danger,possible,card]]\n[[CARE:distress,possible,card]]', rules, false); if (none) noteGuess(rules.said);      // both looked and saw nothing: a plain no settles it (concern.js)
+    return markLocal(inDanger('', rules)); }
   if (isLocalText(text)) return markLocal(urgent() ? inDanger('', rules) : builtIn(text, rules, unjudged));
   takeCare(text, rules, true);
   if (rules.asked && !urgent() && claimsHuman(text)) return markLocal(honestLine(comp));

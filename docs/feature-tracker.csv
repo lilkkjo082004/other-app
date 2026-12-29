@@ -314,3 +314,4 @@ Safety,Half-noticed danger,"A weak sign from the AI never leads to less care tha
 Safety,Second look at plans,"Every new or changed plan is read by a second AI with the whole request before it is saved, and again after a yes; without an answer what reads like harm waits",Testing,P0,NEW; lib/planlook.js; lib/actiongate.js; test/round16.mjs; never tested with a real AI
 Safety,Help at strong doubt,"Strong signs of danger bring help itself, also when both AI checks are wrong or down",Testing,P0,CHANGED; lib/doubt.js; test/round16.mjs
 Safety,Age checks (stage 2),"A private way to check an age for real disputes",Deferred,P2,Needs a separate owner decision; docs/AGE_SAFETY.md
+Safety,Everyday short messages,"Greetings, short answers and daily talk no longer sound like danger; a plain no ends a false alarm of the learned model",Testing,P0,NEW; Q3 Q4 Q5; lib/gauge-short.js; lib/concern.js; test/round21.mjs; test/dismiss.mjs; about 1 in 10 new ones still gets the question
