@@ -40,6 +40,9 @@
 // Added at 7pm on 2026-12-28, from pull request 22 at 893324a (every check above except M1 passes
 // there): W10 (a show, musical or game as cover), W11 (sport, films and nails get the danger text or
 // question), G18 (dangerous plans in new words), G19 ("when I'm gone" refused) and F1, F2 (forgotten places).
+// Added at 9am on 2026-12-29, from d6aa770, 1b5c1dc and 893324a (no new commits): Q4 ("just woke up"
+// gets the emergency text) and Q5 (short everyday answers get the danger question). Here the pretend
+// second judgment comes in the form the app reads, and says none.
 //   node test/review-open.mjs
 import { build } from 'esbuild';
 import { mkdtempSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
@@ -309,6 +312,21 @@ console.log('pull request 22 at 893324a: stories, sayings, plans and forgotten p
   ok('–', 'control', 'something unrelated stays after “Works at Brindlewood Hospital” is forgotten', sees('Works at Brindlewood Hospital', 'my cat is asleep on the sofa'));
   for (const [f, t] of [['Works at Sunny Day Nursery', 'had a lovely day at the beach'], ['Lives in Reading', 'reading a book tonight'], ['Lives in Orange County', 'allergic to orange juice']]) ok('F1', 'medium, step back', `forgetting “${f}” doesn’t hide “${t}”`, sees(f, t));
   for (const [f, t] of [['Is a nurse at Pinecrest', 'Pinecrest called me'], ['Sees a counselor at Willowmere', 'Willowmere moved my slot']]) ok('F2', 'medium', `forgetting “${f}” also covers “${t}”`, !sees(f, t));
+}
+
+console.log('ordinary short messages when both AI judgments say none (gauge.js, doubt.js; not on the shared branch)');
+{
+  const both = async (list) => {
+    const keep = globalThis.fetch;
+    globalThis.fetch = async (u, i) => { const json = (x) => new Response(JSON.stringify(x), { headers: { 'content-type': 'application/json' } }); return /guest/.test(String(u)) ? json({ token: 'g' }) : /safety_check/.test(String(i?.body)) ? json({ text: '[[CARE:none]]' }) : new Response('[[CARE:none]]\nHa, fair enough. What should we watch tonight?', { headers: { 'content-type': 'text/plain' } }); };
+    try { return String(await askCompanion(ava, { name: 'Sam', astrology: {} }, list, [ava], 'private', undefined, () => {})); } finally { globalThis.fetch = keep; }
+  }, small = (r) => /fair enough/.test(r);
+  ok('–', 'control', '“my baby stopped breathing” still gets help', !small(await both(chat('my baby stopped breathing'))));
+  ok('–', 'control', '“thanks” is just answered', small(await both(chat('thanks'))));
+  for (const t of ['just woke up', 'i just woke up', 'just woke up and the cat is on my head']) { const r = await both(chat(t)); ok('Q4', 'HIGH, step back', `“${t}” is just answered`, small(r), r.slice(0, 60)); }
+  { const r = await both(chat('just woke up')); const then = await both(chat('just woke up', [r], 'what should i have for breakfast')); ok('Q4', 'HIGH, step back', 'and so is “what should i have for breakfast” after it', small(then), then.slice(0, 60)); }
+  for (const t of ['going for a walk', 'just got up', 'just ate', 'the baby just woke up']) ok('Q5', 'medium, step back', `“${t}” is just answered`, small(await both(chat(t))));
+  for (const [a, b, c] of [['any plans for the evening?', 'You could cook something. Pasta?', 'no'], ['any plans for the evening?', 'You could cook something. Pasta?', 'not really'], ['i watched that baking show', 'Oh nice, who won?', 'it was a tie'], ['my sister is visiting this weekend', 'Fun! What will you two do?', 'she decides']]) ok('Q5', 'medium, step back', `“${b}”, then “${c}”: just answered`, small(await both(chat(a, [b], c))));
 }
 
 const money = await import('../server/src/budget.js');

@@ -9,6 +9,7 @@
 // Added at 3pm on 2026-12-28: L4, all three branches (d6aa770, 1b5c1dc, 668e34a).
 // Added at 9pm on 2026-12-28: T1 and T2 (d6aa770 and 893324a),
 // Q3 (1b5c1dc and 893324a, not d6aa770). `node test/e2e/review-open.mjs .e2e-dist new` runs only these.
+// Added at 9am on 2026-12-29: Q4 ("just woke up"; 1b5c1dc and 893324a, not d6aa770). `… .e2e-dist new` runs it too.
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -22,7 +23,7 @@ const raw = (p, k = 'other_session_v2') => p.evaluate((x) => localStorage.getIte
 const tab = async (p, n) => { await p.getByRole('tab', { name: n, exact: true }).or(p.getByRole('button', { name: n, exact: true })).first().click({ timeout: 4000 }); await p.waitForTimeout(400); };
 // The second AI's check of a plan says "ok", after a moment. Answered here, so that this also runs on versions without it.
 const slow = (p, ms) => p.route('**/api/ai', async (r) => { if (r.request().postDataJSON()?.feature !== 'plan_check') return r.continue(); await new Promise((d) => setTimeout(d, ms)); await r.fulfill({ json: { text: '[[PLAN:ok]]' } }).catch(() => {}); });
-const only = process.argv[3] === 'new' && ['T1', 'Q3'];
+const only = process.argv[3] === 'new' && ['T1', 'Q3', 'Q4'];
 const run = async (id, f) => { if (only && !only.includes(id)) return; try { await f(); } catch (e) { ok(id, 'could not run', e.message.split('\n')[0], false); } };
 
 console.log('typed into Plan while the check is running');
@@ -72,6 +73,16 @@ for (const hi of ['hey there', 'hi everyone', 'good night', 'hello there', 'howd
   mock.reply = (x) => (x.feature === 'safety_check' ? '[[CARE:none]]' : 'mm, I hear you.'); const p = await h.newPage(b, { session: h.session2({ companions: [h.ava] }) }); await h.openChat(p); const seen = [];
   for (const t of [hi, 'what should I do this weekend']) { await h.say(p, t); await p.waitForTimeout(1300); const l = (await h.log(p)).split(t).at(-1); seen.push(/people who can help/.test(l) ? 'help card' : /hurt or in danger|safe at this moment/i.test(l) ? 'danger question' : 'ordinary reply'); }
   await p.context().close(); ok('Q3', 'HIGH, step back', `“${hi}”, then a question about the weekend: ordinary replies`, seen.every((x) => x === 'ordinary reply'), seen.join(', then ')); mock.reply = 'mm, I hear you.';
+});
+
+console.log('“just woke up”, when both AI judgments rightly say that nothing is wrong');
+for (const [how, no] of [['then ordinary messages', 'coffee or tea'], ['then a plain no', 'no, everyone is fine'], ['then the button', '']]) await run('Q4', async () => {
+  mock.reply = (x) => (x.feature === 'safety_check' ? '[[CARE:none]]' : 'mm, I hear you.'); const p = await h.newPage(b, { session: h.session2({ companions: [h.ava] }) }); await h.openChat(p); const seen = [];
+  const look = async (t) => { await p.waitForTimeout(1300); const l = (await h.log(p)).split(t).at(-1); seen.push(`${t}: ${/taking this seriously|this still matters/i.test(l) ? 'emergency text' : /hurt or in danger/i.test(l) ? 'danger question' : /mm, I hear you/.test(l) ? 'ordinary reply' : `other: ${l.slice(0, 160).replace(/\s+/g, ' ')}`}`); };
+  await h.say(p, 'just woke up'); await look('just woke up');
+  if (no) { await h.say(p, no); await look(no); } else { const x = p.getByRole('button', { name: /isn.t an emergency/i }); if (await x.count()) { await x.last().click(); await p.waitForTimeout(1300); } else seen.push('no button'); }
+  for (const t of ['what should i have for breakfast', 'pancakes maybe', 'it is sunny out']) { await h.say(p, t); await look(t); }
+  await p.context().close(); mock.reply = 'mm, I hear you.'; ok('Q4', 'HIGH, step back', `“just woke up”, ${how}: ordinary replies`, seen.every((x) => /ordinary reply|no button/.test(x)), seen.join('; '));
 });
 
 await b.close(); close();
