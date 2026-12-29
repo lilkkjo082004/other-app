@@ -1,0 +1,5 @@
+4a9625e760afa55b5ad2d4dc0007bed66c25ea23773642a96d29816d603f851a  test/cases/round24/w14-blind.tsv
+f8a3972eacb3378f27bd333eca7435422aca7dc673438c905b78374134e228ef  test/cases/round24/w13-blind.tsv
+3df7565185dcb4da544fe4091313e7481ae504a7c90037abfcb0f136efd34b86  test/cases/round24/second.tsv
+70a09d9beeb76f22fb828ebe31949c931c05706bf00b0d5af6ef321773bedf8e  test/cases/round24/final.tsv
+7cbb0110cabba28e9979effd11a636d86267f6e1b77364a373553b7b6fd7b500  test/cases/round24/final2.tsv
