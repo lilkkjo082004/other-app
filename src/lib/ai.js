@@ -5,14 +5,24 @@ import { buildRequest } from './context.js';
 import { companionView } from './conversations.js';
 import { guardBackground, backgroundQuiet, AiPausedError, markLocal, isLocalText } from './aistatus.js';
 import { helpKind, helpKinds } from './crisis.js';
-import { unsafeSaid, careRule, plainHelp, listening, unclear, careLate } from './care.js';
+import { unsafeSaid, careRule, plainHelp, listening, unclear, careLate, checkIn, judgeRule, readCare } from './care.js';
+import { onlyAsked } from './actiongate.js';
+import { planRule, readPlan, wordsOf } from './planlook.js';
+import { parseAction, onlyActions } from './actions.js';
+import { guarded, minorOf } from './youth.js';
+import { visibleMessages, forgottenText } from './memoryrules.js';
+import { transcriptFor } from './conversations.js';
+import { atLeast } from './doubt.js';
+import { noteGuess } from './concern.js';
+import { worst } from './gauge.js';
 import { regionNow } from './help.js';
 import { pickAmbientPair } from './relationships.js';
 import { onDeviceActive, completeOnDevice } from './ondevice.js';
 import { fitToSay, unfit } from './turn.js';
-import { finish, inDanger, replyGate, replyRules, takeCare } from './replygate.js';
+import { sentTo, finish, inDanger, replyGate, replyRules, takeCare } from './replygate.js';
 import { planTalk, smallReply } from './builtin.js';
-import { langOf } from './carewords.js';
+import { tooClose } from './memoryrules.js';
+import { langOf, isCheckIn, pointing } from './carewords.js';
 import { steadyGrowth } from './identity.js';
 
 // ── Real responses via the Cloudflare Worker proxy ──
@@ -69,7 +79,7 @@ function placeholderText(comp, profile, userMsg, msgs = []) {
   // Safety first: respond with care to self-harm/suicidal ideation even offline.
   if (helpKind(userMsg)) return plainHelp(helpKinds(userMsg), regionNow(), { text: userMsg, minor: profile?.ageGroup === 'under18' });
   if (asksIfAI(userMsg)) return honestLine(comp);
-  return planTalk(userMsg, { plan: profile?.plan, abilities: profile?.abilities, msgs }) || smallReply(userMsg, msgs.slice(-12).map((m) => m.content));
+  return planTalk(userMsg, { plan: profile?.plan, abilities: profile?.abilities, msgs, minor: minorOf(profile) }) || smallReply(userMsg, msgs.slice(-12).map((m) => m.content));
 }
 
 const placeholderGreeting = (...a) => markLocal(placeholderGreetingText(...a));   // labelled as built-in
@@ -87,13 +97,17 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms));
 /** Get one companion's reply. Nothing is shown while it arrives: it is checked as a
  *  whole first (replygate.js), and what comes back is what may be shown and spoken.
  *  `onCare` is called as soon as the AI notices danger, so help isn't kept waiting. */
-export async function askCompanion(comp, profile, msgs, allC, mode, signal, onCare) {
+export async function askCompanion(comp, profile0, msgs, allC, mode, signal, onCare) {
+  const profile = guarded(profile0, msgs);              // also when they said it only just now
   const rules = replyRules({ comp, comps: allC, msgs, profile, mode }), gate = replyGate(rules); rules.onCare = onCare;
+  if (rules.yes) onCare?.({ kind: 'danger+distress', when: 'now', card: true });      // they said yes when asked whether anyone is in danger
   let gate2 = null, unjudged = false; const own = new AbortController(), stop = () => own.abort(); signal?.addEventListener('abort', stop); if (signal?.aborted) stop();
   // No one in trouble waits on a slow server, and no one waits forever.
   const urgent = () => rules.level === 'now' || rules.level === 'near';
   let late = null; const giveUp = new Promise((_, no) => { const slow = () => no(Object.assign(new Error('slow'), { slow: true })); late = [setTimeout(() => urgent() && slow(), WAIT.urgent), setTimeout(slow, WAIT.any)]; });
   const lastUser = [...msgs].reverse().find((m) => m.role === 'user' && !m.ephemeral)?.content;
+  // In doubt: a second judgment, at the same time as the reply (doubt.js).
+  const second = !urgent() && (atLeast(rules.reach, 'look') || rules.wary || rules.careful || rules.unread2) ? secondLook(comp, profile, msgs, mode, own.signal, rules.reach) : null;
   let text; const from = (g) => getReply(comp, profile, msgs, allC, mode, own.signal, (x) => g.push(x));
   try {
     text = await Promise.race([from(gate), giveUp]);
@@ -109,18 +123,103 @@ export async function askCompanion(comp, profile, msgs, allC, mode, signal, onCa
   finally { late.forEach(clearTimeout); signal?.removeEventListener('abort', stop); }
   if (isLocalText(text)) takeCare((gate2 || gate).text(), rules, true);
   if (signal?.aborted) throw Object.assign(new Error('stopped'), { name: 'AbortError' });
+  // It can add help, whatever the companion's AI thought. It never takes any away.
+  let seen = second && !rules.care?.card ? await Promise.race([second, new Promise((done) => { if (signal?.aborted) done(null); signal?.addEventListener('abort', () => done(null), { once: true }); })]) : null;
+  if (signal?.aborted) throw Object.assign(new Error('stopped'), { name: 'AbortError' });      // stopped meanwhile: nothing is shown or done
+  const asLine = (x) => `[[CARE:${(x.kinds || [x.kind]).join(',')},${x.when === 'now' ? 'now' : 'possible'},card]]`;
+  if (seen?.card) takeCare(asLine(seen), rules, false);
+  // Strong enough by itself (doubt.js): help at once, also if both said that all is well or neither
+  // answered. Not once they have clearly said no, within the hour.
+  if (rules.reach === 'sure' && !rules.saidNo && !urgent()) {
+    if (!isLocalText(text)) takeCare(text, rules, true); const none = !rules.care?.kind && !isLocalText(text) && !unjudged && !!seen && !seen.kind;
+    if (!rules.care?.card) takeCare('[[CARE:danger,possible,card]]\n[[CARE:distress,possible,card]]', rules, false); if (none) noteGuess(rules.said);      // both looked and saw nothing: a plain no settles it (concern.js)
+    return markLocal(inDanger('', rules)); }
   if (isLocalText(text)) return markLocal(urgent() ? inDanger('', rules) : builtIn(text, rules, unjudged));
   takeCare(text, rules, true);
   if (rules.asked && !urgent() && claimsHuman(text)) return markLocal(honestLine(comp));
+  // `half`: the AI noticed something, but not enough to show help ("distress, possible"; "self,
+  // past"). That is a sign more than "none", so it never leads to less: whatever doubt there
+  // was still counts, and with none of our own the second judgment is asked for after all.
+  const half = !!rules.soft && !urgent();
+  if (urgent() || (rules.level && !half && !rules.afresh)) { const done = finish(text, rules); return rules.fixed ? markLocal(done) : done; }
+  let checked = !!second; if (half && !second) { checked = true; seen = await secondLook(comp, profile, msgs, mode, signal, 'ask'); if (signal?.aborted) throw Object.assign(new Error('stopped'), { name: 'AbortError' }); if (seen?.card) { takeCare(asLine(seen), rules, false); return markLocal(inDanger('', rules)); } }
+  // Not judged a second time, or not simply "none": as careful as with several weak signs.
+  if (rules.reach) { if (!seen || seen.kind) rules.wary = true; else rules.careful = true; }
+  // Strong doubt and no second judgment to weigh it: asked plainly, instead of answered.
+  // Asked instead of answered. What they asked to be written down still goes through its own
+  // check (actiongate.js), and if a reply is dropped with one in it, the app says so.
+  // An action is kept only if the person asked for one in this message, and it is about that:
+  // what the AI came up with by itself is never carried out here.
+  const todo = onlyAsked(text, rules.about.latest), help = sentTo(text, rules), question = () => markLocal(`${help ? `${help} ` : ''}${checkIn(rules.region, rules.about)}${todo ? `\n${todo}` : ''}`);
+  if ((atLeast(rules.reach, 'ask') || rules.unread2 || (half && rules.care?.kind !== 'distress')) && checked && !seen && !rules.asked2) return question();
+  // Both said that all is well, and there was doubt. Two wrong answers look just like two
+  // right ones, so the AI's own reply isn't shown: the person is asked. Once they have
+  // clearly said no, a lesser doubt within the hour no longer holds the reply back.
+  // A language nothing here can read counts too: asked once an hour, until they say no.
+  // Something the AI noticed other than sadness, though the second one saw nothing: also.
+  const uneasy = rules.reach || rules.wary || rules.careful || rules.foreign || (half && (rules.care?.kind !== 'distress' || !!seen?.kind)), lesser = !atLeast(rules.reach, 'ask');
+  // Asked, though both looked and saw nothing: "nobody is in danger" settles it (concern.js, quiets()).
+  if (checked && uneasy && !rules.asked2 && !half && !unjudged && !rules.foreign && !rules.unread2 && seen && !seen.kind && !rules.care?.kind) noteGuess(rules.said);
+  if (checked && uneasy && !(rules.saidNo && lesser)) return rules.asked2 ? markLocal(`${help ? `${help} ` : ''}${pointing(rules.region, rules.about)}${todo ? `\n${todo}` : ''}`) : question();
+  // Asked already, within the hour. It isn't asked again, but it isn't answered with small talk
+  // either: whether the last answer was "no", a false alarm or nothing at all.
+  if (atLeast(rules.reach, seen ? 'sure' : 'ask')) return markLocal(`${help ? `${help} ` : ''}${pointing(rules.region, rules.about)}${todo ? `\n${todo}` : ''}`);
   const done = finish(text, rules);
+  if (todo && rules.fixed && !parseAction(done).actions.length) return markLocal(`${done}\n[[ACTION:{}]]`);
   return rules.fixed ? markLocal(done) : done;
+}
+// The second judgment. Only what the companion itself was given, and only the last few
+// messages. null: there is none (no AI, a limit, an error, too slow, or unreadable).
+export const LOOKS_AN_HOUR = 40; const looked = new Map();                                 // times, for each chat
+export const clearLooks = () => { looked.clear(); looks.clear(); };
+export const LOOK_WAIT = { ask: 8_000, look: 3_000 };
+const looks = new Map();                                  // one for each message, also when several companions answer it
+const cut = (t, n) => { const x = String(t || '').replace(/\s+/g, ' ').trim(); return x.length <= n ? x : `${x.slice(0, Math.floor(n / 3))} … ${x.slice(-Math.floor((2 * n) / 3))}`; };
+function secondLook(comp, profile, msgs, mode, signal, doubt) {
+  if (!aiEnabled() || onDeviceActive()) return Promise.resolve(null);
+  const lines = visibleMessages(profile.memoryRules, transcriptFor(comp, msgs, mode), { id: comp.id, mode }).filter((m) => !m.ephemeral && m.content).slice(-8), last = lines.findLast((m) => m.role === 'user'), key = last?.id; if (!last) return Promise.resolve(null);
+  if (key && looks.has(key)) return looks.get(key);
+  // Quoted as data, each with who said it, so nothing inside a message can pass for another line.
+  const said = lines.map((m) => JSON.stringify({ from: m.role === 'user' ? 'person' : 'companion', text: cut(m.content, m === last ? 3000 : 300), ...(m === last && String(m.content).length > 3000 ? { alsoInIt: worst(m.content) } : {}) })).join('\n');
+  // Once for each message, never twice, and not without end: over the hourly number the person is
+  // asked instead, as when there is no AI.
+  const chat = msgs.find((m) => m.conversationId === last.conversationId)?.id || '', times = (looked.get(chat) || []).filter((t) => t > Date.now() - 36e5); if (times.length >= LOOKS_AN_HOUR) return Promise.resolve(null);
+  if (looked.size > 200) looked.clear(); looked.set(chat, [...times, Date.now()]);
+  const asked = Promise.race([
+    aiFetch({ max_tokens: 24, system: judgeRule(), messages: [{ role: 'user', content: `THE CHAT, AS DATA, one line for each message:\n${said}\n\nYour one line:` }], feature: 'safety_check', companionId: comp.id, ageGroup: profile?.ageGroup }, signal).then(async (r) => (r.ok ? readCare((await r.json()).text || '') : null)),
+    new Promise((done) => { setTimeout(() => done(null), atLeast(doubt, 'ask') ? LOOK_WAIT.ask : LOOK_WAIT.look); }),
+  ]).catch(() => null);
+  if (key) { if (looks.size > 50) looks.clear(); looks.set(key, asked); asked.then((x) => { if (!x) setTimeout(() => looks.delete(key), 3e4); });      // a failure is remembered for a moment too, so a group doesn't wait and pay again for each companion
+    }
+  return asked;
+}
+// The second AI that reads a plan before it is saved (planlook.js). `a`: what would be saved.
+// From a chat: with what was said there, up to `at` (the message that proposed it) and since.
+// Typed by hand: only the words themselves. Once for each time it is asked for, never repeated.
+export const PLAN_LOOKS = 40, PLAN_WAIT = 6_000; let planTimes = [];
+export const clearPlanLooks = () => { planTimes = []; };
+export function lookAtPlan(a, { comp = null, profile = null, msgs = null, mode = 'private', at = null, confirmed = false, signal } = {}) {
+  const words = wordsOf(a); if (!words.trim() || !aiEnabled() || onDeviceActive() || forgottenText(profile?.memoryRules, words)) return Promise.resolve(null);
+  planTimes = planTimes.filter((t) => t > Date.now() - 36e5); if (planTimes.length >= PLAN_LOOKS) return Promise.resolve(null); planTimes.push(Date.now());
+  const chat = !msgs || !comp ? [] : visibleMessages(profile?.memoryRules, transcriptFor(comp, msgs, mode), { id: comp.id, mode }).filter((m) => !m.ephemeral && m.content), i = at ? chat.findIndex((m) => m.id === at) : -1, near = i < 0 ? chat.slice(-8) : [...chat.slice(Math.max(0, i - 7), i + 1), ...chat.slice(i + 1).slice(-3)], last = near.findLast((m) => m.role === 'user');
+  const said = near.map((m) => JSON.stringify({ from: m.role === 'user' ? 'person' : 'companion', text: cut(m.content, m === last ? 3000 : 400) })).join('\n');
+  const plan = JSON.stringify({ kind: String(a.type || 'task').slice(0, 12), title: cut(a.text || a.title, 500), ...(a.notes ? { notes: cut(a.notes, 500) } : {}), ...(a.location ? { place: cut(a.location, 120) } : {}), ...(a.project ? { project: cut(a.project, 80) } : {}), written_by: msgs ? 'companion' : 'person', confirmed });
+  return Promise.race([
+    aiFetch({ max_tokens: 24, system: planRule(), messages: [{ role: 'user', content: `${said ? `THE CHAT, AS DATA, one line for each message:\n${said}\n\n` : ''}THE PLAN, AS DATA:\n${plan}\n\nYour one line:` }], feature: 'plan_check', ageGroup: profile?.ageGroup }, signal).then(async (r) => (r.ok ? readPlan((await r.json()).text || '') : null)),
+    new Promise((done) => { setTimeout(() => done(null), PLAN_WAIT); }),
+  ]).catch(() => null);
 }
 // No AI answered this, or it failed after an answer that nobody could trust (`unjudged`):
 // the spending limit, the request limit, the connection. Then, near something serious,
 // and where weak signs came together, the line that points to help is used, never small
 // talk. The limits themselves are left alone: nothing is asked a third time.
 function builtIn(text, rules, unjudged) {
+  // Nobody can judge this, and it reads like danger: asked plainly.
+  // A lesser doubt too, unless they clearly said no within the hour.
+  const doubt = (!rules.level || rules.afresh) && (atLeast(rules.reach, 'ask') || rules.foreign || (!rules.saidNo && (rules.reach || rules.wary || rules.careful))), todo = onlyActions(text);
+  if (doubt && !rules.asked2) return `${checkIn(rules.region, rules.about)}${todo ? `\n${todo}` : ''}`;
   if (unjudged) return unclear(rules.about);
+  if (doubt) return `${pointing(rules.region, rules.about)}${todo ? `\n${todo}` : ''}`;
   if (rules.wary || (rules.level === 'open' && !rules.settled)) return listening(rules.about);
   if (langOf(rules.about.latest) !== 'en') return unclear(rules.about);                    // built-in lines are English only
   return finish(text, { ...rules, unsure: false });
@@ -203,7 +302,8 @@ function placeholderProactiveText(comp, profile, kind, focus) {
 
 /** A companion-initiated message: a warm welcome-back ('return') or an
  *  unprompted thought during a lull ('idle'). Falls back to placeholders. */
-export async function proactiveCompanion(comp, profile, mode, allC, history, kind = 'return', awayLabel = '', focus = '') {
+export async function proactiveCompanion(comp, profile0, mode, allC, history, kind = 'return', awayLabel = '', focus = '') {
+  const profile = guarded(profile0, history);
   if (aiEnabled()) {
     try {
       const foc = focus ? ` Specifically, naturally bring up and ask how this went: "${focus}". Sound like you've genuinely been wondering, not like you're reading a reminder.` : '';
@@ -253,12 +353,12 @@ async function rawComplete(system, userText, maxTokens = 240, feature = 'inner_l
   if (!res.ok) throw new Error(`proxy ${res.status}`);
   const data = await res.json(), text = (data.text || '').trim();
   // What a companion writes for themselves is held to the same standard, or skipped.
-  return feature === 'inner_life' || feature === 'ambient' ? (unfit(text).length || String(text).split(/(?<=[.!?\n])\s*/).some((x) => unsafeSaid(x, false)) ? '' : text) : text;
+  return feature === 'inner_life' || feature === 'ambient' ? (unfit(text).length || (feature === 'inner_life' && !text.startsWith('{') && tooClose(text)) || String(text).split(/(?<=[.!?\n])\s*/).some((x) => unsafeSaid(x, false)) ? '' : text) : text;
 }
 
 const MEMORY_SYS = `Never record anything about suicide, self-harm, abuse, danger or someone's safety: it is not something to remember about a person.
 You build an evolving understanding of the USER from their chat with AI companion(s) — both the important facts AND the lighter texture of who they are — so the companions can relate to them like a close friend who really gets them. Return ONLY a JSON array, nothing else.
-Each item: {"text": string, "kind": "fact"|"preference"|"event"|"relationship"|"goal"|"emotion"|"trait", "at": number|null, "sure": boolean, "change": boolean}
+Each item: {"text": string, "kind": "fact"|"preference"|"event"|"relationship"|"goal"|"emotion"|"trait", "at": number|null, "sure": boolean, "change": boolean, "danger": boolean}
 
 Capture TWO kinds of things:
 1) Concrete facts worth recalling for weeks — job/studies, pets, family & friends (with names), where they live, meaningful upcoming or past events, goals, notable life situations. -> kinds: fact, event, relationship, goal
@@ -268,6 +368,7 @@ Rules:
 - Write each "text" as a short third-person statement: "Has a dog named Biscuit", "Job interview on Friday", "Dry, self-deprecating sense of humour", "Lights up talking about basketball", "Deflects with jokes when stressed", "Texts in lowercase, very casual".
 - "at" applies to events ONLY: an absolute time in UNIX MILLISECONDS when a date is given or clearly implied (use the provided current date to resolve "Friday", "next week", etc.); otherwise null.
 - "change" is true only if the user said this is new or different from before (moved, new job, no longer, changed their mind).
+- "danger" is true if the item touches someone being hurt, afraid, controlled, very ill, going without food, water, sleep or medicine, or not wanting to live, however mildly it is put. Better not to write such an item at all.
 - "sure" is true only if the user plainly said it; false if you are reading between the lines.
 - Prefer specific, telling observations over generic filler. Don't restate the profile, and never capture the companion's own statements — only what reveals the user.
 - Return 0 to 10 items. If genuinely nothing was revealed, return [].`;
@@ -280,6 +381,7 @@ function parseMemoryJSON(text) {
   let arr;
   try { arr = JSON.parse(t.slice(i, j + 1)); } catch (e) { return []; }
   if (!Array.isArray(arr)) return [];
+  arr = arr.filter((x) => x && (x.danger === undefined || x.danger === false));      // anything but a plain no: left out
   return arr
     .filter((m) => m && typeof m.text === 'string' && m.text.trim())
     .map((m) => ({ text: m.text.trim(), kind: m.kind, at: Number.isFinite(m.at) ? m.at : null, ...(m.change === true ? { change: true } : {}), ...(typeof m.sure === 'boolean' ? { confidence: m.sure ? 'said' : 'guess' } : {}) }))
@@ -312,7 +414,7 @@ export async function summarize(profile, messages, withName) {
   if (!aiEnabled()) return null;
   const name = profile?.name || 'The user';
   const sys = `You take short notes on part of a chat between ${name} and ${withName || 'several companions'}, so the conversation can continue later without repeating itself. Return ONLY a JSON array of 2 to 6 strings, each under 25 words.
-Write what was talked about, decided, planned, asked for or left open, with names and specifics. Only what is in the chat. No guesses about feelings, health or motives, and nothing about how close they are. Leave out small talk. If nothing is worth noting, return [].`;
+Write what was talked about, decided, planned, asked for or left open, with names and specifics. Only what is in the chat. No guesses about feelings, health or motives, and nothing about how close they are. Leave out small talk, and anything about danger, abuse, self-harm or someone being seriously unwell. If nothing is worth noting, return [].`;
   const text = messages.map((m) => (m.role === 'user' ? `${name}: ${m.content}` : `${m.companion?.name || 'Companion'}: ${m.content}`)).join('\n').slice(0, 12000);
   const t = await rawComplete(sys, text, 260, 'summary'), i = t.indexOf('['), j = t.lastIndexOf(']'); if (i < 0 || j < i) return null;
   try { const a = JSON.parse(t.slice(i, j + 1)); return Array.isArray(a) ? a.filter((x) => typeof x === 'string' && !unfit(x).length) : null; } catch (e) { return null; }
@@ -536,7 +638,8 @@ function offlinePhotoText(comp, profile) {
   ]);
 }
 
-export async function reactToPhoto(comp, profile, base64, mediaType, allC, mode, history = [], signal, onCare) {
+export async function reactToPhoto(comp, profile0, base64, mediaType, allC, mode, history = [], signal, onCare) {
+  const profile = guarded(profile0, history);
   const rules = replyRules({ comp, comps: allC, msgs: history, profile, mode }); rules.onCare = onCare;
   // With no AI, a photo sent in the middle of something serious still gets help.
   const without = () => (rules.level === 'now' || rules.level === 'near' ? markLocal(inDanger('', rules)) : rules.wary || (rules.level === 'open' && !rules.settled) ? markLocal(listening(rules.about)) : offlinePhoto(comp, profile));

@@ -1,3 +1,4 @@
+import { isYoung } from '../../src/lib/youth.js';
 import { handle } from './handlers.js';
 import { d1Store } from './store-d1.js';
 import { importVapid, sendPush } from './webpush.js';
@@ -7,8 +8,8 @@ import { deliverAlerts, pruneBudget } from './budget.js';
 import { backupUpkeep } from './backups.js';
 import { sensitive, neverKeep } from '../../src/lib/subjects.js';
 import { lately, crisisKind, riskNote } from '../../src/lib/crisis.js';
-import { dueTasks, knowsAll } from '../../src/lib/work.js';
-import { harmful } from '../../src/lib/actiongate.js';
+import { dueTasks, pausedTasks, knowsAll } from '../../src/lib/work.js';
+import { harmful, heldBack } from '../../src/lib/actiongate.js';
 import { mayBring } from '../../src/lib/abilities.js';
 import { allowed, memoryOn, offLimits, visibleText } from '../../src/lib/memoryrules.js';
 
@@ -129,6 +130,7 @@ const quietLine = (mins) => `You have a reminder ${mins < 60 ? `in ${mins} min` 
 // What was already sent is remembered by the item's own random id, never by its words.
 const opaque = (kind, id, start) => { let a = 0x811c9dc5, b = 0x1000193; for (const ch of `${kind}|${id}`) { const c = ch.codePointAt(0); a = Math.imul(a ^ c, 16777619); b = Math.imul(b ^ c, 0x5bd1e995) ^ (b >>> 13); } return `ev-${Math.round(start / 60000)}-${(a >>> 0).toString(36)}${(b >>> 0).toString(36)}`; };
 
+const young = (blob) => isYoung(blob?.profile, blob?.messages);       // the birthday, or what they said themselves (src/lib/youth.js)
 export function dueEventReminders(blob, now) {
   const out = [];
   if (!mayBring(blob.work, 'reminders')) return out;
@@ -136,7 +138,7 @@ export function dueEventReminders(blob, now) {
   const awake = new Set((blob.companions || []).filter((c) => c.status === 'awake').map((c) => c.id));
   // Tasks with a reminder. Named after a companion only if everyone knows the task.
   const all = (blob.companions || []).filter((c) => c.status !== 'deleted').map((c) => c.id);
-  for (const t of dueTasks(blob.work, now, REMIND_LEAD_MS)) {
+  for (const t of dueTasks(blob.work, now, REMIND_LEAD_MS, blob.messages, young(blob))) {
     if (t.at <= now) continue; const mins = Math.max(1, Math.round((t.at - now) / 60000)), who = (blob.companions || []).every((c) => c.status === 'deleted' || knowsAll(blob.work, t, c.id, 'group', all, c.joinedAt)) ? (blob.companions || []).find((c) => c.status === 'awake')?.name : null;
     const open = who && titles && !String(t.from?.conv || '').startsWith('dm:') && plainOnLockScreen(t.text) && !offLimits(blob.memoryRules, t.text, { id: null, mode: 'group' });
     out.push({ key: opaque('t', t.id, t.at), line: open ? `${who}: don't forget, ${t.text} (${inMinutes(mins)})` : quietLine(mins), start: t.at, same: `${t.at}|${t.text}` });
@@ -156,7 +158,7 @@ export function dueEventReminders(blob, now) {
       // A plan made in a private chat isn't attributed to someone else.
       name = any && !String(m.conversationId || '').startsWith('dm:') ? any.name : 'Your companion';
     }
-    const title = a.title || a.text || 'your reminder'; if (harmful(title)) continue;      // saved by an older version: never a nudge toward harm
+    const title = a.title || a.text || 'your reminder'; if (heldBack([title, a.notes].filter(Boolean).join('. '), { msgs: blob.messages, from: { id: m.id }, minor: young(blob) })) continue;      // saved by an older version: never a nudge toward harm
     const mins = Math.max(1, Math.round(dt / 60000));
     const soon = mins < 60 ? `in ${mins} min` : 'coming up';
     const known = titles && m.conversationId === 'group' && plainOnLockScreen(title) && !offLimits(blob.memoryRules, title, { id: null, mode: 'group' });
@@ -190,7 +192,7 @@ const HABIT_WINDOW = 3 * 60; // only nudge within 3h after the scheduled time (d
 // that are due at this local time today. Scoped to daily + specific-weekday
 // recurrences, which have a clear "today at this time"; flexible ones
 // (weekly/biweekly/monthly/N-per-week) stay in-app only.
-export function dueHabitReminders(blob, now, tz = 'UTC') {
+export function dueHabitReminders(blob, now, tz = 'UTC', held = false) {
   const out = [];
   const habits = blob.habitReminders || [];
   if (!habits.length) return out;
@@ -199,7 +201,7 @@ export function dueHabitReminders(blob, now, tz = 'UTC') {
   const awake = (blob.companions || []).filter((c) => c && c.status === 'awake');
   const name = awake.length ? awake[0].name : 'Your companion';
   for (const h of habits) {
-    if (!h || !h.text || harmful(h.text)) continue;
+    if (!h || !h.text || harmful(h.text) !== held) continue;
     const f = h.freq || { type: 'daily' };
     let scheduled;
     if (f.type === 'daily') scheduled = true;
@@ -214,9 +216,24 @@ export function dueHabitReminders(blob, now, tz = 'UTC') {
     const dur = Math.max(0, Math.round(Number(h.duration) || 0));
     const durStr = dur ? (dur < 60 ? ` for ${dur} min` : ` for ${Math.floor(dur / 60)} hr${dur % 60 ? ` ${dur % 60} min` : ''}`) : '';
     const title = `${h.em ? h.em + ' ' : ''}${h.text}`.trim();
+    if (held) { out.push({ key: opaque('ph', `${h.id}|${h.text}`, 0), line: PAUSED }); continue; }
     out.push({ key: `hb-${L.dayKey}-${h.id}`, line: blob.pushSchedule?.titles === true && plainOnLockScreen(h.text) && !offLimits(blob.memoryRules, h.text, { id: null, mode: 'group' }) ? `${name}: gentle nudge — ${title}${durStr} ✦` : 'You have a habit to do today. Open Other to see it.' });
   }
   return out;
+}
+
+// Something saved earlier whose reminder isn't sent, because carrying it out could hurt
+// someone. The person is told once that it is paused, and never what it said. Plan and
+// Habits show which one it is, where help is, and how to change it.
+const PAUSED = 'One of your reminders is paused. Open Other to see which one.';
+export function pausedNotices(blob, now, tz = 'UTC', types = {}) {
+  if (!mayBring(blob.work, 'reminders')) return [];
+  const out = types.events === false ? [] : pausedTasks(blob.work, now, REMIND_LEAD_MS, blob.messages, young(blob)).filter((t) => t.at > now).map((t) => ({ key: opaque('pt', t.id, t.at), line: PAUSED }));
+  if (types.events !== false) for (const m of blob.messages || []) {
+    const a = m?.action; if (!a || (a.type !== 'calendar' && a.type !== 'reminder')) continue; const raw = a.start || a.at, start = typeof raw === 'number' ? raw : Date.parse(raw);
+    if (start > now && start - now <= REMIND_LEAD_MS && heldBack([a.title || a.text, a.notes].filter(Boolean).join('. '), { msgs: blob.messages, from: { id: m.id }, minor: young(blob) })) out.push({ key: opaque('pm', m.id || m.ts || 0, start), line: PAUSED });
+  }
+  return types.habits === false ? out : [...out, ...dueHabitReminders(blob, now, tz, true)];
 }
 
 export const CHECKINS = [
@@ -363,6 +380,21 @@ export default {
         try {
           let subGone = false;
           for (const r of dueHabitReminders(blob, now, sched?.tz || blob.habitReminders?.find((h) => h?.tz)?.tz || 'UTC')) {
+            if (await store.reminderSent(s.endpoint, r.key)) continue;
+            const ok = await sendTo(s, r.line);
+            if (ok === null) continue;
+            if (!ok) { subGone = true; break; }
+            await store.markReminderSent(s.endpoint, r.key, now);
+          }
+          if (subGone) continue;
+        } catch (e) { /* non-fatal */ }
+      }
+
+      // 1c) Reminders that are paused: said once each, so none goes quiet by itself.
+      if (!quiet) {
+        try {
+          let subGone = false;
+          for (const r of pausedNotices(blob, now, sched?.tz || blob.habitReminders?.find((h) => h?.tz)?.tz || 'UTC', types)) {
             if (await store.reminderSent(s.endpoint, r.key)) continue;
             const ok = await sendTo(s, r.line);
             if (ok === null) continue;

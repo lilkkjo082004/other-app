@@ -10,8 +10,9 @@
 //
 // Apps from before schemas existed send none, and count as schema 1.
 import { seal, backupsReady } from './backups.js';
-import { noteAge } from './age.js';
+import { noteAge, ageNotes, noteMarks } from './age.js';
 import { beforeErasing } from './holds.js';
+import { carryAge, withMarks, isMark, marksSince } from '../../src/lib/youth.js';
 
 export const SCHEMA = 2;
 export const MAX_STATE_BYTES = 1_900_000;      // D1 rows are limited to 2 MB
@@ -27,7 +28,8 @@ export async function readState(store, uid, schema, since) {
   if (r && r.schema > schema) return OUTDATED;
   if (schema < 2) return { status: 200, body: { state: r ? parse(r.blob) : null, updated_at: r?.updated_at || null } };
   if (r && r.rev > 0 && Number(since) === r.rev) return { status: 200, body: { unchanged: true, rev: r.rev, schema: r.schema } };
-  return { status: 200, body: { state: r ? parse(r.blob) : null, rev: r?.rev || 0, legacy_at: r && r.rev === 0 ? r.updated_at : 0, schema: r?.schema || 0, updated_at: r?.updated_at || null } };
+  const notes = await ageNotes(store, uid);
+  return { status: 200, body: { ...(notes.length ? { age_notes: notes } : {}), state: r ? parse(r.blob) : null, rev: r?.rev || 0, legacy_at: r && r.rev === 0 ? r.updated_at : 0, schema: r?.schema || 0, updated_at: r?.updated_at || null } };
 }
 
 export async function saveState(env, uid, b) {
@@ -49,10 +51,18 @@ export async function saveState(env, uid, b) {
   // no key to encrypt it, wait rather than keep a readable copy.
   const legacy = rev === 0 ? await store.getLegacyState(uid) : null;
   if (legacy && !backupsReady(env)) { console.error('BACKUP_KEY is not set: upgrades are waiting'); return { status: 503, body: { error: 'Sync is paused. Your data is safe on this device.', code: 'sync_paused' } }; }
-  const next = await store.writeState(uid, blob, { schema, rev, legacyAt: Number(b.base?.legacy_at) || 0, backup: legacy ? await seal(env, uid, legacy.blob) : null });
+  // An older or stale app may not know the marks that keep the rules for under 18. They stay, in the
+  // session if there is room, and always in the account's own list (age.js).
+  const notes = await ageNotes(store, uid), sent = Array.isArray(b.state?.messages) ? b.state.messages : null, had = sent && cur ? parse(cur.blob)?.messages : null;
+  let kept = blob; const all = sent && withMarks(Array.isArray(had) ? carryAge(had, sent) : sent, notes);
+  if (all && all !== sent) { const more = JSON.stringify({ ...b.state, messages: all }); if (new TextEncoder().encode(more).length <= MAX_STATE_BYTES) kept = more; }
+  const next = await store.writeState(uid, kept, { schema, rev, legacyAt: Number(b.base?.legacy_at) || 0, backup: legacy ? await seal(env, uid, legacy.blob) : null });
   if (next === null) return { status: 409, body: { error: 'A newer copy exists.', code: 'conflict', rev: cur?.rev || 0 } };
   if (b.drop_backup) { await beforeErasing(env, uid); await store.dropLegacyState(uid); }
-  return { status: 200, body: { ok: true, rev: next } };
+  // What is said about it is noted from the first save on, not only once it is deleted. An account
+  // that has no list yet is read through once.
+  const first = !!sent && (await store.getAgeNotes(uid)) === null, list = all ? await noteMarks(store, uid, [...all.filter(isMark), ...marksSince(first ? [] : had, sent)], first) : notes;
+  return { status: 200, body: { ok: true, rev: next, ...(all !== sent && list.length ? { age_notes: list } : {}) } };
 }
 
 // Cron: change one thing without ever overwriting a newer save.

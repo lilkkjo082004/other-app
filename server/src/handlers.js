@@ -1,10 +1,12 @@
 import { signToken, verifyToken } from './crypto.js';
 import { importVapid, sendPush } from './webpush.js';
-import { cleanRequest, worstCase, actualCost, priceOf, isBackground, GUEST_MAX_BYTES, reserve, settle, later, MICRO } from './budget.js';
+import { cleanRequest, worstCase, actualCost, priceOf, isBackground, GUEST_MAX_BYTES, reserve, settle, later, secondCheck, MICRO } from './budget.js';
 import { admin } from './admin.js';
 import { readState, saveState, SCHEMA } from './state.js';
-import { withSafety, SAFETY_BYTES } from './safety.js';
-import { ageOf } from './age.js';
+import { withSafety, asJudge, asPlanJudge, SAFETY_BYTES } from './safety.js';
+import { readPlan } from '../../src/lib/planlook.js';
+import { rulesFor, ageNotes, keepNotes } from './age.js';
+import { readCare } from '../../src/lib/care.js';
 import { applyBillingEvent, sameSecret } from './billing.js';
 import { freeModel, fallbackFor, settingsFor, worthRetrying } from './models.js';
 import { sendToOwner } from './budget.js';
@@ -178,7 +180,7 @@ async function route(request, env) {
       const limited = await rateLimited(env, `export:${uid}`, 10, 86_400_000);
       if (limited) return limited;
       const me = await env.store.getUserById(uid), st = await env.store.getState(uid);
-      return json({ made_at: new Date().toISOString(), account: { id: uid, email: me?.email, created_at: me?.created_at, email_confirmed: await env.store.isVerified(uid) }, turns_18_on: await env.store.getAdultOn(uid), synced_session: st ? JSON.parse(st.blob) : null, pre_upgrade_backup_kept: await env.store.hasBackup(uid), calendar_link_active: !!(await env.store.getCalToken(uid)), ...(await env.store.personalData(uid)) }, 200, env);
+      return json({ made_at: new Date().toISOString(), account: { id: uid, email: me?.email, created_at: me?.created_at, email_confirmed: await env.store.isVerified(uid) }, turns_18_on: await env.store.getAdultOn(uid), said_under_18: await ageNotes(env.store, uid), synced_session: st ? JSON.parse(st.blob) : null, pre_upgrade_backup_kept: await env.store.hasBackup(uid), calendar_link_active: !!(await env.store.getCalToken(uid)), ...(await env.store.personalData(uid)) }, 200, env);
     }
     if (p === '/report' && request.method === 'POST') return report(request, env);
     if (p === '/guest' && request.method === 'POST') return guestPass(request, env);
@@ -240,6 +242,8 @@ async function route(request, env) {
         return json(r.body, r.status, env);
       }
       if (request.method === 'DELETE') {
+        const sent = await body(request).catch(() => null);
+        await keepNotes(env.store, uid, sent?.age_notes);
         await beforeErasing(env, uid);
         await env.store.clearState(uid, SCHEMA);
         return json({ ok: true }, 200, env);
@@ -602,28 +606,37 @@ async function ai(request, env) {
   }
   // The server's own rules go in front. Romance needs a signed-in adult, by the
   // server's own record as well as the app's.
-  const age = uid ? await ageOf(env.store, uid) : { adult: false };
+  const age = uid ? await rulesFor(env.store, uid) : { adult: false };
   if (age.tooYoung) return json({ error: 'Other is for people 13 and older.', code: 'under_age' }, 403, env);
   const claimedAdult = b.ageGroup === '18+';
-  req.payload = withSafety(req.payload, { adult: age.adult && claimedAdult, claimedAdult, care: b.care === true && ['chat', 'photo'].includes(feature), region: typeof b.region === 'string' ? b.region.slice(0, 2) : null });
+  const plans = feature === 'plan_check', judge = plans || feature === 'safety_check'; if (judge && b.stream) return json({ error: 'not available' }, 400, env);
+  req.payload = plans ? asPlanJudge(req.payload) : judge ? asJudge(req.payload) : withSafety(req.payload, { adult: age.adult && claimedAdult, claimedAdult, care: b.care === true && ['chat', 'photo'].includes(feature), region: typeof b.region === 'string' ? b.region.slice(0, 2) : null });
   req.bytes += SAFETY_BYTES;
   const who = {
-    uid, feature, companionId: typeof b.companionId === 'string' ? b.companionId.slice(0, 64) : null,
+    // Kept as an ordinary call: a record that someone's message was doubted says something about them.
+    // So it counts towards every limit, and belongs to nobody's record.
+    uid: judge ? null : uid, feature: judge ? 'chat' : feature, companionId: !judge && typeof b.companionId === 'string' ? b.companionId.slice(0, 64) : null,
     callerKey: uid || guest, guestNetwork: guest ? await networkOf(request, env) : null,
   };
+  // A second check is asked once. If it fails, the app asks the person instead (src/lib/ai.js):
+  // that is the safe way out, and it can't turn into a row of paid tries.
+  const from = Date.now(), counted = (outcome, cost = 0) => (judge ? secondCheck(env, { outcome, cost, ms: Date.now() - from, plans }) : null);
   let r = await askModel(env, req, who, model, !!b.stream);
-  if (r.stop && worthRetrying(r.status)) {
+  if (r.stop && !judge && worthRetrying(r.status)) {
     const other = fallbackFor(env, model);
     if (other) r = await askModel(env, req, who, other, !!b.stream);
   }
-  if (r.stop) return r.stop;
+  if (r.stop) { counted(r.status || r.stop.status === 502 ? 'failed' : 'stopped'); return r.stop; }
   if (b.stream) return relayStream(r, env);
 
   const data = await r.up.json().catch(() => null);
   await settle(env, r.res, data?.usage ? actualCost(r.price, data.usage) : null, data?.usage || {});
-  if (!data) return json({ error: 'AI is unavailable right now.' }, 502, env);
+  const spent = data?.usage ? actualCost(r.price, data.usage) : 0;
+  if (!data) { counted('failed'); return json({ error: 'AI is unavailable right now.' }, 502, env); }
   let text = '';
   if (Array.isArray(data.content)) for (const blk of data.content) if (blk?.type === 'text' && typeof blk.text === 'string') text += blk.text;
+  if (plans) { const v = readPlan(text); counted(!v ? 'unreadable' : { no: 'danger', ask: 'unsure', ok: 'clear' }[v], spent); }
+  else if (judge) { const c = readCare(text); counted(!c ? 'unreadable' : c.kind ? 'danger' : 'clear', spent); }
   return json({ text: text.trim(), stop_reason: data.stop_reason }, 200, env);
 }
 

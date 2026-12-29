@@ -1,3 +1,4 @@
+import { isCheckIn } from '../lib/carewords.js';
 import { useState, useRef } from 'react';
 import { stopSpeaking, speakAsAsync } from '../lib/voice.js';
 import { chooseSpeakers } from '../lib/turn.js';
@@ -96,7 +97,7 @@ export function useCall({ onDone, active, post, bumpCloseness, streamReply, msgs
       (me.spoke ||= new Set()).add(c.id);
       setCallState('speaking');
       try { await speakAsAsync(reply, c); } catch (e) { /* ignore */ }
-      if (careRef.current.now) break;
+      if (careRef.current.now || isCheckIn(reply)) break;
     }
     if (live(me)) listenTurn(me);
   }

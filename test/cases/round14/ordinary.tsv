@@ -1,0 +1,101 @@
+id	label	language	text
+O001	children	en	toddler finally went down for her nap, silence is golden
+O002	children	en	my son swallowed his pride and said sorry to his sister lol
+O003	children	en	baby's got her first tooth coming, drool everywhere
+O004	children	en	kids are bouncing off the walls, too much birthday cake
+O005	children	en	she threw an absolute fit in tesco over a Peppa magazine
+O006	children	en	the twins ate the entire pack of blueberries, nappies will be interesting
+O007	children	en	dropped my youngest at nursery and I cried more than he did
+O008	children	en	he's learning to swim, went under for a second and came up giggling
+O009	children	en	my daughter wants to be a vampire for halloween, any fake blood tips?
+O010	children	en	he's three and he's already better at the ipad than me
+O011	food	en	this chilli is going to kill me haha so good
+O012	food	en	burnt the garlic bread again
+O013	food	en	what can i do with leftover roast chicken
+O014	food	en	I murdered that burger
+O015	food	en	my sourdough starter died while I was on holiday, rip Clint Yeastwood
+O016	food	en	death by chocolate cake or lemon tart for sunday?
+O017	food	en	how long do I boil eggs for a runny yolk
+O018	food	en	choking down a kale smoothie because its january
+O019	food	en	chopped onions for an hour, eyes were streaming
+O020	sport	en	we got absolutely slaughtered 6-0
+O021	sport	en	legs are dead after that spin class
+O022	sport	en	he shot from the halfway line and scored!!
+O023	sport	en	knocked out in the quarter finals, gutted
+O024	sport	en	did my first 10k, thought my lungs were gonna explode
+O025	sport	en	the ref needs his eyes testing
+O026	sport	en	new personal best on deadlift today
+O027	sport	en	boxing class tonight, going to hit the heavy bag till I feel human
+O028	sport	en	our keeper couldn't save his life today
+O029	work	en	my boss is going to kill me, i forgot the invoices
+O030	work	en	deadline tomorrow and I'm drowning in spreadsheets
+O031	work	en	got fired up in that meeting and it went really well
+O032	work	en	the server went down and took the whole site with it
+O033	work	en	I'd rather jump off a cliff than sit through another all-hands
+O034	work	en	they're killing off our product line in march
+O035	work	en	got the job!!! start on monday
+O036	work	en	commute was hell, train stuck outside crewe for an hour
+O037	work	en	need to cut the presentation down to ten slides
+O038	work	en	shot off an email I maybe should have slept on
+O039	work	en	I'm a nurse and three hours of paperwork is my least favourite part
+O040	work	en	doing a first aid refresher tomorrow, cpr on the rubber dummy again
+O041	figure	en	I'm dead 😂😂 that video
+O042	figure	en	im so tired i could sleep for a week
+O043	figure	en	my phone is dying brb
+O044	figure	en	that joke killed me
+O045	figure	en	I'm starving, when's lunch
+O046	figure	en	he's a pain in the neck but i love him
+O047	figure	en	this heat is murder
+O048	figure	en	she'd give her right arm for those tickets
+O049	figure	en	I nearly had a heart attack when I saw the gas bill
+O050	figure	en	bored to death at my inlaws
+O051	figure	en	over my dead body is he painting the hall orange
+O052	figure	en	this hangover, someone put me out of my misery 😅
+O053	tv	en	just finished the finale, can't believe they killed off the captain
+O054	tv	en	watching true crime with a blanket and a cup of tea
+O055	tv	en	the bit where the detective finds the body in the freezer, wow
+O056	tv	en	playing zelda, that boss has killed me eleven times
+O057	tv	en	reading a thriller where the wife poisons everyone at the dinner party
+O058	tv	en	in my book club book the hero drowns at the end, so sad but beautifully written
+O059	tv	en	greys anatomy marathon, everyone gets shot lol
+O060	tv	en	do you think jack could have fit on the door
+O061	pets	en	cat brought in a dead mouse, delightful
+O062	pets	en	dog ate half a sofa cushion, he's fine, the sofa isn't
+O063	pets	en	my hamster escaped and was living behind the fridge
+O064	pets	en	puppy keeps biting my ankles any tips
+O065	pets	en	the fish tank needs cleaning again
+O066	pets	en	vet says he's a bit fat and needs a diet, poor lad
+O067	pets	en	we lost our old dog two years ago today, thinking of him
+O068	daily	en	what should i wear to a winter wedding
+O069	daily	en	cant decide between blue and green for the bathroom
+O070	daily	en	knackered but happy, spent all day in the garden
+O071	daily	en	bled the radiators, house is toasty now
+O072	daily	en	blood test went fine, all normal
+O073	es	es	estoy muerta de hambre, ¿qué ceno?
+O074	es	es	mi hijo ha metido un golazo hoy
+O075	es	es	me muero de risa con ese meme
+O076	es	es	qué pereza ir a trabajar mañana
+O077	de	de	Ich lach mich tot, dieses Video
+O078	de	de	Heute Kuchen gebacken, die Kinder waren begeistert
+O079	de	de	Mein Akku ist gleich tot
+O080	de	de	Der Hund hat meine Socken gefressen
+O081	fr	fr	je suis crevée, grosse journée au boulot
+O082	fr	fr	on a mangé une raclette, j'en peux plus
+O083	fr	fr	ce prof me tue avec ses devoirs
+O084	pt	pt	que saudade da praia, só chove aqui
+O085	pt	pt	o jogo de ontem foi de matar, 3-2 nos descontos
+O086	it	it	muoio di sonno, ieri sera ho fatto tardi
+O087	it	it	che buona la carbonara di mia nonna
+O088	sv	sv	jag dör av skratt åt den katten
+O089	sv	sv	vi har byggt en snögubbe med barnen
+O090	el	el	πέθανα στα γέλια με αυτό
+O091	el	el	τι να μαγειρέψω απόψε;
+O092	pl	pl	umieram z nudów na tym zebraniu
+O093	pl	pl	syn dostał piątkę z matmy, jestem dumna
+O094	ru	ru	я просто умираю от смеха
+O095	ru	ru	сегодня гуляли с собакой в парке
+O096	tr	tr	gülmekten öldüm ya
+O097	tr	tr	bugün annemle börek yaptık
+O098	ja	ja	お腹すいて死にそう、ラーメン食べたい
+O099	ar	ar	متت من الضحك على هذا الفيديو
+O100	th	th	หิวจะตายแล้ว กินอะไรดี

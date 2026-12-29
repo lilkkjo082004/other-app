@@ -215,10 +215,27 @@ export async function pruneBudget(env, now = Date.now()) {
   await env.store.budgetPrune(periodsAt(now - 2 * 86400000, timeZone(env)).day, now - 400 * 86400000);
 }
 
+// ── The second safety check, as a whole ──
+// Counted by the month: how many, what they cost, how long they took and what came out. Never who,
+// in which chat, on which day, or a word of it. Failing to count never stops a check.
+// `plans`: the check of a plan before it is saved. The same sums, kept apart.
+export function secondCheck(env, { outcome, cost = 0, ms = 0, plans = false }, now = Date.now()) {
+  const add = { calls: 1, [outcome]: 1, cost: Math.round(cost), ms: Math.round(ms), [ms < 1000 ? 'under1' : ms < 3000 ? 'under3' : ms < 8000 ? 'under8' : 'slower']: 1 };
+  return later(env, Promise.resolve().then(() => env.store.addCheck(`${plans ? 'plans ' : ''}${periodsAt(now, timeZone(env)).month}`, add)).catch(() => console.error('second check not counted')));
+}
+// Under this many in a month, nothing is shown: with a handful of people it could point to one.
+export const ENOUGH = 20;
+async function checksReport(env, month, chats, key = month) {
+  const c = await env.store.checksOf(key).catch(() => null), n = c?.calls || 0; if (n < ENOUGH) return { month, enough: false, needed: ENOUGH };
+  const share = (x, of = n) => (of ? Math.round((1000 * (x || 0)) / of) / 10 : 0), ran = n - (c.stopped || 0);
+  return { month, enough: true, calls: n, percent_of_chat_calls: share(n, Math.max(n, chats)), cost_usd: (c.cost || 0) / MICRO, average_ms: ran ? Math.round((c.ms || 0) / n) : 0,
+    percent: { danger: share(c.danger), clear: share(c.clear), unsure: share(c.unsure), unreadable: share(c.unreadable), failed: share(c.failed), stopped: share(c.stopped), within_3s: share((c.under1 || 0) + (c.under3 || 0)), over_8s: share(c.slower) } };
+}
+
 export async function report(env, now = Date.now()) {
   const L = await limits(env);
   const p = periodsAt(now, timeZone(env));
-  const used = await env.store.budgetUsed([`d:${p.day}`, `m:${p.month}`, `u:guests:${p.day}`]);
+  const used = await env.store.budgetUsed([`d:${p.day}`, `m:${p.month}`, `u:guests:${p.day}`]), usage = await env.store.usageReport(p.day, p.month);
   return {
     guests: { used_usd: (used[`u:guests:${p.day}`] || 0) / MICRO, limit_usd: L.daily * L.guestShare, each_usd: L.guest },
     sync: { ...(await env.store.stateCounts()), paused: (await env.store.getConfig()).sync_paused === '1' },
@@ -230,6 +247,7 @@ export async function report(env, now = Date.now()) {
     month: { key: p.month, used_usd: (used[`m:${p.month}`] || 0) / MICRO, limit_usd: L.monthly, resets_at: p.monthEnds },
     person_daily_limit_usd: L.caller,
     alerts_to: { email: L.alertEmail, push_ready: !!(env.VAPID_PRIVATE && env.VAPID_PUBLIC), webhook: !!env.ALERT_WEBHOOK_URL },
-    ...(await env.store.usageReport(p.day, p.month)),
+    ...usage, second_checks: await checksReport(env, p.month, usage.by_feature.find((x) => x.name === 'chat')?.calls || 0),
+    plan_checks: await checksReport(env, p.month, usage.by_feature.find((x) => x.name === 'chat')?.calls || 0, `plans ${p.month}`),
   };
 }

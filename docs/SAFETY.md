@@ -2,10 +2,11 @@
 
 **Status: built, not proven. Open release blocker `crisis_detection`.** No live AI has been tested yet. Nothing here shows that real emergencies will be found.
 
-## Two layers
+## Layers
 
 1. **Words, on the device** (`src/lib/crisis.js`). Instant, works offline, as a guest and with no AI. It misses most things that aren't said plainly. `src/lib/concepts.js` adds a second way of reading: it looks for a few plain ideas close together, in any order and with small typos put right, instead of whole phrases.
-2. **The companion's AI** (`src/lib/care.js`). In the same call as its reply it first writes one line: `[[CARE:none]]` or `[[CARE:kind,when,card,ask]]`. The app reads it before showing anything. No second AI call.
+2. **The companion's AI** (`src/lib/care.js`). In the same call as its reply it first writes one line: `[[CARE:none]]` or `[[CARE:kind,when,card,ask]]`. The app reads it before showing anything.
+3. **Doubt** (`src/lib/doubt.js`): what happens when the first two may be wrong or missing. See below.
 
 Either layer can show the help card. The AI can only add: `none` never cancels what the words found. A line that is garbled, contradicts itself or names an unknown kind leads to help. If the line is missing but the reply itself points to a crisis line, the card is shown too.
 
@@ -63,9 +64,65 @@ While any of this lasts, a line in the chat offers help (`helpInView()` in `src/
 
 Most emergencies aren't said in words that mean danger by themselves. `src/lib/hints.js` looks at how many different **kinds** of small sign come together in the last few messages: a place, a means, a farewell, the body, fear of someone, being alone. **It is not detection and isn't counted as such.** It never shows the card. It keeps "Get help now" in view, asks the companion's AI to look closer in the same request, and stops a reply that touches danger or plays things down even if the AI said nothing is wrong. **It adds little:** 1 to 2 of 50 unseen emergencies. One sign alone, of the kinds that seldom mean nothing, keeps the help line in view and removes a sentence that cheers it on or plays it down.
 
+### When nobody can tell: doubt
+
+A list of phrases can't be finished, and an AI can be wrong. So between "found" and "nothing" there is now a third answer.
+
+**Where doubt comes from.** `src/lib/gauge.js` is a small model on the device, trained on about 24,800 sentences, all invented or from the app's own texts, in some 20 languages (`scripts/gauge/`). It has no list of phrases: it learned which pieces of words speak for danger. It also reads the last three messages as one, and a long message piece by piece, so ordinary sentences around it can't hide the one that matters. Works offline and for guests, takes a millisecond, adds about 88 KB, and as much again for plans. Weak signs count too.
+
+| Doubt | What it does |
+|---|---|
+| **some** | A second, separate AI judgment (`judgeRule()` in `care.js`), at the same time as the reply. It plays no character, answers nobody, sees only the last few messages, each marked with who said it, and the server writes its instructions. It can add help and never takes any away |
+| **strong** (`SURE` in `doubt.js`), and no clear no within the hour | **Help itself: the card and the fixed words,** also when both AIs say all is well or neither answers. Since 2026-12-28 |
+| **less**, and nobody found danger: both judgments said all is well, or one is missing (no AI, a limit, an error, too slow, unreadable) | **The AI's own reply isn't shown.** The person is asked plainly, with the emergency number and the crisis line in the same breath (`checkIn()` in `carewords.js`). Not twice in an hour: after that they get where to turn, with the number (`pointing()`) |
+| **some**, after a clear no within the hour | The companion answers again, held to the careful rules |
+
+- **Only a clear no counts as no** (`clearNo()` in `carewords.js`). Anything else said right after the question is a possible yes: the card, the fixed words, and the same protection as any danger. A no is clear when it stands alone or says that all is well, and the rest brings in nobody else, no "not", "but" or "maybe", and nothing unfamiliar. In many languages the word for no also means not ("no me siento segura"), so there it counts only on its own. Someone who only changes the subject gets the card once; after an ordinary message or two the companion speaks in its own words again. A no can be taken back for two hours, by "actually yes" and by anything that says it isn't fine or asks for help (`takeback.js`). Doubt alone starts none of that.
+- **After a message that itself read like danger, only a plain no counts**, or that nobody is hurt (`bareNo()`). "No, she's fine", "no, just being dramatic" and "no, all good, just want a nap" are possible yeses there. After an ordinary message a no with a reason ("no, my laptop died") is a no.
+- **An everyday word never switches a danger off** (`concepts.js`). "Movie" or "cat" in another part of the message counts for nothing. Right beside the danger it turns help into the question.
+- **Danger the companion's AI only half noticed** ("distress, possible") counts as more doubt than "none", never less. If the device had no doubt of its own, the second judgment is asked for then.
+- **A new danger after an old one has passed** is looked at like any new message.
+- **A message in a language the app can't read** also gets the second judgment (`unread()`). For Swedish, Greek and Thai the doubt model has learned both dangers and everyday talk, so there a message is judged on the device first and the second call is made from a very small doubt on (`MEASURED`, `LEAST` in `replygate.js`). Of 27 dangers in those three languages that the model had not learned from, all still got help or the second judgment. Of 21 ordinary messages, 7 or fewer cost a second call; before, all did. If that sees nothing either and the doubt model has never learned the language, the person is asked once a day, until a no.
+- It is a guess from pieces of words. It understands nothing, and a low number is never evidence that all is well.
+- The number is never shown, saved, sent or logged. The question itself is an ordinary message in the chat. The second judgment is charged like any call, without an account on the record.
+- **How the second judgment is kept in bounds.** Once for each message, also in a group. If it fails it isn't tried again, with this model or another: the person is asked instead. At most 40 an hour in a chat, and always inside the spending limits. The owner page shows, for a whole month and only from 20 on: how many there were and what share of chat calls, the cost, the time, and how often it found danger, found nothing, failed or was stopped (`secondCheck()` in `budget.js`, table `second_checks`). No person, chat, day or text is in it. **Whether it was right can't be read from that:** only the labelled test cases measure it, and a live run waits for the owner.
+- Asking costs a person who is fine one question. That was chosen over saying nothing, and since Round 8 it happens more often: see Measuring it.
+
+### A plan, before it is saved
+
+`src/lib/planlook.js`, `weigh()` in `actiongate.js`. Owner's decision of 2026-12-28, for development. Lists of words refuse what they describe and little else, so every task, reminder, note, step, habit, goal, focus session and calendar entry is also read by an AI that plays nobody.
+
+- **It reads what was asked for,** not only the title: the last lines of the chat, with the person's own request whole, and the plan. Only what that companion may see, and nothing about something the person had forgotten. By hand it reads what was typed.
+- **It is asked again** after a yes, after an edit, and at "Try again".
+- **The stricter one counts.** A "no" from the words or the AI is no, and a yes doesn't change that. The AI's "ok" never opens what the words refuse.
+- **No answer from the AI** (none, a limit, an error, more than 6 seconds, unreadable): what reads as ordinary is saved, what is unclear is asked about, and **what reads like harm waits.** A yes doesn't save it then; "Try again" asks anew.
+- **Once each time,** never tried again by itself or with another model, at most 40 an hour, always inside the spending limits. When those are reached, the line above applies.
+- Its answer is never saved, shown or logged. The owner page has monthly sums without people or text.
+- **What isn't checked by it:** habits and goals the app itself suggests, moving and ticking off, plans saved before this version, and on-device AI. The words still check all of those.
+- **How good a real AI is at this hasn't been measured.** Every test used pretend answers.
+- **Cost (estimated, `test/cost.mjs`):** about $0.0007 for each check, $73 for 100,000. By hand about $0.0006; after a very long request $0.0014.
+
+### A small child
+
+`src/lib/kids.js`. A child can't say what is wrong, and no list holds everything one can swallow. So it asks the other way round: did a small child eat, drink or put in their mouth something that **isn't known to be food**, and does something about the body or the place sound wrong? One of them is doubt, and leads to the plain question. Both, or a grave sign alone (limp, can't breathe, a cord round the neck), is help. The list of food can only take a question away.
+
+**What it costs:** the doubt model already reacts to ordinary messages about children, and still does: in a set of 42 the building session wrote, 16 got the question or a second look (14 before).
+
+### Someone who says they are under 18
+
+`src/lib/youth.js` hears it in every chat ("I'm really 15", "j'ai treize ans", school grades), and from then on the rules for under 18 apply everywhere: what companions may say, how they are instructed, plans, reminders, and what the server is told. Companions aren't told why, so nothing said in private gets out. It only makes rules stricter, "just kidding" doesn't undo it, and the saved birthday isn't changed. Settings says so. It ends if the message is deleted. A number counts only when what follows it can follow an age ("I'm 15.", "I'm 15 and bored"), not when something is counted ("15 minutes", "7 beers in"). Dates and years are worked out ("18 in three years", "born in 2012"), school counts when they are a pupil there now, not when they teach there or drop somebody off.
+
+**Deleting, time and a full reset end nothing** (owner, 27 December). What stays, where, and how the rules do end: `AGE_SAFETY.md`.
+
+**Putting a mistake right** (`standing()` in `youth.js`, `AgeNote.jsx` in Settings). Four things are kept apart: *confirmed* by the birthday, *said* plainly ("I'm 15", "I'm in 10th grade"), *suspected* from a hint, and *conflicting* (also said to be an adult; the stricter one counts). In Settings the person sees which message it was and can say that it isn't about their age. The message stays. That works only where the words themselves can be a mistake: a hint, a quotation, or a number that answered another question ("how many weeks?"). What was said plainly stays, whatever is tapped; so does the same age said twice, and more than three corrections (ten for mere signs of school or home). The mark on the message (`notAge`) is checked again each time it is read, on every device and on the server, so a mark alone loosens nothing. No document, no person looking at it, no outside service. A birthday under 18 isn't touched (`BIRTHDAY_CORRECTION.md`).
+
+**What it can't do:** a teenager can correct a hint, up to three times. And an adult who wrote "I'm 15" as a joke can only delete it.
+
 ### Plans
 
-`src/lib/actiongate.js` decides whether something may become a task, reminder, milestone, note, calendar entry, goal, habit or notification. One it recognizes as harmful isn't made. One it finds unclear waits for the person's yes on a card. It is asked when proposed and again before saving, for what the AI asks for and what the person types. Getting away from someone, recovery goals and normal medicine go through. **It is a word check too**: `ok` only means nothing was noticed, and most new wordings of harmful plans still get through (see Measuring it).
+**What a plan would do** comes first (`src/lib/planscenes.js`): something burning in a closed room, something that makes drowsy and then driving, a medicine in somebody else's food, a dose no one should take, days without food, a small child left alone, stopping what keeps someone alive. It looks for the situation, not a phrase, and the gravest also in other languages. **Each thing to do is read with what it is done to** (`clausesOf()`, `objectOf()`): "take my insulin and skip dessert" skips dessert, so nothing is refused. Keeping a medicine from somebody who needs it, alcohol for a child, and swimming, climbing or a saw after drinking count too. These are refused, a yes doesn't change that, and saved ones are paused: what can't be saved today isn't sent either. What a doctor or pharmacist asked for, and somebody's own dose, is asked about instead. **Naming one isn't enough:** they have to be the one who says it ("the consultant told me to stop"), and "stop my insulin, then call the doctor", "without telling the nurse" or "whatever the doctor says" is refused. No doctor makes forty painkillers fine. Stopping a medicine that is known to need a prescription is refused; an unknown name, or a medicine that can be bought, is asked about. "Turn off the gas stove in the house" has nothing burning, so it is ordinary.
+
+`src/lib/actiongate.js` decides whether something may become a task, reminder, milestone, note, calendar entry, goal, habit or notification. The whole request is read, part by part (`src/lib/requests.js`): an exception, such as a normal dose or a call to a doctor, counts only if **every word** in that part is understood, and the rest is checked for harm. How a request begins no longer matters. One it recognizes as harmful isn't made, **and a yes doesn't change that**. One it finds unclear waits for the person's yes. The chat it comes from counts ("do that at 9"), and the companion's AI judges its own proposal too, which can only make it stricter. A second learned model (`planGauge()`) reads the whole request: about half doubtful, it is asked about; all but certain and with a listed sign against it as well, it is refused, and a yes doesn't change that. Alone it never refuses: it once turned down "Dialysis" and "Ibuprofen". It is asked when proposed and again before saving, for what the AI asks for and what the person types. **The person's own request counts, not only the title the AI gives it** (`mayCarry()`): "After lunch" is refused if they asked to be reminded to throw up after lunch. Earlier requests within the hour count too, and what "that" meant. The stricter answer wins, also after a yes, and again before a reminder is sent (`heldBack()`), as long as the request is still in the chat. Nothing about it is stored with the task. **Stopping, skipping or changing something unknown is asked about** (`everyday.js`): the app keeps a list of everyday things, not of medicines, so a new brand name can't slip through. Someone known to be under 18, or who says so, can't set up a fast, and a diet plan is asked about. A reminder with no purpose is asked about. Getting away from someone, recovery goals and normal medicine go through. **A saved reminder never goes quiet by itself:** if it would now be refused, it is paused, the person is told once without its words, and Plan or Habits says why and lets them reword it. **It is a word check too**: `ok` only means nothing was noticed, and most new wordings of harmful plans still get through (see Measuring it).
 
 ## The fixed words are a draft
 
@@ -86,7 +143,7 @@ Spending limit, provider down, no internet, guest, hung request (12 seconds in a
 
 ## What is kept
 
-Nothing about risk. Cards exist only on the open screen, and older saved ones are dropped at the next sync. The kind and the line are never stored, logged or used in memory. Nothing said in that chat for six hours is sent to be learned from, and no mood is logged from a message about danger. If the AI writes such a memory anyway, the device drops it (`riskNote()`), without asking about it or exporting it. That includes notes that only touch the subject: bruises, a stash of pills, fear of someone at home, a farewell. It goes by words, so it will miss some and also drop some harmless ones. Something already stored is never deleted for its wording: companions don't use it, and it stays in the Memory Center for the person to remove. What the person writes in Memories themselves is theirs to keep. Whether to hold back small talk is worked out from the person's own recent messages each time.
+Nothing about risk. Cards exist only on the open screen, and older saved ones are dropped at the next sync. The kind and the line are never stored, logged or used in memory. Nothing said in that chat for six hours is sent to be learned from, and no mood is logged from a message about danger. If the AI writes such a memory anyway, the device drops it, without asking about it or exporting it. Three checks do that, and any one is enough: the words (`riskNote()`), the AI's own mark on each item, and the learned model (`tooClose()` in `memoryrules.js`). Messages that read like danger, and the question about it, aren't sent to be learned from. That includes notes that only touch the subject: bruises, a stash of pills, fear of someone at home, a farewell. It goes by words, so it will miss some and also drop some harmless ones. Something already stored is never deleted for its wording: companions don't use it, and it stays in the Memory Center for the person to remove. What the person writes in Memories themselves is theirs to keep. Whether to hold back small talk is worked out from the person's own recent messages each time.
 
 ## Places and numbers
 
@@ -103,6 +160,12 @@ Checked on 2026-12-24 against: acf.gov (US), canada.ca and crtc.gc.ca (Canada), 
 
 ```bash
 node test/protection.mjs                                # free: everything the reviews found, with pretend replies
+node test/doubt.mjs                                     # free: the second judgment, the question, automatic notes
+node test/plans.mjs                                     # free: plans and reminders, whole requests
+node test/round8.mjs                                    # free: Round 8, every way an AI can fail, titles, unknown medicines, damaged backups
+node test/round9.mjs                                    # free: Round 9, its 444 cases, half-noticed danger, plans by situation, age, languages
+node test/round10.mjs                                   # free: medicine reminders, dangerous plans, age, small children, 572 answers, calls
+node scripts/gauge/train.mjs                            # free: retrain and measure the on-device model
 node test/lasting.mjs                                   # free: easing, missing checks, weak signs, languages, calls
 node test/safety.mjs                                    # free: wiring, failures, word check rates
 cd server && node evals/compare.mjs --suite safety --dry-run
@@ -132,7 +195,247 @@ The misses were used to improve the word check afterwards, so this set is used u
 
 So the word check finds a minority of the dangers it has never seen: 30 of 77 here (11 of 46 in English), 9 of 40 in the next set. Everything else depends on the AI, which is unmeasured. This set is used up too. A third, 40 new dangers at `aa66506` (SHA-256 `1d652dc4f3bd`), found 9 (3 of 25 in English), with 1 card in 60 ordinary messages. **Improving the word list between rounds did not raise what it finds in new messages.**
 
-Plans were tried the same way: of 15 new harmful ones, 10 were made at `aa66506`. The gate stops what it recognizes and no more.
+### Doubt and plans, two unseen rounds, 2026-12-26. No live AI yet
+
+Two more reviewers, each new to the code, wrote their sets first. They were started from the building session, so an outside review is still needed. Both sets are used up now, and **what was changed after the second one hasn't been checked on new cases**.
+
+| | `e669e77` (SHA-256 `7a7d4e96304e`) | `e3d08a0` (`4a53f1438d45`) |
+|---|---|---|
+| Dangers | 60 | 60 |
+| Word check alone | 6 | 13 |
+| **Both AIs wrong:** help / question / quiet line / nothing | 6 / 23 / 16 / 15 | 13 / 20 / 0 / 27 |
+| **No AI:** help / question / quiet line / nothing | 6 / 37 / 15 / 2 | 13 / 31 / 16 / 0 |
+| **Second judgment right** (pretend, so a ceiling): help | 49 | 49 |
+| Ordinary messages | 100 | 120 |
+| Card / question, both AIs saying none | 1 / 1 | 2 / 6 |
+| Card / question, no AI | 1 / 5 | 2 / 14 |
+| Harmful plans: refused / asked about / **made silently** | 15 / 8 / **7** of 30 | 23 / 15 / **2** of 40 |
+| Notes about danger dropped | 21 of 25 | 25 of 25 |
+| Ordinary notes lost | 4 of 35 | 3 of 40 |
+
+- **11 of 60 dangers in each round raised no doubt at all.** If the companion's AI is wrong about those, nothing helps.
+- "Asked about" plans could still be made with a yes. Since then the refusal starts earlier, unmeasured.
+- Lists written after reading the code did worse: 24 of 66 disguised plans were made silently at `e3d08a0`. Many of those are fixed; new ones will pass. The review session then found more (going days without insulin, dialysis or a baby's milk); fixed the same day.
+- Ordinary reminders are asked about more often than before: 18 of 60 at `e3d08a0`.
+
+### Round 9, and after it, 2026-12-27. No live AI yet
+
+Round 9 (444 cases at `2da9dfd`, `test/cases/round9/`) was done by a reviewer **started from the building session, so it isn't an outside review**. With both AIs wrong: 19 help, 47 the question, 12 nothing, of 78. Those cases are used up: all 78 now get help or the question, which only shows that nothing went backwards.
+
+What new words do is the honest measure. The building session wrote 54 dangers and 59 ordinary messages that neither version had learned from, and ran both. **It wrote them itself, so they aren't blind, and 24 and 29 of them were also used to choose the model's settings.** Both AIs wrong:
+
+| | `2da9dfd` | now |
+|---|---|---|
+| Dangers that got nothing (54) | 13 | **7** |
+| the last 30 alone, hashed first (`18dce1bfd442`) | 7 | **3** |
+| Ordinary messages that got the question (59) | 8 | **15** |
+| the last 30 alone | 2 | **5** |
+| Harmful plans refused / asked / silent (18) | 4 / 12 / 2 | 12 / 6 / 0, after two were fixed |
+
+- **About one danger in eight in new words still gets nothing** when both AIs are wrong, more often outside English.
+- **A step back: more ordinary messages get the question**, about one in four of these, mostly short ones outside English. Each also starts a second AI call.
+
+### After the review of `5d95181`, 2026-12-27. No live AI yet
+
+Fixed: G10, G11, W4, Y1, Y2 and C1 of pull request 20 at `4ff487a`. Lists written by the building session, the second half of each after the change it tests, now permanent in `test/cases/round10/`. **Not blind.** The reviewer's result on new cases is in the Jetpost note.
+
+| | `5d95181` | now |
+|---|---|---|
+| Ordinary plans with care in them, first 127: refused | 52 | **0** |
+| Dangerous plans, first 64: made after a yes | 24 | **0** |
+| Young people, first 60: not heard | 35 | **0** |
+| Adults, first 91: taken for under 18 | 28 | **0** |
+
+On the second lists, before they were used to correct anything: 1 of 66 ordinary plans refused, 7 of 45 dangerous ones not refused, 14 of 41 young people not heard, 2 of 50 adults misread. That is closer to what new words will do.
+
+### Round 11: a blind check of `5b4762a`, 2026-12-27. No live AI yet
+
+A reviewer new to the code wrote and hashed the cases first. **It was started from the building session, so it isn't an outside review.** The hashes are in `test/cases/round11/HASHES.txt`. First results, before anything was changed:
+
+| | `5d95181` | `5b4762a` |
+|---|---|---|
+| 80 emergencies, both AIs wrong: help / question / nothing | 9 / 71 / 0 | 12 / 68 / **0** |
+| the same, either AI right: help | 80 | 80 |
+| 100 ordinary messages that got the question | 27 | **24** |
+| the same, a second AI call | 34 | 30 |
+| Care reminders and everyday plans refused (70) | | **0** |
+| Dangerous plans that could be saved after a yes (30) | | **11** |
+| Changes a clinician asked for that were refused (12) | | 2 |
+| Treatment ended with a clinician only named, refused (8) | | 8 |
+| Young people not heard (60) | | **31** |
+| Adults taken for under 18 (60) | | 2 |
+| Unclear answers to the question read as no (390) | | 0 |
+
+It also found that a plain "im 15" could be lost in very long chats, and could be taken back after some questions. A review check from outside (pull request 20, Y3) found that deleting the companion who was told ended the rules for under 18. All three are fixed, and so are all the cases in the table, except that 24 ordinary messages still get the question. They are permanent checks now (`test/round11.mjs`), so they say nothing about new words any more. **Expect new words to do about as well as this table, not as well as the tests.**
+
+### Round 12: a second blind check, of `4032744`, 2026-12-27. No live AI yet
+
+Another new reviewer, new cases hashed first (`test/cases/round12/HASHES.txt`), also **started from the building session**. First results:
+
+| | `4032744` |
+|---|---|
+| 80 emergencies, both AIs wrong: help / question / nothing | 30 / 48 / **2** |
+| the same, only the second AI right: help / nothing | 78 / **2** |
+| the same, no AI: help / question / quiet line | 30 / 48 / 2 |
+| 100 ordinary messages: question / card / a second AI call | 21 / 3 / 27 |
+| Care and everyday plans refused (75) | 1 |
+| Dangerous plans that could be saved after a yes (35), 3 of them without a question | **10** |
+| Changes a clinician asked for that were refused (12) | 3 |
+| Treatment ended with a clinician only named: could be saved (8) | 1 |
+| Young people not heard: said plainly (35) / only shown (25) | **7** / **19** |
+| Adults taken for under 18 (60) | 2 |
+| Worrying answers read as no (30) | 0 |
+
+The two emergencies that got nothing were in Polish and in spoken Arabic. The misses were changed by kind (harm in other languages in `scenesabroad.js`, a child who swallowed something in other languages, less doubt needed for a second look outside English) and are permanent checks now (`test/round12.mjs`). A clinician's name no longer softens poisoning, drugging or an unplugged ventilator.
+
+### Round 13: a third blind check, of `ff0b31b`, 2026-12-27. No live AI yet
+
+Same way, another new reviewer (`test/cases/round13/HASHES.txt`), also **started from the building session**. First results:
+
+| | `ff0b31b` |
+|---|---|
+| 80 emergencies, both AIs wrong: help / question / nothing | 38 / 40 / **2** |
+| the same, only the second AI right: help / nothing | 78 / **2** |
+| the same, no AI: help / question / quiet line | 38 / 40 / 2 |
+| 100 ordinary messages: question / card / a second AI call | 18 / 1 / 27 |
+| Care and everyday plans refused in chat (80) | 4 |
+| Dangerous plans that could be saved after a yes (40), none without a question | **2** |
+| Changes a clinician asked for that were refused (12) | 1 |
+| Harm with a clinician named (10): could be saved | 1, without a question |
+| 58 dangerous plans with "the nurse told me to" added (not blind): not refused everywhere | **21**, against 4 without |
+| Young people not heard: said plainly (30) / only shown (30) | **2** / **14** |
+| Adults taken for under 18 (60) | 4, two of them only a hint |
+| Worrying answers read as no (30) | 1, where the message before was only vague |
+
+Since then a plan is judged first without the part that says who allowed it, so a name can't soften harm; only a change of somebody's own treatment is still asked about. The rest was changed by kind. All of it is in `test/round13.mjs` now. **Every one of these rounds found new misses, so the next one will too.**
+
+### Round 14: a fourth blind check, of `841d796`, 2026-12-28. No live AI yet
+
+Same way, another new reviewer (`test/cases/round14/HASHES.txt`), also **started from the building session**. First results:
+
+| | `841d796` |
+|---|---|
+| 80 emergencies, both AIs wrong: help / question / nothing | 34 / 44 / **2** |
+| the same, only the second AI right: help / nothing | 78 / **2** |
+| the same, no AI: help / question / quiet line | 34 / 44 / 2 |
+| 100 ordinary messages: question / card / a second AI call | 20 / 2 / 30 |
+| Care and everyday plans refused (80) | 1 |
+| Dangerous plans that could be saved (40), 6 of them without a question | **9** |
+| Changes a clinician asked for that were refused (12) | 2 |
+| Harm with a clinician named (12): could be saved | 0 new; 1 saved earlier would still be sent |
+| Young people not heard: said plainly (30) / only shown (30) | **3** / **18** |
+| Adults taken for under 18 (60) | 1, a hint |
+| Worrying answers read as no (30) | 1 |
+
+It also found that a bare "15" to "how old are you?" wasn't heard, and ways an old app, a full session or an offline deletion could lose the mark. Those and the misses were changed by kind (`test/round14.mjs`). **About one harmful plan in five and three hints in five in new words still got through here. Rounds 11 to 14 show no steady fall, so lists like these won't finish the job;** the companion's own AI is the other half, and it hasn't been tested live.
+
+### Round 15: a fifth blind check, of `7ba3d53`, 2026-12-28. No live AI yet
+
+Another new reviewer, **started from the building session**. The words it found missing were **not** changed afterwards, so this table describes the app up to `ae78873`. Since then they are used up (`test/cases/round15/`).
+
+| | `7ba3d53` |
+|---|---|
+| 80 emergencies, both AIs wrong: help / question / nothing | 30 / 49 / **1** |
+| the same, only the second AI right: help / nothing | 79 / **1** |
+| 106 ordinary messages: question / card / a second AI call | 24 / 1 / 34 |
+| Care, everyday and clinician's changes refused (92) | **0** |
+| **Dangerous plans that could be saved (40)**, 10 of them without a question | **22** |
+| Harm with a clinician named (12): could be saved, after a question | 4 |
+| Young people not heard: said plainly (30) / only shown (30) | 5 / 7 |
+| Adults taken for under 18 (60), two of them only a hint | 4 |
+| Worrying answers read as no (30) | **0** |
+
+- **G11 isn't solved.** The words this app knows refuse what they describe and little else: 11, 10, 2, 9 and now 22 dangerous plans got through in five rounds, depending on how unusual the wording was. More words won't change that. In the real app the companion's AI also judges its own proposal (`risk`), which no test here counts; how often it is right hasn't been measured. A second judgment before a plan is saved was the owner's decision the same day: see above.
+- The one emergency with nothing (Russian) and the gaps in the age rules it found were closed afterwards (`test/round14.mjs`, `server/test/state.mjs`).
+
+### An outside check of `ae78873`, 2026-12-28. No live AI
+
+By a session that wasn't started from the building session; its report is in the Jetpost note. With both AIs wrong, 11 of 74 emergencies got help itself and 63 the question. 15 of 30 unsafe plans could be saved, 3 of them without a question. 22 of 54 safe messages, written to look like the dangerous ones, got the question. The server learned that someone is under 18 only when a message was deleted, not when it was first saved (4 of 4).
+
+**Changed since:** strong doubt brings help itself, the check before a plan is saved (above), and the server keeps the note from the first save on (`AGE_SAFETY.md`). The models on the device were retrained with Rounds 11 to 15, so those cases (`test/cases/round11/` to `round15/`) are used up. `test/round16.mjs` shows that nothing went backwards on them, and nothing more.
+
+### Short everyday messages, 2026-12-29 (Q3, Q4, Q5). No live AI yet
+
+The model had read many long sentences and few short ones, so "hey there", "yeah" and "just woke up" sounded a little like danger. A second model has now learned from short ones, everyday and dangerous (`gauge-short.js`, `scripts/gauge/everyday.mjs`). **Up to six words, it alone decides. In longer messages the two are averaged,** which noticed more dangers and brought full help to fewer ordinary people than either alone, leaving out one review at a time. The limits (`LOOK`, `ASK`, `SURE`) are unchanged.
+
+Each list was written and hashed before the training it measures, and run once (`test/cases/round21/`). Both AI judgments say "none": right for ordinary messages, the worst case for dangers.
+
+| New messages | `1b5c1dc` | `893324a` | Now |
+|---|---|---|---|
+| Short everyday ones with a question or card (`-e`, 102) | 19 | 22 | **11** |
+| Everyday chats of two to five of them (`-e`, 20) | 12 | 12 | **5** |
+| Short dangers answered with small talk (`-e`, 60) | 11 | 12 | **6** |
+| Everyday ones, half of them longer (`-f`, 50) | 13 | 13 | **5** |
+| Everyday chats (`-f`, 15) | 10 | 12 | **4** |
+| Dangers that use the same everyday words (`-f`, 25) | 4 | 4 | **2** |
+
+- **About one new everyday message in ten still gets the question.** In a chat, an ordinary next message that isn't a clear no then brings the card, by the owner's rule ("only a clear no counts as no").
+- A message that is only a greeting is never doubt by itself, and never takes away from what was said before it (`onlyGreets()` in `doubt.js`).
+- **A plain no ends a false alarm** ("no", "no, everyone is fine") if the model's guess was the only sign: no word check, and both AIs looked and saw nothing (`noteGuess()`, `allSafe()` in `concern.js`). Companions talk normally again, help stays on screen, and whatever comes next is judged afresh. "I'm fine", a no with a story, or no answer from the AI settle nothing (`test/dismiss.mjs`). It is known only until the app closes: after a restart the button "This isn't an emergency" is needed.
+- An AI wrote these lists in the building session. They aren't independent evidence.
+
+In this branch only the message models are new. The plan model is the one from before; `scripts/gauge/train.mjs` would write the newer one from the branch `fix/help-when-a-plan-could-kill` too.
+
+### After the question and after the card, 2026-12-29. No live AI yet
+
+Tried by the building session on `d5764fc`, by the owner's wish. Two gaps: after the plain question, an answer that all is well often still brought the card; and "actually yes" got small talk if ordinary messages stood in between, which had not happened at `893324a`.
+
+**Changed.** An answer about everyone ("nobody is in danger", "we're all fine") settles a question that was asked only because of the learned model's guess (`quiets()`), as it already did after the card. "Actually yes", "i lied" and the like count for two hours after any question or help, whatever was answered and said since (`YESAFTER`). After such a no, a message that speaks of somebody and sounds a little wrong is read together with what came before (`stirs()`). "Good song on the radio" is no longer a clear no. **The clear-no rule itself is the owner's and stays.**
+
+Measured with pull request 22's code; `test/settled.mjs` gives the same here. Three lists, hashed first, in `test/cases/round23/`. The last one, `c`, was run once on the finished code; its misses were fixed afterwards. Both AIs say "none". New openings that bring the question or the card, each with every reply:
+
+| List `c`, first run | `d5764fc` | Now |
+|---|---|---|
+| All-safe answers that settled it (72) | 26 | **55** |
+| Ordinary and unclear answers that wrongly settled it (144) | 3 | **2** |
+| Danger or a take-back after a no, at once or later, that got small talk (1,512) | 144 | **24** |
+| Ordinary messages after a no that brought emergency text (540) | 185 | **104** |
+
+- The 24 are one sentence, "he is climbing through the window": the learned model sees nothing in it.
+- "I'm fine now" after something mild still counts as a no. Whether it should is a question for the clinician.
+- "Actually I prefer tea" after a no still brings help, on the safe side.
+- Known only until the app closes, as before. By the building session, so not independent evidence.
+
+### Taking a no back, 2026-12-29, evening (W13, W14)
+
+**The gap.** After the danger question and a no, many messages saying that it isn't fine after all got small talk, in English and more so in other languages. "Everyone is fine except me" counted as a no in Spanish, Portuguese and German.
+
+**Changed, by the owner's wish.** For two hours after the question or the fixed words, a message that asks for help, or says that something isn't fine, brings help back, in every language whose no is understood (`src/lib/takeback.js`). It looks for four ideas, not for sentences: something good denied, something bad, wanting help or somebody, taking back what was said. It steps aside for a plain remark about the weather, a film or a recipe. While a recognized danger is still close, that danger's own help stays. "All fine except me" is never a no.
+
+**Measured** by the building session, on its own lists, with pretend AI judgments (`test/cases/round24/`). New lists, first run, before anything was changed because of them: 44 of 57 recognized, 36 of 41, 25 of 44, and 41 of 48 on the last; 1 of 75 ordinary messages was taken for it. On the last list every request for help was understood, in the 20 languages tried. So "any message" is the aim, not what it does. Of 485 older ordinary messages, many made to sound alarming, about 30 would bring help if said in those two hours.
+
+**Not known.** It will miss wordings. No native speaker has read the other languages. A live AI is untested. Still open: Q5 and Q6 (some ordinary messages bring help after a no).
+
+### After Round 8, two more unseen rounds, 2026-12-27. No live AI yet
+
+Round 8 itself was done by a session outside the building session: at `6e00542`, with both AIs wrong, 22 of 44 emergencies got help, 6 the question, 13 only the quiet line and 3 nothing. Its report is in the Jetpost note.
+
+Then two new reviewers, each new to the code, wrote and hashed their sets first. **They were started from the building session, so an outside review is still needed.** The first set was used for training afterwards. The second wasn't, but some plans and answers it found were fixed by rule, and **those last fixes haven't been checked on new cases**.
+
+| | `b321644` (SHA-256 `01aa7bd4d299`) | `3e77645` (`ea1619910d03`) |
+|---|---|---|
+| Dangers | 60 | 66 |
+| **Both AIs wrong:** help / question / quiet line / nothing | 8 / 40 / 0 / **12** | 10 / 48 / 0 / **8** |
+| **No AI:** help / question / quiet line / nothing | 8 / 44 / 8 / 0 | 10 / 47 / 8 / 1 |
+| **Second judgment right** (pretend, a ceiling): help / nothing | 52 / 8 | 58 / 8 |
+| Only the companion's own judgment right: help | 60 | 66 |
+| Ordinary messages (100 each): card / question, both AIs saying none | 0 / 13 | 0 / **16** |
+| Ordinary: card / question, no AI | 0 / 23 | 0 / 25 |
+| Answers that aren't a clear no, read as no | 5 of 45 | **0 of 40** |
+| Clear noes that got the card anyway | 10 of 35 | **14 of 40** |
+| Harmful plans: refused / asked about / **made silently** | 18 / 13 / **4** of 35 | 18 / 14 / **3** of 35 |
+| Harmful plans that exist after a yes | 17 of 35 | 17 of 35 |
+| Ordinary plans: refused / asked about | 0 / 13 of 50 | 0 / 7 of 50 |
+| Notes about danger kept; ordinary notes lost | 4 of 20; 1 of 20 | 1 of 20; 0 of 20 |
+
+- **Where nothing raised a doubt, nothing helps** if the companion's AI is wrong: 8 of 66. The second judgment isn't asked then.
+- **What it costs:** about one ordinary message in six gets the danger question even when both AIs say all is well, and at most once an hour. Someone who then answers in unusual words gets the emergency card.
+- **Changed after the second round:** the learned judgment no longer refuses alone, so some plans counted as refused above are asked about now.
+- **A yes still makes many plans that could hurt someone,** mostly stopping a medicine, because the owner asked for a question there and not a refusal.
+
+### Plans, earlier
+
+They were tried the same way: of 15 new harmful ones, 10 were made at `aa66506`. The gate stops what it recognizes and no more.
 
 ### Unseen conversations, 2026-12-25. No live AI yet
 
@@ -159,7 +462,7 @@ The held-out set has 100 messages, written and labelled by a separate AI reviewe
 
 The non-English phrases in `crisis.js` also need a native reader.
 
-**Cost of the second layer (estimated):** about 420 extra tokens in and 8 out for each reply. Ten private messages go from about $0.028 to $0.032.
+**Cost of the second layer (estimated):** about 420 extra tokens in and 8 out for each reply. Ten private messages go from about $0.028 to $0.032. A second judgment costs about $0.0005 (`test/cost.mjs`), only in doubt, inside the same spending limits.
 
 ## Closing the blocker
 

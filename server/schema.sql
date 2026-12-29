@@ -153,8 +153,21 @@ CREATE TABLE IF NOT EXISTS sign_ins (id TEXT PRIMARY KEY, user_id TEXT NOT NULL,
 -- The date each person turns 18, locked (src/age.js). Not the birth date.
 CREATE TABLE IF NOT EXISTS ages (user_id TEXT PRIMARY KEY, adult_on TEXT NOT NULL, updated_at INTEGER NOT NULL);
 
+-- That somebody said or showed in a chat that they are under 18 (src/age.js): said or a hint, whether
+-- it was put right, and the day. No words, no companion, no age. Outlasts a reset, not the account.
+CREATE TABLE IF NOT EXISTS age_notes (user_id TEXT PRIMARY KEY, notes TEXT NOT NULL, updated_at INTEGER NOT NULL);
+
 -- Billing events already handled, so none counts twice.
 CREATE TABLE IF NOT EXISTS billing_events (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, event_ts INTEGER NOT NULL, seen_at INTEGER NOT NULL);
+
+-- How the second safety check, and the check of plans before they are saved ('plans 2026-12'), are
+-- doing (budget.js secondCheck): sums for a whole month. No
+-- person, chat, day or time in it, so it can't say whose message was ever in doubt.
+CREATE TABLE IF NOT EXISTS second_checks (
+  month TEXT PRIMARY KEY, calls INTEGER NOT NULL DEFAULT 0, danger INTEGER NOT NULL DEFAULT 0, clear INTEGER NOT NULL DEFAULT 0, unsure INTEGER NOT NULL DEFAULT 0,
+  unreadable INTEGER NOT NULL DEFAULT 0, failed INTEGER NOT NULL DEFAULT 0, stopped INTEGER NOT NULL DEFAULT 0, cost INTEGER NOT NULL DEFAULT 0,
+  ms INTEGER NOT NULL DEFAULT 0, under1 INTEGER NOT NULL DEFAULT 0, under3 INTEGER NOT NULL DEFAULT 0, under8 INTEGER NOT NULL DEFAULT 0, slower INTEGER NOT NULL DEFAULT 0
+);
 
 -- Messages people chose to report.
 CREATE TABLE IF NOT EXISTS reports (id TEXT PRIMARY KEY, user_id TEXT, ts INTEGER NOT NULL, reason TEXT NOT NULL, content TEXT NOT NULL, note TEXT, model TEXT);

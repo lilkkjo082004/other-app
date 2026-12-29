@@ -9,6 +9,8 @@
 // These are estimates. What was really billed is on the owner page, from the
 // provider's own numbers, once the app is live.
 import { PRICES } from '../server/src/budget.js';
+import { judgeRule } from '../src/lib/care.js';
+import { planRule } from '../src/lib/planlook.js';
 import { withSafety } from '../server/src/safety.js';
 export const MODEL = 'claude-haiku-4-5', PER_TOKEN = 4, OUT = 70;
 const RULES = withSafety({ messages: [] }, { adult: true, care: true, region: 'US' }).system.reduce((n, b) => n + b.text.length, 0);
@@ -16,3 +18,8 @@ export function estimate(req, out = OUT, model = MODEL) {
   const p = PRICES[model], tokens = Math.round((req.system.length + RULES + req.messages.reduce((n, m) => n + (typeof m.content === 'string' ? m.content.length : 0), 0)) / PER_TOKEN);
   return { tokens, usd: (tokens * p.in + out * p.out) / 1e6 };
 }
+// The second safety judgment (src/lib/doubt.js): asked only in doubt, up to 7 short messages.
+export const judgment = (chars = 600, model = MODEL) => { const p = PRICES[model], tokens = Math.round((judgeRule().length + chars) / PER_TOKEN); return { tokens, usd: (tokens * p.in + 15 * p.out) / 1e6 }; };
+// The check of a plan before it is saved (src/lib/planlook.js). By hand only the plan is sent; from a chat
+// up to 8 short messages go with it. After a yes, or an edit, it is one more of the same.
+export const planLook = (chars = 700, model = MODEL) => { const p = PRICES[model], tokens = Math.round((planRule().length + chars) / PER_TOKEN); return { tokens, usd: (tokens * p.in + 15 * p.out) / 1e6 }; };

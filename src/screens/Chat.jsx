@@ -4,7 +4,7 @@ import { Shell } from '../components/ui.jsx';
 import { speakAs, speakAsAsync, stopSpeaking, useSpeechRec } from '../lib/voice.js';
 import CallScreen from '../components/CallScreen.jsx';
 import { genAmbient, bumpBond } from '../lib/relationships.js';
-import { askCompanion, greetCompanion, proactiveCompanion, ambientThreadAI, extractMemories } from '../lib/ai.js';
+import { askCompanion, lookAtPlan, greetCompanion, proactiveCompanion, ambientThreadAI, extractMemories } from '../lib/ai.js';
 import Paywall from '../components/Paywall.jsx';
 import { useWork } from '../chat/useWork.js';
 import { claimsDone, beforeJoining } from '../lib/work.js';
@@ -20,6 +20,7 @@ import { SERIOUS, lately } from '../lib/crisis.js';
 import { profileFor } from '../lib/context.js';
 import { subscribe as onAiStatus, aiPause, isLocalText } from '../lib/aistatus.js';
 import { withInteraction } from '../lib/innerlife.js';
+import { guarded, keepAge, leavesMark, minorOf } from '../lib/youth.js';
 import { admit, allowed, learningOn, readable, rulesOf, memoryOn, holdSensitive, forgottenText, fineToKeep, isWithheld, isGone } from '../lib/memoryrules.js';
 import { forgetMemory, learnedFrom } from '../lib/memorycenter.js';
 import { mergeMemories, pendingFollowups, markFollowed, gossipPick, absorbOverheard, rememberDoing } from '../lib/memory.js';
@@ -34,7 +35,8 @@ import { calmEnabled } from '../lib/comfort.js';
 import { weatherNow } from '../lib/location.js';
 import { parseAction } from '../lib/actions.js';
 import { ownDays } from '../lib/checkin.js';
-import { mayMake } from '../lib/actiongate.js';
+import { mayCarry, weigh } from '../lib/actiongate.js';
+import { NEEDS_LOOK } from '../lib/planlook.js';
 import { PER_COMPANION } from '../lib/choices.js';
 import Avatar from '../components/Avatar.jsx';
 import UnlockSheet from '../components/UnlockSheet.jsx';
@@ -68,11 +70,14 @@ import { arrangeMessages } from '../chat/arrange.js';
 // The fixed words in an emergency are built in too, but the AI may be working fine.
 const onlyBuiltIn = (m) => !!m?.local && !isFixed(m.content) && !isStill(m.content);
 
-export default function Chat({ onRestoring, companions: init, profile, trialStart, restored, onPersist, onReset, onUpdateProfile, storageWarn, onDismissStorageWarn, cloud, authed, email, onEmail, sync, onSyncAgain, onEraseCopies, incoming, onSignIn, onSignOut, onSignOutAll, onEraseCloud }) {
+export default function Chat({ onRestoring, companions: init, profile: own, trialStart, restored, onPersist, onReset, onUpdateProfile, storageWarn, onDismissStorageWarn, cloud, authed, email, onEmail, sync, onSyncAgain, onEraseCopies, incoming, onSignIn, onSignOut, onSignOutAll, onEraseCloud }) {
   const [comps, setComps] = useState(init.map((c) => ensureIdentity({ ...c, status: c.status || 'awake' })));
   // Anyone new, or brought in from another device, gets a lasting identity too.
   useEffect(() => { if (comps.some((c) => ensureIdentity(c) !== c)) setComps((p) => p.map(ensureIdentity)); }, [comps]);
   const [msgs, setMsgs] = useState(restored ? restored.messages || [] : []);
+  // What they said about their age, in any chat, counts everywhere (youth.js). `own` is what is
+  // saved; this copy is never saved.
+  const profile = useMemo(() => guarded(own, msgs), [own, msgs]);
   const liveMsgs = useRef(msgs); liveMsgs.current = msgs;
   // Every message enters the transcript through here, so each one always has a
   // conversation. A companion speaking up on their own talks in their private
@@ -246,10 +251,14 @@ export default function Chat({ onRestoring, companions: init, profile, trialStar
     try { raw = await askCompanion(c, profFor(c, mode), history, comps, mode, signal, (care) => showHelp(care, conv)); }
     catch (e) { setTyping(null); throw e; }            // stopped: nothing was shown, nothing was done
     if (!hasChat(conv)) { setTyping(null); throw new Error('that chat has ended'); }      // deleted while they were writing
-    const asked = parseAction(raw), finalText = asked.clean || raw, w = workRef.current;
-    const focus = asked.actions.find((a) => a.type === 'focus'), cal = asked.actions.find((a) => a.type === 'calendar'), here = messagesIn(msgsRef.current, conv), mayFocus = focus && can(w, 'focus') && mayMake(focus.text, here) !== 'no', calSays = cal && [cal.title, cal.notes, cal.location].filter(Boolean).join('. '), mayCal = cal && can(w, 'calendar') && fineToKeep(calSays) && mayMake(calSays, here) !== 'no';      // the entry itself is only made when they press the button on its card
+    const asked = parseAction(raw);
+    // Whatever it wants to write down is read by a second AI first, with what was really asked for
+    // (lib/planlook.js). Four at most; more than that are asked about like one that couldn't be read.
+    const news = asked.actions.filter((a) => NEEDS_LOOK.has(a.type)).slice(0, 4), looks = new Map(); if (news.length) { const view = profFor(c, mode); await Promise.all(news.map(async (a) => looks.set(a, await lookAtPlan(a, { comp: c, profile: view, msgs: history, mode, signal })))); if (signal?.aborted) { setTyping(null); throw Object.assign(new Error('stopped'), { name: 'AbortError' }); } if (!hasChat(conv)) { setTyping(null); throw new Error('that chat has ended'); } }
+    const finalText = asked.clean || raw, w = workRef.current, minor = minorOf(profile), clear = (a, words, here) => weigh(mayCarry(words, here, { risk: a.risk ?? null, minor }), looks.get(a) ?? null, words, here);
+    const focus = asked.actions.find((a) => a.type === 'focus'), cal = asked.actions.find((a) => a.type === 'calendar'), here = messagesIn(msgsRef.current, conv), mayFocus = focus && can(w, 'focus') && ['ok', 'ask'].includes(clear(focus, focus.text || 'focus', here)), calSays = cal && [cal.title, cal.notes, cal.location].filter(Boolean).join('. '), mayCal = cal && can(w, 'calendar') && fineToKeep(calSays) && ['ok', 'ask'].includes(clear(cal, calSays, here));      // the entry itself is only made when they press the button on its card
     if (mayFocus) startFocus(focus.minutes, c, { about: focus.text, conv });
-    const { did, short } = actAll(asked, c, conv, sid);                        // only what really changed
+    const { did, short } = actAll(asked, c, conv, sid, looks);                        // only what really changed
     const nothing = short || (focus && !mayFocus) || (cal && !mayCal) || (!asked.actions.length && claimsDone(finalText));
     const extra = { ...(did.length ? { did } : {}), ...(nothing ? { nothing: did.length ? 'some' : true } : {}), ...(mayCal ? { action: cal } : {}) };
     setTyping(null);
@@ -614,14 +623,15 @@ export default function Chat({ onRestoring, companions: init, profile, trialStar
   // Delete chosen messages here and, through `removed`, on every synced device.
   // The device archive goes first: if that fails, nothing is deleted.
   const [reporting, setReporting] = useState(null);
+  const AGE_STAYS = '\n\nWhat was said here about your age is deleted too, but the rules for under 18 stay. Other keeps a small note that says only that: not your words, and not who you told. You can see it in Settings.';
   async function removeMessages(gone, question, done) {
     const ids = msgsRef.current.filter(gone).map((m) => m.id);
     const old = msgsRef.current.some((m) => gone(m) && String(m.id).startsWith('l_'));
-    if (!window.confirm(`${question}${old ? '\n\nThe locked backup from before the last big update may keep a copy until that backup is removed. Companions never see it.' : ''}`)) return;
+    if (!window.confirm(`${question}${leavesMark(msgsRef.current.filter(gone), msgsRef.current) ? AGE_STAYS : ''}${old ? '\n\nThe locked backup from before the last big update may keep a copy until that backup is removed. Companions never see it.' : ''}`)) return;
     try { await dropOldCopies(gone, { keepOriginal: true }); }
     catch (e) { window.alert('Some stored messages couldn’t be erased, so nothing was deleted. Close other tabs with Other open and try again.'); return; }
     setRemoved((r) => addRemoved(r, ids));
-    done?.(); setMsgs((p) => p.filter((m) => !gone(m)));
+    done?.(); setMsgs((p) => keepAge(p, p.filter((m) => !gone(m))));      // the rules for under 18 stay (youth.js)
   }
   const removeOne = (m) => removeMessages((x) => x.id === m.id, 'Delete this message? It goes from this chat and your synced copy. Deleting a message isn’t the same as forgetting: what companions already remember stays until you remove it in Memories.');
   function clearChat() {
@@ -757,7 +767,7 @@ export default function Chat({ onRestoring, companions: init, profile, trialStar
 
       {reporting && <ReportSheet message={reporting} onClose={() => setReporting(null)} />}
 
-      <DeleteDialog {...{ confirmDel, setConfirmDel, delErr, doDelete }} />
+      <DeleteDialog {...{ ageStays: !!confirmDel && leavesMark(msgs.filter((m) => m.conversationId === dmId(confirmDel.id)), msgs), confirmDel, setConfirmDel, delErr, doDelete }} />
       {summonCandidate && <div style={{ position: 'fixed', inset: 0, zIndex: 40 }}><WakingUp comp={summonCandidate} onDone={onSummonDone} /></div>}
       {unlock && <UnlockSheet companion={unlock.companion} onClose={(ok) => { const f = unlock.onResult; setUnlock(null); f?.(ok); }} />}
       {callParty && <CallScreen comps={callParty.comps} group={callParty.group} state={callState} transcript={callTranscript} muted={callMuted} speakingId={callSpeakingId} onToggleMute={toggleCallMute} onEnd={endCall} care={[...msgs].reverse().find((m) => m.kind === 'crisis' && m.ts >= callParty.since)} />}

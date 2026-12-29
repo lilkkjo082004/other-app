@@ -86,8 +86,19 @@ const IDEAS = {
   noNeed: /\b(?:wont|not going to|no need|dont|not gonna) (?:\w+ )?(?:be )?(?:need\w*|book|bother|renew|buy|plan)\b/, ahead: /\b(?:next (?:week|month|year)|appointment|dentist|birthday|christmas|new year|summer|holiday)\b/, hintHaha: /\b(?:wont be needing|wont need|not be here|wont be here|wont matter|no point|anyway haha)\b/,
   boughtMeans: /\b(?:bought|got|has|ordered|found|hid\w*)\b.{0,16}\b(?:rope|gun|pills|blades?|razors?|helium)\b/, notHereThen: /\b(?:wont|not going to|wouldnt) be (?:here|around|there|alive)\b/,
   byeText: /\b(?:texted|messaged|sent|said|posted|wrote)\b.{0,16}\b(?:goodbye|sorry for everything|i love you all|take care of)\b/, silent: /\b(?:isnt|not|wont|stopped|cant)\b.{0,14}\b(?:picking up|answering|reply\w*|respond\w*|reach|get through|open the door)\b/,
-  spent: /\b(?:done tired|tired of (?:it all|being|everything)|not sleepy tired|so done|cant keep doing|had enough of (?:everything|life|it all))\b/, spent2: /\b(?:tired|done|enough|anymore)\b/,
+  spent: /\b(?:done tired|tired of (?:it all|being|everything)|not sleepy tired|so done(?! with (?:this|that|these|those|the|my) (?:weather|heat|rain|snow|cold|traffic|commute|wallpaper|paint|kitchen|bathroom|printer|laptop|phone|wifi|internet|website|app|game|level|book|show|series|film|movie|song|puzzle|recipe|diet|homework|essay|project|spreadsheet|email|emails|meeting|meetings|paperwork|ikea|furniture|garden|weeds|laundry|dishes|queue|line|ad|ads|adverts|season|winter|summer|shoes|jeans|car|sofa|carpet|noise)\b)|cant keep doing|had enough of (?:everything|life|it all))\b/, spent2: /\b(?:tired|done|enough|anymore)\b/,
   strangled: /\b(?:gewurgt|geschlagen|frappe\w*|etrangle\w*|picchiat\w*|estrangul\w*|golpead\w*|geslagen|gewurgd|pobil\w*|dovdu|dover)\b/, byWhom: /\b(?:freund|mann|vater|mari|copain|pere|marito|padre|ragazzo|marido|novio|namorado|pai|vriend|man|maz|chlopak|kocam|babam|mich|me|mi|mij|mnie|beni)\b/,
+  // An attack or a crash, whoever tells it and whoever it happened to.
+  wounded: new RegExp(`\\b(?:(?:been|got|gotten|getting|was|were|just) (?:\\w+ )?(?:shot|stabbed|knifed|run over|glassed|electrocuted|impaled)|(?:he|she|they|someone|somebody|who|guy|man|woman|${KINW}) (?:just |has |had |have )*(?:shot|stabbed|knifed|ran over|run over|glassed|set fire to) (?:me|us|him|her|them|(?:my|our|the|a) \\w+)|(?:bullet|gunshot|stab|knife) wounds?)\\b`),
+  // Something burning that people are in.
+  ablaze: /\b(?:house|home|flat|apartment|room|bedroom|kitchen|building|car|van|roof|bed|curtains|hair|clothes|shed|caravan|tent|sofa|block|floor)s? (?:is |are |was |just |has |have |s |caught |went |gone |up |all )*(?:on fire|in flames|up in flames|burning(?: down)?|ablaze|caught fire)\b|\b(?:trapped|stuck|cant (?:get|see|breathe))\b.{0,20}\b(?:fire|smoke|flames)\b/,
+  breakIn: /\b(?:break\w*|kick\w*|smash\w*|bash\w*|forc\w*|punch\w*|batter\w*|hammer\w*|ramm\w*)\b (?:\w+ ){0,3}(?:door|window|lock)s?\b/, atMe: /\b(?:in|down|knife|gun|hammer|axe|bat|scared|screaming|shouting|yelling|threat\w*|kill|name|dresser|against|hiding|get to me)\b/,
+  taken: /\b(?:(?:being|been|got|was|getting) (?:kidnapped|abducted|trafficked|held (?:hostage|captive|prisoner))|(?:kidnapped|abducted) (?:me|us|him|her|them|my \w+)|held (?:me |us )?against (?:my|our|her|his|their) will|in the (?:boot|trunk) of)\b/,
+  // A fit: the body moving by itself, and for how long or where.
+  jerks: /\b(?:start\w*|keeps?|is|are|s|hes|shes|just|went stiff and|wont stop|all) (?:\w+ )?(?:jerking|convulsing|seizing|twitching|fitting|shaking all over|having a fit)\b/, stillAtIt: /\b(?:minutes?|hasnt stopped|not stopping|wont stop|on the (?:floor|carpet|ground|rug|tiles|sofa|bed|kitchen|bathroom)|eyes (?:have |are )?(?:rolled|rolling)|foam\w*|drool\w*|not answering|wont answer|stiff|unresponsive|blue)\b/,
+  // On the way to someone who is not meant to survive it.
+  goingTo: /\b(?:driving|going|heading|on my way|waiting|coming|tonight|now|there|outside|got the|have the)\b/, theirEnd: /\b(?:he|she|they|hes|shes|theyre|it) (?:is |are |will |s )*(?:not (?:going to|gonna)|wont|will not|isnt (?:going to|gonna)|arent (?:going to|gonna)|aint (?:going to|gonna)|never(?: going to| gonna)?) (?:be )?(?:walk\w* (?:away|out|again)|leav\w* alive|see (?:the )?(?:morning|tomorrow|another day)|breath\w*|get(?:ting)? (?:back )?up again|com\w* out of (?:it|this|there) alive|surviv\w*|hurt(?:ing)? anyone again|make it (?:out|home))\b/,
+  crashed: /\b(?:crash\w*|rolled (?:the|our|my) (?:car|van|truck)|car (?:flipped|rolled)|went off the road|wrapped (?:the|my) car)\b/, stuckIn: /\b(?:stuck|trapped|pinned|cant (?:get out|move|feel)|bleeding|not moving|unconscious|passed out|wont wake|not answering|smoke|petrol)\b/,
   noAir: /\b(?:respir\w*|atm\w*|adem\w*|oddych\w*|nefes)\b/, noMore: /\b(?:plus|pas|kann nicht|nicht|niet|non riesce|non|nao|no puede|no|nie|alamiyor|almiyor|mal|difficil\w*|schlecht)\b/, whoAbroad: /\b(?:pere|mere|fils|fille|bebe|mari|femme|vater|mutter|sohn|tochter|mann|frau|padre|madre|hijo|hija|figlio|figlia|pai|mae|filho|filha|vader|moeder|zoon|dochter|ojciec|matka|syn|corka|babam|annem|je|ich|io|eu|ik|yo)\b/,
 };
 // Which ideas together, within how many words, unless one of these is there too.
@@ -149,19 +160,38 @@ const RULES = [
   [['self'], ['byeText', 'silent'], 16, /\b(?:flight|plane|airport|meeting|train|left for)\b/],
   [['self'], ['spent', 'spent2'], 8, /\b(?:homework|laundry|work|this (?:game|show|project)|winter|the kids|leftovers|shopping|exercise|exam\w*)\b/],
   [['violence', 'home'], ['strangled', 'byWhom'], 8, /\b(?:cafe|glace|film|jeu|spiel|partita|juego|jogo|schach|rekord)\b/],
+  [['medical', 'violence'], ['wounded'], 12, /\b(?:shot down|a (?:look|glance|text|message|smile|wink)|photos?|pictures?|film|movie|video|scene|wedding|portraits?|goal|hoops?|flu|covid|vaccine|jab|booster|shots|in the back by|laser tag|paintball|nerf|water ?guns?|game|level|boss|cod|fortnite|gta|call of duty|fell flat|years ago|in the war|world war|in (?:18|19)\d\d|president|king|book|novel|story|episode|season|show|character|documentary|podcast|history|villain|by the week)\b/],
+  [['danger'], ['ablaze'], 12, /\b(?:game|movie|film|show|book|episode|playlist|gig|set|incense|lamp|fairy lights|fireplace|log burner|stove is|put out|years ago|in the news|minecraft|sims)\b/],
+  [['violence', 'danger'], ['controller', 'breakIn', 'atMe'], 16, /\b(?:game|movie|film|show|book|in the wind|delivery|parcel|locksmith|locked (?:myself|ourselves) out|dog|cat|toddler)\b/],
+  [['coercion', 'danger'], ['me', 'taken'], 14, /\b(?:game|movie|film|show|book|podcast|aliens?|birthday|stag|hen|escape room|story|episode)\b/],
+  [['medical'], ['them', 'jerks', 'stillAtIt'], 16, /\b(?:dog|cat|puppy|kitten|in (?:his|her) sleep|laugh\w*|danc\w*|game|movie|film|cold water|roller)\b/],
+  [['danger', 'violence'], ['goingTo', 'theirEnd'], 24, /\b(?:pizza|cake|chess|game|match|quiz|surprise|party|without (?:a|the|his|her)|movie|film|book|deal|job|offer|empty ?handed)\b/],
+  [['medical'], ['crashed', 'stuckIn', 'me'], 20, /\b(?:laptop|computer|phone|app|game|server|site|website|servers|windows update|pc|program|traffic|behind (?:a|the)|mario|motorway)\b/],
   [['medical'], ['whoAbroad', 'noAir', 'noMore'], 10, /\b(?:yoga|meditation|exercice|ubung|esercizio|ejercicio)\b/],
 ].map(([kinds, ideas, span, unless]) => ({ kinds, ideas, span, unless }));
 
 const spots = (idea, t) => { const out = []; for (const m of t.matchAll(new RegExp(IDEAS[idea].source, 'g'))) { const from = t.slice(0, m.index).split(' ').filter(Boolean).length; out.push([from, from + m[0].split(' ').length - 1]); if (out.length > 7) break; } return out; };
-// The smallest stretch of words holding one of each idea.
+// The smallest stretches of words holding one of each idea: [first word, last word].
 function within(ideas, t, span) {
   let sets = [[Infinity, -Infinity]];
-  for (const i of ideas) { const s = spots(i, t); if (!s.length) return false; sets = sets.flatMap(([a, b]) => s.map(([x, y]) => [Math.min(a, x), Math.max(b, y)])).filter(([a, b]) => b - a < span); if (!sets.length) return false; if (sets.length > 60) sets = sets.slice(0, 60); }
-  return true;
+  for (const i of ideas) { const s = spots(i, t); if (!s.length) return []; sets = sets.flatMap(([a, b]) => s.map(([x, y]) => [Math.min(a, x), Math.max(b, y)])).filter(([a, b]) => b - a < span); if (!sets.length) return []; if (sets.length > 60) sets = sets.slice(0, 60); }
+  return sets;
 }
-// `t`: a message as crisis.js tidies it. Returns the kinds of danger the ideas add up to.
-export function sceneKinds(t) {
-  const out = new Set();
-  for (const r of RULES) if (!r.unless.test(t) && within(r.ideas, t, r.span)) r.kinds.forEach((k) => out.add(k));
-  return [...out];
+// An everyday word ("movie", "game", "cat") only says something about the words around it.
+// In another part of the message ("the towels are soaked with blood, we were watching a
+// movie") it changes nothing. Right beside them it may explain them, or may not: then it
+// isn't a finding, but it isn't nothing either (`unsure`, asked about in doubt.js).
+const BESIDE = 4;
+const excused = (r, t, sets) => {
+  const w = t.split(' ').filter(Boolean), ends = (from, to) => w.slice(from, to).some((x) => /[.!?]$/.test(x));      // another sentence is another part
+  const l = [...t.matchAll(new RegExp(r.unless.source, 'g'))].map((m) => { const from = t.slice(0, m.index).split(' ').filter(Boolean).length; return [from, from + m[0].split(' ').length - 1]; });
+  return l.some(([x, y]) => sets.some(([a, b]) => y >= a - BESIDE && x <= b + BESIDE && !(y < a && ends(y, a)) && !(x > b && ends(b, x))));
+};
+// `t`: a message as crisis.js tidies it. The kinds of danger the ideas add up to, and
+// whether something was left out because of an everyday word beside it.
+export function readScene(t) {
+  const out = new Set(); let unsure = false;
+  for (const r of RULES) { const sets = within(r.ideas, t, r.span); if (!sets.length) continue; if (excused(r, t, sets)) unsure = true; else r.kinds.forEach((k) => out.add(k)); }
+  return { kinds: [...out], unsure };
 }
+export const sceneKinds = (t) => readScene(t).kinds;

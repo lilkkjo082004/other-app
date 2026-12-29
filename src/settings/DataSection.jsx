@@ -25,7 +25,8 @@ export default function DataSection({ onReset, authed, onRestoring }) {
       a.href = url; a.download = `other-backup-${dayOf()}.json`;
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } catch (e) { setImpErr(e?.message === 'There is nothing to back up yet.' ? e.message : 'The backup couldn’t be made, because some of your older messages couldn’t be read. Close other tabs with Other open and try again.'); }
+    } catch (e) { setImpErr(e?.said ? e.message :          // backup.js says what is wrong in words meant for them
+      'The backup couldn’t be made, because some of your older messages couldn’t be read. Close other tabs with Other open and try again.'); }
   }
   // Nothing is touched until the file has been read, checked and agreed to, and then it
   // is put in place as a whole or not at all (lib/backup.js, lib/storage.js).
@@ -68,7 +69,7 @@ export default function DataSection({ onReset, authed, onRestoring }) {
         <div role="group" aria-label="Confirm reset" style={{ ...card, border: `1px solid ${C.danger}77` }}>
           <div style={{ fontSize: 13.5, fontWeight: 600, marginBottom: 6 }}>Erase everything?</div>
           <p style={{ fontSize: 12.5, color: C.textSoft, lineHeight: 1.55, margin: '0 0 6px' }}>This permanently deletes your profile, companions, chats, memories, journals, goals, habits, saved places, sounds, settings, and private vault from this device{authed ? ', plus your synced copy' : ''}. It can’t be undone.</p>
-          <p style={{ fontSize: 12, color: C.textDim, lineHeight: 1.5, margin: '0 0 12px' }}>{authed ? 'Your account and its mood log stay until you use Delete account above. Another signed-in device still holds its own copy, but it won’t sync back unless you ask it to. ' : ''}Want a copy first? Export a backup. It doesn’t include the private vault, saved places or sounds.</p>
+          <p style={{ fontSize: 12, color: C.textDim, lineHeight: 1.5, margin: '0 0 12px' }}>{authed ? 'Your account and its mood log stay until you use Delete account above. One thing outlasts a reset: if you ever told a companion that you’re under 18, or sounded like it, your account keeps a small note of that, without your words or who you told, and the rules for under 18 go on. Only deleting the account erases it. Another signed-in device still holds its own copy, but it won’t sync back unless you ask it to. ' : ''}Want a copy first? Export a backup. It doesn’t include the private vault, saved places or sounds.</p>
           {resetErr && <div role="alert" style={{ fontSize: 12, color: C.danger, lineHeight: 1.5, marginBottom: 10 }}>{resetErr}</div>}
           <div style={{ display: 'flex', gap: 8 }}>
             <button disabled={resetBusy} onClick={() => { setResetAsk(false); setResetErr(null); }} style={{ flex: 1, minHeight: 42, background: C.surfaceUp, border: `1px solid ${C.border}`, borderRadius: 10, color: C.text, fontSize: 12.5, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>Keep my data</button>
@@ -77,6 +78,8 @@ export default function DataSection({ onReset, authed, onRestoring }) {
         </div>
       )}
       <p style={{ fontSize: 11, color: C.textDim, lineHeight: 1.5, marginTop: 12 }}>{authed ? 'Your data is stored on this device, with a copy on our server so it can sync. Your private vault never leaves this device.' : 'Your data is stored on this device. Messages you send are processed by our AI provider to generate replies.'}</p>
+      <p style={{ fontSize: 11, color: C.textDim, lineHeight: 1.5, marginTop: 12 }}>Before a task, reminder, habit, goal or note is saved, our AI provider checks its words, and a few lines of the chat if a companion suggested it, for whether someone could get hurt. The answer isn’t kept.</p>
+      <p style={{ fontSize: 11, color: C.textDim, lineHeight: 1.5, marginTop: 12 }}>If you tell a companion that you’re under 18, the rules for under 18 apply everywhere. They stay if you delete the message, the chat or the companion, so that nobody loses that protection by clearing up. Other then keeps a small note: that it was said or only sounded like it, and the day. Not your words, your age or who you told. Companions never see it. With an account it’s kept until you delete the account, also after a reset. Without one it’s only on this device, and a reset erases it.</p>
       <p style={{ fontSize: 11, color: C.textDim, marginTop: 12 }}>Other · Extratac LLC</p>
     </>
   );

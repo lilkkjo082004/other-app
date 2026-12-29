@@ -1,5 +1,6 @@
 import { chooseSpeakers } from '../lib/turn.js';
 import { stamp, GROUP, isDm, dmCompanion, convOfMode, addRemoved, messagesIn } from '../lib/conversations.js';
+import { isCheckIn } from '../lib/carewords.js';
 import { helpKind, helpKinds } from '../lib/crisis.js';
 import { concernIn } from '../lib/concern.js';
 import { detectMood } from '../lib/evolution.js';
@@ -37,7 +38,7 @@ export function useReplies({ loading, active, setAtBottom, msgs, setMsgs, setLoa
       catch (e) { break; }
       run = [...run, stamp({ role: 'assistant', companion: c, content: finalText }, GROUP)];
       if (autoSpeak && !calmEnabled() && !over()) speakAs(finalText, c);
-      if (over() || stopRef.current || careRef.current.now) break;   // danger seen: no chorus
+      if (over() || stopRef.current || careRef.current.now || isCheckIn(finalText)) break;   // danger seen, or a question about it asked: no chorus
     }
     if (over()) return;                                  // interrupted: the newer turn carries on
     streamingRef.current = false; setMsgs((p) => [...p]);   /* saves, also after a stop */
@@ -91,7 +92,7 @@ export function useReplies({ loading, active, setAtBottom, msgs, setMsgs, setLoa
       } catch (e) { break; } // generation stopped
       run = [...run, stamp({ role: 'assistant', companion: c, content: finalText }, conv)];
       if (autoSpeak && !calmEnabled() && !over()) speakAs(finalText, c);
-      if (over() || stopRef.current || careRef.current.now) break;   // danger seen: no chorus
+      if (over() || stopRef.current || careRef.current.now || isCheckIn(finalText)) break;   // danger seen, or a question about it asked: no chorus
     }
     if (over()) return;                                  // interrupted: the newer turn carries on
     streamingRef.current = false; setMsgs((p) => [...p]);   /* saves, also after a stop */

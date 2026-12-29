@@ -75,6 +75,8 @@ export function fromScreen(before, now, kept, ts = Date.now()) {
   });
   // Brought in from elsewhere and not on this screen yet.
   const have = new Set(out.companions.map((c) => c.id)); out.companions.push(...(kept.companions || []).filter((c) => !have.has(c.id) && !was.has(c.id)));
+  // Marks put on a message elsewhere ("don't remember this", "that isn't my age") aren't lost.
+  { const marked = new Map((kept.messages || []).filter((m) => m.noMemory || m.notAge).map((m) => [m.id, m])); if (marked.size && out.messages) out.messages = out.messages.map((m) => { const k = marked.get(m.id); return k && ((k.noMemory && !m.noMemory) || (k.notAge && !m.notAge)) ? { ...m, ...(k.noMemory ? { noMemory: true } : {}), ...(k.notAge && !m.notAge ? { notAge: k.notAge } : {}) } : m; }); }
   // Stored, and not on this screen yet: a copy that arrived a moment ago.
   { const seen = new Set([...(before.messages || []), ...(now.messages || [])].map((m) => m.id)), gone = isGone([...(now.removed || []), ...(kept.removed || [])]), more = (kept.messages || []).filter((m) => !seen.has(m.id) && !gone.has(m.id)); if (more.length) out.messages = [...(now.messages || []), ...more].sort((x, y) => (x.ts || 0) - (y.ts || 0)); }
   if (now.wiped || kept.wiped) { out.wiped = { ...(kept.wiped || {}) }; for (const [k, t] of Object.entries(now.wiped || {})) out.wiped[k] = Math.max(t, out.wiped[k] || 0); }

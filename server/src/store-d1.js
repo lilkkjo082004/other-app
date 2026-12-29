@@ -21,6 +21,7 @@ const LATE_TABLES = [
   'CREATE TABLE IF NOT EXISTS backup_inventory (id TEXT PRIMARY KEY, made_at INTEGER NOT NULL, sha TEXT NOT NULL, location TEXT NOT NULL, deleted_at INTEGER)',
   'CREATE TABLE IF NOT EXISTS sign_ins (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL)',
   'CREATE TABLE IF NOT EXISTS ages (user_id TEXT PRIMARY KEY, adult_on TEXT NOT NULL, updated_at INTEGER NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS age_notes (user_id TEXT PRIMARY KEY, notes TEXT NOT NULL, updated_at INTEGER NOT NULL)',
   'CREATE TABLE IF NOT EXISTS billing_events (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, event_ts INTEGER NOT NULL, seen_at INTEGER NOT NULL)',
   'CREATE TABLE IF NOT EXISTS reports (id TEXT PRIMARY KEY, user_id TEXT, ts INTEGER NOT NULL, reason TEXT NOT NULL, content TEXT NOT NULL, note TEXT, model TEXT)',
   'CREATE INDEX IF NOT EXISTS idx_sign_ins_user ON sign_ins (user_id)',
@@ -223,8 +224,16 @@ export function d1Store(DB) {
     // ── Age ──
     async getAdultOn(uid) { return (await DB.prepare('SELECT adult_on FROM ages WHERE user_id = ?').bind(uid).first())?.adult_on || null; },
     async setAdultOn(uid, on) { await DB.prepare('INSERT INTO ages (user_id, adult_on, updated_at) VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET adult_on = excluded.adult_on, updated_at = excluded.updated_at').bind(uid, on, Date.now()).run(); },
+    async getAgeNotes(uid) { return (await DB.prepare('SELECT notes FROM age_notes WHERE user_id = ?').bind(uid).first())?.notes || null; },
+    async setAgeNotes(uid, notes) { await DB.prepare('INSERT INTO age_notes (user_id, notes, updated_at) VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET notes = excluded.notes, updated_at = excluded.updated_at').bind(uid, notes, Date.now()).run(); },
     async clearAge(uid) { await DB.prepare('DELETE FROM ages WHERE user_id = ?').bind(uid).run(); },
     // ── Reports ──
+    // Sums only. The columns are fixed here: nothing a caller sends can name one.
+    async addCheck(month, add) {
+      const k = ['calls', 'danger', 'clear', 'unsure', 'unreadable', 'failed', 'stopped', 'cost', 'ms', 'under1', 'under3', 'under8', 'slower'];
+      await DB.prepare(`INSERT INTO second_checks (month, ${k.join(', ')}) VALUES (?${', ?'.repeat(k.length)}) ON CONFLICT (month) DO UPDATE SET ${k.map((x) => `${x} = ${x} + excluded.${x}`).join(', ')}`).bind(month, ...k.map((x) => add[x] || 0)).run();
+    },
+    async checksOf(month) { return await DB.prepare('SELECT * FROM second_checks WHERE month = ?').bind(month).first(); },
     async addReport(r) { await DB.prepare('INSERT INTO reports (id, user_id, ts, reason, content, note, model) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(r.id, r.user_id, r.ts, r.reason, r.content, r.note, r.model).run(); },
     async listReports() { return (await DB.prepare('SELECT id, ts, reason, content, note, model FROM reports ORDER BY ts DESC LIMIT 50').all()).results || []; },
     async deleteReport(id) { await DB.prepare('DELETE FROM reports WHERE id = ?').bind(id).run(); },
@@ -287,7 +296,7 @@ export function d1Store(DB) {
         DB.prepare('DELETE FROM mood_events WHERE user_id = ?').bind(uid),
         DB.prepare('DELETE FROM states WHERE user_id = ?').bind(uid),
         DB.prepare('DELETE FROM states_v2 WHERE user_id = ?').bind(uid),
-        ...['entitlements', 'state_backups', 'sign_ins', 'ages', 'billing_events', 'reports', 'email_tokens', 'email_requests', 'verified_emails'].map((t) => DB.prepare(`DELETE FROM ${t} WHERE user_id = ?`).bind(uid)),
+        ...['entitlements', 'state_backups', 'sign_ins', 'ages', 'age_notes', 'billing_events', 'reports', 'email_tokens', 'email_requests', 'verified_emails'].map((t) => DB.prepare(`DELETE FROM ${t} WHERE user_id = ?`).bind(uid)),
         // Totals must stay right, so costs are kept but no longer tied to anyone.
         DB.prepare('UPDATE ai_usage SET user_id = NULL, companion_id = NULL WHERE user_id = ?').bind(uid),
         DB.prepare('DELETE FROM users WHERE id = ?').bind(uid),

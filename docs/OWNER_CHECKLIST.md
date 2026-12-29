@@ -34,6 +34,15 @@ Never share these in chat or put them in the repository.
 - [ ] The in-app safety page, reworded for the second check, and the helpline numbers (`SAFETY.md`)
 - [ ] Terms and Privacy Policy wording (`TECHNICAL_AUDIT.md`), including forgetting versus deleting (`MEMORY_CENTER.md`)
 
+## Age
+
+- [ ] **Stage 2, deferred on 2026-12-28:** whether and how an adult can prove their age. Until then an adult who was misread or joked, and someone who typed an adult birthday and later turned 18, stay under the stricter rules (`AGE_SAFETY.md`). No documents, outside service or human review without your approval
+- [ ] Legal advice on keeping that minimal note through a full reset, and its wording in the Privacy Policy
+
+## Reviews
+
+- [ ] **An outside review of pull request 21**, by someone who never built or reviewed the app: `SAFETY_REVIEW_REQUEST.md`. Every reviewer since Round 8 was started from the building session
+
 ## Release day
 
 - [ ] A sealed, checked backup of the live database that day (`ROLLBACK_PLAN.md`)

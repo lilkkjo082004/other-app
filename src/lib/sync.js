@@ -8,10 +8,11 @@
 //    private chats, gets nothing. The app keeps working on this device.
 import { SCHEMA_VERSION, migrateSession, mergeSessions, verifyMigration, lastSaved, sameLife as related } from './conversations.js';
 import { rulesForUpload } from './memoryrules.js';
+import { recentOf, keepAge, withMarks } from './youth.js';
 
 const KEEP = 600;                       // older messages stay in this device's archive
 // Sensitive memories still waiting for a yes never leave the device.
-const trim = (s) => ((s.messages || []).length > KEEP ? { ...s, messages: s.messages.slice(-KEEP) } : s);
+const trim = (s) => ((s.messages || []).length > KEEP ? { ...s, messages: recentOf(s.messages, KEEP) } : s);
 export const forUpload = (s) => { const r = rulesForUpload(s.memoryRules); return trim(r === s.memoryRules ? s : { ...s, memoryRules: r }); };
 const living = (s) => !!s && (s.companions || []).some((c) => c.status !== 'deleted');
 
@@ -33,6 +34,8 @@ export class Sync {
     this.base = { rev: r.rev, legacy_at: r.legacy_at || 0 };
     return cloud;
   }
+  // What the account keeps about being under 18 (server/src/age.js), where this copy hasn't got it.
+  marks(r, s) { const l = s && r?.age_notes?.length ? withMarks(s.messages, r.age_notes) : s?.messages; return l === s?.messages ? s : { ...s, messages: l }; }
   fail(e, again) {
     const final = e?.code === 'client_outdated' ? 'outdated' : e?.code === 'under_age' ? 'refused' : e?.status === 401 ? 'signed_out' : null;
     if (final) { this.stop(); this.set(final); return; }
@@ -50,12 +53,14 @@ export class Sync {
       const r = await this.api.pull();
       const cloud = this.adopt(r);
       if (this.stopped) return;
-      const local = getLocal();
+      const own = getLocal(), local = this.marks(r, own); if (local !== own && !living(cloud)) this.onIncoming(local, {});
       if (!cloud && r.rev > 0 && this.known > 0 && living(local)) {     // reset on another device
         this.base = null; this.busy = false; this.set('cleared'); return;
       }
       if (living(cloud)) {
-        if (!living(local)) this.onIncoming(cloud, { replace: true });
+        if (!living(local)) {      // said here and deleted here before it was ever synced: the rules stay
+          const here = local && related(cloud, local) ? [...keepAge(local.messages || [], []), ...(local.messages || []).filter((m) => m?.kind === 'age')] : [], next = withMarks(cloud.messages, here); if (next === cloud.messages) this.onIncoming(cloud, { replace: true }); else { const all = { ...cloud, messages: next }; this.onIncoming(all, { replace: true }); this.pending = all; }
+        }
         else if (!related(cloud, local)) { this.base = null; this.pending = null; this.busy = false; this.set('different'); return; }      // someone else's companions are never mixed in
         else {
           const cloudNewer = lastSaved(cloud) > lastSaved(openedWith);
@@ -84,6 +89,7 @@ export class Sync {
           const r = await this.api.push({ schema: SCHEMA_VERSION, base: this.base, state: forUpload(sending), ...(this.dropBackup ? { drop_backup: true } : {}) });
           if (typeof r?.rev !== 'number') throw Object.assign(new Error('server is older than this app'), { code: 'server_outdated' });
           this.base = { rev: r.rev, legacy_at: 0 }; this.dropBackup = false; this.note(); tries = 0;
+          const l = this.getLocal?.(), all = this.marks(r, l); if (all !== l && living(l)) this.onIncoming(all, {});
         } catch (e) {
           this.pending = this.pending || sending;
           if (e?.code !== 'conflict' || ++tries > 5) throw e;

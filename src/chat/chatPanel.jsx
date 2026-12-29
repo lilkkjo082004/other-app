@@ -29,6 +29,7 @@ import MemoryCenter from '../screens/MemoryCenter.jsx';
 
 // The full-screen views that open over the chat, or null when the chat is showing.
 export function chatPanel({ onRestoring, panel, msgs, comps, profile, checkins, setPanel, openPanel, onPersist, buildPersistState, goBack, lore, jokes, journal, setJournal, goals, setGoals, logCheckin, shareCosmicCard, setMsgs, setLore, setJokes, startFocus, endFocus, post, bonds, spacePos, setSpacePos, setBonds, bumpCloseness, autoSpeak, trialStart, cloud, authed, email, onEmail, sync, onSignIn, onSignOut, onSignOutAll, onEraseCloud, setAutoSpeak, onUpdateProfile, voiceCall, setVoiceCall, pushFreq, setPushFreq, pushSched, setPushSched, ambientAlerts, setAmbientAlerts, setComps, onReset, memOf, living, setMemStore, setRemoved, setChatMode, togSleep, delComp, setUnlock, markPurchased, memStore, memRules, changeMemories, removeOne, didTogether, work, changeWork, tickTask, forgetIdsOf, setAbility, summaries, setSummaries, upcoming = [], talkAbout }) {
+  const asker = { ageGroup: profile?.ageGroup, memoryRules: memRules };                    // for the check of what is typed (usePlanCheck.jsx)
   const goTab = (k) => (k === 'chat' ? setPanel(null) : openPanel(k));
   if (panel === 'home') {
     // A one-line preview of the latest exchange makes the Chat tile feel alive.
@@ -47,7 +48,7 @@ export function chatPanel({ onRestoring, panel, msgs, comps, profile, checkins, 
     const today = dayOf(), now = Date.now();
     const events = [...upcoming.map((e) => ({ title: e.title, when: Date.parse(e.when), allDay: e.allDay })), ...msgs.filter((m) => m.action?.type === 'calendar').map((m) => ({ title: m.action.title, when: Date.parse(m.action.start) }))].filter((e) => e.when && dayOf(e.when) === today).sort((a, b) => a.when - b.when);
     const habits = loadHabits().filter((h) => dueToday(h, now) || doneToday(h, now)).map((h) => ({ id: h.id, text: h.text, did: doneToday(h, now) }));
-    return <Plan key={panel?.project || panel} start={panel === 'goals' ? { view: 'goals' } : panel?.project ? { project: panel.project, view: 'projects' } : null} work={work} goals={goals} comps={comps} events={events} habits={habits}
+    return <Plan msgs={msgs} profile={asker} minor={profile?.ageGroup === 'under18'} key={panel?.project || panel} start={panel === 'goals' ? { view: 'goals' } : panel?.project ? { project: panel.project, view: 'projects' } : null} work={work} goals={goals} comps={comps} events={events} habits={habits}
       onHabit={(id) => { saveHabits(toggleToday(loadHabits(), id)); onPersist?.(buildPersistState()); changeWork((w) => ({ ...w })); }} change={changeWork} setGoals={setGoals} remove={forgetIdsOf} onTab={goTab} onTalk={talkAbout} />;
   }
   if (panel === 'checkin') return <CheckIn checkins={checkins} profile={profile} onCheckIn={logCheckin} onBack={goBack} />;
@@ -58,7 +59,7 @@ export function chatPanel({ onRestoring, panel, msgs, comps, profile, checkins, 
   if (panel === 'today') return <Today profile={profile} onBack={() => setPanel('you')} />;
   if (panel === 'mood') return <MoodInsights checkins={checkins} onBack={() => setPanel('you')} />;
   if (panel === 'breathe') return <Breathe onBack={goBack} />;
-  if (panel === 'habits' || panel === 'rituals') return <Habits onBack={() => setPanel('you')} onChange={() => onPersist?.(buildPersistState())} />;
+  if (panel === 'habits' || panel === 'rituals') return <Habits profile={asker} minor={profile?.ageGroup === 'under18'} onBack={() => setPanel('you')} onChange={() => onPersist?.(buildPersistState())} />;
   if (panel === 'values') return <Values onBack={() => setPanel('you')} />;
   if (panel === 'vault') return <Vault onBack={() => setPanel('you')} />;
   if (panel === 'duo') return <DuoCompat profile={profile} onBack={() => setPanel('you')} />;
@@ -101,6 +102,7 @@ export function chatPanel({ onRestoring, panel, msgs, comps, profile, checkins, 
         onSleepAll={() => setComps((p) => p.map((c) => (c.status === 'awake' ? { ...c, status: 'sleeping' } : c)))}
         onWakeAll={() => setComps((p) => p.map((c) => (c.status === 'sleeping' ? { ...c, status: 'awake' } : c)))}
         onReset={onReset} work={work} onAbility={setAbility}
+        msgs={msgs} onNotAge={(id, why) => setMsgs((p) => p.map((x) => (x.id === id ? { ...x, notAge: why } : x)))}
         onBack={goBack}
       />
     );

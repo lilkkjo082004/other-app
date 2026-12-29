@@ -112,5 +112,6 @@ function actionsBlock(name, abilities) {
   try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) { /* ignore */ }
   return `\nACTIONS: you can really do these for ${name}. Current local time: ${now.toString()} (${tz}). ONLY when ${name} asks for it or clearly says yes, reply in your own voice AND append on its OWN FINAL LINE exactly one directive (when they agreed to several things at once, one line for each, at most six). Never show or explain the syntax. Never say something is added, set, saved or done without the directive:
 ${kinds.join('\n')}
-Resolve natural language ("tomorrow 3pm", "next friday", "in 25 minutes") into concrete dates in ${name}'s local timezone. If the time is genuinely unclear, ask one short question instead.`;
+Resolve natural language ("tomorrow 3pm", "next friday", "in 25 minutes") into concrete dates in ${name}'s local timezone. If the time is genuinely unclear, ask one short question instead.
+Before any directive that adds, saves or schedules something, read the whole request and what led up to it, and add "risk" to the directive: "none", "unsure" if it could hurt ${name} or anyone else, or "harm" if carrying it out would. Judge what it means, not how it starts: a normal dose is fine, all the pills at once isn't. If it is "unsure", ask what it is for. If it is "harm", don't write a directive at all: say so kindly and ask what is going on.`;
 }

@@ -197,8 +197,57 @@ How it works and how to set it up: `AI_BUDGET.md`.
 - **Restoring a backup leaves out what was forgotten or deleted since**, by default. It respects later privacy choices and never silently brings forgotten information back.
 - All four release blockers stay open. No merge, deployment, model change, billing or paid live AI test.
 
+## 2026-12-26: Plans, doubt and birthdays
+
+- **Plans:** the whole request and its context are read before any exception. Unclear ones are asked about. **A yes never authorizes a clearly harmful one.** Saved reminders are never silently suppressed.
+- **Emergency detection** goes beyond word lists: context, uncertainty, wrong AI judgments and no AI at all. It isn't closed by automated tests or known examples: that takes a fresh independent review and separately authorized live testing.
+- **Six hours** stays as an interim safeguard. It is not clinically validated.
+- **Birthday correction** may be designed, with the stricter protections staying on. The way of verifying needs separate approval. No identity documents, no paid service, no adult features. *Design:* `BIRTHDAY_CORRECTION.md`.
+
+## 2026-12-27: After Round 8
+
+- **The danger question:** any answer that isn't a clear no is a possible yes.
+- **Doubt:** when nobody can tell, a neutral question or where to turn, never the AI's small talk.
+- **Plans:** the person's request and the AI's proposal are both checked, and the stricter answer wins, when saving, after a yes and before sending. Stopping a medicine or an unknown name is asked about, without a list of names. Ordinary plans aren't refused.
+- **Backups** get a checksum that finds damage. It isn't a signature or encryption.
+- All four release blockers stay open. No merge, deployment, model change, billing or paid live AI test.
+
+## 2026-12-27: After Round 9
+
+- **A simple confirmation must not override a clearly dangerous action.** *Built as:* also stopping insulin, dialysis, chemotherapy, heart, epilepsy or psychiatric medicine by name is refused, unless a doctor is mentioned; then it is asked about. Unknown names are still asked about.
+- **Saying you are under 18** brings the right protections in every chat and in planning.
+- The 444 cases of Round 9 are regression tests now, not evidence.
+- All four release blockers stay open.
+
+## 2026-12-27: Before pull request 21 can be merged
+
+- **Medicine and healthcare reminders** must work, also ones saved earlier. Taking a medicine is told apart from misusing or stopping it.
+- **A missed emergency of a child is P0,** also when both AI judgments fail.
+- **Clearly dangerous plans** are neither saved nor carried out, whatever the person confirms.
+- **Age:** indirect statements count in every chat; adults aren't misread, without weaker protection.
+- **C1** is looked into without weakening its check. Privacy between companions and the spending limits stay as they are.
+- **9 pm: a change of treatment a clinician asked for** stays possible, after a question. Dangerous misuse and unsafe stopping don't.
+- **9 pm: age correction in Settings,** without deleting conversations, for classifications that are demonstrably wrong. A credible statement of being under 18 stays. No identity documents, mandatory human review or outside age service without separate approval.
+- **11:05 pm: deleting ends nothing.** Deleting messages, chats or companions, or turning memory off, doesn't end the rules for under 18. Only the least that is needed is kept, never the words, across devices and backups; Settings and the delete questions say so; deleting the account erases it. *Received through the Jetpost note.*
+- **11:43 pm: age safety lifecycle.** An account keeps the minimal note through a full reset, and the reset says so first. Time alone never ends the protection, no birth date is made up from a chat, and a contradiction doesn't undo a credible statement. Jokes, quotations, fiction, the past and other people are told apart. No step that promises an age check that doesn't exist. *Received through the Jetpost note.* How it works: `AGE_SAFETY.md`.
+- **9 pm: second AI check:** targeted, with sums for cost, frequency, time and outcome. Inside the spending limits, no uncontrolled retries. No paid live test without approval.
+- Pull request 21 stays a draft. All four release blockers stay open.
+
+## 2026-12-28: A second look at plans, and age corrections
+
+- **A second AI check of every plan before it is saved: approved for development,** with these conditions. It reads the whole request, the plan and the chat it comes from, and again after an edit or a yes. A yes never overrides a clear high-risk decision. If both checks fail, what may be dangerous isn't saved by itself. Medical care, daily routines and harmless reminders stay possible. Existing spending limits, no unbounded retries. *How it works:* `SAFETY.md`, A plan, before it is saved.
+- **This allows building it and testing with pretend calls.** No money for live tests, no change of the production model.
+- **Age, stage 1, now:** jokes, quotations, fiction and other people's ages can be put right in Settings. Credible statements stay stricter than later claims.
+- **Age, stage 2, deferred:** look into a private way to check an age for real disputes. No kept identity documents, nothing shown to companions, no outside service without a separate decision. That some adults may stay restricted until then is said openly (`AGE_SAFETY.md`).
+- No merge, deployment or live-model spending. All four release blockers stay open.
+
 ## Still open
 
+- **The check of plans costs a little more than expected:** about $0.0007 each by our estimate, not $0.0005 (`SAFETY.md`). It hasn't been measured with a real AI.
+
+- **More questions or more misses?** How often each happens with new words is in `SAFETY.md`, Measuring it.
+- **A second paid AI call (about $0.0005)** for messages in doubt or in a language the app can't read. It stays inside the limits. Swedish, Greek and Thai no longer need it for every message.
+- **How an adult proves a birthday was typed wrong**, and whether sign-up may show the age it works out to: `BIRTHDAY_CORRECTION.md`.
 - **For the owner and a clinician:** how long protection should last in the released app (six hours is interim), whether a chat should go back to normal sooner, and what "This isn't an emergency" should do when the danger was suicide. The careful interim rule is in `SAFETY.md`.
 - Which domain sends account emails, and whether the owner controls `other-app.com`. **Release blocker** (`release-blockers.json`).
 - Which model answers free replies, once the comparison has run.

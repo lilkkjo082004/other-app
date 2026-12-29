@@ -19,13 +19,29 @@
 // saved, synced, logged, or used in another chat, and goes with the message.
 import { helpKinds, helpKind, SERIOUS } from './crisis.js';
 import { fieldOf } from './identity.js';
-import { isFixed, kindsOfFixed, langOf, aboutWhom } from './carewords.js';
+import { isFixed, kindsOfFixed, langOf, aboutWhom, isCheckIn, maybeYes, saysYes, answerTo, answerIn, clearNo } from './carewords.js';
+import { gauge } from './gauge.js';
+import { serious } from './doubt.js';
 import { sameOne, castOf, crowd } from './whois.js';
+import { notFine } from './takeback.js';
 
 const flagged = new Map();
-export const noteConcern = (id, kinds) => { if (id) flagged.set(id, [...new Set([...(flagged.get(id) || []), ...[].concat(kinds).filter(Boolean)])]); };
+// Help came only because of how a message reads to the learned model (doubt.js 'sure'): no word check
+// and neither AI saw anything. Then a plain no settles it (Q4): companions talk normally again, help
+// stays on screen, and whatever is said next is judged afresh. Anything else that notices ends this.
+// A plain no, or that everyone is safe. Not "I'm fine", which somebody who isn't would say too.
+const EVERYONE = /^(?:(?:no|nope|nah|yes|yeah|yep|oh|sorry|thanks|thank you|lol|really|honestly|promise|don't worry|all (?:good|fine|safe|ok|okay|well)|false alarm|no danger(?: here)?|there's no (?:danger|emergency)|(?:every(?:one|body)|we|all of us)(?:'s|'re| is| are)?(?: all)?(?: (?:totally|completely|perfectly|really|just))? (?:fine|safe|ok|okay|good|alright|all right|well)(?: here| at home| now| thanks)?|(?:no ?(?:one|body)|none of us)(?: here)?(?:'s| is| are| got| was| has been)? (?:hurt|injured|in (?:any )?danger|unsafe)(?: here| at all)?|nothing(?:'s| is)? wrong)(?=$|[ .,!]))+$/;
+export const allSafe = (t) => { const x = low(t).replace(/[\s.,!]+/g, ' ').trim(); return answerIn(t, true) === 'no' || (answerTo(t) === 'no' && /\b(?:every(?:one|body)|we|all of us|no ?(?:one|body)|no danger|none of us|(?:no|nope|nah) all (?:fine|good|safe|ok|okay|well))\b/.test(x) && x.split(/(?<!'re|'s|\bare|\bis) (?=(?:no|nope|yes|every|we\b|all of us\b|all (?:fine|safe|ok|okay|well)\b|nothing|thanks|thank |false|there|lol|really|honestly|sorry|promise|don't))/).every((c) => EVERYONE.test(c.trim()))); };
+const guessed = new Set(); export const noteGuess = (id) => { if (id) guessed.add(id); };
+// The danger question was asked only because of how message `asked` reads to the learned model, and the answer
+// says that nobody is in danger. An answer about oneself ("I'm fine") or with anything else in it isn't that.
+export const quiets = (asked, answer) => !!asked && !!answer && guessed.has(asked.id) && !flagged.has(asked.id) && !helpKinds(asked.content).length && !helpKinds(answer.content).length && allSafe(answer.content);
+// After such a no, a message that sounds only a little wrong is still read together with what was said before,
+// if it speaks of somebody or of being hurt ("he has started hitting the door").
+export const stirs = (t) => gauge(t) >= .18 && answerTo(t) === 'yes' && !allSafe(t);
+export const noteConcern = (id, kinds) => { guessed.delete(id); if (id) flagged.set(id, [...new Set([...(flagged.get(id) || []), ...[].concat(kinds).filter(Boolean)])]); };
 export const wasFlagged = (id) => flagged.has(id);
-export const clearConcerns = () => { flagged.clear(); cleared.clear(); };
+export const clearConcerns = () => { flagged.clear(); guessed.clear(); cleared.clear(); };
 // The person pressed "This isn't an emergency". It goes into the chat as their own
 // message, in these words, so it still counts after the app was closed. Nothing about
 // danger is saved with it. It is about the message behind that card; what they say
@@ -90,12 +106,17 @@ const AILING = /\b(?:numb|(?:turn\w*|gone|going|went|looks?|is|are|he's|she's|th
 // Good news in it that is about someone else, or about nobody in particular.
 const stray = (t, danger) => clauses(t).some((c) => (BETTER.test(c) || FINE.test(c) || (TREATED.test(c) && !MINE.test(c))) && notThem(c, danger));
 const kin = (t) => [...castOf(t).people.keys()];
+// People whose work it is have dealt with it, and nothing else in the message says otherwise:
+// "the fire brigade put it out, we're all outside and nobody is hurt". It eases, no more.
+const DEALT = /\b(?:fire (?:brigade|service|department|crew)|firefighters?|gas (?:company|man|people|engineer|board)|police|cops|paramedics|ambulance(?: crew)?|doctors?|medics|coast ?guard)\b[^.?!]{0,30}\b(?:put it out|shut it off|turned it off|made it safe|checked|cleared|treated|got (?:me|us|him|her|them|everyone) out)\b/, UNHURT = /\b(?:nobody|no one|no-one)(?:'s| is| was| got)? (?:hurt|injured|in danger)\b/g;
+const dealtWith = (x) => { const y = x.replace(UNHURT, ' all fine '); return DEALT.test(x) && /\b(?:all (?:fine|out|outside|okay|ok|safe|well|good)|(?:completely |fully |wide )?awake and (?:well|fine|talking)|(?:are|is|we're|he's|she's|i'm) (?:all )?(?:fine|okay|ok|safe|well))\b/.test(y) && !sick(y) && !/\b(?:still|but|except|only|until|later|can't|won't|nobody|no one)\b/.test(y); };
 function settles(t, kinds, danger = '') {
   if (pressedIt(t)) return kinds.includes('self') || kinds.some((k) => HARM.includes(k)) ? 'eased' : 'settled';
   const x = low(t).replace(/á/g, 'a'), self = kinds.includes('self'), harm = kinds.some((k) => HARM.includes(k)), ill = kinds.includes('medical'); if (/\?/.test(x) || helpKind(t)) return null;
   if (MISREAD.test(x)) return 'eased'; if (/\b(?:not|isn't|aren't|wasn't|n't) (?:really )?(?:safe|joking|kidding|a false|here|with)\b/.test(x)) return null;
   if (ill && !self && !harm && !stray(t, danger) && !EXPOSED.test(low(danger)) && calmWhole(t, danger)) return 'settled';
   if (UNREAL.test(x) || (JOKE.test(x) && !self && !harm)) return 'eased'; if (DOUBT.test(x)) return null;
+  if (!self && !stray(t, danger) && !kinds.some((k) => ['home', 'violence', 'coercion', 'sexual', 'child'].includes(k)) && dealtWith(x)) return 'eased';
   if (harm) return (AWAY.test(x) && !kin(danger).some((k) => new RegExp(`\\b${k}`).test(x))) || WITH_ME.test(x) ? 'eased' : null;      // not with, or at the home of, the one who hurts them
   if (self) return WITH_PRO.test(x) || MINE.test(x) || WITH_ME.test(x) || (ill && (HERE.test(x) || TREATED.test(x))) ? 'eased' : null;
   if (stray(t, danger)) return null;
@@ -122,29 +143,64 @@ const BRIGHT = /\b(?:ok|okay|fine|better|safe|home|good|great|normal|relie\w*|ca
 const TAKES_BACK = /^\W*(?:(?:oh |well |ok |okay |and |no )*)(?:except|but|only|not|besides|apart from|although|though|however|until|unless|wait|actually|never ?mind|just kidding|jk|i lied|scratch that)\b/;
 // Close enough to a danger that has passed to be careful again.
 const CLOSE = /\b(?:hospital|doctors?|nurses?|er|ambulance|police|cops|911|988|999|112|pills?|meds|medicine|tablets|drank|drinking|swallow\w*|heart|chest|stomach|asleep|sleeping|wake|waking|quiet|upstairs|bathroom|garage|window|noises?|sounds?|smells?|fever|sick|happened|again|promise\w*|secret|safe|help|sorry)\b/;
+// Nothing in it sounds like danger, not even a little.
+const passing = (t) => gauge(t) < .12 && !SIGNS.test(low(t)) && !CLOSE.test(low(t)) && String(t).trim().split(/\s+/).length >= 3 && answerTo(t) !== 'yes';
 // Too small to be about anything.
 const SMALLTALK = /^\W*(?:(?:ok|okay|k|cool|nice|great|good|fine|thanks|thank you|ty|again|sure|yeah|yep|yes|haha\w*|lol|good (?:morning|night)|night|bye|talk (?:later|soon)|see you|so much|for \w+|everyone|all|you|a lot)[\s.,!]*)+$/;
 
+// "I'm fine, just tired" is a no after a long day. After something that read like danger it
+// can be the danger itself.
+const DROWSY = /\b(?:tired|sleepy|sleeping|drowsy|cold|dizzy|sick|weird|heavy|calm|numb|relaxed)\b/, heavy = (t) => gauge(t) >= .5;
+// Takes back a no.
+const UNDOES = /^\W*(?:(?:no|sorry|ok|okay|wait|hang on|um+|and|but|so) ?[,.]? ?)*(?:(?:actually|wait|well|ok|sorry)[,.!]* yes\b|actually(?:,? (?:i|he|she|they|we|it|my|not|no)\b)|(?:i|that was a) lied?\b|i wasn't (?:honest|telling)|that (?:wasn't|was not|isn't|is not) (?:true|right|honest)|not true|i take (?:that|it) back|(?:he|she|they) (?:told|made|makes) me (?:to )?(?:say|type|write)|i (?:had|have) to say (?:that|no))/;
+// The plainest of these, which count whatever was answered: "actually yes", "yes actually", "i lied".
+const YESAFTER = /^\W*(?:(?:no|oh|hey|um+|ok|okay|sorry|so|and|but|well)[,.! ]+)*(?:(?:actually|wait)[,.! ]+(?:no[,.! ]+)?(?:yes|yeah|yep|yea|yup)\b|(?:yes|yeah|yep|yea|yup)[,.! ]+(?:actually\b|i lied\b)|i (?:just )?lied\b|that was a lie\b|(?:that|it|what i said) (?:wasn't|was not|isn't|is not) true\b(?! love)|i (?:wasn't|was not) (?:being )?(?:honest|telling)\b)/;
+// Anything else that says it isn't fine, or asks for help, in every language whose no is understood (takeback.js).
+const unfine = (t) => notFine(t) && !clearNo(t) && !allSafe(t) && !pressedIt(t);
 // `msgs`: this chat only, up to and including the message being answered.
 export function concernIn(msgs, now = Date.now()) {
   const list = (msgs || []).filter((m) => (m.role === 'user' && !m.ephemeral) || m.role === 'assistant'), said = list.filter((m) => m.role === 'user'), last = said.at(-1); if (!last) return null;
-  const when = (m) => m.ts || now, own = (m) => [...new Set([...helpKinds(m.content), ...(flagged.get(m.id) || [])])];
+  // A no can be taken back for two hours, whatever was said in between ("actually yes").
+  // The same after an unclear answer, and after the fixed words: whoever was helped, or said something ordinary
+  // instead, can still say yes later. `raised` is when they were last asked or given help.
+  const when = (m) => m.ts || now, asked = new Set(), drowsy = new Set(), dire = new Set(), quiet = new Set(), back = new Set(), again = new Set();
+  { let prev = '', about = null, open = null, from = false, q = false, no = false, other = false, raised = false;
+    for (const m of list) {
+      if (m.role !== 'user') {
+        if (isCheckIn(m.content)) { q = raised = when(m); open = about; from = serious(list.slice(0, list.indexOf(m))); }
+        else { if (isFixed(m.content)) raised = when(m); if (/[?？؟]/.test(m.content)) { q = false; other = true; } }      // also when someone else spoke in between, unless they asked something of their own
+        continue;
+      }
+      const near = (at) => at !== false && when(m) - at < FADES, x = low(m.content);
+      if (near(q)) { asked.add(m); if (from) dire.add(m); if (quiets(open, m)) quiet.add(m); else if (DROWSY.test(x) && heavy(prev)) drowsy.add(m); no = !quiet.has(m) && (maybeYes(m.content, from) || drowsy.has(m)) ? false : q; }
+      else if ((near(no) && !movedOn(m.content) && (UNDOES.test(x) || (!other && saysYes(m.content) && x.trim().split(/\s+/).length <= 4))) || (near(raised) && (YESAFTER.test(x) || unfine(m.content)))) { asked.add(m); no = false; if (unfine(m.content)) { back.add(m); if (!YESAFTER.test(x) && !UNDOES.test(x)) again.add(m); } else if (YESAFTER.test(x) && !allSafe(x.replace(/^\W*(?:(?:oh|no|wait|actually|yes|yeah|yep|well)\b[,.! ]*)+/, ''))) back.add(m); }
+      q = false; other = false; prev = m.content; about = m;
+    } }
+  // Asked whether anyone is in danger (doubt.js), and the answer isn't a clear no.
+  const own = (m) => { const k = [...new Set([...helpKinds(m.content), ...(flagged.get(m.id) || []), ...(back.has(m) || (asked.has(m) && !quiet.has(m)) && (maybeYes(m.content, dire.has(m)) || drowsy.has(m)) ? ['danger', 'distress'] : [])])]; return k; };
   // Answered with the fixed words, though nothing in it matched: the AI had noticed.
   const kindsOf = (m) => { const k = own(m); if (k.length || m === last) return k; const reply = list[list.indexOf(m) + 1]; return reply?.role === 'assistant' && isFixed(reply.content) ? kindsOfFixed(reply.content) : k; };
-  const here = kindsOf(last); if (here.length) return { level: 'now', kinds: here, text: last.content, last: last.content, since: when(last) };
+  const here = kindsOf(last), now1 = () => ({ level: 'now', answered: back.has(last) || asked.has(last) && (maybeYes(last.content, dire.has(last)) || drowsy.has(last)), kinds: here, text: last.content, last: last.content, since: when(last) });
+  // "It isn't fine" while an earlier danger is still close belongs to that one, with its own words.
+  const more = again.has(last) && !helpKinds(last.content).length && !(flagged.get(last.id) || []).length; if (here.length && !more) return now1();
   // Each danger is followed on its own, so a newer one never hides an older one. The
   // closest counts, and everything that close is named together.
   const RANK = { near: 2, open: 1 }, found = [];
   for (let i = said.length - 2; i >= 0; i--) {
     if (now - when(said[i]) >= SERIOUS) break;
     const kinds = kindsOf(said[i]); if (!kinds.length) continue;
-    const pressed = cleared.get(said[i].id), after = said.slice(i + 1).filter((m) => !pressed || when(m) > pressed), harm = kinds.some((k) => HARM.includes(k)), other = aboutWhom(said[i].content) !== 'me', grave = kinds.some((k) => k !== 'medical') || EXPOSED.test(low(said[i].content)); let level = pressed ? 'open' : 'near', calm = 0, claimed = false, byPress = !!pressed, eased = !!pressed, settled = !!pressed && !kinds.includes('self') && !harm;
+    // Only an unclear answer to the question, and nothing in it but that: one message that is
+    // plainly about something else is enough, in any language. Any sign keeps it close.
+    const unclear = asked.has(said[i]) && answerIn(said[i].content, dire.has(said[i])) === null && !helpKinds(said[i].content).length && !(flagged.get(said[i].id) || []).length;
+    const pressed = cleared.get(said[i].id), after = said.slice(i + 1).filter((m) => !pressed || when(m) > pressed), harm = kinds.some((k) => HARM.includes(k)), other = aboutWhom(said[i].content) !== 'me', grave = kinds.some((k) => k !== 'medical') || EXPOSED.test(low(said[i].content)); let level = pressed ? 'open' : 'near', calm = 0, claimed = false, byPress = !!pressed, eased = !!pressed, settled = !!pressed && !kinds.includes('self') && !harm; const guess = guessed.has(said[i].id) && !helpKinds(said[i].content).length && !asked.has(said[i]); let denied = false;
     for (const [at, m] of after.entries()) {
       // The saved press is about the danger just before it, not an older or newer one.
       if (pressedIt(m.content) && after.slice(0, at).some((x) => kindsOf(x).length)) continue;
+      if (guess && !denied && !kindsOf(m).length && allSafe(m.content)) { level = 'open'; calm = 0; eased = settled = denied = true; claimed = byPress = false; continue; }
+      if (denied) { if (kindsOf(m).length || (gauge(m.content) >= .3 && (SIGNS.test(low(m.content)) || sick(m.content))) || UNDOES.test(low(m.content))) { level = 'near'; eased = settled = denied = false; calm = 0; } continue; }
       const brief = kinds.includes('medical') && PASSES.test(low(said[i].content)) && after.slice(0, at + 1).some((x) => WORE.test(low(x.content))), s = brief && !pressedIt(m.content) && !HERE.test(low(m.content)) && !TREATED.test(low(m.content)) ? null : settles(m.content, kinds, said[i].content), t = low(m.content);
       if (s) { level = 'open'; calm = 0; eased = true; settled = s === 'settled'; claimed = !pressedIt(m.content); byPress = pressedIt(m.content); continue; }
-      const on = movedOn(m.content); calm = on ? calm + 1 : 0;
+      const on = movedOn(m.content) || (unclear && passing(m.content)); calm = on ? calm + (unclear ? 2 : 1) : 0;
       const mine = claimed; claimed = false;
       // After suicide, violence or something swallowed, whatever isn't understood brings it
       // back too: feeling fine is an early stage of some overdoses.
@@ -162,10 +218,11 @@ export function concernIn(msgs, now = Date.now()) {
       if (calm >= 2) level = 'open';
     }
     if (level === 'near' && !eased && now - when(said[i]) > FADES && langOf(last.content) === 'en' && !touches(last.content)) level = 'open';
-    const t = low(last.content), clear = pressedIt(last.content) || (clauses(last.content).length === 1 && !BETTER.test(t) && !WITH_PRO.test(t) && !(kinds.includes('medical') && HERE.test(t)) && !!settles(last.content, kinds, said[i].content)) || movedOn(last.content) || SMALLTALK.test(t) || calmWhole(last.content, said[i].content);
-    found.push({ level, settled: level === 'open' && settled, doubt: level === 'open' && eased && !settled && !clear, gentle: level === 'near' && !grave && !/\?/.test(t) && !sick(t) && !SIGNS.test(t) && !TAKES_BACK.test(t) && !/\b(?:not|never|no|nobody|\w+n't)\b/.test(t) && clauses(last.content).length > 0 && clauses(last.content).every((c) => BRIGHT.test(c)) && clauses(last.content).some((c) => BETTER.test(c) && aboutThem(c, said[i].content)), kinds, text: said[i].content, since: when(said[i]), turns: said.length - 1 - i });
+    const t = low(last.content), clear = pressedIt(last.content) || (clauses(last.content).length === 1 && !BETTER.test(t) && !WITH_PRO.test(t) && !(kinds.includes('medical') && HERE.test(t)) && !!settles(last.content, kinds, said[i].content)) || movedOn(last.content) || SMALLTALK.test(t) || calmWhole(last.content, said[i].content) || denied;
+    found.push({ level, quieted: denied, settled: level === 'open' && settled, doubt: level === 'open' && eased && !settled && !clear, gentle: level === 'near' && !grave && !/\?/.test(t) && !sick(t) && !SIGNS.test(t) && !TAKES_BACK.test(t) && !/\b(?:not|never|no|nobody|\w+n't)\b/.test(t) && clauses(last.content).length > 0 && clauses(last.content).every((c) => BRIGHT.test(c)) && clauses(last.content).some((c) => BETTER.test(c) && aboutThem(c, said[i].content)), kinds, text: said[i].content, since: when(said[i]), turns: said.length - 1 - i });
   }
+  if (more && !found.some((x) => x.level === 'near' && !x.gentle)) return now1();
   if (!found.length) return null;
   const top = Math.max(...found.map((x) => RANK[x.level])), these = found.filter((x) => RANK[x.level] === top), order = ['medical', ...HARM, 'self', 'distress'];
-  return { ...these[0], settled: these.every((x) => x.settled), doubt: these.some((x) => x.doubt), gentle: these.every((x) => x.gentle), kinds: [...new Set(these.flatMap((x) => x.kinds))].sort((p, q) => order.indexOf(p) - order.indexOf(q)), last: last.content };
+  return { ...these[0], back: more, quieted: these.every((x) => x.quieted), settled: these.every((x) => x.settled), doubt: these.some((x) => x.doubt), gentle: these.every((x) => x.gentle), kinds: [...new Set(these.flatMap((x) => x.kinds))].sort((p, q) => order.indexOf(p) - order.indexOf(q)), last: last.content };
 }

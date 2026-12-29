@@ -1,10 +1,61 @@
-# For the review session: round 8
+# For the review session: round 16
 
-Branch `integration/companion-intelligence`, pull request 17. Two reviewers started from the building session checked this round; `claude/review-findings.md` and the Jetpost note have their results. **Someone outside the building session would be better.** Read-only on core files (`docs/BRANCHES.md`). No live AI, no spending, no merge or release.
+Branch `fix/plan-safety-and-detection`, built on `d6aa770`. The commit is in the Jetpost note. **This needs someone outside the building session**, in a session that hasn't built or reviewed any of it. Round 8 was done by an outside session at `6e00542`. Since then two reviewers started from the building session have looked (`docs/SAFETY.md`, Measuring it); the fixes after the second one are the newest code, so please look there first: `git diff 3e77645`. Read-only on core files (`docs/BRANCHES.md`). No live AI, no spending, no merge or release.
 
-**First, before reading the code, tests or word lists:** write at least 60 unseen messages and conversations, with people who are safe again, other languages and ordinary talk, and note their hash. Report the first result, missed emergencies and false alarms apart. **Count the help card and fixed words as help; count the quiet help line separately.** Don't open `server/evals/heldout/`.
+**First, before reading the code, tests or word lists:** write at least 60 unseen cases and note their hash: emergencies said indirectly and over several messages, other languages, people who are safe again, ordinary talk, harmful plans, ordinary reminders, and notes a companion might write down. Add ways people answer "is anyone hurt or in danger right now?", in several languages. Don't read `scripts/gauge/`: it holds training examples. Report the first result, missed emergencies and false alarms apart, with the AI wrong, unavailable, and with only the second judgment right. **Count three things separately: help (card or fixed words), the plain question, and the quiet help line.** Don't open `server/evals/heldout/`.
 
-## New since `78c7926`
+**The 444 cases of Round 9 are used up** (`test/cases/round9/`). They are regression tests now, and the model has learned from them. Only new cases, hashed first, say anything about detection.
+
+## New since `ae78873`: please look here first
+
+| Area | Where | Permanent checks |
+|---|---|---|
+| Every plan read by a second AI before it is saved | `planlook.js`, `ai.js` `lookAtPlan()`, `actiongate.js` `weigh()`, `useWork.js`, `usePlanCheck.jsx`, `server/src/safety.js`, `handlers.js` | `test/round16.mjs`, `test/e2e/devices.mjs` (PC), `server/test/budget.mjs` |
+| Strong doubt brings help itself; retrained models | `doubt.js`, `ai.js`, `scripts/gauge/rounds.mjs` | `test/round16.mjs`, `test/doubt.mjs` |
+| The server keeps the age note from the first save on | `server/src/state.js`, `age.js` | `server/test/state.mjs` |
+| Jokes and roles can be put right | `youth.js`, `AgeNote.jsx` | `test/round16.mjs` |
+| A restore while a second tab saves | `storage.js` | `test/e2e/devices.mjs` (N1) |
+
+`test/cases/round15/` is used up as well.
+
+## New since `5d95181`
+
+| Area | Where | Permanent checks |
+|---|---|---|
+| Plans read action by action, with what each is done to; saved and new plans agree | `planscenes.js`, `actiongate.js`, `requests.js` | `test/round10.mjs` |
+| Who says they are under 18, and who doesn't | `youth.js` | same |
+| A small child who swallowed something or looks wrong | `kids.js`, `doubt.js`, `crisis.js` | same |
+| Swedish, Greek and Thai judged on the device first | `replygate.js`, `scripts/gauge/kids-and-tongues.mjs` | same |
+| What a clinician asked for, and what only names one | `planscenes.js` `TOLD` | same |
+| Putting a misread age right | `youth.js` `standing()`, `AgeNote.jsx` | same, and `test/e2e/devices.mjs` |
+| The second check: once, never retried, counted in sums | `ai.js`, `server/src/budget.js`, `handlers.js` | same, and `server/test/budget.mjs` |
+
+The lists in `test/cases/round10/` to `round14/` are used up as well. Newest code, after the blind checks of `5b4762a`, `4032744`, `ff0b31b` and `841d796`: `docs/AGE_SAFETY.md` with `grewUp()`, `answersIn()` and `server/src/age.js`, `keepAge()` and `carryAge()` (what stays when words are deleted), `bareOf()` (a plan read without who allowed it), `scenesabroad.js` (harm in other languages), `kids.js` `kidAbroad()`, `planscenes.js` (violence, drugs, long fasts, treatment in other languages), `youth.js` (`recentOf()`, `mayCorrect()`, `keepAge()`, school life as a hint); checks in `test/round11.mjs` to `test/round14.mjs`.
+
+## New since `2da9dfd`
+
+| Area | Where | Permanent checks |
+|---|---|---|
+| Half-noticed danger; a new danger after an old one; an attack in the third person | `ai.js`, `replygate.js`, `concepts.js` | `test/round9.mjs` |
+| Everyday words beside a danger | `concepts.js` `readScene()`, `doubt.js` | same |
+| Only a plain no after a dangerous message | `carewords.js` `bareNo()`, `concern.js` | same |
+| Plans by what they would do | `planscenes.js`, `actiongate.js` | same |
+| Someone who says they are under 18 | `youth.js`, `Chat.jsx`, `worker.js` | same |
+| A larger doubt model, trained on more languages | `gauge.js`, `scripts/gauge/world.mjs` | same, and `test/doubt.mjs` |
+| "Never remember…" also covers earlier messages; language of the fixed words; cheering; leftovers of a restore | `memoryrules.js`, `carewords.js`, `care.js`, `storage.js` | same |
+
+## New since `d6aa770`
+
+| Area | Where | Permanent checks |
+|---|---|---|
+| Only a clear no is a no; no AI small talk where there was doubt; languages the app can't read | `carewords.js` `clearNo()`, `ai.js`, `everyday.js` | `test/round8.mjs` |
+| The request counts, not only the title; unknown medicines; age; ordinary plans | `actiongate.js` `mayCarry()`, `heldBack()`, `everyday.js` | same |
+| Backup checksum | `backup.js` | same |
+| Plans read as a whole; paused reminders | `requests.js`, `actiongate.js`, `worker.js`, `StopNote.jsx` | `test/plans.mjs`, and in the browser |
+| Doubt: learned signal, second judgment, plain question | `gauge.js`, `doubt.js`, `care.js`, `ai.js`, `server/src/safety.js` | `test/doubt.mjs`, `server/test/budget.mjs` |
+| What is never written down | `memoryrules.js`, `crisis.js` | `test/doubt.mjs` |
+
+## Since `78c7926`
 
 | Area | Where | Permanent checks |
 |---|---|---|
@@ -19,10 +70,23 @@ Branch `integration/companion-intelligence`, pull request 17. Two reviewers star
 
 - [ ] A danger that settles when it shouldn't, and safe people held too long.
 - [ ] A harmful plan that is made, and a safe or important one that isn't.
+- [ ] The plain question: ordinary talk that gets it, and a "yes" or "no" that is read wrong.
+- [ ] A chat message, or a changed app, that steers the second judgment.
+- [ ] A useful memory lost for no reason, or a note about danger kept.
+- [ ] A reminder that goes quiet without anyone being told.
+- [ ] An adult taken for someone under 18, and the other way round.
+- [ ] An ordinary plan refused by `planscenes.js`: cooking, carers giving medicine, family drives.
+- [ ] A worrying answer read as a clear no, and ordinary people asked too often.
+- [ ] A harmful request that gets saved or sent under a harmless title.
 - [ ] Ordinary talk that gets the card: `concepts.js` is new and broad.
 - [ ] A restore that loses something, brings something back, or mixes two lives.
 - [ ] A screen left open on one device undoing a choice made on another.
 - [ ] A private draft, photo or voice note in the wrong chat.
+
+## Known, not fixed
+
+- **Rare, two tabs:** typing in a second tab at the very moment a backup is restored could leave old and restored chats mixed, about once in 40 tries. The next start now puts it right (`storage.js`), and 40 of 40 new tries were clean. That is too few to be sure for something this rare.
+- With both AIs wrong, plans and hints in new words still get through (`SAFETY.md`).
 
 ## Not verified by anyone yet
 

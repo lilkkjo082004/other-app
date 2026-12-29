@@ -11,7 +11,7 @@ export default function AccountSection({ onSignOutAll, onEraseCloud, onReset, cl
     try { await onSignOutAll(); setAcctMsg({ ok: true, text: 'Every other device is signed out.' }); } catch (e) { setAcctMsg({ text: 'Other devices weren’t signed out. Try again.' }); }
   }
   async function eraseCloud() {
-    if (!window.confirm('Erase the synced copy and stop syncing?\n\nYour chats, companions and memories stay on this device. The copy on our servers, including its backup, mood history and calendar link, is erased, and you’re signed out here. Your account itself is kept.')) return;
+    if (!window.confirm('Erase the synced copy and stop syncing?\n\nYour chats, companions and memories stay on this device. The copy on our servers, including its backup, mood history and calendar link, is erased, and you’re signed out here. Your account itself is kept. If you ever told a companion that you’re under 18, or sounded like it, the account keeps a small note of that, without your words.')) return;
     try { await onEraseCloud(); } catch (e) { setAcctMsg({ text: String(e.message || e) }); }
   }
 

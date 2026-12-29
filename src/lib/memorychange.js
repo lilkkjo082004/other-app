@@ -4,7 +4,7 @@
 //   done      a goal was reached
 // Local rules, no AI. Something the person confirmed is never replaced here: it
 // becomes a question for them (Memory Center). When in doubt, it asks.
-import { aboutTopic, blocksFor, askId, textTime, words, sameThing, addBlock, allowed, reviewOn, rulesOf, ruleId, memoryOn, isGone } from './memoryrules.js';
+import { aboutTopic, blocksFor, askId, textTime, words, sameThing, addBlock, allowed, reviewOn, rulesOf, ruleId, memoryOn, isGone, tooClose } from './memoryrules.js';
 import { neverKeep, sensitive } from './subjects.js';
 import { riskNote } from './crisis.js';
 
@@ -72,7 +72,7 @@ export function settle(s, found, ids, now = Date.now()) {
   if (!memoryOn(rules)) return { ...s, keep };
   for (const one of found) {
     const f = { ...one };
-    if (neverKeep(f.text) || riskNote(f.text)) continue;                        // secrets, and anything about someone being in danger
+    if (neverKeep(f.text) || tooClose(f.text)) continue;                        // secrets, and anything about someone being in danger
     // Life can change back ("works nights again"): news outranks the note of what used to be true.
     if (!ids.some((id) => allowed(rules, f, id))) { const back = { ...f, auto: true, editedAt: now + 1 }; if (!(f.change || CUE.test(low(f.text)) || /\bagain\b/.test(low(f.text))) || f.confidence === 'guess' || !ids.some((id) => allowed(rules, back, id))) continue; f.auto = true; f.editedAt = now + 1; }
     if (sensitive(f.text) && ids.every((id) => (memories[id] || []).some((m) => m.verified && sameThing(m.text, f.text)))) continue;      // already approved

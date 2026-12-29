@@ -146,6 +146,15 @@ export function toggleRemind(list, id) {
   return list.map((h) => (h.id === id ? { ...h, remind: !h.remind } : h));
 }
 
+// A paused reminder is mentioned once, not every day. Other words count as a new one.
+const TOLD_KEY = 'other_paused_told', mark = (h) => `${h.id}:${hash(h.text || '')}`;
+const told = () => { try { const l = JSON.parse(localStorage.getItem(TOLD_KEY)); return Array.isArray(l) ? l : []; } catch (e) { return []; } };
+export const toldPaused = (h) => told().includes(mark(h));
+export const markPausedTold = (h) => { try { localStorage.setItem(TOLD_KEY, JSON.stringify([...new Set([...told(), mark(h)])].slice(-200))); } catch (e) { /* then it is said again */ } };
+
+// Other words for the same habit. What was ticked stays.
+export const rewordHabit = (list, id, text) => list.map((h) => (h.id === id && String(text || '').trim() ? { ...h, text: String(text).trim().slice(0, 120) } : h));
+
 // Toggle today's completion (adds/removes today's dayKey in the log).
 export function toggleToday(list, id, now = Date.now()) {
   const tk = dayKey(now);

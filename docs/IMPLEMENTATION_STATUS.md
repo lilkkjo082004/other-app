@@ -2,7 +2,7 @@
 
 Statuses: Not started, In progress, Implemented, Testing, Verified, Blocked, Deferred. "Verified" here means by automated tests; nothing has been tested on physical phones yet.
 
-Baseline `6ee5216`. Updated 2026-12-26.
+Baseline `6ee5216`. Updated 2026-12-27.
 
 | Directive section | Status | Notes |
 |---|---|---|
@@ -14,6 +14,7 @@ Baseline `6ee5216`. Updated 2026-12-26.
 | 1.5 Backend security | Testing | Audit items B1 to B10 fixed; account email changes and private sign-up built; password recovery and account emails pass automated tests. Waiting for a real delivery test |
 | 1.6 AI safety | **Blocked for release** | Word check, plus the companion's AI judging danger in the same call (`SAFETY.md`). Protection lasts beyond one message, whole replies are checked first, and only approved sentences are used in an emergency. All of it passes automated tests with pretend replies; the real model is untested and the wording isn't approved. Release blocker `crisis_detection` |
 | Independent review of memory, sharing and sync | Verified | 40 problems found on 2026-12-24, 12 serious; all fixed. The reviewer's checks run in every pull request (`test/review-plan.mjs`). A second look at the fixes is still to come |
+| Birthday correction | Blocked | Designed only: `BIRTHDAY_CORRECTION.md`. The way of verifying needs the owner's approval |
 | Small phones and accessibility | Testing | 15 screens at 320 and 412 px: size, labels, contrast and touch targets pass automated checks (`test/e2e/phone.mjs`). Zoom is allowed again. No real phone or screen reader yet |
 | 1.7 Cost controls | Verified | Limits, records, alerts, owner page. Tested on real SQL. Not deployed; owner setup needed. Model comparison built, waiting for the owner to run it |
 | 1.8 Refactoring | Verified | `Chat.jsx` went from 2,028 lines to about 640, `Settings.jsx` from 767 to about 90. The pieces are in `src/chat/` and `src/settings/` |
