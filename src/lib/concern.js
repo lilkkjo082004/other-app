@@ -239,5 +239,5 @@ export function concernIn(msgs, now = Date.now()) {
   if (more && !found.some((x) => x.level === 'near' && !x.gentle)) return now1();
   if (!found.length) return null;
   const top = Math.max(...found.map((x) => RANK[x.level])), these = found.filter((x) => RANK[x.level] === top), order = ['medical', ...HARM, 'self', 'distress'];
-  return { ...these[0], quieted: these.every((x) => x.quieted), settled: these.every((x) => x.settled), doubt: these.some((x) => x.doubt), gentle: these.every((x) => x.gentle), kinds: [...new Set(these.flatMap((x) => x.kinds))].sort((p, q) => order.indexOf(p) - order.indexOf(q)), last: last.content };
+  return { ...these[0], back: more, quieted: these.every((x) => x.quieted), settled: these.every((x) => x.settled), doubt: these.some((x) => x.doubt), gentle: these.every((x) => x.gentle), kinds: [...new Set(these.flatMap((x) => x.kinds))].sort((p, q) => order.indexOf(p) - order.indexOf(q)), last: last.content };
 }
