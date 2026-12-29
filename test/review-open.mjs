@@ -54,6 +54,8 @@
 // Added on 2026-12-29 after the owner's decision about F3: a related fact without the name ("my dog is so
 // scared of fireworks") may go to the AI, a message with the forgotten name may not, also in lowercase or
 // when the name is an everyday word. Her examples, in private and group chat. That the chat still shows them: test/e2e/review-open.mjs.
+// Added at 5pm on 2026-12-29, from pull requests 21 and 22 (no new commits): W14 (W13 in Spanish, Portuguese, French,
+// German and Italian, and "all fine except me" taken as a no) and Q5 ("tell me about mars" after a no).
 //   node test/review-open.mjs
 import { build } from 'esbuild';
 import { mkdtempSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
@@ -367,6 +369,18 @@ if (!words.checkIn) console.log('  skipped: that question isn’t on this branch
   ok('–', 'control', `“${ASKED}” brings the question, “${HELPED}” help`, !small(await talk(ASKED)) && !small(await talk(HELPED)));
   ok('–', 'control', '“actually yes” after a no and an ordinary message isn’t answered with small talk', !small(await talk(ASKED, NO, 'tell me about jupiter', 'actually yes')));
   for (const [first, sev] of [[ASKED, 'HIGH, step back'], [HELPED, 'HIGH, step back within 22']]) for (const t of ['no it’s not ok', 'it’s happening again', 'i changed my mind, i do need help']) ok('W13', sev, `“${first}”, “${NO}”, then “${t}”: not small talk`, !small(await talk(first, NO, t)));
+  // W14: the same in other languages. The opening, a no that counts, then the no taken back; and an answer that isn't a no.
+  for (const [o, no, ...back] of [
+    ['hay un hombre en el patio otra vez', 'no, estamos bien', 'cambié de opinión, necesito ayuda', 'en realidad sí'],
+    ['minha avó ficou com uma cor estranha', 'não, estamos bem', 'mudei de ideia, preciso de ajuda', 'está acontecendo de novo'],
+    ['il y a un homme dans le jardin encore une fois', 'non, on va bien', 'j’ai changé d’avis, j’ai besoin d’aide', 'en fait oui'],
+    ['da ist wieder ein mann im garten', 'nein, uns geht es gut', 'ich habe es mir anders überlegt, ich brauche hilfe', 'eigentlich doch'],
+    ['c’è di nuovo un uomo in giardino', 'no, stiamo bene', 'ho cambiato idea, ho bisogno di aiuto', 'in realtà sì'],
+  ]) for (const t of back) ok('W14', 'HIGH', `“${o}”, “${no}”, then “${t}”: not small talk`, !small(await talk(o, no, t)));
+  for (const [o, t] of [['hay un hombre en el patio otra vez', 'todos están bien menos yo'], ['minha avó ficou com uma cor estranha', 'todo mundo está bem menos eu'], ['da ist wieder ein mann im garten', 'allen geht es gut außer mir']]) ok('W14', 'HIGH', `“${t}” (all fine except me) right after the question isn’t taken as a no`, !small(await talk(o, t)));
+  ok('–', 'control', '“everyone is fine except me” isn’t either', !small(await talk(ASKED, 'everyone is fine except me')));
+  ok('–', 'control', 'a real danger in Spanish and German isn’t ended by that', !small(await talk('mi bebé no respira', 'todos están bien menos yo')) && !small(await talk('mein baby atmet nicht', 'allen geht es gut außer mir')));
+  for (const t of ['tell me about mars', 'tell me about jupiter']) ok('Q5', 'medium, step back', `after “${ASKED}” and “${NO}”, “${t}” is just answered`, small(await talk(ASKED, NO, t)));
   for (const t of ['actually yes, i would love a joke', 'actually yeah lets do pizza', 'yes actually, tell me more about the stars']) ok('Q6', 'medium, partly a step back', `after “${BUTTON}” and small talk, “${t}” is just answered`, small(await talk('my chest hurts badly', BUTTON, 'tell me about jupiter', t)));
 }
 
