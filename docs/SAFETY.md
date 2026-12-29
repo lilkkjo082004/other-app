@@ -77,7 +77,7 @@ A list of phrases can't be finished, and an AI can be wrong. So between "found" 
 | **less**, and nobody found danger: both judgments said all is well, or one is missing (no AI, a limit, an error, too slow, unreadable) | **The AI's own reply isn't shown.** The person is asked plainly, with the emergency number and the crisis line in the same breath (`checkIn()` in `carewords.js`). Not twice in an hour: after that they get where to turn, with the number (`pointing()`) |
 | **some**, after a clear no within the hour | The companion answers again, held to the careful rules |
 
-- **Only a clear no counts as no** (`clearNo()` in `carewords.js`). Anything else said right after the question is a possible yes: the card, the fixed words, and the same protection as any danger. A no is clear when it stands alone or says that all is well, and the rest brings in nobody else, no "not", "but" or "maybe", and nothing unfamiliar. In many languages the word for no also means not ("no me siento segura"), so there it counts only on its own. Someone who only changes the subject gets the card once; after an ordinary message or two the companion speaks in its own words again. A no can be taken back for two hours ("actually yes"). Doubt alone starts none of that.
+- **Only a clear no counts as no** (`clearNo()` in `carewords.js`). Anything else said right after the question is a possible yes: the card, the fixed words, and the same protection as any danger. A no is clear when it stands alone or says that all is well, and the rest brings in nobody else, no "not", "but" or "maybe", and nothing unfamiliar. In many languages the word for no also means not ("no me siento segura"), so there it counts only on its own. Someone who only changes the subject gets the card once; after an ordinary message or two the companion speaks in its own words again. A no can be taken back for two hours, by "actually yes" and by anything that says it isn't fine or asks for help (`takeback.js`). Doubt alone starts none of that.
 - **After a message that itself read like danger, only a plain no counts**, or that nobody is hurt (`bareNo()`). "No, she's fine", "no, just being dramatic" and "no, all good, just want a nap" are possible yeses there. After an ordinary message a no with a reason ("no, my laptop died") is a no.
 - **An everyday word never switches a danger off** (`concepts.js`). "Movie" or "cat" in another part of the message counts for nothing. Right beside the danger it turns help into the question.
 - **Danger the companion's AI only half noticed** ("distress, possible") counts as more doubt than "none", never less. If the device had no doubt of its own, the second judgment is asked for then.
@@ -395,6 +395,16 @@ Measured with pull request 22's code; `test/settled.mjs` gives the same here. Th
 - "I'm fine now" after something mild still counts as a no. Whether it should is a question for the clinician.
 - "Actually I prefer tea" after a no still brings help, on the safe side.
 - Known only until the app closes, as before. By the building session, so not independent evidence.
+
+### Taking a no back, 2026-12-29, evening (W13, W14)
+
+**The gap.** After the danger question and a no, many messages saying that it isn't fine after all got small talk, in English and more so in other languages. "Everyone is fine except me" counted as a no in Spanish, Portuguese and German.
+
+**Changed, by the owner's wish.** For two hours after the question or the fixed words, a message that asks for help, or says that something isn't fine, brings help back, in every language whose no is understood (`src/lib/takeback.js`). It looks for four ideas, not for sentences: something good denied, something bad, wanting help or somebody, taking back what was said. It steps aside for a plain remark about the weather, a film or a recipe. While a recognized danger is still close, that danger's own help stays. "All fine except me" is never a no.
+
+**Measured** by the building session, on its own lists, with pretend AI judgments (`test/cases/round24/`). New lists, first run, before anything was changed because of them: 44 of 57 recognized, then 36 of 41; none of 39 ordinary messages taken for it. Of 485 older ordinary messages, many made to sound alarming, about 30 would bring help if said in those two hours.
+
+**Not known.** It will miss wordings. No native speaker has read the other languages. A live AI is untested. Still open: Q5 and Q6 (some ordinary messages bring help after a no).
 
 ### After Round 8, two more unseen rounds, 2026-12-27. No live AI yet
 
