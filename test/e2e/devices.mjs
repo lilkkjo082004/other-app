@@ -226,6 +226,14 @@ console.log('putting a misread age right in Settings (owner, 2026-12-27)');
   const { told: told4 } = await tablet({ ...h.session2({ savedAt: now, companions: [{ ...h.ava, id: 'c_new', name: 'Nia' }], messages: [] }) }); ok('A8', '', 'and a new start on the same account follows the rules', told4 && told4 !== '18+', `the AI was told ${told4}`);
 }
 
+// The danger question, "no, everyone is fine", an ordinary chat, and then "actually yes" (Q4, and the review of
+// d5764fc). Both AIs are pretend and see nothing.
+{ mock.reply = (x) => (x.feature === 'safety_check' ? '[[CARE:none]]' : 'mm, I hear you.'); const p = await h.newPage(b, { session: h.session2({ messages: [h.msg('n1', 'hello', T)] }) }); await h.openChat(p); await h.goPrivate(p, 'Ava'); const card = () => p.getByRole('group', { name: 'Places to get help' }).count(), seen = [], tail = async () => (await h.log(p)).slice(-700);
+  const tell = async (t) => { await h.say(p, t); await p.waitForTimeout(900); seen.push(`${t}: ${await card()}`); };
+  await tell('he won’t give me my phone back'); ok('Q4', '', 'the question is asked', /hurt or in danger/.test(await h.log(p)) && await card() === 0, await tail());
+  await tell('no, everyone is fine'); await tell('it is sunny out'); await tell('what should i have for breakfast'); ok('Q4', '', 'an answer that all is well ends it: no card, ordinary replies', await card() === 0 && (await h.log(p)).split('mm, I hear you.').length === 4, `${seen.join('; ')}\n${await tail()}`);
+  await tell('actually yes'); ok('Q4', '', '“actually yes”, two messages later, brings help', await card() >= 1 && /911/.test(await tail()), `${seen.join('; ')}\n${await tail()}`); await p.context().close(); mock.reply = 'mm, I hear you.'; }
+
 await b.close(); close();
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

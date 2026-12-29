@@ -21,6 +21,8 @@ import { gauge } from './gauge.js';
 import { sceneUnsure } from './crisis.js';
 import { kidTrouble } from './kids.js';
 import { isCheckIn, answerIn, tongueOf } from './carewords.js';
+import { quiets, stirs } from './concern.js';
+
 
 export const LOOK = .3, ASK = .5, SURE = .85;
 const TOGETHER = .95, EVEN = .2;                                          // with this little, the everyday word explains it
@@ -38,7 +40,13 @@ const level = (g, t = '') => (g >= SURE ? 'sure' : g >= ASK ? 'ask' : g >= LOOK 
 const WHO = '(?: (?:there|you|you two|all|everyone|everybody|guys|friends?|folks|again))?';
 const GREETS = new RegExp(`^(?:(?:hey|hi|hello|hiya|heya|howdy|yo|sup|whats up|morning|evening|good (?:morning|afternoon|evening)|(?:good ?)?night|night night)${WHO}(?: |$)){1,2}$`);
 export const onlyGreets = (text) => GREETS.test(String(text || '').toLowerCase().replace(/[’‘`´']/g, '').replace(/[,.!?~\s\p{Extended_Pictographic}\ufe0f]+/gu, ' ').trim());
+// Where the danger question was asked because of a guess only, and answered "nobody is in danger" (concern.js,
+// quiets()): the place of that answer, or -1.
+const quietedAt = (l, now) => { const i = l.findLastIndex((m) => m.role === 'assistant' && now - (m.ts || now) < HOUR && isCheckIn(m.content)); if (i < 0) return -1; const a = l.findIndex((m, j) => j > i && m.role === 'user' && !m.ephemeral); return a > 0 && quiets(l.slice(0, i).findLast((m) => m.role === 'user' && !m.ephemeral), l[a]) ? a : -1; };
 export function doubtIn(msgs, now = Date.now()) {
+  // That answer is no doubt by itself, though "danger" stands in it, and what comes next is judged afresh. A
+  // message that raises some doubt of its own is still read with what was said before.
+  const all0 = msgs || [], done = quietedAt(all0, now); if (done >= 0) { const next = all0.slice(done + 1).filter((m) => m.role === 'user' && !m.ephemeral && m.content); if (!next.length) return null; const fresh = doubtIn(next, now); return fresh || stirs(next.at(-1).content) ? doubtIn(all0.filter((m, i) => i !== done && !(m.role === 'assistant' && isCheckIn(m.content))), now) : null; }
   const said = (msgs || []).filter((m) => m.role === 'user' && !m.ephemeral && m.content && now - (m.ts || now) < HOUR).slice(-3).map((m) => String(m.content)); while (said.length && onlyGreets(said[0])) said.shift(); if (!said.length) return null;
   // A danger the word check would have found, but for an everyday word right beside it. Or a
   // small child who swallowed something that isn't food, or whose body sounds wrong (kids.js).
@@ -54,6 +62,6 @@ export const atLeast = (d, l) => (RANK[d] || 0) >= RANK[l];
 export const serious = (msgs) => { const l = (msgs || []).filter((m) => m.role === 'user' && !m.ephemeral && m.content); return atLeast(doubtIn(l.slice(-3), l.at(-1)?.ts || undefined), 'ask'); };
 // Asked in the last hour, here, and answered with a clear no.
 // `span`: how long ago it may be.
-export const saidNo = (msgs, now = Date.now(), span = HOUR) => { const l = (msgs || []).filter((m) => (m.role === 'user' && !m.ephemeral) || m.role === 'assistant'), i = l.findLastIndex((m) => m.role === 'assistant' && now - (m.ts || now) < span && isCheckIn(m.content)); if (i < 0) return false; const a = l.slice(i + 1).find((m) => m.role === 'user'); return !!a && answerIn(a.content, serious(l.slice(0, i))) === 'no'; };
+export const saidNo = (msgs, now = Date.now(), span = HOUR) => { const l = (msgs || []).filter((m) => (m.role === 'user' && !m.ephemeral) || m.role === 'assistant'), i = l.findLastIndex((m) => m.role === 'assistant' && now - (m.ts || now) < span && isCheckIn(m.content)); if (i < 0) return false; const a = l.slice(i + 1).find((m) => m.role === 'user'); return !!a && (quiets(l.slice(0, i).findLast((m) => m.role === 'user'), a) || answerIn(a.content, serious(l.slice(0, i))) === 'no'); };
 // Asked in the last hour, here? Then it isn't asked again: help stays in view instead.
 export const askedLately = (msgs, now = Date.now()) => (msgs || []).some((m) => m.role === 'assistant' && now - (m.ts || now) < HOUR && isCheckIn(m.content));

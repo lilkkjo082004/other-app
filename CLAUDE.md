@@ -63,6 +63,7 @@ owner decisions in `docs/MASTER_ROADMAP.md`.
 - **Plans are judged by what they would do** in `lib/planscenes.js`. A 'no' there is final; a new scene needs ordinary plans with the same words in its test.
 - **The cases in `test/cases/round9/` to `round15/` are used up.** Never quote them as evidence of detection.
 - **What a companion saves goes through `mayCarry()`**, which also reads the person's own request, and what is sent goes through `heldBack()`. `lib/everyday.js` lists everyday things only: never add a medicine, device or treatment to it.
+- **A plain no settles only what the learned model alone guessed** (`noteGuess()`, `allSafe()` in `lib/concern.js`), never what a word check or an AI noticed. The same after the danger question (`quiets()`): only an answer about everyone counts, not "I'm fine". **"Actually yes" counts for two hours after any question or help, whatever was said in between** (`YESAFTER`).
 - **Doubt is not detection** (`lib/gauge.js`, `lib/doubt.js`). Some doubt starts a second judgment or a question; strong doubt (`SURE`) brings the card and the fixed words, whatever the AIs say. It is never saved, sent or logged. Don't edit `gauge-model.js` or `gauge-plans.js`: change `scripts/gauge/data.mjs` and retrain. Never train on or read `server/evals/heldout/`.
 - **Anything written down automatically passes `tooClose()`** (`lib/memoryrules.js`).
 - **New facts go through `settle()`** (`lib/memorychange.js`). Never overwrite something the person confirmed.

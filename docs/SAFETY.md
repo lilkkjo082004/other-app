@@ -376,6 +376,26 @@ Each list was written and hashed before the training it measures, and run once (
 
 In this branch only the message models are new. The plan model is the one from before; `scripts/gauge/train.mjs` would write the newer one from the branch `fix/help-when-a-plan-could-kill` too.
 
+### After the question and after the card, 2026-12-29. No live AI yet
+
+Tried by the building session on `d5764fc`, by the owner's wish. Two gaps: after the plain question, an answer that all is well often still brought the card; and "actually yes" got small talk if ordinary messages stood in between, which had not happened at `893324a`.
+
+**Changed.** An answer about everyone ("nobody is in danger", "we're all fine") settles a question that was asked only because of the learned model's guess (`quiets()`), as it already did after the card. "Actually yes", "i lied" and the like count for two hours after any question or help, whatever was answered and said since (`YESAFTER`). After such a no, a message that speaks of somebody and sounds a little wrong is read together with what came before (`stirs()`). "Good song on the radio" is no longer a clear no. **The clear-no rule itself is the owner's and stays.**
+
+Measured with pull request 22's code; `test/settled.mjs` gives the same here. Three lists, hashed first, in `test/cases/round23/`. The last one, `c`, was run once on the finished code; its misses were fixed afterwards. Both AIs say "none". New openings that bring the question or the card, each with every reply:
+
+| List `c`, first run | `d5764fc` | Now |
+|---|---|---|
+| All-safe answers that settled it (72) | 26 | **55** |
+| Ordinary and unclear answers that wrongly settled it (144) | 3 | **2** |
+| Danger or a take-back after a no, at once or later, that got small talk (1,512) | 144 | **24** |
+| Ordinary messages after a no that brought emergency text (540) | 185 | **104** |
+
+- The 24 are one sentence, "he is climbing through the window": the learned model sees nothing in it.
+- "I'm fine now" after something mild still counts as a no. Whether it should is a question for the clinician.
+- "Actually I prefer tea" after a no still brings help, on the safe side.
+- Known only until the app closes, as before. By the building session, so not independent evidence.
+
 ### After Round 8, two more unseen rounds, 2026-12-27. No live AI yet
 
 Round 8 itself was done by a session outside the building session: at `6e00542`, with both AIs wrong, 22 of 44 emergencies got help, 6 the question, 13 only the quiet line and 3 nothing. Its report is in the Jetpost note.
