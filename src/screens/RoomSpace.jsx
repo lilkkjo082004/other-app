@@ -80,6 +80,9 @@ export default function RoomSpace({ comps, bonds, positions, onPositions, onBond
   const bondsRef = useRef(bonds); bondsRef.current = bonds;
   const prefs = useRef({}); prefs.current = { light: lightPref, names, motion: motionPref, ...writeRooms(rooms) };
   const saved = useRef(positions), at = useRef({ ...kept.at });
+  // The versions a room was made from, and one that another device made at the same time (mergeSpace).
+  const was = useRef({ ...kept.was }), [other, setOther] = useState(kept.other || {}), otherRef = useRef(other), [peek, setPeek] = useState(false); otherRef.current = other;
+  useEffect(() => { const p = positions?._room; if (!p) return; was.current = { ...was.current, ...p.was }; setOther(p.other || {}); if (!p.other?.[layoutKey(rooms.here)]) setPeek(false); }, [JSON.stringify([positions?._room?.other, positions?._room?.was])]);      // eslint-disable-line react-hooks/exhaustive-deps
   // Another device changed the room or the view while this one was open: take the
   // later choice, so saving here can't put the old one back.
   useEffect(() => {
@@ -139,12 +142,16 @@ export default function RoomSpace({ comps, bonds, positions, onPositions, onBond
     // Room state lives beside the classic screen positions, never over them, so
     // turning the new room off again loses nothing. Deleted companions are dropped.
     const pos = w.positions(), old = Object.fromEntries(Object.entries(saved.current || {}).filter(([id, p]) => pos[id] && Number.isFinite(p?.x)));
-    onPositions?.(saved.current = { ...old, _room: { v: 2, ...prefs.current, at: at.current, pos } }); }, [onPositions]);
+    onPositions?.(saved.current = { ...old, _room: { v: 2, ...prefs.current, at: at.current, ...(Object.keys(was.current).length ? { was: was.current } : {}), ...(Object.keys(otherRef.current).length ? { other: otherRef.current } : {}), pos } }); }, [onPositions]);
   const keep = (patch) => { for (const k of Object.keys(patch)) at.current = { ...at.current, [k]: nextStamp(at.current[k]) }; prefs.current = { ...prefs.current, ...patch }; save(); };
 
   // Only what changed gets a new time: opening a room changes nothing on other devices.
-  function keepRooms(next, keys = []) { setRooms(next); for (const k of keys) at.current = { ...at.current, [k]: nextStamp(at.current[k]) }; prefs.current = { ...prefs.current, ...writeRooms(next) }; save(); }
-  function openRoom(next, keys) { setLayout(next.list.find((r) => r.id === next.here).layout); setFocus(null); setSay(null); worldRef.current?.endTalk(); setZoomBy(null); keepRooms(next, keys); }
+  function keepRooms(next, keys = []) { setRooms(next); for (const k of keys) if (!k.startsWith('name:')) was.current = { ...was.current, [k]: [...new Set([at.current[k] || 0, ...(was.current[k] || [])])].slice(0, 24) }; for (const k of keys) at.current = { ...at.current, [k]: nextStamp(at.current[k]) }; prefs.current = { ...prefs.current, ...writeRooms(next) }; save(); }
+  // Changed on two devices at once: the later one counts until the person looks and chooses.
+  const twoWays = other[layoutKey(rooms.here)];
+  const look = () => { setLayout(peek ? hereNow.layout : readRooms({ layout: twoWays.layout }).list[0].layout); setPeek(!peek); };
+  function chooseThis() { const k = layoutKey(rooms.here), rest = { ...other }; delete rest[k]; was.current = { ...was.current, [k]: [...new Set([twoWays.at, ...(was.current[k] || [])])] }; otherRef.current = rest; setOther(rest); setPeek(false); if (peek) keepRooms(patchRoom(rooms, rooms.here, { layout }), [k]); else save(); }
+  function openRoom(next, keys) { setPeek(false); setLayout(next.list.find((r) => r.id === next.here).layout); setFocus(null); setSay(null); worldRef.current?.endTalk(); setZoomBy(null); keepRooms(next, keys); }
   const chooseRoom = (id) => { if (id !== rooms.here && rooms.list.some((r) => r.id === id)) openRoom({ ...rooms, here: id }); };
   function addRoom() { if (rooms.list.length >= MAX_ROOMS) return; const id = self.crypto?.randomUUID?.() || `r${Date.now().toString(36)}${Math.floor(Math.random() * 46656).toString(36)}`; openRoom({ here: id, list: [...rooms.list, { id, name: newName(rooms.list), layout: starterLayout('botanical-sanctuary'), made: Date.now() }] }, [layoutKey(id), nameKey(id)]); }
   const renameRoom = (name) => { if (name !== hereNow.name) keepRooms(patchRoom(rooms, rooms.here, { name }), [nameKey(rooms.here)]); };
@@ -320,7 +327,7 @@ export default function RoomSpace({ comps, bonds, positions, onPositions, onBond
     if (keys.every((k) => (layout.paint?.[k] || null) === color)) return;
     change((l) => { const { paint: old, ...rest } = l, paint = { ...old }; for (const k of keys) if (color) paint[k] = color; else delete paint[k]; return Object.keys(paint).length ? { ...rest, paint } : rest; }, null, undefined, sliding ? keys.join() : null);
   }
-  function openDecor() { setImmersive(false); setFocus(null); setSay(null); worldRef.current?.endTalk(); setZoomBy(null); setDecor({ past: [], future: [], sel: null, message: null }); }
+  function openDecor() { if (peek) { setPeek(false); setLayout(hereNow.layout); } setImmersive(false); setFocus(null); setSay(null); worldRef.current?.endTalk(); setZoomBy(null); setDecor({ past: [], future: [], sel: null, message: null }); }
   function closeDecor(ok) { if (!ok) setLayout(hereNow.layout); setDecor(null); setZoomBy(null); if (ok) keepRooms(patchRoom(rooms, rooms.here, { layout }), [layoutKey(rooms.here)]); }
   const step = (back) => { const from = back ? decor.past : decor.future; if (!from.length) return; const l = back ? from[from.length - 1] : from[0]; setDecor((d) => ({ ...d, past: back ? d.past.slice(0, -1) : [...d.past, layout], future: back ? [layout, ...d.future] : d.future.slice(1), message: null, run: null, sel: l.items.some((i) => i.id === d.sel) ? d.sel : null })); setLayout(l); };
   function addPiece(asset) { const id = `p${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`, spot = findSpot(makeRoom(layout, cat), cat, { id, asset, turn: 0 }); if (!spot) { setDecor((d) => ({ ...d, message: `There’s no room for the ${cat[asset].name.toLowerCase()}. Move or remove something first.` })); return; } change((l) => ({ ...l, items: [...l.items, spot] }), null, id); }
@@ -348,7 +355,7 @@ export default function RoomSpace({ comps, bonds, positions, onPositions, onBond
 .sp-body:focus-visible{outline:3px solid #fff;outline-offset:-54px;border-radius:50%}
 .sp-roster{display:flex;gap:8px;overflow-x:auto;padding:10px 12px 12px;scrollbar-width:none}.sp-card{flex:1 0 148px;min-width:0;display:flex;align-items:center;gap:9px;background:${C.card};border:1px solid ${C.border};border-radius:16px;padding:9px 10px;text-align:left;color:${C.text};font-family:'DM Sans',sans-serif}
 .sp-card button{background:none;border:0;color:inherit;font:inherit;cursor:pointer;text-align:left}
-.sp-chip{background:${C.surface};border:1px solid ${C.border};color:${C.text};border-radius:50px;font:500 13px 'DM Sans',sans-serif;cursor:pointer;min-height:40px;padding:0 14px;flex:none;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap}.sp-chip[data-on]{background:#efe6ff;border-color:#efe6ff;color:#21183d;font-weight:600}.sp-chip[data-main]{background:${C.glow1};border-color:${C.glow1};color:#fff;font-weight:600}.sp-chip:disabled{opacity:.4;cursor:default}
+.sp-chip{background:${C.surface};border:1px solid ${C.border};color:${C.text};border-radius:50px;font:500 13px 'DM Sans',sans-serif;cursor:pointer;min-height:40px;padding:0 14px;flex:none;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap}.sp-chip[data-on]{background:#efe6ff;border-color:#efe6ff;color:#21183d;font-weight:600}.sp-chip[data-main]{background:#6848e0;border-color:#6848e0;color:#fff;font-weight:600}.sp-chip:disabled,.sp-chip[data-off]{opacity:.4;cursor:default}
 .sp-tools{position:absolute;right:10px;bottom:10px;z-index:6;display:flex;flex-direction:column;gap:8px}.sp-tools button{width:44px;height:44px;border-radius:50%;border:1px solid ${C.borderLit};background:rgba(17,12,34,.78);color:#fff;font:500 21px/1 'DM Sans',sans-serif;cursor:pointer}.sp-tools button:disabled{opacity:.38}.sp-tools{align-items:flex-end;pointer-events:none}.sp-tools button{pointer-events:auto}.sp-tools .sp-fit:disabled{opacity:0;pointer-events:none}.sp-tools .sp-fit{width:auto;padding:0 14px;border-radius:50px;font-size:13px;display:inline-flex;align-items:center;gap:7px}.sp-acts{display:grid;grid-template-columns:repeat(auto-fit,minmax(74px,1fr));gap:6px;padding:8px 10px 0;max-width:720px;width:100%;margin:0 auto}.sp-acts button{min-height:52px;border-radius:14px;border:1px solid ${C.border};background:${C.surface};color:${C.text};font:500 12px/1.15 'DM Sans',sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer;padding:4px}.sp-acts button[data-on]{background:#efe6ff;border-color:#efe6ff;color:#21183d;font-weight:600}.sp-acts svg{width:18px;height:18px}@media(max-width:560px){.sp-acts{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .sp-row{display:flex;flex-wrap:wrap;gap:7px}.sp-scroll{display:flex;gap:7px;overflow-x:auto;scrollbar-width:none;margin:0 -14px;padding:0 14px}
 .sp-veil{position:fixed;inset:0;z-index:40;background:rgba(6,4,16,.55);display:flex;align-items:flex-end;justify-content:center}.sp-sheet{width:min(460px,100%);background:${C.card};border:1px solid ${C.border};border-radius:24px 24px 0 0;padding:20px 18px calc(18px + env(safe-area-inset-bottom));outline:none;animation:fadeUp .25s both}@media(min-width:700px){.sp-veil{align-items:center}.sp-sheet{border-radius:24px}}
@@ -357,6 +364,7 @@ export default function RoomSpace({ comps, bonds, positions, onPositions, onBond
 .sp-pick{position:absolute;background:none;border:0;padding:0;pointer-events:none}.sp-pick:focus-visible{outline:3px solid #fff;outline-offset:2px;border-radius:12px}
 @keyframes sptwinkle{0%,100%{opacity:.15;transform:scale(.7)}50%{opacity:1;transform:scale(1)}}@keyframes spsway{0%,100%{transform:skewX(-.55deg)}50%{transform:skewX(.75deg)}}@keyframes spdrape{0%,100%{transform:skewX(0)}50%{transform:skewX(.8deg)}}@keyframes spflame{0%,100%{opacity:.55;transform:scale(1)}23%{opacity:.85;transform:scale(1.07)}41%{opacity:.6;transform:scale(.96)}67%{opacity:.95;transform:scale(1.05)}84%{opacity:.68}}@keyframes spbrush{0%,100%{rotate:-6deg;translate:0 0}50%{rotate:8deg;translate:4px -8px}}
 @media(max-width:560px){.sp-roster{gap:6px;padding:8px 10px 10px}.sp-card{flex:1 1 0;padding:6px 9px;border-radius:14px;gap:6px}.sp-card .sp-prof{display:none}.sp-act{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
+@media(max-width:350px){.sp-bar .sp-chip{padding:0 10px}}
 @media(max-height:460px){.sp-roster{display:none}}
 @media(min-width:900px){.sp-roster{justify-content:center}.sp-card{flex:0 1 280px}.sp-decor{max-height:46%}}`}</style>
       {!immersive && (
@@ -371,6 +379,11 @@ export default function RoomSpace({ comps, bonds, positions, onPositions, onBond
         </div>)}
 
       {!immersive && !decorating && <RoomBar rooms={rooms} busy={!ready || (!settled && !failed)} onChoose={chooseRoom} onRename={renameRoom} onAdd={addRoom} onToday={onToday} onCheckIn={onCheckIn} onChat={onChat} />}
+      {!immersive && !decorating && twoWays && <div role="status" style={{ margin: '0 14px 8px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, position: 'relative', zIndex: 5 }} className="sp-note">
+        <span style={{ flex: '1 1 200px' }}>{peek ? 'This is the version from the other device.' : 'This room was changed on two devices. You’re seeing the newer version.'}</span>
+        <button className="sp-chip" style={{ minHeight: 44 }} onClick={look}>{peek ? 'Show the newer one' : 'Show the other one'}</button>
+        <button className="sp-chip" style={{ minHeight: 44 }} onClick={chooseThis}>Keep this one</button>
+      </div>}
 
       <div className="sp-stage" ref={stageRef} tabIndex={0} role="group" aria-label="The room. Arrow keys look around, plus and minus zoom, zero shows the whole room." onKeyDown={stageKeys} onPointerDown={stageDown} onPointerMove={stageMove} onPointerUp={stageUp} onPointerCancel={stageUp}>
         {/* Season drifts past outside the room, behind the diorama. */}

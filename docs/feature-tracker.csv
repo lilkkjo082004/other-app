@@ -248,6 +248,8 @@ Visual/UI,Isometric Space: foundation,"Projection, depth sorting, placement rule
 Visual/UI,Isometric Space: rooms and decorating,"Celestial Retreat (approved) plus five approved themes; zoom, immersive view, names, activities, furniture placement with undo",Implemented,P1,screens/RoomSpace.jsx; not released: docs/SPACE_INTEGRATION_PLAN.md
 Visual/UI,Isometric Space: more rooms,"Add up to 12 rooms, name them, switch; each keeps its own layout and colors, also across devices",Testing,P2,NEW; lib/space/rooms.js; behind VITE_NEW_VISUALS; test/rooms.mjs; test/e2e/rooms.mjs
 Visual/UI,Isometric Space: custom paint,"Any color for the left wall, right wall, floor or one piece, with picker, hex code, undo and reset",Testing,P2,NEW; lib/space/paint.js; behind VITE_NEW_VISUALS
+Visual/UI,Isometric Space: older apps keep rooms,"A version from before added rooms can save without erasing rooms or paint",Testing,P0,NEW; R1; server/src/space.js; server/test/space.mjs
+Visual/UI,Isometric Space: one room changed twice,"Two devices change the same room offline: both versions are kept and the person chooses",Testing,P1,NEW; R2; mergeSpace; test/e2e/rooms.mjs
 Visual/UI,Isometric Space: painting trim and doors,"Skirting, cornice, window frame, curtains, beams; doors don't exist yet",Not started,P3,Not supported: docs/VISUAL_ARCHITECTURE.md
 Visual/UI,Isometric Space: deleting a room,An added room can't be removed yet,Not started,P2,Needs a rule for two devices
 Visual/UI,Persistent companion looks,"Lasting shape, material and movement per companion, separate from mood; existing companions choose",Implemented,P1,"lib/space/look.js, components/JellyBlob.jsx; behind VITE_NEW_VISUALS"
