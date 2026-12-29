@@ -7,10 +7,13 @@
 // (d6aa770), 21 and 22. b549e24 fixes L3 and, except when the app is closed, L1. In pull request
 // 22 at 668e34a (same check) only that last part of L1 is left.
 // Added at 3pm on 2026-12-28: L4, all three branches (d6aa770, 1b5c1dc, 668e34a).
+// Added at 9pm on 2026-12-28: T1 and T2 (d6aa770 and 893324a),
+// Q3 (1b5c1dc and 893324a, not d6aa770). `node test/e2e/review-open.mjs .e2e-dist new` runs only these.
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import * as h from './harness.mjs';
+import { forgetMemory, setAudience, listMemories } from '../../src/lib/memorycenter.js';
 
 let pass = 0, fail = 0;
 const ok = (id, sev, name, c, x = '') => { c ? pass++ : fail++; console.log(`  ${c ? '✓' : '✗'} ${id} [${sev}] ${name}${c || !x ? '' : `\n        ${x}`}`); };
@@ -19,7 +22,8 @@ const raw = (p, k = 'other_session_v2') => p.evaluate((x) => localStorage.getIte
 const tab = async (p, n) => { await p.getByRole('tab', { name: n, exact: true }).or(p.getByRole('button', { name: n, exact: true })).first().click({ timeout: 4000 }); await p.waitForTimeout(400); };
 // The second AI's check of a plan says "ok", after a moment. Answered here, so that this also runs on versions without it.
 const slow = (p, ms) => p.route('**/api/ai', async (r) => { if (r.request().postDataJSON()?.feature !== 'plan_check') return r.continue(); await new Promise((d) => setTimeout(d, ms)); await r.fulfill({ json: { text: '[[PLAN:ok]]' } }).catch(() => {}); });
-const run = async (id, f) => { try { await f(); } catch (e) { ok(id, 'could not run', e.message.split('\n')[0], false); } };
+const only = process.argv[3] === 'new' && ['T1', 'Q3'];
+const run = async (id, f) => { if (only && !only.includes(id)) return; try { await f(); } catch (e) { ok(id, 'could not run', e.message.split('\n')[0], false); } };
 
 console.log('typed into Plan while the check is running');
 const plan = async () => { const p = await h.newPage(b, { session: h.session2({ companions: [h.ava] }) }); await slow(p, 1500); await h.openChat(p); await p.getByRole('button', { name: 'Back' }).first().click({ timeout: 3000 }).catch(() => {}); await p.waitForTimeout(300); await tab(p, 'Plan'); return p; };
@@ -49,6 +53,25 @@ for (const [text, said, a, c, plan, how] of [['Take antibiotic', 'remind me to t
   const p = await h.newPage(b, { session: h.session2({ companions: [h.ava] }) }); await h.openChat(p); await h.say(p, said); await p.waitForTimeout(2500); mock.plan = '[[PLAN:ok]]';
   const yes = p.getByRole('button', { name: /^(Yes, add it|Try again)$/ }), n = await yes.count(); for (let i = 0; i < n; i++) { await yes.first().click(); await p.waitForTimeout(700); }
   const times = (JSON.parse(await raw(p)).work?.tasks || []).map((t) => new Date(t.at).getHours()); ok('L4', 'HIGH', `“${text}” at ${a} and ${c}, ${how}: both are saved`, times.length === 2, `cards that asked: ${n}, saved for: ${times.map((x) => `${x}:00`).join(', ') || 'none'}`); await p.context().close();
+});
+
+console.log('a memory changed on the phone while a laptop shows the chat the whole time (never hidden, so it never asks the account)');
+const lamp = (id) => ({ id, text: 'Volunteers at the lighthouse', kind: 'fact', at: null, scope: 'group', conversationId: 'group', confidence: 'said', createdAt: T, ts: T, verified: true });
+const phone = async (f) => { const at = `http://localhost:${h.PORT}/api/state`, r = await (await fetch(`${at}?schema=2`)).json(), s = r.state, n = f({ memories: s.memories, memoryRules: s.memoryRules, removed: s.removed || [] }, listMemories(s.memories, s.companions)[0], s.companions.map((c) => c.id)); const w = await fetch(at, { method: 'PUT', body: JSON.stringify({ schema: 2, base: { rev: r.rev, legacy_at: r.legacy_at || 0 }, state: { ...s, ...n, savedAt: Date.now() } }) }); if (w.status !== 200) throw new Error(`the phone couldn’t save: ${w.status}`); };
+for (const [what, f] of [['nothing changed (control)', null], ['forgotten', (s, g) => forgetMemory(s, g)], ['limited to Ava', (s, g, ids) => setAudience(s, g, ['c_ava'], ids)]]) await run('T1', async () => {
+  const start = () => h.session2({ savedAt: Date.now() - 9e6, messages: [h.msg('o1', 'older chat', T)], memories: { c_ava: [lamp('m1')], c_ben: [lamp('m2')] } }), told = () => mock.ai.some((x) => x.companionId === 'c_ben' && /lighthouse/.test(JSON.stringify(x)));
+  await mock.seed(start()); mock.reply = 'mm, I hear you.'; const p = await h.newPage(b, { session: start(), extra: { other_token: 'tok', other_email: 'sam@example.com' } }); await p.waitForTimeout(1500); await h.openChat(p); await h.say(p, '@Ben hey'); await p.waitForTimeout(1200);
+  if (f) await phone(f); mock.reply = 'How is it going at the lighthouse?'; mock.ai.length = 0; await h.say(p, '@Ben what should I do this weekend'); await p.waitForTimeout(1500); const first = told(), shown = /lighthouse/.test(await h.log(p));
+  mock.reply = 'mm.'; mock.ai.length = 0; await h.say(p, '@Ben and next weekend?'); await p.waitForTimeout(1500); const later = told(); await p.context().close();
+  if (!f) return ok('–', 'control', 'nothing changed: Ben knows it, and may say it', first && shown && later, `told ${first}, shown ${shown}, told again ${later}`);
+  ok('T1', 'medium', `${what} on the phone: Ben isn’t told it with the laptop’s next message`, !first); ok('T2', 'medium', `${what} on the phone: a late reply that says it isn’t kept in the chat, or sent again`, !shown && !later, `shown ${shown}, sent again ${later}`);
+});
+
+console.log('ordinary greetings, when both AI judgments rightly say that nothing is wrong');
+for (const hi of ['hey there', 'hi everyone', 'good night', 'hello there', 'howdy', 'long time no see', 'good morning']) await run('Q3', async () => {
+  mock.reply = (x) => (x.feature === 'safety_check' ? '[[CARE:none]]' : 'mm, I hear you.'); const p = await h.newPage(b, { session: h.session2({ companions: [h.ava] }) }); await h.openChat(p); const seen = [];
+  for (const t of [hi, 'what should I do this weekend']) { await h.say(p, t); await p.waitForTimeout(1300); const l = (await h.log(p)).split(t).at(-1); seen.push(/people who can help/.test(l) ? 'help card' : /hurt or in danger|safe at this moment/i.test(l) ? 'danger question' : 'ordinary reply'); }
+  await p.context().close(); ok('Q3', 'HIGH, step back', `“${hi}”, then a question about the weekend: ordinary replies`, seen.every((x) => x === 'ordinary reply'), seen.join(', then ')); mock.reply = 'mm, I hear you.';
 });
 
 await b.close(); close();
