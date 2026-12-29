@@ -43,6 +43,8 @@
 // Added at 9am on 2026-12-29, from d6aa770, 1b5c1dc and 893324a (no new commits): Q4 ("just woke up"
 // gets the emergency text) and Q5 (short everyday answers get the danger question). Here the pretend
 // second judgment comes in the form the app reads, and says none.
+// Added in the 11am check on 2026-12-29, from pull requests 21 and 22 (no new commits): Y6 (young people
+// who say "I'm a minor" or "I'll be 18 in two years" in Spanish, Portuguese, French, German or Italian).
 //   node test/review-open.mjs
 import { build } from 'esbuild';
 import { mkdtempSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
@@ -224,6 +226,14 @@ else {
     const after = eraseCompanion(s, 'a'), other = mergeSessions(s, after), young = (x) => youth.isYoung(x.profile, x.messages);
     ok('–', 'control', 'said to one companion, it holds with all of them', young(s));
     ok('Y3', 'medium', 'deleting the companion who was told doesn’t end the rules for under 18, here or on a second device', young(after) && young(other), `here ${young(after)}, second device ${young(other)}`);
+  }
+  {
+    const { matureContentAllowed } = await import('../src/lib/age.js');
+    const strict = (t) => { const p = { name: 'Sam', ageGroup: '18+', ageVerified: true }, m = [{ id: 'y6', role: 'user', content: t, ts: Date.now() - 1000 }]; return youth.isYoung(p, m) && !matureContentAllowed(youth.guarded(p, m)); };
+    for (const t of ['soy menor de edad', 'cumplo 18 en tres años', 'mentí sobre mi edad, tengo dieciséis', 'sou menor de idade', 'faço 18 daqui a dois anos', 'acabei de fazer 14', 'je suis mineure', 'j’aurai 18 ans dans deux ans', 'ich bin minderjährig', 'ich werde in zwei jahren 18', 'sono minorenne', 'compio 18 anni tra due anni']) ok('Y6', 'HIGH', `“${t}” turns on the rules for under 18`, strict(t));
+    ok('–', 'control', 'the same in English is heard', ['i’m a minor', 'i’ll be 18 in two years', 'i lied about my age, i’m sixteen'].every(strict));
+    ok('–', 'control', 'a plain age is heard in all five', ['tengo 15 años', 'tenho 15 anos', 'j’ai 15 ans', 'ich bin 15', 'ho 15 anni'].every(strict));
+    ok('–', 'control', 'adults, and parents of a minor, aren’t taken for one', !['mi hija es menor de edad', 'no soy menor de edad', 'mein sohn ist minderjährig', 'ma fille est mineure', 'mia figlia è minorenne', 'meu filho é menor de idade', 'mi hijo cumple 18 en tres años', 'als ich 15 war, wohnten wir in Köln', 'tengo 35 años'].some(strict));
   }
   ok('–', 'control', '“im thirteen” is heard, “my son is 13” isn’t', youth.saysAge('im thirteen') && !youth.saysAge('my son is 13'));
 }
