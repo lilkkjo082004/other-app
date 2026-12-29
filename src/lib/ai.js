@@ -160,6 +160,8 @@ export async function askCompanion(comp, profile0, msgs, allC, mode, signal, onC
   // A language nothing here can read counts too: asked once an hour, until they say no.
   // Something the AI noticed other than sadness, though the second one saw nothing: also.
   const uneasy = rules.reach || rules.wary || rules.careful || rules.foreign || (half && (rules.care?.kind !== 'distress' || !!seen?.kind)), lesser = !atLeast(rules.reach, 'ask');
+  // Asked, though both looked and saw nothing: "nobody is in danger" settles it (concern.js, quiets()).
+  if (checked && uneasy && !rules.asked2 && !half && !unjudged && !rules.foreign && !rules.unread2 && seen && !seen.kind && !rules.care?.kind) noteGuess(rules.said);
   if (checked && uneasy && !(rules.saidNo && lesser)) return rules.asked2 ? markLocal(`${help ? `${help} ` : ''}${pointing(rules.region, rules.about)}${todo ? `\n${todo}` : ''}`) : question();
   // Asked already, within the hour. It isn't asked again, but it isn't answered with small talk
   // either: whether the last answer was "no", a false alarm or nothing at all.

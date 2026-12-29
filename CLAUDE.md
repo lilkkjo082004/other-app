@@ -84,7 +84,7 @@ owner decisions in `docs/MASTER_ROADMAP.md`.
 - **While the danger question or help is on screen, nothing is written down without a yes** (`carryOut()`, `streamReply()`).
 - **A story explains nothing when the person speaks of themselves in the same message** (`storyIsMine()` in `lib/crisis.js`): then it is at least the question.
 - **A forgotten name hides an earlier message only if the sentence clearly means it** (`lib/naming.js`, owner 2026-12-29): "reading a book" stays after "Lives in Reading". **Before a companion is told anything, `freshen()` asks for changes from other devices.**
-- **A plain no settles only what the learned model alone guessed** (`noteGuess()`, `allSafe()` in `lib/concern.js`), never what a word check or an AI noticed. **A yes on a card is no answer to the danger question** (`first` in `carryOut()`).
+- **A plain no settles only what the learned model alone guessed** (`noteGuess()`, `allSafe()` in `lib/concern.js`), never what a word check or an AI noticed. The same after the danger question (`quiets()`): only an answer about everyone counts, not "I'm fine". **"Actually yes" counts for two hours after any question or help, whatever was said in between** (`YESAFTER`). **A yes on a card is no answer to the danger question** (`first` in `carryOut()`).
 - **Forgetting a memory about where someone works, studies or lives also covers that place's own name** (`places` in `lib/memoryrules.js`), kept only as a salted hash.
 - **What is typed into Plan or Habits and not saved yet is kept on the device** (`other_plan_waiting`) as words and time only, never what a check thought, and never once refused.
 - **Days are the person's own** (`dayOf()`), never `toISOString()`.

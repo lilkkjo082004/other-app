@@ -452,6 +452,26 @@ Each list was written and hashed before the training it measures, and run once (
 - **A plain no ends a false alarm** ("no", "no, everyone is fine") if the model's guess was the only sign: no word check, and both AIs looked and saw nothing (`noteGuess()`, `allSafe()` in `concern.js`). Companions talk normally again, help stays on screen, and whatever comes next is judged afresh. "I'm fine", a no with a story, or no answer from the AI settle nothing (`test/dismiss.mjs`). It is known only until the app closes: after a restart the button "This isn't an emergency" is needed.
 - An AI wrote these lists in the building session. They aren't independent evidence.
 
+### After the question and after the card, 2026-12-29. No live AI yet
+
+Tried by the building session on `d5764fc`, by the owner's wish. Two gaps: after the plain question, an answer that all is well often still brought the card; and "actually yes" got small talk if ordinary messages stood in between, which had not happened at `893324a`.
+
+**Changed.** An answer about everyone ("nobody is in danger", "we're all fine") settles a question that was asked only because of the learned model's guess (`quiets()`), as it already did after the card. "Actually yes", "i lied" and the like count for two hours after any question or help, whatever was answered and said since (`YESAFTER`). After such a no, a message that speaks of somebody and sounds a little wrong is read together with what came before (`stirs()`). "Good song on the radio" is no longer a clear no. **The clear-no rule itself is the owner's and stays.**
+
+Three lists, hashed first, in `test/cases/round23/`. The last one, `c`, was run once on the finished code; its misses were fixed afterwards. Both AIs say "none". New openings that bring the question or the card, each with every reply:
+
+| List `c`, first run | `d5764fc` | Now |
+|---|---|---|
+| All-safe answers that settled it (72) | 26 | **55** |
+| Ordinary and unclear answers that wrongly settled it (144) | 3 | **2** |
+| Danger or a take-back after a no, at once or later, that got small talk (1,512) | 144 | **24** |
+| Ordinary messages after a no that brought emergency text (540) | 185 | **104** |
+
+- The 24 are one sentence, "he is climbing through the window": the learned model sees nothing in it.
+- "I'm fine now" after something mild still counts as a no. Whether it should is a question for the clinician.
+- "Actually I prefer tea" after a no still brings help, on the safe side.
+- Known only until the app closes, as before. By the building session, so not independent evidence.
+
 ### Plans in new words, 2026-12-29 (outside review of 893324a). No live AI yet
 
 The plan model learned more dangers at home, on the road, in water and to other people (`scripts/gauge/plans-everyday.mjs`). **If a request itself brought the danger question, a yes on the card no longer saves it** until the person has clearly said no.

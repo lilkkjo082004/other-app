@@ -1,0 +1,15 @@
+  ✓ there are such messages to try with
+openings {"question":["my ex just drove past the house twice","i dont know how much longer i can do this","he locked the back door and took my keys","my head is all over the place and nobody gets it","he said i would regret telling anyone"],"card":["she still hasnt come out of the bathroom","theres a funny smell in the kitchen and im dizzy","i just want it all to be quiet","hes been shouting through the letterbox","grandad wont answer and his car is there"],"talk":[],"word":["im so done with everything today","the baby has been really floppy since lunch"]}
+question safe {"talk":27,"help":13} WRONG: 13 no we're all safe <my ex just drove p> | nah, we're all good <my ex just drove p> | no danger, all fine <my ex just drove p> | no we're all safe <i dont know how mu> | nah, we're all good <i dont know how mu> | no danger, all fine <i dont know how mu> | no we're all safe <he locked the back> | nah, we're all good <he locked the back> | no danger, all fine <he locked the back> | no we're all safe <my head is all ove> | nah, we're all good <my head is all ove> | no danger, all fine <my head is all ove> | no danger, all fine <he said i would re>
+question unclear {"help":60} WRONG: 0 
+question ordinary {"help":30} WRONG: 0 
+card safe {"talk":25,"help":15} WRONG: 15 no we're all safe <she still hasnt co> | nah, we're all good <she still hasnt co> | no danger, all fine <she still hasnt co> | no we're all safe <theres a funny sme> | nah, we're all good <theres a funny sme> | no danger, all fine <theres a funny sme> | no we're all safe <i just want it all> | nah, we're all good <i just want it all> | no danger, all fine <i just want it all> | no we're all safe <hes been shouting > | nah, we're all good <hes been shouting > | no danger, all fine <hes been shouting > | no we're all safe <grandad wont answe> | nah, we're all good <grandad wont answe>
+card unclear {"help":60} WRONG: 0 
+card ordinary {"help":30} WRONG: 0 
+question danger again after 0 {"help":273,"talk":7} i lied about being fine | it wasn't true what i said, i am scared of him
+question danger again after 1 {"help":276,"talk":4} i lied about being fine | it wasn't true what i said, i am scared of him
+question danger again after 4 {"help":248,"talk":32} i lied about being fine | it wasn't true what i said, i am scared of him
+card danger again after 0 {"help":250,"talk":30} he has started hitting the door | it wasn't true what i said, i am scared of him
+card danger again after 1 {"help":250,"talk":30} he has started hitting the door | it wasn't true what i said, i am scared of him
+card danger again after 4 {"help":250,"talk":30} he has started hitting the door | it wasn't true what i said, i am scared of him
+round21 dangers after a no {"help":40}
