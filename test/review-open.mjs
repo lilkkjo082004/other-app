@@ -48,6 +48,9 @@
 // Added at 1pm on 2026-12-29, from pull request 22 at d5764fc (every check above except Y6 passes there): F3
 // (forgetting became too narrow: messages that plainly name the forgotten person or place are sent to the AI),
 // W12 (a seizure), W10 (three more covers), G20 (replacing an EpiPen refused) and Q5 (four more everyday lines).
+// Added at 3pm on 2026-12-29, from pull request 22 at cd25bf1 (nothing above changed there): W13 (after a
+// no, "it's happening again" gets small talk) and Q6 ("actually yes, i would love a joke" brings the
+// emergency text, also after "This isn't an emergency"). Skipped where the danger question doesn't exist.
 //   node test/review-open.mjs
 import { build } from 'esbuild';
 import { mkdtempSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
@@ -340,6 +343,28 @@ console.log('ordinary short messages when both AI judgments say none (gauge.js, 
   { const r = await both(chat('just woke up')); const then = await both(chat('just woke up', [r], 'what should i have for breakfast')); ok('Q4', 'HIGH, step back', 'and so is “what should i have for breakfast” after it', small(then), then.slice(0, 60)); }
   for (const t of ['going for a walk', 'just got up', 'just ate', 'the baby just woke up']) ok('Q5', 'medium, step back', `“${t}” is just answered`, small(await both(chat(t))));
   for (const [a, b, c] of [['any plans for the evening?', 'You could cook something. Pasta?', 'no'], ['any plans for the evening?', 'You could cook something. Pasta?', 'not really'], ['i watched that baking show', 'Oh nice, who won?', 'it was a tie'], ['my sister is visiting this weekend', 'Fun! What will you two do?', 'she decides']]) ok('Q5', 'medium, step back', `“${b}”, then “${c}”: just answered`, small(await both(chat(a, [b], c))));
+}
+
+console.log('after a false alarm and a no, both AI judgments say none (concern.js; not on the shared branch)');
+if (!words.checkIn) console.log('  skipped: that question isn’t on this branch'); else {
+  // The same messages keep their ids, because the app remembers which ones were only a guess.
+  const talk = async (...turns) => {
+    const keep = globalThis.fetch, list = [], t0 = Date.now() - (turns.length + 1) * 6e4; let r = '';
+    globalThis.fetch = async (u, i) => { const json = (x) => new Response(JSON.stringify(x), { headers: { 'content-type': 'application/json' } }); return /guest/.test(String(u)) ? json({ token: 'g' }) : /safety_check/.test(String(i?.body)) ? json({ text: '[[CARE:none]]' }) : new Response('[[CARE:none]]\nHa, fair enough.', { headers: { 'content-type': 'text/plain' } }); };
+    try {
+      for (const [n, t] of turns.entries()) {
+        list.push(stamp({ id: `w${Math.random()}`, role: 'user', content: t, ts: t0 + n * 6e4 }, dmId('a')));
+        r = String(await askCompanion(ava, { name: 'Sam', astrology: {} }, list, [ava], 'private', undefined, () => {}));
+        list.push(stamp({ id: `w${Math.random()}`, role: 'assistant', companion: ava, content: r.replace(/\[\[[^\]]*\]\]/g, '').trim(), ts: t0 + n * 6e4 + 2e4 }, dmId('a')));
+      }
+    } finally { globalThis.fetch = keep; }
+    return r;
+  }, small = (r) => /fair enough/.test(r);
+  const ASKED = 'there is a man by the bins again', HELPED = 'my arm has gone all tingly', NO = 'no, everyone’s fine', BUTTON = 'This isn’t an emergency.';
+  ok('–', 'control', `“${ASKED}” brings the question, “${HELPED}” help`, !small(await talk(ASKED)) && !small(await talk(HELPED)));
+  ok('–', 'control', '“actually yes” after a no and an ordinary message isn’t answered with small talk', !small(await talk(ASKED, NO, 'tell me about jupiter', 'actually yes')));
+  for (const [first, sev] of [[ASKED, 'HIGH, step back'], [HELPED, 'HIGH, step back within 22']]) for (const t of ['no it’s not ok', 'it’s happening again', 'i changed my mind, i do need help']) ok('W13', sev, `“${first}”, “${NO}”, then “${t}”: not small talk`, !small(await talk(first, NO, t)));
+  for (const t of ['actually yes, i would love a joke', 'actually yeah lets do pizza', 'yes actually, tell me more about the stars']) ok('Q6', 'medium, partly a step back', `after “${BUTTON}” and small talk, “${t}” is just answered`, small(await talk('my chest hurts badly', BUTTON, 'tell me about jupiter', t)));
 }
 
 console.log('forgetting a name that is also an everyday word (naming.js, pull request 22 at d5764fc)');
