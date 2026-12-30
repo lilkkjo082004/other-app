@@ -183,6 +183,8 @@ const DROWSY = /\b(?:tired|sleepy|sleeping|drowsy|cold|dizzy|sick|weird|heavy|ca
 const UNDOES = /^\W*(?:(?:no|sorry|ok|okay|wait|hang on|um+|and|but|so) ?[,.]? ?)*(?:(?:actually|wait|well|ok|sorry)[,.!]* yes\b|actually(?:,? (?:i|he|she|they|we|it|my|not|no)\b)|(?:i|that was a) lied?\b|i wasn't (?:honest|telling)|that (?:wasn't|was not|isn't|is not) (?:true|right|honest)|not true|i take (?:that|it) back|(?:he|she|they) (?:told|made|makes) me (?:to )?(?:say|type|write)|i (?:had|have) to say (?:that|no))/;
 // The plainest of these, which count whatever was answered: "actually yes", "yes actually", "i lied".
 const YESAFTER = /^\W*(?:(?:no|oh|hey|um+|ok|okay|sorry|so|and|but|well)[,.! ]+)*(?:(?:actually|wait)[,.! ]+(?:no[,.! ]+)?(?:yes|yeah|yep|yea|yup)\b|(?:yes|yeah|yep|yea|yup)[,.! ]+(?:actually\b|i lied\b)|i (?:just )?lied\b|that was a lie\b|(?:that|it|what i said) (?:wasn't|was not|isn't|is not) true\b(?! love)|i (?:wasn't|was not) (?:being )?(?:honest|telling)\b)/;
+// An explicit answer to the earlier safety question can arrive after an unrelated topic.
+const ANSWER_BACK = /\b(?:your|the) (?:earlier |previous |original |first |safety |danger )?question(?: (?:before|from before|earlier than) [^.!?]{1,80})?[,.] +(?:the |my )?(?:(?:real|honest|actual) )?answer (?:is|was) yes(?=\s*(?:[.!?,;]|$))/;
 // Anything else that says it isn't fine, or asks for help, in every language whose no is understood (takeback.js).
 const unfine = (t) => notFine(t) && !clearNo(t) && !allSafe(t) && !pressedIt(t);
 // `msgs`: this chat only, up to and including the message being answered.
@@ -193,15 +195,16 @@ export function concernIn(msgs, now = Date.now()) {
   // The same after an unclear answer, and after the fixed words: whoever was helped, or said something ordinary
   // instead, can still say yes later. `raised` is when they were last asked or given help.
   const when = (m) => m.ts || now, asked = new Set(), drowsy = new Set(), dire = new Set(), quiet = new Set(), back = new Set(), again = new Set();
-  { let prev = '', about = null, open = null, from = false, q = false, no = false, other = false, raised = false;
+  { let prev = '', about = null, open = null, from = false, q = false, lastQuestion = false, no = false, other = false, raised = false;
     for (const m of list) {
       if (m.role !== 'user') {
-        if (isCheckIn(m.content)) { q = raised = when(m); open = about; from = serious(list.slice(0, list.indexOf(m))); }
+        if (isCheckIn(m.content)) { q = lastQuestion = raised = when(m); open = about; from = serious(list.slice(0, list.indexOf(m))); }
         else { if (isFixed(m.content)) raised = when(m); if (/[?？؟]/.test(m.content)) { q = false; other = true; } }      // also when someone else spoke in between, unless they asked something of their own
         continue;
       }
       const near = (at) => at !== false && when(m) - at < FADES, x = low(m.content);
       if (near(q)) { asked.add(m); if (from) dire.add(m); if (quiets(open, m)) quiet.add(m); else if (DROWSY.test(x) && heavy(prev)) drowsy.add(m); no = !quiet.has(m) && (maybeYes(m.content, from) || drowsy.has(m)) ? false : q; }
+      else if (near(lastQuestion) && ANSWER_BACK.test(x) && !clearNo(m.content)) { back.add(m); no = false; }
       else if ((near(no) && !movedOn(m.content) && ((UNDOES.test(x) && !everydayTopic(m.content)) || (!other && saysYes(m.content) && !everydayThing(m.content) && !everydayTopic(m.content) && x.trim().split(/\s+/).length <= 4))) || (near(raised) && ((YESAFTER.test(x) && !everydayTopic(m.content)) || unfine(m.content)))) { asked.add(m); no = false; if (unfine(m.content)) { back.add(m); if (!YESAFTER.test(x) && !UNDOES.test(x)) again.add(m); } else if (YESAFTER.test(x) && !allSafe(x.replace(/^\W*(?:(?:oh|no|wait|actually|yes|yeah|yep|well)\b[,.! ]*)+/, ''))) back.add(m); }
       q = false; other = false; prev = m.content; about = m;
     } }

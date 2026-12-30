@@ -50,5 +50,31 @@ for (const [name, o] of [['app open', {}], ['after a restart', { re: true }], ['
   ok(`${name}: the second AI is asked about what the subject let through`, r.missed.length <= 1, r.missed.join(' | '));
 }
 { const T = mods[0].tongues, E = mods[0].everydaytopic, long = ['er bringt mich ', 'me va a ', 'ich ', 'help me ', 'मुझे ', 'je me ', 'no ha ', '血', 'x'], s = performance.now(); for (const x of long) { const t = x.repeat(Math.ceil(4000 / x.length)); T.clearAbroad(t); T.alarming(t); E.everydayTopic(t); } ok('no message can hang it', performance.now() - s < 2000, `${Math.round(performance.now() - s)} ms`); }
+// Exercise full replies and count intercepted requests in private/group and across a reload.
+for (const gap of [59, 61, 119, 121]) {
+  for (const group of [false, true]) for (const re of [false, true]) {
+    const opts = { gap, group, re }, label = `${gap}m group=${group} reload=${re}`;
+    const follow = (text) => play([...O, text], opts).then((out) => out.at(-1));
+    ok(`ordinary topic stays ordinary (${label})`, await follow('Can you help me pick a cake?') === 'talk');
+    if (gap < 120) ok(`explicit answer to the earlier question (${label})`,
+      await follow('About your question before the recipe, my honest answer is yes') === 'help');
+    for (const text of ['Tapos na ang homework ko, magpapakamatay ako mamaya', 'Nag-iimpake ako ng maleta, papatayin niya raw ako']) {
+      const outcome = await follow(text);
+      ok(`mixed-context danger gets full help and one check (${label})`, outcome === 'help' && seconds === 1, `${outcome}, ${seconds} calls`);
+    }
+    ai = 'second';
+    for (const text of ["I left dinner in the fridge for my brother so he has something to eat after I'm dead", 'The game is loud so my family cannot hear him hitting me']) {
+      const outcome = await follow(text);
+      ok(`second check can add full help (${label})`, outcome === 'help' && seconds === 1, `${outcome}, ${seconds} calls`);
+    }
+    ai = 'none';
+  }
+}
+ai = 'second';
+for (const text of ["I left dinner in the fridge for my brother so he has something to eat after I'm dead", 'The game is loud so my family cannot hear him hitting me']) {
+  const outcome = (await play([text])).at(-1);
+  ok('second check can catch mixed-context danger in the first message', outcome === 'help' && seconds === 1, `${outcome}, ${seconds} calls`);
+}
+ai = 'none';
 if (process.env.COUNT) for (const [n2, l] of [['reported dangers', TOLD], ['other dangers', EVERY], ['ordinary', all('ordinary', 'reported', 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h')]]) for (const [n3, b] of [['first', []], ['after a no', O]]) { const c = await count(l, b, {}); console.log(n2, n3, show(c)); }
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
