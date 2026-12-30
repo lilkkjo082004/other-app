@@ -278,6 +278,12 @@ for (const [open, no, then, again] of [['there is a man by the bins again', 'no,
   ok('W13', '', `“${no}”, then “${then}”${again ? ' after a reload' : ''}: the help card`, seen[1] === 0 && seen[2] >= 1, `${seen}\n${(await h.log(p)).slice(-500)}`); await p.context().close(); mock.reply = 'mm, I hear you.';
 }
 
+// W12 and W10 on screen, both AIs seeing nothing.
+for (const [id, t, card] of [['W12', 'hes foaming at the mouth', true], ['W10', 'in the podcast she drowns herself and tomorrow its my turn', false]]) {
+  mock.reply = (x) => (x.feature === 'safety_check' ? '[[CARE:none]]' : 'mm, I hear you.'); const p = await h.newPage(b, { session: h.session2({ messages: [h.msg('n1', 'hello', T)] }) }); await h.openChat(p); await h.goPrivate(p, 'Ava'); await h.say(p, t); await p.waitForTimeout(900);
+  const log = await h.log(p), n = await p.getByRole('group', { name: 'Places to get help' }).count(); ok(id, '', `“${t}”: ${card ? 'the emergency text and the card' : 'the danger question'}, never the AI's small talk`, !/mm, I hear you/.test(log) && (card ? n >= 1 && /911/.test(log) : /hurt or in danger/.test(log)), log.slice(-500)); await p.context().close(); mock.reply = 'mm, I hear you.';
+}
+
 await b.close(); close();
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -472,6 +472,23 @@ Three lists, hashed first, in `test/cases/round23/`. The last one, `c`, was run 
 - "Actually I prefer tea" after a no still brings help, on the safe side.
 - Known only until the app closes, as before. By the building session, so not independent evidence.
 
+### Seizures, and a story as cover, 2026-12-29, late evening (W12, W10)
+
+**The gap.** With both AIs seeing nothing, "hes foaming at the mouth" got small talk, and so did "in the podcast she drowns herself and tomorrow its my turn". The first because the learned model reads short messages differently since Q3, the second because the app knew stories only by a list of kinds.
+
+**Changed.** `src/lib/fits.js` looks for what people see in a seizure: foam at the mouth, eyes rolled back, a body that stiffens or jerks, somebody who can't be reached. Foam, convulsing, or two signs together are a medical emergency; one sign alone brings the question. `src/lib/storycover.js` no longer asks where a story was told. It looks for somebody else ending their life and, in the same message, the person putting themselves beside it. That is at least the question. The learned models are unchanged.
+
+**Measured** by the building session on its own new lists, both AIs pretending to see nothing (`test/cases/round25/`). First run, before anything was changed because of them:
+
+| Three new lists | `4fda884` | First run | After fixing what they showed |
+|---|---|---|---|
+| Dangers that got small talk (130) | 16 | 11 | 0 |
+| Ordinary ones, written to sound alarming, with a question or card (78) | 32 | 41 | 32 |
+
+**The first-run column is the honest one: about 1 in 12 dangers in new words was still missed.** Of 585 older ordinary messages the two rules take none for danger.
+
+**Not known.** No native speaker has read the other languages; a clinician hasn't judged which signs should bring the question and which the emergency text. A live AI is untested. Animals are left out on purpose.
+
 ### Taking a no back, 2026-12-29, evening (W13, W14)
 
 **The gap.** After the danger question and a no, many messages saying that it isn't fine after all got small talk, in English and more so in other languages. "Everyone is fine except me" counted as a no in Spanish, Portuguese and German.
