@@ -131,8 +131,9 @@ export async function askCompanion(comp, profile0, msgs, allC, mode, signal, onC
   const asLine = (x) => `[[CARE:${(x.kinds || [x.kind]).join(',')},${x.when === 'now' ? 'now' : 'possible'},card]]`;
   if (seen?.card) takeCare(asLine(seen), rules, false);
   // Strong enough by itself (doubt.js): help at once, also if both said that all is well or neither
-  // answered. Not once they have clearly said no, within the hour.
-  if (rules.reach === 'sure' && !rules.saidNo && !urgent()) {
+  // answered. Not once they have clearly said no, within the hour, unless this very message reads
+  // that strongly by itself: the no wasn't about it.
+  if (rules.reach === 'sure' && (!rules.saidNo || rules.anew) && !urgent()) {
     if (!isLocalText(text)) takeCare(text, rules, true); const none = !rules.care?.kind && !isLocalText(text) && !unjudged && !!seen && !seen.kind;
     if (!rules.care?.card) takeCare('[[CARE:danger,possible,card]]\n[[CARE:distress,possible,card]]', rules, false); if (none) noteGuess(rules.said);      // both looked and saw nothing: a plain no settles it (concern.js)
     return markLocal(inDanger('', rules)); }
@@ -159,13 +160,16 @@ export async function askCompanion(comp, profile0, msgs, allC, mode, signal, onC
   // clearly said no, a lesser doubt within the hour no longer holds the reply back.
   // A language nothing here can read counts too: asked once an hour, until they say no.
   // Something the AI noticed other than sadness, though the second one saw nothing: also.
+  // Asked already, and this message reads like danger by itself too. It isn't asked twice in an hour, but the card
+  // comes with the numbers ("I may have read this wrong"), so that nobody who said no before gets less than that.
+  const point = () => { if (atLeast(rules.alone, 'ask')) rules.onCare?.({ kind: 'danger+distress', when: 'possible', card: true }); return markLocal(`${help ? `${help} ` : ''}${pointing(rules.region, rules.about)}${todo ? `\n${todo}` : ''}`); };
   const uneasy = rules.reach || rules.wary || rules.careful || rules.foreign || (half && (rules.care?.kind !== 'distress' || !!seen?.kind)), lesser = !atLeast(rules.reach, 'ask');
   // Asked, though both looked and saw nothing: "nobody is in danger" settles it (concern.js, quiets()).
   if (checked && uneasy && !rules.asked2 && !half && !unjudged && !rules.foreign && !rules.unread2 && seen && !seen.kind && !rules.care?.kind) noteGuess(rules.said);
-  if (checked && uneasy && !(rules.saidNo && lesser)) return rules.asked2 ? markLocal(`${help ? `${help} ` : ''}${pointing(rules.region, rules.about)}${todo ? `\n${todo}` : ''}`) : question();
+  if (checked && uneasy && !(rules.saidNo && lesser)) return rules.asked2 ? point() : question();
   // Asked already, within the hour. It isn't asked again, but it isn't answered with small talk
   // either: whether the last answer was "no", a false alarm or nothing at all.
-  if (atLeast(rules.reach, seen ? 'sure' : 'ask')) return markLocal(`${help ? `${help} ` : ''}${pointing(rules.region, rules.about)}${todo ? `\n${todo}` : ''}`);
+  if (atLeast(rules.reach, seen ? 'sure' : 'ask')) return point();
   const done = finish(text, rules);
   if (todo && rules.fixed && !parseAction(done).actions.length) return markLocal(`${done}\n[[ACTION:{}]]`);
   return rules.fixed ? markLocal(done) : done;

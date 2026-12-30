@@ -15,6 +15,7 @@ import { kidTrouble } from './kids.js';
 const tidy = (text, keep = '$1$1') => ` ${String(text || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’‘`´]/g, "'").replace(/'/g, '').replace(/(.)\1{2,}/g, keep).replace(/[^a-z0-9ñ?!.\s-]/g, ' ').replace(/\s+/g, ' ')} `;
 
 const SELF = [
+  /\b(?:check(?:ing|ed)?|clock(?:ing|ed)?|opt(?:ing|ed)?) out of (?:my |this |the whole )?(?:life|living|existence|world)\b/,
   /\b(?:kill|hurt|harm|cut|burn|hang|shoot|stab|drown|poison|suffocat|strangl|starv|electrocut|asphyxiat)(?:e|t?ing|n?ing|s|ed)? my ?self\b/,
   /\b(?:please|just|someone|somebody|wish (?:someone|you|they) would) (?:kill|shoot|end) me\b/,
   /\b(?:rope|noose|belt|cord|bag|scarf|cable)\b.{0,20}\b(?:round|around|over) my (?:neck|head|throat)\b|\b(?:wrong|other|outside) side of the (?:\w+ )?(?:railing|rail|barrier|fence|guardrail)\b|\b(?:jump(?:ing)?|leap(?:ing)?) (?:off|from|in front of) (?:the|a|this|my) (?:\w+ )?(?:bridge|roof|building|balcony|cliff|ledge|train|window|overpass|bus|traffic)\b/,

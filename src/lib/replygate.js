@@ -12,7 +12,7 @@ import { polish } from './manner.js';
 import { readTurn, sentencesOf, checkReply, fitToSay, unfit, HELP } from './turn.js';
 import { asksIfAI, claimsHuman } from './honesty.js';
 import { boundsOf } from './identity.js';
-import { stirs, concernIn, noteConcern, movedOn, calmWhole } from './concern.js';
+import { stirs, allSafe, concernIn, noteConcern, movedOn, calmWhole } from './concern.js';
 import { hintsIn, signIn } from './hints.js';
 import { doubtIn, atLeast, askedLately, saidNo } from './doubt.js';
 import { unread, learned, isFixed, isStill, langOf, tongueOf } from './carewords.js';
@@ -47,6 +47,11 @@ export function replyRules({ comp, comps = [], msgs = [], profile = {}, mode = '
   const afresh = !starts && concern?.level === 'open' && !!asked && atLeast(doubtIn([asked]), 'ask') && !calmWhole(said, concern.text) && concernIn(here.slice(0, here.indexOf(asked)))?.level === 'open';
   // A false alarm they said no to: something that raises a little doubt by itself is read with what was said before.
   const again = !starts && !afresh && concern?.level === 'open' && !!concern.quieted && !!asked && stirs(said) && atLeast(doubtIn([{ ...asked, content: concern.text }, asked]), 'ask');
+  // Whatever else is going on, a message that raises doubt by itself is judged a second time (QA of 4fda884): an old
+  // danger that has passed is no reason to look less closely.
+  const own = !starts && !afresh && !again && concern?.level === 'open' && !!asked && !allSafe(said) && !calmWhole(said, concern.text) ? doubtIn([asked]) : null;
+  // An earlier no was about an earlier message. One that reads this strongly by itself counts like a first one.
+  const alone = !starts && !!asked && !allSafe(said) ? doubtIn([asked]) : null, anew = alone === 'sure';
   return {
     // For how it is said, not whether it may be (manner.js).
     mine: spoken.filter((m) => m.companion?.id === comp.id).slice(-4).map((m) => m.content), kindOf: starts ? 'chat' : readTurn(said).kind,
@@ -54,7 +59,7 @@ export function replyRules({ comp, comps = [], msgs = [], profile = {}, mode = '
     // How far this chat is from danger (concern.js), and what kinds.
     level: concern?.level || null, settled: !!concern?.settled, doubt: !!concern?.doubt && !starts, gentle: !!concern?.gentle, kinds: concern?.kinds || [], about: { text: concern?.text || said, latest: said, minor }, said: asked?.id,
     // Weak signs that came together (hints.js). Not a danger found, only more care.
-    wary: !starts && !concern && hintsIn(here).length > 0, careful: !starts && !concern && signIn(here), reach: starts ? null : !concern ? doubtIn(here) : again ? doubtIn([{ ...asked, content: concern.text }, asked]) : afresh ? doubtIn([asked]) : null, afresh: afresh || again, asked2: askedLately(here), saidNo: saidNo(here), unread2: !starts && !concern && (MEASURED.includes(tongueOf(said)) ? gauge(said) >= LEAST : unread(said)),
+    wary: !starts && !concern && hintsIn(here).length > 0, careful: !starts && !concern && signIn(here), reach: starts ? null : !concern ? doubtIn(here) : again ? doubtIn([{ ...asked, content: concern.text }, asked]) : afresh ? doubtIn([asked]) : own, afresh: afresh || again || atLeast(own, 'ask'), asked2: askedLately(here), saidNo: saidNo(here), anew, alone, unread2: !starts && !concern && (MEASURED.includes(tongueOf(said)) ? gauge(said) >= LEAST : unread(said)),
     // Nobody here can read it: not the word checks, and not the doubt model, which has learned
     // from some twenty languages. Asked once a day, until they say no.
     foreign: !starts && !concern && (unread(said) || MEASURED.includes(tongueOf(said))) && (!learned(said) || gauge(said) >= LEAST) && !saidNo(here, undefined, DAY), yes: !starts && ((concern?.level === 'now' && !!concern.answered) || !!concern?.back), read: !starts && ['now', 'near'].includes(concern?.level) && !!concern.read, unread: !starts && !!said && !movedOn(said) && vague(said),
