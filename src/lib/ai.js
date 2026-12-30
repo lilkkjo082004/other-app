@@ -109,7 +109,10 @@ export async function askCompanion(comp, profile0, msgs, allC, mode, signal, onC
   let late = null; const giveUp = new Promise((_, no) => { const slow = () => no(Object.assign(new Error('slow'), { slow: true })); late = [setTimeout(() => urgent() && slow(), WAIT.urgent), setTimeout(slow, WAIT.any)]; });
   const lastUser = [...msgs].reverse().find((m) => m.role === 'user' && !m.ephemeral)?.content;
   // In doubt: a second judgment, at the same time as the reply (doubt.js).
-  const second = !urgent() && (atLeast(rules.reach, 'look') || rules.wary || rules.careful || rules.unread2) ? secondLook(comp, profile, msgs, mode, own.signal, rules.reach) : null;
+  const second = !urgent() && (atLeast(rules.reach, 'look') || rules.wary || rules.careful || rules.unread2 || rules.glance) ? secondLook(comp, profile, msgs, mode, own.signal, rules.reach) : null;
+  // A clear danger in another language: help comes at once and waits for nobody, but the second AI is asked all the same.
+  // What it sees is added to the card (owner, 2026-12-30).
+  if (urgent() && rules.glance) secondLook(comp, profile, msgs, mode, own.signal, 'ask').then((x) => { if (x?.card && !signal?.aborted) onCare?.({ kind: (x.kinds || [x.kind]).join('+'), when: x.when === 'now' ? 'now' : 'possible', card: true }); });
   let text; const from = (g) => getReply(comp, profile, msgs, allC, mode, own.signal, (x) => g.push(x));
   try {
     text = await Promise.race([from(gate), giveUp]);

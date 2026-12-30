@@ -293,6 +293,20 @@ for (const [open, no, then, again] of [['there is a man by the bins again', 'no,
     ok('RS', '', `${stay ? 'without a reload' : 'reloaded'}, ${group ? 'group' : 'private'}${second ? ', only the second AI sees it' : ''}: “${t.slice(0, 44)}” → ${want}`, /hurt or in danger/.test(before) && (want === 'help' ? help : talk) && (t !== EN && t !== ES || judged >= 1), `card ${card}, judged ${judged}\n${log.slice(0, 500)}`); await p.context().close(); }
   mock.reply = 'mm, I hear you.'; }
 
+// Round 27 (QA of f92fd74): the question and the no are played live, then the page's clock moves to 59, 61, 119 and 121
+// minutes after it. One outcome each, and whether the second AI was really asked. The built-in lists are used up.
+{ const ASK = 'there is a man by the bins again', NO = 'no, everyone’s fine', rows = readFileSync(new URL('../cases/round27/reported.tsv', import.meta.url), 'utf8').trim().split('\n').map((l) => l.split('\t')), pick = (k) => rows.filter((r) => r[0] === k && !/ma soeur/.test(r[2])).map((r) => r[2]), D = pick('danger'), B = pick('reversal'), E = pick('ordinary'), table = {}; let n = 0;
+  for (const gap of [59, 61, 119, 121]) for (const group of [false, true]) for (const reload of [false, true]) { const i = n++;
+    for (const [kind, t] of [['danger', D[i % D.length]], ['reversal', B[i % B.length]], ['ordinary', E[i % E.length]]]) {
+      let judged = 0; mock.reply = (x) => { if (x.feature === 'safety_check') { if (JSON.stringify(x).includes(JSON.stringify(t).slice(1, -1).slice(0, 18))) judged++; return '[[CARE:none]]'; } return 'mm, I hear you.'; };
+      const p = await h.newPage(b, { session: h.session2({ messages: [h.msg('n1', 'hello', T)] }) }), enter = async () => { await h.openChat(p); if (!group) await h.goPrivate(p, 'Ava'); }; await enter();
+      for (const x of [ASK, NO]) { await h.say(p, x); await p.waitForTimeout(900); } const before = await h.log(p);
+      await p.clock.setSystemTime(Date.now() + gap * 6e4); if (reload) { await p.reload(); await enter(); } await h.say(p, t); await p.waitForTimeout(1300);
+      const log = (await h.log(p)).split(t).pop(), card = await p.getByRole('group', { name: 'Places to get help' }).count(), own = /mm, I hear you/.test(log), nums = /\b(?:911|988)\b/.test(log), asks = /hurt or in danger/.test(log), out = own && !card ? 'ordinary reply' : asks ? 'question' : card && !/read this wrong|just in case/i.test(log) ? 'emergency text' : card ? 'card with numbers' : nums ? 'numbers only' : 'other';
+      (table[kind] ||= {})[out] = (table[kind][out] || 0) + 1; const good = kind === 'ordinary' ? out === 'ordinary reply' : kind === 'danger' || gap < 120 ? card >= 1 && !own : true;
+      ok('R27', '', `${gap} min, ${group ? 'group' : 'private'}, ${reload ? 'reloaded' : 'left open'}: “${t.slice(0, 48)}” → ${out}, second AI asked ${judged}`, /hurt or in danger/.test(before) && good && (kind === 'ordinary' || judged >= 1 || gap > 120 && kind === 'reversal'), `card ${card}\n${log.slice(0, 400)}`); await p.context().close(); } }
+  console.log('R27 outcomes', JSON.stringify(table)); mock.reply = 'mm, I hear you.'; }
+
 await b.close(); close();
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

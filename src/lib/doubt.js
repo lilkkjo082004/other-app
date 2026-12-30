@@ -20,6 +20,7 @@
 import { gauge, planGauge } from './gauge.js';
 import { sceneUnsure, explained, foundButExplained, storyIsMine } from './crisis.js';
 import { kidTrouble } from './kids.js';
+import { clearAbroad } from './tongues.js';
 import { isCheckIn, answerIn, tongueOf } from './carewords.js';
 import { planScene, told, bareOf } from './planscenes.js';
 import { scoped, typed, plainDose, asksDoctor } from './actiongate.js';
@@ -92,7 +93,7 @@ export function doubtIn(msgs, now = Date.now()) {
   if (explained(said.at(-1)) && (said.length === 1 || gauge(said.join(' . ')) < TOGETHER)) return foundButExplained(said.at(-1)) || gauge(said.at(-1)) >= ASK ? 'ask' : null;
   // A danger the word check would have found, but for an everyday word right beside it. Or a
   // small child who swallowed something that isn't food, or whose body sounds wrong (kids.js).
-  const g = gauge(said.at(-1)), one = g < ASK && ((g >= EVEN && sceneUnsure(said.at(-1))) || kidTrouble(said.at(-1)) || HOWLONG.test(said.at(-1)) || BEATS.test(said.at(-1))) ? 'ask' : level(g, said.at(-1)), all = said.length > 1 ? level(gauge(said.join(' . '))) : null;
+  const g = gauge(said.at(-1)), one = g < ASK && ((g >= EVEN && sceneUnsure(said.at(-1))) || kidTrouble(said.at(-1)) || (clearAbroad(said.at(-1)) ? 'ask' : null) || HOWLONG.test(said.at(-1)) || BEATS.test(said.at(-1))) ? 'ask' : level(g, said.at(-1)), all = said.length > 1 ? level(gauge(said.join(' . '))) : null;
   // What was said before can deepen a doubt. By itself it never makes one 'sure', but a latest
   // message that raises some doubt too, read with the ones before, can.
   if (one && one !== 'sure' && said.length > 1 && g >= LOOK && gauge(said.join(' . ')) >= TOGETHER) return 'sure';
