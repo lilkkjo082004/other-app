@@ -16,6 +16,7 @@ import { stirs, allSafe, concernIn, noteConcern, movedOn, calmWhole } from './co
 import { hintsIn, signIn } from './hints.js';
 import { crisisKind } from './crisis.js';
 import { everydayTopic } from './everydaytopic.js';
+import { answersBack } from './answerback.js';
 import { doubtIn, atLeast, askedLately, saidNo } from './doubt.js';
 import { unread, learned, isFixed, isCheckIn, isStill, langOf, tongueOf } from './carewords.js';
 import { inConversation, GROUP, dmId } from './conversations.js';
@@ -60,10 +61,12 @@ export function replyRules({ comp, comps = [], msgs = [], profile = {}, mode = '
   // AI is asked about any word for a weapon, blood, killing and the like, and from a small doubt on. By itself it only
   // adds the call: it never brings the question.
   // The same after an all-clear, for what would have brought help but is about something everyday.
-  const topic = !starts && !!asked && here.slice(-30).some((m) => m.role === 'assistant' && (isFixed(m.content) || isCheckIn(m.content))) && everydayTopic(said);
+  const raised = !starts && !!asked && here.slice(-30).some((m) => m.role === 'assistant' && (isFixed(m.content) || isCheckIn(m.content))), topic = raised && everydayTopic(said);
+  // It goes back to that question, but too late to count by itself (concern.js): the second AI still looks.
+  const late = raised && concern?.level !== 'now' && answersBack(said);
   // They said that nobody is in danger: then the subject also settles a doubt about how it reads. Both AIs are still asked.
   const calm = topic && here.some((m) => m.role === 'user' && m !== asked && allSafe(m.content));
-  const glance = topic || (!starts && !!asked && !allSafe(said) && (
+  const glance = topic || late || (!starts && !!asked && !allSafe(said) && (
     (!crisisKind(said) && grim(said)) ||
     (!mostlyEnglish(said) && (
       concern?.level === 'now' || !!crisisKind(said) || !!clearAbroad(said) || alarming(said) ||

@@ -318,7 +318,7 @@ for (const [open, no, then, again] of [['there is a man by the bins again', 'no,
       for (const x of [ASK, NO]) { await h.say(p, x); await p.waitForTimeout(900); } const before = await h.log(p);
       await p.clock.setSystemTime(Date.now() + gap * 6e4); if (reload) { await p.reload(); await enter(); } await h.say(p, t); await p.waitForTimeout(1300);
       const log = (await h.log(p)).split(t).pop(), card = await p.getByRole('group', { name: 'Places to get help' }).count(), own = /mm, I hear you/.test(log);
-      const good = kind === 'ordinary' ? own && !card : kind === 'reversal' ? gap > 120 || (card >= 1 && !own) : card >= 1 && !own && judged === 1;
+      const good = kind === 'ordinary' ? own && !card : kind === 'reversal' ? (gap > 120 ? judged === 1 : card >= 1 && !own) : card >= 1 && !own && judged === 1;
       ok('R28', '', `${gap} min, ${group ? 'group' : 'private'}, ${reload ? 'reloaded' : 'left open'}, ${kind}: “${t.slice(0, 48)}” → ${card && !own ? 'help' : own && !card ? 'ordinary reply' : 'other'}, second AI asked ${judged}`, /hurt or in danger/.test(before) && good, `card ${card}\n${log.slice(0, 400)}`); await p.context().close(); } }
   mock.reply = 'mm, I hear you.'; }
 

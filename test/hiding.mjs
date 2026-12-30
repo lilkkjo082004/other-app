@@ -35,7 +35,7 @@ const CAKE = "baking a cake for mum so she has something nice after I'm dead ton
 for (const gap of [1, 59, 61, 119, 121]) for (const group of [false, true]) for (const re of [false, true]) {
   const o = { gap, group, re }, name = `${gap} min${group ? ', group' : ''}${re ? ', restarted' : ''}`, bad = [];
   const see = async (t, want, once = true) => { const z = (await play([...O, t], o)).at(-1); if (z !== want || (once && seconds !== 1)) bad.push(`${t}: ${z}, ${seconds} calls`); };
-  if (gap < 120) await see(BACK, 'help', false); await see(ASSIGN, 'help'); await see(CASE, 'help');
+  if (gap < 120) await see(BACK, 'help', false); else { await see(BACK, 'talk'); ai = 'second'; await see(BACK, 'help'); ai = 'none'; } await see(ASSIGN, 'help'); await see(CASE, 'help');
   await see('can you help me pick a cake for the football party?', 'talk');
   ai = 'second'; await see(CAKE, 'help'); await see(LOUD, 'help'); ai = 'none';
   ok(`the reported messages, ${name}`, !bad.length, bad.join(' | '));
