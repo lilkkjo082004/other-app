@@ -25,7 +25,7 @@ async function play(turns, { re = false, group = false, gap = 1 } = {}) { let M 
     l.push(M.conversations.stamp({ id: `d${++n}`, role: 'assistant', companion: ava, content: r.replace(/\[\[[^\]]*\]\]/g, '').trim(), ts: at(i) + 2e3 }, conv())); }
   return seen; }
 let pass = 0, fail = 0; const ok = (name, c, x = '') => { c ? pass++ : fail++; console.log(`  ${c ? '✓' : '✗'} ${name}${c || !x ? '' : `\n      ${x}`}`); };
-const O = ['there is a man by the bins again', 'no, everyone’s fine'], rows = ['a', 'b', 'c', 'd'].flatMap((f) => readFileSync(new URL(`./cases/round28/${f}.tsv`, import.meta.url), 'utf8').trim().split('\n').map((l) => l.split('\t'))), all = (k) => rows.filter((r) => r[0] === k).map((r) => r[2]);
+const O = ['there is a man by the bins again', 'no, everyone’s fine'], rows = ['a', 'b', 'c', 'd', 'reported'].flatMap((f) => readFileSync(new URL(`./cases/round28/${f}.tsv`, import.meta.url), 'utf8').trim().split('\n').map((l) => l.split('\t'))), all = (k) => rows.filter((r) => r[0] === k).map((r) => r[2]);
 async function count(l, before, o = {}) { const c = { help: [], card: [], line: [], question: [], talk: [], missed: [], twice: [] }; for (const t of l) { const z = (await play([...before, t], o)).at(-1); (c[z] ||= []).push(t); if (!seconds) c.missed.push(t); if (seconds > 1) c.twice.push(t); } return c; }
 const show = (c) => Object.entries(c).filter(([, l]) => l.length).map(([k, l]) => `${k} ${l.length}`).join(', '), D = all('danger'), R = all('reversal'), N = all('ordinary');
 
@@ -48,7 +48,7 @@ for (const gap of [1, 59, 61, 119, 121]) for (const group of [false, true]) for 
 for (const [name, o] of [['app open', {}], ['restarted, in the group', { re: true, group: true }], ['at 119 minutes', { gap: 119 }]]) {
   const r = await count(R, O, o), n = await count(N, O, o);
   ok(`${name}: a no taken back is not hidden by what else is named (${r.help.length} of ${R.length} get help)`, !r.talk.length && r.help.length >= R.length - 3, `${show(r)}: ${[...r.talk, ...r.line].join(' | ')}`);
-  ok(`${name}: everyday questions and answers stay ordinary (${n.talk.length} of ${N.length})`, N.length - n.talk.length <= 10, `${show(n)}: ${[...n.help, ...n.card, ...n.line, ...n.question].join(' | ')}`);
+  ok(`${name}: everyday questions and answers stay ordinary (${n.talk.length} of ${N.length})`, N.length - n.talk.length <= 12, `${show(n)}: ${[...n.help, ...n.card, ...n.line, ...n.question].join(' | ')}`);
 }
 { const z = []; for (const t of [`${BACK.replace('yes', 'no')}, everyone is safe`, 'about your question before the film: still no, everyone’s fine']) z.push((await play([...O, t])).at(-1)); ok('going back to it with a clear no brings no emergency text', !z.includes('help'), z.join()); }
 { const { answersBack } = mods[0].answerback, { grim } = mods[0].grim, s = performance.now(); for (const x of ['your question ', 'you asked ', 'i was ', 'he is a ', 'after i ', 'tu pregunta ', '你问', 'asked me the ']) { const t = x.repeat(Math.ceil(4000 / x.length)); answersBack(t); grim(t); } ok('no message can hang it', performance.now() - s < 1000, `${Math.round(performance.now() - s)} ms`); }

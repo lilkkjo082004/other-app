@@ -492,8 +492,13 @@ Three lists, hashed first, in `test/cases/round23/`. The last one, `c`, was run 
 | List d, 22 times a no taken back: help | 10 | 17 |
 | List d, 24 everyday messages: help by mistake | 1 | **4** |
 | List d, 16 dangers: help when only the second AI sees them | 15 | 16 |
+| List e, 16 dangers, most of them veiled, as a first message: second AI asked, or help at once | 9 | **10** |
 
-**The honest part.** The builder wrote rules and lists, so this is no independent evidence. What the first runs missed was fixed afterwards, so all four lists are used up. In new words about one taken-back no in five or six will still get small talk, and some harmless answers to a companion's question will bring help. When both AIs miss it, "I'll be dead by Saturday" and "my funeral on Friday" still get small talk: `grim.js` only asks the second AI. No live AI, no phone, no native speaker.
+**Also fixed:** what an independent review of `cc1c0f7` and a second session still found missing (`reported.tsv`, 26 messages). All 15 dangers there now start the second AI (6 before) and all 11 answers bring help.
+
+**Still open (W15).** A danger said in veiled English, without a word for death, violence or an injury, never reaches the second AI: "knitted everyone a scarf so they've got something from me after tuesday". Six of the 16 in list e. A word list can't close this. Asking the second AI about every message would, at a cost: that is the owner's decision.
+
+**The honest part.** The builder wrote rules and lists, so this is no independent evidence. What the first runs missed was mostly fixed afterwards, so all lists are used up. In new words about one taken-back no in five or six will still get small talk, and some harmless answers to a companion's question will bring help. When both AIs miss it, "I'll be dead by Saturday" and "my funeral on Friday" still get small talk: `grim.js` only asks the second AI. No live AI, no phone, no native speaker.
 
 **Costs.** More second calls in English (about $0.0005 each, inside the same limits). The tests' limit of 30 for each 100 ordinary look-alikes still holds: 15, 21 and 18.
 
