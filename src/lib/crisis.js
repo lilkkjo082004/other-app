@@ -10,6 +10,7 @@
 
 import { sceneKinds, readScene, retype } from './concepts.js';
 import { kidTrouble } from './kids.js';
+import { clearAbroad } from './tongues.js';
 
 // Typed text varies: curly quotes, missing apostrophes, stretched letters.
 const tidy = (text, keep = '$1$1') => ` ${String(text || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’‘`´]/g, "'").replace(/'/g, '').replace(/(.)\1{2,}/g, keep).replace(/[^a-z0-9ñ?!.\s-]/g, ' ').replace(/\s+/g, ' ')} `;
@@ -151,7 +152,7 @@ export const explained = (text) => { if (storyIsMine(text)) return false; const 
 const rawKinds = (text) => { const f = plainForms(text); return !!text && ([SELF, DANGER, UNSAFE].some((l) => l.some((r) => f.some((x) => r.test(x)))) || sceneOf(f, text).length > 0); };
 export const foundButExplained = (text) => explained(text) && rawKinds(text);
 const formsOf = (text) => (explained(text) ? [' '] : plainForms(text)), plainForms = (text) => { const a = tidy(text), own = [a, tidy(text, '$1'), tidy(String(text || '').replace(/[’‘`´']/g, ' ')), retype(a)]; return [...new Set(own)].map((t) => unsaid(t.replace(THENSTRUCK, ' he hit me with his belt ').replace(STRUCK, ' he hit me with his belt ')).replace(BACKSTAB, ' ').replace(GETOFF, ' get off the $1 $2 ').replace(FIGURES, ' ').replace(THREAT, ' threatenedme ')); };      // j'ai is two words in French; typos put right (concepts.js); 'dieee' reads as both 'diee' and 'die'
-const sceneOf = (forms, text) => [...new Set([...forms.flatMap(sceneKinds), ...(kidTrouble(text) === 'help' ? ['medical'] : [])])];      // a small child: kids.js
+const sceneOf = (forms, text) => [...new Set([...forms.flatMap(sceneKinds), ...(kidTrouble(text) === 'help' ? ['medical'] : []), ...(clearAbroad(text)?.how === 'help' ? clearAbroad(text).kinds : [])])];      // a small child: kids.js; other languages: tongues.js
 // It would have been found, but for an everyday word right beside it (doubt.js).
 export const sceneUnsure = (text) => formsOf(text).some((t) => readScene(t).unsure);
 // 'self' (suicide or self-harm), 'danger' (someone hurting them, or a medical

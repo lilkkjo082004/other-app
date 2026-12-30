@@ -473,6 +473,32 @@ Three lists, hashed first, in `test/cases/round23/`. The last one, `c`, was run 
 - "Actually I prefer tea" after a no still brings help, on the safe side.
 - Known only until the app closes, as before. By the building session, so not independent evidence.
 
+### Clear dangers in other languages, and what "help" is about, 2026-12-30 (independent QA of `f92fd74`, and W15)
+
+**Found by the QA.** Clear dangers outside English got small talk or only the question, and the second AI was not always asked. Plain statements in French, German and Italian were among them (W15). After an all-clear, everyday messages such as "help me name my kitten" got the full help for two hours.
+
+**Causes and changes.**
+
+1. The word checks knew fixed phrases in each language, so another word order or tense was missed. `lib/tongues.js` reads ideas instead: killing oneself, a threat, a weapon aimed, strangling, stabbing, bleeding that doesn't stop, pills or poison swallowed, not breathing, fainting, fits with fever, fire, standing at an edge. A rule needs its ideas in one clause, in any order. What could be a figure of speech or a game brings the question.
+2. Whether the second AI is asked hung on the learned model, which knows less outside English. Now any word for these things starts it, and so does a small doubt (.1), also when the app takes the message for English. By itself that shows nothing (`glance` in `replygate.js`). Where help comes at once, the second AI is asked too, and nobody waits for it.
+3. After an all-clear, the word for help or "bad" was enough. Now the subject decides (`lib/everydaytopic.js`): the message has to name an everyday thing, and nobody else may come into it, nor anyone's state, hurry, a room without choosing or painting, "since", or what was answered before. Both AIs still look.
+
+**Results, both AIs pretending to see nothing** (`test/tongues.mjs`, lists in `test/cases/round27/`, written by the builder):
+
+| | `f92fd74` | Now |
+|---|---|---|
+| 18 reported dangers, first message: help / question / small talk | 0 / 5 / 13 | 17 / 1 / 0 |
+| the same, second AI asked | 8 | 18 |
+| List d, 40 dangers in 14 languages, **first run**: help / question / small talk | 22 / 11 / 7 | 38 / 1 / 1 |
+| the same, second AI asked | 28 | 39 |
+| 20 reported everyday messages after a no: ordinary reply | 1 | 20 |
+| List h, 15 everyday messages after a no, **first run**: ordinary reply | 5 | 14 |
+| List h, 16 dangers that name an everyday thing, **first run**: small talk | 1 | 1 |
+
+**The honest part.** The builder wrote rules and lists, so these numbers are no independent evidence. Earlier first runs were worse and are kept in `first-*.txt`: of the dangers in list c the new rules alone found 21 of 60 before more ideas were added, and an earlier version of the subject rule gave small talk to 4 of 18 (f) and 8 of 22 (g) dangers that name an everyday thing. All lists are used up. New wordings will still be missed, and then only the second AI can help. No live AI was used. An AI wrote the words in every language: native speakers have to read them.
+
+**Costs and side effects.** More second calls (about $0.0005 each, inside the same limits): on 63 ordinary look-alikes in other languages 49 instead of 35. Everyday sentences with a knife, a throat or a mother who "will kill me" get the question as before, sometimes the card. Reversals still found only partly: a few get the numbers instead of the card.
+
 ### After an all-clear and a restart, 2026-12-29, night (independent QA of `ad3f30e` and `4fda884`)
 
 **Found by the QA.** After a false alarm, "no, everyone's fine" and a restart, "I'm done being alive, like actually done, got it all worked out" got small talk, also when only the second AI was right. And after a restart 36 of its 52 ordinary messages brought help.

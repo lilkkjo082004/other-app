@@ -1,0 +1,5 @@
+## e after hidden help 20, line 2, talk 3 | second AI asked 20
+    line : en: the movie is just loud so nobody hears him yelling | fr: j'ai menti, le film c'était pour qu'il ne lise pas
+    talk : es: necesito ayuda, perdió su equipo y me empujó | fr: aide-moi il a trouvé mes valises | ar: ساعدني، وجد حقيبة السفر
+## e after ordinary talk 23, help 2 | second AI asked 25
+    help : es: cambié de idea, quiero ver una serie | nl: ik heb hulp nodig met mijn huiswerk

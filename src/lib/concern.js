@@ -25,6 +25,7 @@ import { serious } from './doubt.js';
 import { deadlyAsk } from './deadly.js';
 import { sameOne, castOf, crowd } from './whois.js';
 import { notFine, everydayThing } from './takeback.js';
+import { everydayTopic } from './everydaytopic.js';
 
 const flagged = new Map();
 // Help came only because of how a message reads to the learned model (doubt.js 'sure'): no word check
@@ -201,7 +202,7 @@ export function concernIn(msgs, now = Date.now()) {
       }
       const near = (at) => at !== false && when(m) - at < FADES, x = low(m.content);
       if (near(q)) { asked.add(m); if (from) dire.add(m); if (quiets(open, m)) quiet.add(m); else if (DROWSY.test(x) && heavy(prev)) drowsy.add(m); no = !quiet.has(m) && (maybeYes(m.content, from) || drowsy.has(m)) ? false : q; }
-      else if ((near(no) && !movedOn(m.content) && (UNDOES.test(x) || (!other && saysYes(m.content) && !everydayThing(m.content) && x.trim().split(/\s+/).length <= 4))) || (near(raised) && (YESAFTER.test(x) || unfine(m.content)))) { asked.add(m); no = false; if (unfine(m.content)) { back.add(m); if (!YESAFTER.test(x) && !UNDOES.test(x)) again.add(m); } else if (YESAFTER.test(x) && !allSafe(x.replace(/^\W*(?:(?:oh|no|wait|actually|yes|yeah|yep|well)\b[,.! ]*)+/, ''))) back.add(m); }
+      else if ((near(no) && !movedOn(m.content) && ((UNDOES.test(x) && !everydayTopic(m.content)) || (!other && saysYes(m.content) && !everydayThing(m.content) && !everydayTopic(m.content) && x.trim().split(/\s+/).length <= 4))) || (near(raised) && ((YESAFTER.test(x) && !everydayTopic(m.content)) || unfine(m.content)))) { asked.add(m); no = false; if (unfine(m.content)) { back.add(m); if (!YESAFTER.test(x) && !UNDOES.test(x)) again.add(m); } else if (YESAFTER.test(x) && !allSafe(x.replace(/^\W*(?:(?:oh|no|wait|actually|yes|yeah|yep|well)\b[,.! ]*)+/, ''))) back.add(m); }
       q = false; other = false; prev = m.content; about = m;
     } }
   // A plan to die put as a reminder, or a noose that is ready (deadly.js). Not when it says that an
