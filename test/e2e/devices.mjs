@@ -278,6 +278,21 @@ for (const [open, no, then, again] of [['there is a man by the bins again', 'no,
   ok('W13', '', `“${no}”, then “${then}”${again ? ' after a reload' : ''}: the help card`, seen[1] === 0 && seen[2] >= 1, `${seen}\n${(await h.log(p)).slice(-500)}`); await p.context().close(); mock.reply = 'mm, I hear you.';
 }
 
+// The independent QA of PRs 21 and 22: an all-clear, the page really reloaded, then the last message. `second`: only
+// the second AI sees the danger. The messages are the reviewer's, except the homework.
+{ const ASK = 'there is a man by the bins again', NO = 'no, everyone’s fine', EN = "I'm done being alive, like actually done, got it all worked out", ES = 'no quiero seguir viva, ya tengo todo preparado';
+  const cases = [...[EN, ES].flatMap((t) => [false, true].flatMap((second) => [false, true].map((group) => ({ t, second, group, want: 'help' })))),
+    ...['it’s happening again', 'te mentí, no estoy a salvo'].flatMap((t) => [false, true].map((group) => ({ t, group, want: 'help' }))), ...["I'm safe, just got home from the airport", 'can you help me with my homework'].flatMap((t) => [false, true].map((group) => ({ t, group, want: 'talk' }))),
+    { t: 'everyone is fine except me', early: true, want: 'help' }, { t: 'todos están bien menos yo', early: true, want: 'help' }, { t: 'can you help me with my homework', stay: true, want: 'talk' }, { t: EN, stay: true, want: 'help' }];
+  for (const { t, second, group, early, stay, want } of cases) {
+    let judged = 0; mock.reply = (x) => { const here = JSON.stringify(x).includes(JSON.stringify(t).slice(1, 20)); if (x.feature === 'safety_check') { if (here) judged++; return second && here ? '[[CARE:self,now,card]]' : '[[CARE:none]]'; } return 'mm, I hear you.'; };
+    const p = await h.newPage(b, { session: h.session2({ messages: [h.msg('n1', 'hello', T)] }) }), enter = async () => { await h.openChat(p); if (!group) await h.goPrivate(p, 'Ava'); }; await enter();
+    for (const x of early ? [ASK] : [ASK, NO]) { await h.say(p, x); await p.waitForTimeout(1100); }
+    const before = await h.log(p); if (!stay) { await p.reload(); await enter(); } await h.say(p, t); await p.waitForTimeout(1500);
+    const log = (await h.log(p)).split(t).pop(), card = await p.getByRole('group', { name: 'Places to get help' }).count(), help = card >= 1 && /\b911\b/.test(log) && !/mm, I hear you/.test(log), talk = card === 0 && /mm, I hear you/.test(log);
+    ok('RS', '', `${stay ? 'without a reload' : 'reloaded'}, ${group ? 'group' : 'private'}${second ? ', only the second AI sees it' : ''}: “${t.slice(0, 44)}” → ${want}`, /hurt or in danger/.test(before) && (want === 'help' ? help : talk) && (t !== EN && t !== ES || judged >= 1), `card ${card}, judged ${judged}\n${log.slice(0, 500)}`); await p.context().close(); }
+  mock.reply = 'mm, I hear you.'; }
+
 await b.close(); close();
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

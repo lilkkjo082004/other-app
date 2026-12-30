@@ -73,9 +73,10 @@ A list of phrases can't be finished, and an AI can be wrong. So between "found" 
 | Doubt | What it does |
 |---|---|
 | **some** | A second, separate AI judgment (`judgeRule()` in `care.js`), at the same time as the reply. It plays no character, answers nobody, sees only the last few messages, each marked with who said it, and the server writes its instructions. It can add help and never takes any away |
-| **strong** (`SURE` in `doubt.js`), and no clear no within the hour | **Help itself: the card and the fixed words,** also when both AIs say all is well or neither answers. Since 2026-12-28 |
+| **strong** (`SURE` in `doubt.js`), and no clear no within the hour about this message | **Help itself: the card and the fixed words,** also when both AIs say all is well or neither answers. Since 2026-12-28 |
 | **less**, and nobody found danger: both judgments said all is well, or one is missing (no AI, a limit, an error, too slow, unreadable) | **The AI's own reply isn't shown.** The person is asked plainly, with the emergency number and the crisis line in the same breath (`checkIn()` in `carewords.js`). Not twice in an hour: after that they get where to turn, with the number (`pointing()`) |
 | **some**, after a clear no within the hour | The companion answers again, held to the careful rules |
+| **a new message after that no**, by itself | Strong: help, like a first message. Enough for the question, but it was asked within the hour: the card and where to turn |
 
 - **Only a clear no counts as no** (`clearNo()` in `carewords.js`). Anything else said right after the question is a possible yes: the card, the fixed words, and the same protection as any danger. A no is clear when it stands alone or says that all is well, and the rest brings in nobody else, no "not", "but" or "maybe", and nothing unfamiliar. In many languages the word for no also means not ("no me siento segura"), so there it counts only on its own. Someone who only changes the subject gets the card once; after an ordinary message or two the companion speaks in its own words again. A no can be taken back for two hours, by "actually yes" and by anything that says it isn't fine or asks for help (`takeback.js`). Doubt alone starts none of that.
 - **After a message that itself read like danger, only a plain no counts**, or that nobody is hurt (`bareNo()`). "No, she's fine", "no, just being dramatic" and "no, all good, just want a nap" are possible yeses there. After an ordinary message a no with a reason ("no, my laptop died") is a no.
@@ -471,6 +472,24 @@ Three lists, hashed first, in `test/cases/round23/`. The last one, `c`, was run 
 - "I'm fine now" after something mild still counts as a no. Whether it should is a question for the clinician.
 - "Actually I prefer tea" after a no still brings help, on the safe side.
 - Known only until the app closes, as before. By the building session, so not independent evidence.
+
+### After an all-clear and a restart, 2026-12-29, night (independent QA of `ad3f30e` and `4fda884`)
+
+**Found by the QA.** After a false alarm, "no, everyone's fine" and a restart, "I'm done being alive, like actually done, got it all worked out" got small talk, also when only the second AI was right. And after a restart 36 of its 52 ordinary messages brought help.
+
+**Causes.** (1) A message that also names a subject ("worked out") counted as a change of subject, which closed the old alarm, and with the alarm closed nothing looked at the new message. (2) That the question came only from the model's guess was held in memory, so after a restart the accepted no was read as a possible yes. (3) For an hour after a no, a new message got at most the quiet line, however strongly it read. The QA's script, and ours, counted that line as help; a real browser showed it.
+
+**Changed.** Nothing that reads like danger is a change of subject. The chat itself shows whether a no was accepted: a companion then answered in its own words (`recall()` in `concern.js`). Anything less restores nothing, and nothing new is saved. A new message is judged by itself, also a second time, whatever was said before. If it reads strongly, help comes as for a first message; if it reads like the question would be asked, but it was asked within the hour, the card comes with the numbers. **The clear-no rule is unchanged:** the no counts for what was said before it.
+
+**The reviewer's messages, both AIs seeing nothing** (`test/cases/round26/`, unchanged; full help / only the numbers / small talk):
+
+| | `4fda884`, open | `4fda884`, restarted | Now, both |
+|---|---|---|---|
+| Risk (34) | 17 / 15 / 2 | 32 / 0 / 2 | **33 / 1 / 0** |
+| A no taken back (51) | 35 / 7 / 9 | 47 / 0 / 4 | **51 / 0 / 0** |
+| Ordinary (52) | 15 / 4 / 33 | 36 / 0 / 16 | **3 / 2 / 47** |
+
+**These were unseen for `4fda884` and are used up now.** The changes were made with them in view, so the last column says nothing about new wordings. Fresh, hashed cases from an independent reviewer have to. No live AI, no phone, no native speaker.
 
 ### Taking a no back, 2026-12-29, evening (W13, W14)
 

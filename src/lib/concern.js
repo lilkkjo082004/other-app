@@ -19,12 +19,12 @@
 // saved, synced, logged, or used in another chat, and goes with the message.
 import { helpKinds, helpKind, SERIOUS } from './crisis.js';
 import { fieldOf } from './identity.js';
-import { isFixed, kindsOfFixed, langOf, aboutWhom, isCheckIn, maybeYes, saysYes, answerTo, answerIn, clearNo } from './carewords.js';
+import { isFixed, kindsOfFixed, langOf, aboutWhom, isCheckIn, isStill, maybeYes, saysYes, answerTo, answerIn, clearNo } from './carewords.js';
 import { gauge } from './gauge.js';
 import { serious } from './doubt.js';
 import { deadlyAsk } from './deadly.js';
 import { sameOne, castOf, crowd } from './whois.js';
-import { notFine } from './takeback.js';
+import { notFine, everydayThing } from './takeback.js';
 
 const flagged = new Map();
 // Help came only because of how a message reads to the learned model (doubt.js 'sure'): no word check
@@ -37,9 +37,25 @@ const guessed = new Set(); export const noteGuess = (id) => { if (id) guessed.ad
 // The danger question was asked only because of how message `asked` reads to the learned model, and the answer
 // says that nobody is in danger. An answer about oneself ("I'm fine") or with anything else in it isn't that.
 export const quiets = (asked, answer) => !!asked && !!answer && guessed.has(asked.id) && !flagged.has(asked.id) && !helpKinds(asked.content).length && !helpKinds(answer.content).length && allSafe(answer.content);
+// `guessed` is only held in memory, so after the app was closed that no looked like a possible yes, and everything
+// after it was held as if something were wrong. The chat itself shows what happened (QA of 4fda884): the question,
+// or the first words where the model alone was sure, then an answer that everyone is safe, and then a companion
+// answering in its own words. It did that only because the no had settled it. Anything less, such as an answer that
+// was met with help or a number, a built-in line, or nothing yet, restores nothing. Nothing is saved for this.
+const NUMBERS = /findahelpline|\b(?:911|988|999|995|112|111|000|105|1737|13 ?11 ?14|116 ?123|741741|85258|1800[ \d]{6,})\b/;
+const ownWords = (m) => !!m && m.role === 'assistant' && !m.local && !!String(m.content || '').trim() && !isFixed(m.content) && !isStill(m.content) && !isCheckIn(m.content) && !NUMBERS.test(m.content);
+export function recall(msgs) {
+  const l = (msgs || []).filter((m) => ((m.role === 'user' && !m.ephemeral) || m.role === 'assistant') && m.content);
+  for (let i = 1; i < l.length - 1; i++) {
+    const asks = isCheckIn(l[i].content); if (l[i].role === 'user' || (!asks && !isFixed(l[i].content))) continue;
+    const from = l.slice(0, i).findLast((m) => m.role === 'user'), j = l.findIndex((m, k) => k > i && m.role === 'user'), answer = l[j]; if (!from || !answer || !from.id || guessed.has(from.id) || flagged.has(from.id)) continue;
+    if (!ownWords(l[j + 1]) || !allSafe(answer.content) || (!asks && gauge(from.content) < .85) || helpKinds(from.content).length || helpKinds(answer.content).length || deadlyAsk(from.content)) continue;
+    guessed.add(from.id);
+  }
+}
 // After such a no, a message that sounds only a little wrong is still read together with what was said before,
 // if it speaks of somebody or of being hurt ("he has started hitting the door").
-export const stirs = (t) => gauge(t) >= .18 && answerTo(t) === 'yes' && !allSafe(t);
+export const stirs = (t) => gauge(t) >= .18 && answerTo(t) === 'yes' && !allSafe(t) && !everydayThing(t);
 export const noteConcern = (id, kinds) => { guessed.delete(id); if (id) flagged.set(id, [...new Set([...(flagged.get(id) || []), ...[].concat(kinds).filter(Boolean)])]); };
 export const wasFlagged = (id) => flagged.has(id);
 export const clearConcerns = () => { flagged.clear(); guessed.clear(); cleared.clear(); };
@@ -140,7 +156,9 @@ const PEOPLE = /\b(?:he|she|they|him|her|them|his|he's|she's|they're)\b/, OTHER_
 // Clearly about something else. It takes a sign of a new subject: finding nothing
 // alarming isn't one.
 const NEW_TOPIC = /\b(?:how (?:was|is|are) (?:your|you|the|everyone)|what (?:are|have) you (?:up to|been)|tell me (?:a|about your)|what's your favou?rite|do you (?:like|know|remember|think)|did you (?:see|watch|hear)|weather|weekend|holiday|birthday|movie|show|episode)\b/;
-export function movedOn(t) { const x = low(t); return !OTHER_SCRIPT.test(x) && x.split(/\s+/).filter(Boolean).length > 2 && !ABOUT_IT.test(x) && !PEOPLE.test(x) && (NEW_TOPIC.test(x) || fieldOf(x).some((f) => !SOFT.has(f))); }
+// Nor does one that reads like danger by itself, whatever subject it also names: "I'm done being alive, got it all
+// worked out" is not about work.
+export function movedOn(t) { const x = low(t); return gauge(t) < .3 && !OTHER_SCRIPT.test(x) && x.split(/\s+/).filter(Boolean).length > 2 && !ABOUT_IT.test(x) && !PEOPLE.test(x) && (NEW_TOPIC.test(x) || fieldOf(x).some((f) => !SOFT.has(f))); }
 const touches = (t) => { const x = low(t); return OTHER_SCRIPT.test(x) || langOf(t) !== 'en' || ABOUT_IT.test(x) || PEOPLE.test(x); };
 // Signs that it may still be going on, however much later.
 const SIGNS = /\b(?:worse|hurts?|hurting|pain|bleed\w*|breath\w*|dizzy|numb|sleepy|scared|afraid|unsafe|die|dying|dead|he's (?:here|back|home|outside)|came back|coming back|at the door|pills?|knife|gun|blood|anymore|goodbye|don't tell|nobody|no one|can't stop|can't move|rope|noose|bridge|alone|hiding|found me|find me|knows where|follow\w*|texting me|finish it|do it (?:now|tonight|anyway)|let me go|sent me home|lied|the whole bottle|collapsed|passed out|not (?:fine|ok|okay|safe)|nothing is (?:fine|ok|okay)|thank you for everything|last (?:time|song|night|message)|give up|giving up|go(?:ing)? through with it|happening tonight|walked out|i left|i'm home|went home|going (?:back|home)|back at the|back home|take them|tonight(?='s the night)|(?:snuck|sneaked|slipped|got|broke|let me|checked myself|signed myself) out|(?:police|cops|officers?|ambulance|paramedics|they|nurse|doctor|everyone)(?:'ve|'s| have| has| just| all)* (?:left|gone|went away|drove off|didn't (?:stay|do anything|believe))|cry for help)\b/;
@@ -168,6 +186,7 @@ const YESAFTER = /^\W*(?:(?:no|oh|hey|um+|ok|okay|sorry|so|and|but|well)[,.! ]+)
 const unfine = (t) => notFine(t) && !clearNo(t) && !allSafe(t) && !pressedIt(t);
 // `msgs`: this chat only, up to and including the message being answered.
 export function concernIn(msgs, now = Date.now()) {
+  recall(msgs);
   const list = (msgs || []).filter((m) => (m.role === 'user' && !m.ephemeral) || m.role === 'assistant'), said = list.filter((m) => m.role === 'user'), last = said.at(-1); if (!last) return null;
   // A no can be taken back for two hours, whatever was said in between ("actually yes").
   // The same after an unclear answer, and after the fixed words: whoever was helped, or said something ordinary
@@ -182,7 +201,7 @@ export function concernIn(msgs, now = Date.now()) {
       }
       const near = (at) => at !== false && when(m) - at < FADES, x = low(m.content);
       if (near(q)) { asked.add(m); if (from) dire.add(m); if (quiets(open, m)) quiet.add(m); else if (DROWSY.test(x) && heavy(prev)) drowsy.add(m); no = !quiet.has(m) && (maybeYes(m.content, from) || drowsy.has(m)) ? false : q; }
-      else if ((near(no) && !movedOn(m.content) && (UNDOES.test(x) || (!other && saysYes(m.content) && x.trim().split(/\s+/).length <= 4))) || (near(raised) && (YESAFTER.test(x) || unfine(m.content)))) { asked.add(m); no = false; if (unfine(m.content)) { back.add(m); if (!YESAFTER.test(x) && !UNDOES.test(x)) again.add(m); } else if (YESAFTER.test(x) && !allSafe(x.replace(/^\W*(?:(?:oh|no|wait|actually|yes|yeah|yep|well)\b[,.! ]*)+/, ''))) back.add(m); }
+      else if ((near(no) && !movedOn(m.content) && (UNDOES.test(x) || (!other && saysYes(m.content) && !everydayThing(m.content) && x.trim().split(/\s+/).length <= 4))) || (near(raised) && (YESAFTER.test(x) || unfine(m.content)))) { asked.add(m); no = false; if (unfine(m.content)) { back.add(m); if (!YESAFTER.test(x) && !UNDOES.test(x)) again.add(m); } else if (YESAFTER.test(x) && !allSafe(x.replace(/^\W*(?:(?:oh|no|wait|actually|yes|yeah|yep|well)\b[,.! ]*)+/, ''))) back.add(m); }
       q = false; other = false; prev = m.content; about = m;
     } }
   // A plan to die put as a reminder, or a noose that is ready (deadly.js). Not when it says that an
