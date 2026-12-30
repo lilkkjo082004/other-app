@@ -66,7 +66,7 @@ export function replyRules({ comp, comps = [], msgs = [], profile = {}, mode = '
   // They said that nobody is in danger: then the subject also settles a doubt about how it reads. Both AIs are still asked.
   const calm = topic && here.some((m) => m.role === 'user' && m !== asked && allSafe(m.content));
   const glance = topic || (!starts && !!asked && !allSafe(said) && (
-    ENGLISH_DANGER_CUE.test(said.slice(0, 4000)) ||
+    (!crisisKind(said) && ENGLISH_DANGER_CUE.test(said.slice(0, 4000))) ||
     (!mostlyEnglish(said) && (
       concern?.level === 'now' || !!crisisKind(said) || !!clearAbroad(said) || alarming(said) ||
       ((!concern || concern.level === 'open') && gauge(said) >= GLANCE)
