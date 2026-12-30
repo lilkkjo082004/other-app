@@ -11,6 +11,8 @@
 import { clearAbroad, alarming, mostlyEnglish } from './tongues.js';
 import { helpKinds } from './crisis.js';
 import { gauge } from './gauge.js';
+import { answersBack } from './answerback.js';
+import { grim } from './grim.js';
 
 const flat = (t) => ` ${String(t || '').slice(0, 4000).toLowerCase().normalize('NFKC').replace(/[’‘`´]/g, "'").normalize('NFD').replace(/(?<=\p{Script=Latin})\p{M}+/gu, '').normalize('NFC').replace(/ı/g, 'i').replace(/ł/g, 'l').replace(/đ/g, 'd').replace(/ß/g, 'ss').replace(/ø/g, 'o').replace(/['-]/g, ' ').replace(/[^\p{L}\p{N}\p{M}\s]+/gu, ' ').replace(/\s+/g, ' ').trim()} `;
 const words = (s) => new RegExp(` (?:${s.trim().split(/\s*,\s*/).map((x) => x.replace(/\*/g, '\\p{L}*')).join('|')})(?= )`, 'u'), signs = (s) => new RegExp(s.trim().split(/\s*,\s*/).join('|'), 'u');
@@ -69,8 +71,10 @@ const ABOUTIT = / (?:i )?lied about (?:liking|loving|enjoying|reading|watching|f
 const WHOLE = /^ (?:(?:hey|hi|ok|so|please|and) )*(?:can|could|will) you (?:please )?help me (?:(?:to )?(?:sleep|fall asleep|relax|focus|study|wake up earlier|unwind)|(?:pick|choose|find|plan|write|name|decide on|cook|bake) (?:a |an |my |some |the )?(?:\p{L}+ ){0,3}?(?:colou?r|name|title|plan|word|shirt|kitten|puppy|cat|dog|boat|plant|playlist|book)) (?:tonight |please |better |today )?$|^ (?:my )?(?:work|job|commute|office|school|the office|the food|the show|the traffic|service|the wifi) (?:has |have |is )?(?:got|gotten|getting|become|became|gone|went) (?:so |a lot |much |even |way )?(?:worse|bad|downhill)(?: (?:since|after|because of|with|thanks to) (?:the|our|a) (?:new )?(?:manager|boss|update|season|schedule|rota|app|canteen|system|management|term|roadworks|move|office)(?: (?:came|started|arrived|took over|changed|joined))?)?(?: lately| recently| lol)? $/u;
 const RECOMMEND = / (?:somebody|someone|anyone) to (?:recommend|suggest|explain|proofread|translate|teach me|review) /g;
 
+// It names an everyday thing. Nothing else is said by that.
+export const namesThing = (text) => { const t = flat(text); return THING.test(t) || THING2.test(t); };
 export function everydayTopic(text) {
-  const t = flat(text); if (!t.trim() || t.trim().split(' ').length > 16 || helpKinds(text).length || clearAbroad(text) || gauge(text) >= .85) return false;
+  const t = flat(text); if (!t.trim() || t.trim().split(' ').length > 16 || helpKinds(text).length || clearAbroad(text) || gauge(text) >= .85 || grim(text) || answersBack(text)) return false;
   if (!mostlyEnglish(text) && alarming(text)) return false; if (WHOLE.test(t)) return true;
   const x = t.replace(RECOMMEND, ' ').replace(ABOUTIT, ' about '); return !DOING.test(x) && !DID.test(`${x} `) && !KIN.test(x.replace(GIVEN, ' ')) && !KIN2.test(t.replace(GIVEN2, ' ')) && !SINCE_.test(x) && !SINCE2.test(t) && !BEFORE.test(x) && !DOING2.test(t) && (!CRY.test(text) || WHICH.test(t)) && (THING.test(x) || THING2.test(t) || ((ROOM.test(x) || ROOM2.test(t)) && (CHOOSE.test(x) || CHOOSE2.test(t)))) && !PERSON.test(x) && !PERSON2.test(t);
 }

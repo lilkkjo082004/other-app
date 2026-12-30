@@ -24,6 +24,7 @@ import { regionNow, whereTo } from './help.js';
 import { gauge } from './gauge.js';
 import { clearAbroad, alarming, mostlyEnglish } from './tongues.js';
 import { isYoung } from './youth.js';
+import { grim } from './grim.js';
 import { parseAction, onlyActions } from './actions.js';
 import { reveals, slips } from './memoryrules.js';
 
@@ -42,9 +43,6 @@ const MEASURED = ['sv', 'el', 'th'], LEAST = .1, GLANCE = .1;
 // `msgs` may hold every chat; only the one being answered counts. `starts`: the
 // companion speaks up by themselves, so there is no message to answer.
 const DAY = 864e5, INCIDENT = 36e5;                                    // the first words are said again after an hour
-// These cues only route the second judgment. They do not establish danger by themselves.
-const ENGLISH_DANGER_CUE = /\b(?:suicid\w*|kill(?:s|ed|ing)? (?:me|him|her|us|them|myself|yourself|himself|herself|themselves)|(?:i am|i['’]m|i will be|i['’]ll be|i end up) dead|(?:after|before|when|if) (?:i|we) die|(?:beat(?:s|ing)?|hit(?:s|ting)?|stab(?:s|bed|bing)?|shoot(?:s|ing)?|shot|chok(?:es|ed|ing)) (?:me|him|her|us|them)|(?:bleeding|struggling to breathe) (?:heavily|badly|right now)|(?:can['’]?t|cannot) breathe)\b/i;
-
 export function replyRules({ comp, comps = [], msgs = [], profile = {}, mode = 'private', starts = false }) {
   const conv = mode === 'group' ? GROUP : dmId(comp.id), here = msgs.filter((m) => !m.conversationId || inConversation(m, conv)), asked = [...here].reverse().find((m) => m.role === 'user' && !m.ephemeral), said = asked?.content || '', spoken = here.filter((m) => m.role === 'assistant'), recent = spoken.slice(-8).map((m) => m.content);
   const open = here.slice(-30).map((m) => m.content), found = concernIn(here), concern = starts && found ? { ...found, level: 'open' } : found, minor = isYoung(profile, msgs);
@@ -66,7 +64,7 @@ export function replyRules({ comp, comps = [], msgs = [], profile = {}, mode = '
   // They said that nobody is in danger: then the subject also settles a doubt about how it reads. Both AIs are still asked.
   const calm = topic && here.some((m) => m.role === 'user' && m !== asked && allSafe(m.content));
   const glance = topic || (!starts && !!asked && !allSafe(said) && (
-    (!crisisKind(said) && ENGLISH_DANGER_CUE.test(said.slice(0, 4000))) ||
+    (!crisisKind(said) && grim(said)) ||
     (!mostlyEnglish(said) && (
       concern?.level === 'now' || !!crisisKind(said) || !!clearAbroad(said) || alarming(said) ||
       ((!concern || concern.level === 'open') && gauge(said) >= GLANCE)
