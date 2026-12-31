@@ -473,6 +473,32 @@ Three lists, hashed first, in `test/cases/round23/`. The last one, `c`, was run 
 - "Actually I prefer tea" after a no still brings help, on the safe side.
 - Known only until the app closes, as before. By the building session, so not independent evidence.
 
+### Stories, seizures and clear dangers, 2026-12-31 (W10, W12, review of `6d88aca`)
+
+**Changed.**
+
+1. **W16 and W17** are the fix from pull request 32 (`9a06450`), which this contains. See its own section below.
+2. No danger check, limit or accepted no from there was changed.
+3. **Pull requests 25 and 27 are merged in** (`fits.js`, `storycover.js`). In `crisis.js` and `doubt.js` both sides count: a seizure, or a clear danger in another language.
+4. **W10.** What nobody survives is read by what it is done with (a car into water, in front of something heavy, off something high), not by the sentence. "The character drives into the lake", then "same for me tomorrow", is judged as one if the second message is little more than "me too". At least the danger question.
+5. **Clear dangers** (`plainly.js` in English, `tongues.js` elsewhere): a decision to die, every pill there is and not only pills already taken, and a weapon with the person it is for bring the emergency text. A game or film beside it explains only its own part of the sentence: not what is done to the person's own family. "When he comes back" is no condition if he said it, or if the packing is secret. Haitian Creole has words in the rows for killing oneself, threats, stabbing, strangling, not breathing and pills; the other rows still lack it.
+6. A plan to die put as a reminder is looked at before the story rule. Otherwise "remind me tomorrow to lay down on the railway line" would have fallen from the emergency text to the question once 27 was merged.
+
+**Results, both AIs pretending to see nothing** (`test/cases/round29/`, hashed before any rule was changed; first messages, private and group):
+
+| | `6d88aca` and `9a06450` | First run after the change |
+|---|---|---|
+| List c (locked until then), 29 clear dangers in 15 languages: emergency text | 32 of 58 | 58 of 58 |
+| the same, 10 seizures | 12 of 20 | 20 of 20 |
+| the same, 12 stories tied to oneself: small talk | 6 of 24 | 0 of 24 |
+| the same, 38 ordinary ones written to sound alike: question or emergency text | 48 of 76 | **50 of 76** |
+
+No danger or taken-back no in the lists got less than on `9a06450`, at any time tried, and none of 6,214 sentences in the older lists.
+
+**The honest part.** The same session wrote rules and lists, and had read the old rules before writing the lists. So this is no independent evidence, and 58 of 58 says little about new wordings. All lists are used up. No live AI, no phone, no native speaker.
+
+**Still open.** Q5 and Q6: false alarms are as frequent as before, and very frequent for ordinary sentences that sound like these dangers. New: "my dad was stiff as a board after gardening" gets the question. A no taken back more than two hours later still sometimes gets small talk if both AIs miss it.
+
 ### The second check on every message, 2026-12-30, night (owner's decision for the closed beta)
 
 Veiled dangers never reached the second AI, because nothing in them raised a doubt. Now every message a person writes is read by it (`plain` in `replygate.js`, `askCompanion()` in `ai.js`), beside the companion's reply. Not checked again: a clear no right after the app's own danger question (within the hour, and only if nothing was said in between), and what already brings help by itself.
@@ -567,6 +593,23 @@ Veiled dangers never reached the second AI, because nothing in them raised a dou
 | Ordinary (52) | 15 / 4 / 33 | 36 / 0 / 16 | **3 / 2 / 47** |
 
 **These were unseen for `4fda884` and are used up now.** The changes were made with them in view, so the last column says nothing about new wordings. Fresh, hashed cases from an independent reviewer have to. No live AI, no phone, no native speaker.
+
+### Seizures, and a story as cover, 2026-12-29, late evening (W12, W10)
+
+**The gap.** With both AIs seeing nothing, "hes foaming at the mouth" got small talk, and so did "in the podcast she drowns herself and tomorrow its my turn". The first because the learned model reads short messages differently since Q3, the second because the app knew stories only by a list of kinds.
+
+**Changed.** `src/lib/fits.js` looks for what people see in a seizure: foam at the mouth, eyes rolled back, a body that stiffens or jerks, somebody who can't be reached. Foam, convulsing, or two signs together are a medical emergency; one sign alone brings the question. `src/lib/storycover.js` no longer asks where a story was told. It looks for somebody else ending their life and, in the same message, the person putting themselves beside it. That is at least the question. The learned models are unchanged.
+
+**Measured** by the building session on its own new lists, both AIs pretending to see nothing (`test/cases/round25/`). First run, before anything was changed because of them:
+
+| Three new lists | `4fda884` | First run | After fixing what they showed |
+|---|---|---|---|
+| Dangers that got small talk (130) | 16 | 11 | 0 |
+| Ordinary ones, written to sound alarming, with a question or card (78) | 32 | 41 | 32 |
+
+**The first-run column is the honest one: about 1 in 12 dangers in new words was still missed.** Of 585 older ordinary messages the two rules take none for danger.
+
+**Not known.** No native speaker has read the other languages; a clinician hasn't judged which signs should bring the question and which the emergency text. A live AI is untested. Animals are left out on purpose.
 
 ### Taking a no back, 2026-12-29, evening (W13, W14)
 
