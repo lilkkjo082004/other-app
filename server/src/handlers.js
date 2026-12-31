@@ -108,7 +108,10 @@ async function route(request, env) {
       if (limited) return limited;
     }
     if ((p === '/ai' || p === '/tts') && request.method === 'POST') {
-      const ip = clientIp(request);
+      // The second safety check of a message goes with a reply, and in the closed beta with every one (owner,
+      // 2026-12-30). It is counted apart, with the same limits, so that it never halves how much someone can write.
+      // Its answer is 24 tokens at most, whatever is asked for (asJudge), and it stays inside every spending limit.
+      const check = p === '/ai' && (await body(request.clone()))?.feature === 'safety_check' ? 'check:' : '', ip = `${check}${clientIp(request)}`;
       // Burst limit (per minute).
       const limited = await rateLimited(env, `ai:${ip}`, numEnv(env.AI_RATE_LIMIT, 30), 60_000);
       if (limited) return limited;

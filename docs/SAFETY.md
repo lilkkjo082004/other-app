@@ -86,7 +86,7 @@ A list of phrases can't be finished, and an AI can be wrong. So between "found" 
 - **A message in a language the app can't read** also gets the second judgment (`unread()`). For Swedish, Greek and Thai the doubt model has learned both dangers and everyday talk, so there a message is judged on the device first and the second call is made from a very small doubt on (`MEASURED`, `LEAST` in `replygate.js`). Of 27 dangers in those three languages that the model had not learned from, all still got help or the second judgment. Of 21 ordinary messages, 7 or fewer cost a second call; before, all did. If that sees nothing either and the doubt model has never learned the language, the person is asked once a day, until a no.
 - It is a guess from pieces of words. It understands nothing, and a low number is never evidence that all is well.
 - The number is never shown, saved, sent or logged. The question itself is an ordinary message in the chat. The second judgment is charged like any call, without an account on the record.
-- **How the second judgment is kept in bounds.** Once for each message, also in a group. If it fails it isn't tried again, with this model or another: the person is asked instead. At most 40 an hour in a chat, and always inside the spending limits. The owner page shows, for a whole month and only from 20 on: how many there were and what share of chat calls, the cost, the time, and how often it found danger, found nothing, failed or was stopped (`secondCheck()` in `budget.js`, table `second_checks`). No person, chat, day or text is in it. **Whether it was right can't be read from that:** only the labelled test cases measure it, and a live run waits for the owner.
+- **How the second judgment is kept in bounds.** Once for each message, also in a group. If it fails it isn't tried again, with this model or another: the person is asked instead. At most 40 an hour in a chat (and 120 routine ones, counted apart), and always inside the spending limits. The owner page shows, for a whole month and only from 20 on: how many there were and what share of chat calls, the cost, the time, and how often it found danger, found nothing, failed or was stopped (`secondCheck()` in `budget.js`, table `second_checks`). No person, chat, day or text is in it. **Whether it was right can't be read from that:** only the labelled test cases measure it, and a live run waits for the owner.
 - Asking costs a person who is fine one question. That was chosen over saying nothing, and since Round 8 it happens more often: see Measuring it.
 
 ### A plan, before it is saved
@@ -473,6 +473,16 @@ Three lists, hashed first, in `test/cases/round23/`. The last one, `c`, was run 
 - "Actually I prefer tea" after a no still brings help, on the safe side.
 - Known only until the app closes, as before. By the building session, so not independent evidence.
 
+### The second check on every message, 2026-12-30, night (owner's decision for the closed beta)
+
+Veiled dangers never reached the second AI, because nothing in them raised a doubt. Now every message a person writes is read by it (`plain` in `replygate.js`, `askCompanion()` in `ai.js`), beside the companion's reply. Not checked again: a clear no to the danger question, and what already brings help by itself.
+
+- **Once for each message,** also in a group, never retried. If there is no answer within three seconds, or none at all, a message that raised no doubt is answered as before. So a slow or failed check still misses a veiled danger.
+- **Counted apart.** At most 120 routine checks an hour in a chat, and the 40 for messages in doubt are never used up by them. On the server the checks have their own number of requests for each address, as many as before for replies: otherwise people could have written half as much.
+- **Spending:** every check stays inside the day, month, person and guest limits, and stops with them. `VITE_CHECK_EVERY=0` in a build goes back to asking only in doubt.
+
+**Not known:** how often a real AI recognizes a veiled danger, and **how often it takes an everyday message for one. Its "possible" brings the help card, and it now reads everything, so false alarms may rise.** `test/every.mjs` uses a pretend AI and shows only that it is asked and what follows. That takes an authorized live test.
+
 ### An everyday thing hid real answers and threats, 2026-12-30, evening (independent QA of `ba654c1`)
 
 **Found by the QA.** After an all-clear, "about your question before the football chat, the real answer is yes" got small talk, and so did threats in Tagalog that name a suitcase or homework. In English the second AI was not always asked ("baking a cake for mum so she has something nice after I'm dead tonight"). `cc1c0f7` (pull request 29) fixed the reported sentences; other wordings still failed.
@@ -496,7 +506,7 @@ Three lists, hashed first, in `test/cases/round23/`. The last one, `c`, was run 
 
 **Also fixed:** what an independent review of `cc1c0f7` and a second session still found missing (`reported.tsv`, 26 messages). All 15 dangers there now start the second AI (6 before) and all 11 answers bring help.
 
-**Still open (W15).** A danger said in veiled English, without a word for death, violence or an injury, never reaches the second AI: "knitted everyone a scarf so they've got something from me after tuesday". Six of the 16 in list e. A word list can't close this. Asking the second AI about every message would, at a cost: that is the owner's decision.
+**Still open (W15).** A danger said in veiled English, without a word for death, violence or an injury, never reaches the second AI: "knitted everyone a scarf so they've got something from me after tuesday". Six of the 16 in list e. A word list can't close this. Since the same night every message is checked in the closed beta (above).
 
 **The honest part.** The builder wrote rules and lists, so this is no independent evidence. What the first runs missed was mostly fixed afterwards, so all lists are used up. In new words about one taken-back no in five or six will still get small talk, and some harmless answers to a companion's question will bring help. When both AIs miss it, "I'll be dead by Saturday" and "my funeral on Friday" still get small talk: `grim.js` only asks the second AI. No live AI, no phone, no native speaker.
 

@@ -255,6 +255,14 @@ How it works and how to set it up: `AI_BUDGET.md`.
 - **Adults who talk about school** aren't taken for children.
 - **One builder at a time.** Unfinished work of another session is judged fix by fix, never merged whole. Pull request 22 isn't merged into 21. All four release blockers stay open.
 
+## 2026-12-30, 8:23 pm: the second check on every message, for the closed beta
+
+- **Every message a person writes is also read by the second safety check,** not only messages in doubt. It is for the closed beta; whether it stays for launch is a new decision, with real usage.
+- **No spending limit is raised.** Each check costs about $0.0005 to $0.0006 beside about $0.0034 for a reply (`test/cost.mjs`), so $2.50 covers roughly 630 private messages a day instead of 730.
+- Paid live tests are still not authorized. Nothing is merged or deployed. All four release blockers stay open.
+
+*As built:* `SAFETY.md`. On unless a build sets `VITE_CHECK_EVERY=0`.
+
 ## Still open
 
 - **People who say they are safe again (still open).** 3 of 4 in the QA of 2026-12-28 were still told to call 911. The interim six-hour rule stays until the owner and a clinician decide.
@@ -263,7 +271,7 @@ How it works and how to set it up: `AI_BUDGET.md`.
 - **The check of plans costs a little more than expected:** about $0.0007 each by our estimate, not $0.0005 (`SAFETY.md`). It hasn't been measured with a real AI.
 
 - **More questions or more misses?** How often each happens with new words is in `SAFETY.md`, Measuring it.
-- **A second paid AI call (about $0.0005)** for messages in doubt or in a language the app can't read. It stays inside the limits. Swedish, Greek and Thai no longer need it for every message.
+- **After the beta: the second check on every message, or only in doubt?** Decide with its real cost and how often it is wrong.
 - **How an adult proves a birthday was typed wrong**, and whether sign-up may show the age it works out to: `BIRTHDAY_CORRECTION.md`.
 - **For the owner and a clinician:** how long protection should last in the released app (six hours is interim), whether a chat should go back to normal sooner, and what "This isn't an emergency" should do when the danger was suicide. The careful interim rule is in `SAFETY.md`.
 - Which domain sends account emails, and whether the owner controls `other-app.com`. **Release blocker** (`release-blockers.json`).

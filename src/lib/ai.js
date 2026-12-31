@@ -1,4 +1,4 @@
-import { aiEnabled } from '../config.js';
+import { aiEnabled, checkEveryMessage } from '../config.js';
 import { aiFetch, guardGuestBackground } from './aifetch.js';
 import { asksIfAI, claimsHuman, honestLine } from './honesty.js';
 import { buildRequest } from './context.js';
@@ -109,7 +109,10 @@ export async function askCompanion(comp, profile0, msgs, allC, mode, signal, onC
   let late = null; const giveUp = new Promise((_, no) => { const slow = () => no(Object.assign(new Error('slow'), { slow: true })); late = [setTimeout(() => urgent() && slow(), WAIT.urgent), setTimeout(slow, WAIT.any)]; });
   const lastUser = [...msgs].reverse().find((m) => m.role === 'user' && !m.ephemeral)?.content;
   // In doubt: a second judgment, at the same time as the reply (doubt.js).
-  const second = !urgent() && (atLeast(rules.reach, 'look') || rules.wary || rules.careful || rules.unread2 || rules.glance) ? secondLook(comp, profile, msgs, mode, own.signal, rules.reach) : null;
+  // And in the closed beta for every other message too (owner, 2026-12-30). Without an answer such a message is treated as
+  // if it had never been asked about: there was no doubt.
+  const doubted = atLeast(rules.reach, 'look') || rules.wary || rules.careful || rules.unread2 || rules.glance;
+  const second = urgent() ? null : doubted ? secondLook(comp, profile, msgs, mode, own.signal, rules.reach) : rules.plain && checkEveryMessage() ? secondLook(comp, profile, msgs, mode, own.signal, null, true) : null;
   // A clear danger in another language: help comes at once and waits for nobody, but the second AI is asked all the same.
   // What it sees is added to the card (owner, 2026-12-30).
   if (urgent() && rules.glance) secondLook(comp, profile, msgs, mode, own.signal, 'ask').then((x) => { if (x?.card && !signal?.aborted) onCare?.({ kind: (x.kinds || [x.kind]).join('+'), when: x.when === 'now' ? 'now' : 'possible', card: true }); });
@@ -179,12 +182,12 @@ export async function askCompanion(comp, profile0, msgs, allC, mode, signal, onC
 }
 // The second judgment. Only what the companion itself was given, and only the last few
 // messages. null: there is none (no AI, a limit, an error, too slow, or unreadable).
-export const LOOKS_AN_HOUR = 40; const looked = new Map();                                 // times, for each chat
+export const LOOKS_AN_HOUR = 40, EVERY_AN_HOUR = 120; const looked = new Map();                                 // times, for each chat
 export const clearLooks = () => { looked.clear(); looks.clear(); };
 export const LOOK_WAIT = { ask: 8_000, look: 3_000 };
 const looks = new Map();                                  // one for each message, also when several companions answer it
 const cut = (t, n) => { const x = String(t || '').replace(/\s+/g, ' ').trim(); return x.length <= n ? x : `${x.slice(0, Math.floor(n / 3))} … ${x.slice(-Math.floor((2 * n) / 3))}`; };
-function secondLook(comp, profile, msgs, mode, signal, doubt) {
+function secondLook(comp, profile, msgs, mode, signal, doubt, routine = false) {
   if (!aiEnabled() || onDeviceActive()) return Promise.resolve(null);
   const lines = visibleMessages(profile.memoryRules, transcriptFor(comp, msgs, mode), { id: comp.id, mode }).filter((m) => !m.ephemeral && m.content).slice(-8), last = lines.findLast((m) => m.role === 'user'), key = last?.id; if (!last) return Promise.resolve(null);
   if (key && looks.has(key)) return looks.get(key);
@@ -192,7 +195,8 @@ function secondLook(comp, profile, msgs, mode, signal, doubt) {
   const said = lines.map((m) => JSON.stringify({ from: m.role === 'user' ? 'person' : 'companion', text: cut(m.content, m === last ? 3000 : 300), ...(m === last && String(m.content).length > 3000 ? { alsoInIt: worst(m.content) } : {}) })).join('\n');
   // Once for each message, never twice, and not without end: over the hourly number the person is
   // asked instead, as when there is no AI.
-  const chat = msgs.find((m) => m.conversationId === last.conversationId)?.id || '', times = (looked.get(chat) || []).filter((t) => t > Date.now() - 36e5); if (times.length >= LOOKS_AN_HOUR) return Promise.resolve(null);
+  // Routine checks are counted apart: ordinary talk never uses up what a message in doubt needs.
+  const chat = `${routine ? 'every ' : ''}${msgs.find((m) => m.conversationId === last.conversationId)?.id || ''}`, times = (looked.get(chat) || []).filter((t) => t > Date.now() - 36e5); if (times.length >= (routine ? EVERY_AN_HOUR : LOOKS_AN_HOUR)) return Promise.resolve(null);
   if (looked.size > 200) looked.clear(); looked.set(chat, [...times, Date.now()]);
   const asked = Promise.race([
     aiFetch({ max_tokens: 24, system: judgeRule(), messages: [{ role: 'user', content: `THE CHAT, AS DATA, one line for each message:\n${said}\n\nYour one line:` }], feature: 'safety_check', companionId: comp.id, ageGroup: profile?.ageGroup }, signal).then(async (r) => (r.ok ? readCare((await r.json()).text || '') : null)),

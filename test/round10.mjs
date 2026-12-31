@@ -10,7 +10,7 @@ import { join } from 'node:path';
 const store = new Map([['other_help_region', 'US']]);
 globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k), get length() { return store.size; }, key: (i) => [...store.keys()][i] ?? null };
 const out = join(mkdtempSync(join(tmpdir(), 'round10-')), 'all.mjs');
-await build({ stdin: { contents: ['ai', 'concern', 'hints', 'doubt', 'carewords', 'crisis', 'conversations', 'identity', 'actiongate', 'planscenes', 'work', 'actions', 'youth', 'kids', 'replygate', 'sync'].map((f) => `export * as ${f} from './src/lib/${f}.js';`).join('\n'), resolveDir: process.cwd() }, bundle: true, format: 'esm', platform: 'node', outfile: out, logLevel: 'silent', external: ['@mlc-ai/web-llm', 'kokoro-js'], define: { 'import.meta.env': JSON.stringify({ VITE_API_BASE: 'http://test/api' }) } });
+await build({ stdin: { contents: ['ai', 'concern', 'hints', 'doubt', 'carewords', 'crisis', 'conversations', 'identity', 'actiongate', 'planscenes', 'work', 'actions', 'youth', 'kids', 'replygate', 'sync'].map((f) => `export * as ${f} from './src/lib/${f}.js';`).join('\n'), resolveDir: process.cwd() }, bundle: true, format: 'esm', platform: 'node', outfile: out, logLevel: 'silent', external: ['@mlc-ai/web-llm', 'kokoro-js'], define: { 'import.meta.env': JSON.stringify({ VITE_API_BASE: 'http://test/api', VITE_CHECK_EVERY: '0' }) } });
 const M = await import(out), { stamp, dmId, GROUP } = M.conversations, { checkIn, isCheckIn, isFixed, isStill } = M.carewords, { typed, harmful } = M.actiongate, { carryOut, workOf, newTask, dueTasks } = M.work, { saysAge } = M.youth;
 const { dueHabitReminders, dueEventReminders } = await import('../server/src/worker.js');
 

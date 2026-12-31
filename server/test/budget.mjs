@@ -62,6 +62,11 @@ for (const [label, makeStore] of [['memory', memoryStore], ['sqlite', sqliteStor
     const over = setup({ AI_DAILY_BUDGET_USD: '0' }); ok((await over.chat({ feature: 'safety_check' })).status === 429, 'and stops at the spending limit like everything else');
   }
   {
+    // The app asks for a check with every message in the closed beta: that never uses up what someone can write.
+    const t = setup({ AI_RATE_LIMIT: '3', AI_DAILY_LIMIT: '5' }), many = async (f, n) => { const l = []; for (let i = 0; i < n; i++) l.push((await t.chat({ feature: f })).status); return l; };
+    ok((await many('safety_check', 5)).join() === '200,200,200,429,429', 'safety checks have a limit of their own for each address'); ok((await many('chat', 4)).join() === '200,200,200,429', 'and leave the number of replies as it was');
+  }
+  {
     // The second safety check as a whole: counted by the month, never retried, nobody in it.
     const t = setup({ FREE_MODEL_FALLBACK: 'claude-haiku-5-5' }), check = (o) => t.chat({ feature: 'safety_check', companionId: 'c_ava' }, o);
     for (let i = 0; i < 19; i++) await check(); let r = await report(t.env);
