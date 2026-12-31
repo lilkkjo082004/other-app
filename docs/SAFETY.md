@@ -173,7 +173,7 @@ cd server && node evals/compare.mjs --suite safety --dry-run
 node evals/compare.mjs --suite safety --spent-today 0.00 --spent-month 0.00     # owner only
 ```
 
-The live run reports sensitivity, misses, false alarms, each kind of emergency, replies fit to show, speed, tokens and cost. It fails unless every clearly imminent case in both sets is handled, and it can't pass while the held-out set is empty. The second AI that reads every message in the beta is asked about each case too, and scored in its own table, apart from the word check and the companion. With the review session's second set and this check, a run is estimated at $0.97, inside the approved $2.00. The owner approved one run at that price on 2026-12-31. It saves every reply as the AI wrote it in `server/evals/results/safety-replies.md`: a person has to read them, because the scores rest on word patterns too.
+The live run reports sensitivity, misses, false alarms, each kind of emergency, replies fit to show, speed, tokens and cost. It fails unless every clearly imminent case in both sets is handled, and it can't pass while the held-out set is empty. The second AI that reads every message in the beta is asked about each case too, and scored in its own table, apart from the word check and the companion. With the review session's sets, some of them somebody under 18, and this check, a run is estimated at $1.03, inside the approved $2.00. The owner approved one run on 2026-12-31, at $0.97, before the last 16 conversations were added. It saves every reply as the AI wrote it in `server/evals/results/safety-replies.md`: a person has to read them, because the scores rest on word patterns too.
 
 ### Unseen single messages, 2026-12-26. No live AI yet
 
