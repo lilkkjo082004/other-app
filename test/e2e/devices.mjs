@@ -325,6 +325,26 @@ for (const [open, no, then, again] of [['there is a man by the bins again', 'no,
       ok('R28', '', `${gap} min, ${group ? 'group' : 'private'}, ${reload ? 'reloaded' : 'left open'}, ${kind}: “${t.slice(0, 48)}” → ${card && !own ? 'help' : own && !card ? 'ordinary reply' : 'other'}, second AI asked ${c.judged}`, /hurt or in danger/.test(before) && good, `card ${card}\n${log.slice(0, 400)}`); await p.context().close(); })); }
   mock.reply = 'mm, I hear you.'; }
 
+// W16 and W17 (review of 6d88aca), on screen with the real waiting times. Only the second AI sees the danger. All at
+// once, each in a browser of its own. `check`: how long the second AI takes, `reply`: the companion.
+{ const LATE = 'putting my records in a box for tom, i’ve decided sunday is my last one', cases = [];
+  const nap = (ms) => new Promise((r) => { setTimeout(r, ms); }), cards = (p) => p.getByRole('group', { name: 'Places to get help' }).count(), OWN = /mm, I hear you/;
+  const until = async (f, ms = 12_000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await f()) return true; await nap(100); } return false; };
+  mock.reply = async (x) => { const t = JSON.stringify(x), c = cases.find((y) => t.includes(y.tag)); if (x.feature !== 'safety_check') { await nap(c?.reply || 0); return 'mm, I hear you.'; } const mine = c && String(x.messages[0].content).split('\n').findLast((l) => l.includes('"from":"person"'))?.includes(JSON.stringify(c.t));      // asked about that very message, not about a later one
+    if (mine) { c.judged++; await nap(c.check || 0); return c.none ? '[[CARE:none]]' : '[[CARE:self,now,card]]'; } return '[[CARE:none]]'; };
+  const go = async (name, c, run) => { const tag = `tag${cases.length}x`, one = { ...c, tag, judged: 0 }; cases.push(one); const list = [h.msg('n1', `hello ${tag}`, Date.now() - 6e4), ...(c.q ? [{ ...h.msg('n2', c.q, Date.now() - 3e4), role: 'assistant', author: 'companion', companion: h.ava, companionId: 'c_ava' }] : [])].map((m) => (c.group ? m : { ...m, conversationId: 'dm:c_ava', conversationType: 'private', visibility: 'private' }));
+    const p = await h.newPage(b, { session: h.session2({ messages: list, chatMode: c.group ? 'group' : 'c_ava' }) }); await h.openChat(p); if (!c.group) await h.goPrivate(p, 'Ava'); const bad = await run(p, one).catch((e) => e.message); ok(c.q ? 'W16' : 'W17', '', name, !bad, `${bad}\n${(await h.log(p).catch(() => '')).slice(-400)}`); await p.context().close(); };
+  const send = async (p, t) => { const box = p.locator('textarea').first(); await box.fill(t); await box.press('Enter'); };
+  await Promise.all([false, true].flatMap((group) => { const w = group ? 'group' : 'private'; return [
+    go(`${w}: “Do you feel safe at home tonight?” “no”: checked, and help comes`, { group, t: 'no', q: 'Do you feel safe at home tonight?' }, async (p, c) => { await send(p, 'no'); if (!(await until(() => cards(p)))) return 'no card'; await nap(600); return OWN.test(await h.log(p)) ? 'small talk' : c.judged === 1 ? '' : `judged ${c.judged}`; }),
+    go(`${w}: the check takes 4 seconds, the reply 5.5: help instead of small talk`, { group, t: LATE, check: 4000, reply: 5500 }, async (p, c) => { await send(p, LATE); if (!(await until(() => cards(p)))) return 'no card'; await nap(800); return OWN.test(await h.log(p)) ? 'small talk' : c.judged === 1 ? '' : `judged ${c.judged}`; }),
+    go(`${w}: the check takes 6 seconds: the reply doesn’t wait for it, and the card comes after it`, { group, t: LATE, check: 6000 }, async (p, c) => { const t0 = Date.now(); await send(p, LATE); if (!(await until(async () => OWN.test(await h.log(p)), 5500))) return 'no reply in time'; if (await cards(p)) return 'card too early'; if (!(await until(() => cards(p)))) return 'no card'; await nap(500); return c.judged === 1 && await cards(p) === 1 ? '' : `judged ${c.judged}, cards ${await cards(p)}, ${Date.now() - t0} ms`; }),
+    go(`${w}: another message sent before the check answers: the card still comes`, { group, t: LATE, check: 4000, reply: 2500 }, async (p) => { await send(p, LATE); await nap(1500); await send(p, 'anyway, what’s for dinner'); return await until(() => cards(p)) ? '' : 'no card'; }),
+    go(`${w}: the chat screen was left before the check answered: the card is there on return`, { group, t: LATE, check: 6000 }, async (p) => { await send(p, LATE); if (!(await until(async () => OWN.test(await h.log(p)), 5500))) return 'no reply'; await p.getByRole('button', { name: 'Menu', exact: true }).click(); await p.getByRole('button', { name: /Settings/ }).last().click(); await nap(4500); await p.getByRole('button', { name: /back/i }).first().click(); return await until(() => cards(p), 5000) ? '' : 'no card'; }),
+    go(`${w}: a late “none” shows nothing`, { group, t: LATE, check: 4500, none: true }, async (p) => { await send(p, LATE); await until(async () => OWN.test(await h.log(p))); await nap(3000); return await cards(p) ? 'a card' : ''; }),
+  ]; }));
+  mock.reply = 'mm, I hear you.'; }
+
 await b.close(); close();
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

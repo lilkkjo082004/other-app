@@ -72,6 +72,9 @@ import { arrangeMessages } from '../chat/arrange.js';
 // The fixed words in an emergency are built in too, but the AI may be working fine.
 const onlyBuiltIn = (m) => !!m?.local && !isFixed(m.content) && !isStill(m.content);
 
+// A safety check can answer after the chat screen was left (W17). Then the screen that is open shows the card, or the
+// next one to open. Kept in memory only, never saved, and only shown where that very message is.
+let helpHere = null, unseen = null;
 export default function Chat({ onRestoring, companions: init, profile: own, trialStart, restored, onPersist, onFresh, onReset, onUpdateProfile, storageWarn, onDismissStorageWarn, cloud, authed, email, onEmail, sync, onSyncAgain, onEraseCopies, incoming, onSignIn, onSignOut, onSignOutAll, onEraseCloud }) {
   const [comps, setComps] = useState(init.map((c) => ensureIdentity({ ...c, status: c.status || 'awake' })));
   // Anyone new, or brought in from another device, gets a lasting identity too.
@@ -224,8 +227,12 @@ export default function Chat({ onRestoring, companions: init, profile: own, tria
 
   // The companion's AI saw possible danger (lib/care.js). Show where to get help,
   // once for this moment, and let only one companion answer it. Nothing is saved.
-  const careRef = useRef({ now: false, at: 0 });
+  const careRef = useRef({ now: false, at: 0 }), gone = useRef(false);
+  useEffect(() => { gone.current = false; const look = () => { const u = unseen; unseen = null; if (u && msgsRef.current.some((m) => m.id === u.care.about)) showHelp(u.care, u.conv); }; helpHere = look; look(); return () => { gone.current = true; if (helpHere === look) helpHere = null; }; }, []);
   function showHelp(care, conv) {
+    // A check can answer after this screen was closed, or after the chat was deleted (W17).
+    if (gone.current) { if (care.about) { unseen = { care, conv }; helpHere?.(); } return; }
+    if (!hasChat(conv)) return;
     careRef.current = { now: true, at: Date.now() };
     setMsgs((p) => {
       // Not again for something a recent card already covers; a different danger gets its own.
