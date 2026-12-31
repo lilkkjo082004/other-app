@@ -266,7 +266,16 @@ How it works and how to set it up: `AI_BUDGET.md`.
 ## 2026-12-31: a closed beta without the clinician's review
 
 - **A small invited closed beta may start before a clinician has reviewed the fixed emergency wording. The public launch may not.** Every other release blocker still stops the beta too.
-- The app is on a public website, so a closed beta first needs a way to let in only invited people (`beta_access` in `release-blockers.json`).
+- The app is on a public website, so new people need an invite code (`server/src/invites.js`). It is on unless a release is marked public. `beta_access` stays open in `release-blockers.json` until the codes are set and tried on the live server.
+
+## 2026-12-31: "everyone is fine" in other languages
+
+- **Only an answer about everyone counts as "everyone is safe".** "I'm fine" and "everything's fine" don't, in any language (`ALLFINE` in `lib/carewords.js`, `SAFETY.md`).
+
+## 2026-12-31: the app doesn't connect people with clinicians
+
+- The owner: "this app should not be responsible for connecting the user with a clinician". Read as: the app never finds, names or arranges a doctor or therapist. This replaces the "suggest local therapists" parts of the older instructions.
+- *As built:* no therapist search in Find nearby, the server tells every companion so, and the Terms and Privacy Policy no longer promise nearby mental health providers. The emergency text, helpline numbers, and the emergency room, urgent care and pharmacy searches stay.
 
 ## Still open
 

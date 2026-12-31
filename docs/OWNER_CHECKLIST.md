@@ -20,6 +20,7 @@ Never share these in chat or put them in the repository.
 - [ ] GitHub: default branch, ruleset, production reviewer (`RELEASE_CHECKLIST.md`)
 - [ ] `ADMIN_TOKEN` and a test spending alert (`AI_BUDGET.md`)
 - [ ] `BACKUP_KEY`, with a copy in a password manager (`ROLLBACK_PLAN.md`)
+- [ ] `BETA_CODES`: the invite codes for the closed beta, separated by commas, each 8 characters or more (`RELEASE_CHECKLIST.md`)
 - [ ] `RESEND_API_KEY`, then a real test email (`EMAIL_SETUP.md`)
 - [ ] API key for the model comparison (`MODEL_COMPARISON.md`) and the companion suite (`INTELLIGENCE_BENCHMARK.md`, about $0.30)
 - [ ] **Release blocker:** the live safety suite, after the review session has added its held-out cases (`SAFETY.md`, about $0.68)

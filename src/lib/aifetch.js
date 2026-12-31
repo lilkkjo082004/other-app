@@ -7,12 +7,23 @@ import { checkResponse, AiPausedError } from './aistatus.js';
 const KEY = 'other_guest';
 const read = () => { try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } };
 const write = (t) => { try { t ? localStorage.setItem(KEY, t) : localStorage.removeItem(KEY); } catch (e) { /* private mode: one pass per visit */ } };
+// The invite code of a closed beta, kept for the next guest pass and for making an account.
+const INVITE = 'other_invite';
+export const invite = () => { try { return localStorage.getItem(INVITE) || ''; } catch (e) { return ''; } };
+const askPass = (code) => fetch(API_BASE + '/guest', { method: 'POST', ...(code ? { headers: { 'content-type': 'application/json' }, body: JSON.stringify({ invite: code }) } : {}) });
+// Resolves once the server has accepted the code, and throws with what to tell the person if not.
+export async function useInvite(code) {
+  let r; try { r = await askPass(code.trim()); } catch (e) { throw new Error('Couldn’t reach Other. Check your connection and try again.'); }
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok || !d.token) throw new Error(r.status === 429 ? 'Too many tries from here today. Please try again tomorrow.' : d.error || 'Something went wrong. Please try again.');
+  write(d.token); try { localStorage.setItem(INVITE, code.trim()); } catch (e) { /* private mode: asked again next time */ }
+}
 export const isGuest = () => cloudEnabled() && !isAuthed();
 
 let asking = null;
 function pass() {
   if (read()) return Promise.resolve(read());
-  asking = asking || fetch(API_BASE + '/guest', { method: 'POST' }).then(async (r) => { const d = r.ok ? await r.json() : {}; if (d.token) write(d.token); return d.token || ''; }).finally(() => { asking = null; });
+  asking = asking || askPass(invite()).then(async (r) => { const d = r.ok ? await r.json() : {}; if (d.token) write(d.token); return d.token || ''; }).finally(() => { asking = null; });
   return asking;
 }
 

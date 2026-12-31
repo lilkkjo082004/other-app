@@ -19,6 +19,10 @@ export const cloudEnabled = () => API_BASE.length > 0;
 export const aiEndpoint = () => (API_BASE ? API_BASE + '/ai' : AI_PROXY);
 export const aiEnabled = () => aiEndpoint().length > 0;
 
+// A closed beta: new people enter an invite code first. The server decides (server/src/invites.js); this only shows
+// the field. release.yml sets it.
+export const betaOnly = () => cloudEnabled() && ['1', 'true', 'yes'].includes(String(import.meta.env.VITE_BETA || '').toLowerCase());
+
 // The second AI safety check on every message, not only in doubt (owner, 2026-12-30, for the closed beta). It is on
 // unless a build says VITE_CHECK_EVERY=0, so that leaving a setting out never turns it off. Then only doubt starts it.
 export const checkEveryMessage = () => !['0', 'false', 'no', 'off'].includes(String(import.meta.env.VITE_CHECK_EVERY ?? '').toLowerCase());

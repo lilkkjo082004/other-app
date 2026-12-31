@@ -59,7 +59,7 @@ export async function startServer(dist) {
       const r = await handle(new Request('http://x' + url.pathname.slice(4) + url.search, { method: req.method, headers: { 'cf-connecting-ip': '1.1.1.1', authorization: req.headers.authorization || '' }, body: raw || undefined }), mock.accounts);
       res.writeHead(r.status, { 'content-type': 'application/json' }); return res.end(await r.text());
     }
-    if (url.pathname === '/api/guest') { mock.passes++; return send({ token: 'guest-pass' }); }
+    if (url.pathname === '/api/guest') { if (mock.invite && (raw ? JSON.parse(raw).invite : '') !== mock.invite) return send({ error: 'Other is in a closed beta. That invite code doesn’t work.', code: 'invite' }, 403); mock.passes++; return send({ token: 'guest-pass' }); }
     if (url.pathname.startsWith('/api/')) return send({ ok: true, tier: 'free', active: false });
     let f = join(dist, decodeURIComponent(url.pathname));
     if (!existsSync(f) || statSync(f).isDirectory()) f = join(dist, 'index.html');

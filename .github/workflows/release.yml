@@ -118,6 +118,7 @@ jobs:
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           workingDirectory: server
+          command: deploy --var BETA_ONLY:${{ inputs.audience == 'public' && '0' || '1' }}
 
   web:
     needs: [check, approval, backend]
@@ -145,6 +146,7 @@ jobs:
       - name: Build with production backend wiring
         # Public, non-secret values. VITE_NATURAL_VOICE is intentionally off.
         env:
+          VITE_BETA: ${{ inputs.audience == 'public' && '0' || '1' }}
           VITE_API_BASE: https://other-api.lilkkjo082004.workers.dev
           VITE_VAPID_PUBLIC: BF_oz9i57Om2HKGoM_OFSMagZCD8iUmKzRaYLBRbJwkbbBoBePyoE0OFZjnh54CZpk-ub3Z03-acBA60jCn7tS0
         run: npm run build

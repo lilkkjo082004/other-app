@@ -93,6 +93,8 @@ owner decisions in `docs/MASTER_ROADMAP.md`.
 - **Clear dangers said plainly in English are in `lib/plainly.js`**: every rule needs all its ideas in one sentence. **A game or film explains only its own part of a sentence** (`beside()` in `lib/tongues.js`). A plan to die is looked at before a story (`doubtIn()`).
 - **Forgetting a memory about where someone works, studies or lives also covers that place's own name** (`places` in `lib/memoryrules.js`), kept only as a salted hash.
 - **What is typed into Plan or Habits and not saved yet is kept on the device** (`other_plan_waiting`) as words and time only, never what a check thought, and never once refused.
+- **A closed beta needs an invite code** (`server/src/invites.js`), checked on the server for guests and new accounts. Never put a code in the repository.
+- **The app never finds, names or arranges a doctor or therapist** (owner 2026-12-31). Helplines and the emergency text stay.
 - **Days are the person's own** (`dayOf()`), never `toISOString()`.
 - **Quote costs only from `test/cost.mjs`.**
 - **Companion, memory, chat and sync work starts from `integration/companion-intelligence`.**

@@ -22,6 +22,9 @@ APP_URL = "https://lilkkjo082004.github.io/other-app/"
 EMAIL_FROM = "Other <onboarding@resend.dev>"
 VAPID_PUBLIC = "BF_oz9i57Om2HKGoM_OFSMagZCD8iUmKzRaYLBRbJwkbbBoBePyoE0OFZjnh54CZpk-ub3Z03-acBA60jCn7tS0"
 VAPID_SUBJECT = "mailto:lilkkjo082004@gmail.com"
+# A closed beta: new people need an invite code from the secret BETA_CODES
+# (src/invites.js). The release workflow sets this to 0 for a public release.
+BETA_ONLY = "1"
 AI_RATE_LIMIT = "30"
 AUTH_RATE_LIMIT = "20"
 # Daily AI caps so a public, keyless endpoint can't run up the owner's bill.
@@ -75,6 +78,8 @@ PLUS_DAILY_PREMIUM = "150"
 #   RESEND_API_KEY     — sends account emails (docs/EMAIL_SETUP.md). Without it,
 #                        password reset says it isn't available yet.
 #   ADMIN_TOKEN        — opens the owner page at /admin (24+ random characters)
+#   BETA_CODES         — invite codes for the closed beta, separated by commas,
+#                        each 8+ characters. Without it nobody new gets in.
 #   ALERT_WEBHOOK_URL  — optional, budget alerts to Slack/Discord/etc.
 
 # Companion check-ins. Every 15 min so user-chosen check-in times are honored

@@ -7,6 +7,7 @@ import { withSafety, asJudge, asPlanJudge, SAFETY_BYTES } from './safety.js';
 import { readPlan } from '../../src/lib/planlook.js';
 import { rulesFor, ageNotes, keepNotes } from './age.js';
 import { readCare } from '../../src/lib/care.js';
+import { invited, NOT_INVITED } from './invites.js';
 import { applyBillingEvent, sameSecret } from './billing.js';
 import { freeModel, fallbackFor, settingsFor, worthRetrying } from './models.js';
 import { sendToOwner } from './budget.js';
@@ -63,7 +64,9 @@ async function guestId(request, env) {
 async function guestPass(request, env) {
   if (!env.SECRET) return json({ error: 'auth not configured' }, 503, env);
   const limited = await rateLimited(env, `guest:${clientIp(request)}`, numEnv(env.GUEST_PASS_DAILY, 10), 86_400_000);
-  return limited || json({ token: await signToken(GUEST + crypto.randomUUID(), env.SECRET) }, 200, env);
+  if (limited) return limited;      // counted before the code is looked at, so codes can't be guessed
+  if (!(await invited(env, (await body(request))?.invite))) return json(NOT_INVITED, 403, env);
+  return json({ token: await signToken(GUEST + crypto.randomUUID(), env.SECRET) }, 200, env);
 }
 // Sign-in for an account this request just proved.
 const answer = async (r, env) => json(r.uid ? { ...r.body, token: await newSignIn(r.uid, env) } : r.body, r.status, env);
@@ -462,6 +465,7 @@ async function signup(request, env) {
   const crowded = await rateLimited(env, `signup:${clientIp(request)}`, numEnv(env.SIGNUP_DAILY, 10), 86_400_000);
   if (crowded) return crowded;
   const b = await body(request);
+  if (!(await invited(env, b?.invite))) return json(NOT_INVITED, 403, env);
   return answer(await address.signup(env, b?.email, b?.password), env);
 }
 

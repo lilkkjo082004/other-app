@@ -233,7 +233,7 @@ The App may integrate with or contain references to third-party services, includ
 The App may provide referrals to crisis support services, mental health resources, addiction support organizations, and other third-party resources. These referrals are provided for informational purposes only. The Company is not affiliated with, does not endorse, and is not responsible for the quality, accuracy, availability, or outcomes of any third-party service or resource.
 
 ## 12. Location Services
-If you grant the App access to your device's location data, the App may provide location-aware features including local recommendations for restaurants, activities, services, and mental health providers. Location data is processed in real time on your device and is not transmitted to or stored on our servers.
+If you grant the App access to your device's location data, the App may provide location-aware features including local recommendations for restaurants, activities, and services. Location data is processed in real time on your device and is not transmitted to or stored on our servers.
 
 Location-based recommendations are algorithmically generated and may be inaccurate, outdated, incomplete, or unsuitable. The Company does not guarantee the quality, safety, availability, hours of operation, or suitability of any recommended establishment or service. You should independently verify any location-based recommendation before acting on it. You may revoke location access at any time through your device settings.
 
@@ -466,7 +466,7 @@ We use information for the following purposes:
 We do not use your personal information for third-party advertising, and we do not sell or share your personal information for cross-context behavioral advertising.
 
 ## 4. Location Information
-Location services are entirely optional. If you grant location access (via your browser or by entering a location manually), the App uses your location to offer local suggestions, such as nearby restaurants, activities, services, and mental health providers.
+Location services are entirely optional. If you grant location access (via your browser or by entering a location manually), the App uses your location to offer local suggestions, such as nearby restaurants, activities, and services.
 
 **Your precise coordinates are processed only on your device and are never transmitted to or stored on our servers.** Only a coarse, user-confirmable area label (for example, a city or neighborhood name) may be included in the companion's context so that companions can make locally relevant suggestions. To provide weather context, the App may send coarse, rounded coordinates to a third-party weather service (see Section 6). You can revoke location access at any time through your device or browser settings.
 

@@ -522,6 +522,8 @@ What it showed was fixed afterwards, so the list is used up. **It is the builder
 
 Less help than before, on purpose, for two misread words only: pills taken *back to the pharmacy*, and 活动 (to move), which begins like 活 (to live). Tried after five worrying openers: the second AI is still asked, and help still comes when it sees danger. **Left as it is:** "the baby won't wake up before nine" and "collapsed on the sofa … snoring". Those can be a real emergency, so a false alarm is the better mistake. Still open: B-5, Q5 and Q6.
 
+**"Everyone is fine" in other languages (B-5, owner 2026-12-31).** After the danger question, "nein, allen geht es gut" now counts as "nobody is hurt" does, in 19 languages besides English (`ALLFINE`); before, it brought the emergency text. It must be the whole clause: "no todos están bien" (not everyone), "all fine except me", "I'm fine" and "everything's fine" still don't count. It settles nothing that an AI had noticed, or that was met with help, a number or a built-in line. After a reload it brings at most the quiet line, as a plain "no" does, not the emergency text. Written by the building session, checked by no native speaker (`test/everyone.mjs`).
+
 ### A no to a companion's question, and a check that answers late, 2026-12-31 (W16 and W17, review of `6d88aca`)
 
 **W16.** Every clear no was left out of the check, whoever had asked. "Do you feel safe at home tonight?" "no" got small talk if the companion's AI missed it. Now only a no to the app's own danger question is left out.

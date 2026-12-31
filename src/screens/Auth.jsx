@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { C } from '../theme.js';
 import { Shell } from '../components/ui.jsx';
 import { LegalLink } from './Legal.jsx';
+import { betaOnly } from '../config.js';
+import { invite } from '../lib/aifetch.js';
 import * as api from '../lib/api.js';
 
 // Sign in / create account. On success, pulls the cloud session and hands it
@@ -11,6 +13,7 @@ export default function Auth({ onAuthed, onBack, start = 'login' }) {
   const [sent, setSent] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [code, setCode] = useState(invite());      // a closed beta: making an account needs an invite code
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
 
@@ -23,7 +26,7 @@ export default function Auth({ onAuthed, onBack, start = 'login' }) {
     setBusy(true);
     try {
       if (isForgot) { await api.forgotPassword(email.trim().toLowerCase()); setSent(true); setBusy(false); return; }
-      if (isSignup) { const d = await api.signup(email.trim().toLowerCase(), password); if (d.pending) { setWaiting(true); setPassword(''); setBusy(false); return; } }
+      if (isSignup) { const d = await api.signup(email.trim().toLowerCase(), password, code.trim()); if (d.pending) { setWaiting(true); setPassword(''); setBusy(false); return; } }
       else await api.login(email.trim().toLowerCase(), password);
       onAuthed(await api.pullState());
     } catch (e) {
@@ -55,6 +58,7 @@ export default function Auth({ onAuthed, onBack, start = 'login' }) {
 
         {!(isForgot && sent) && <input type="email" autoComplete="email" aria-label="Email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} onKeyDown={(e) => isForgot && e.key === 'Enter' && submit()} style={inputStyle} />}
         {!isForgot && <input type="password" aria-label="Password" autoComplete={isSignup ? 'new-password' : 'current-password'} placeholder={isSignup ? 'Password (8+ characters)' : 'Password'} value={password} onChange={(e) => setPassword(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && submit()} style={inputStyle} />}
+        {isSignup && betaOnly() && <input aria-label="Invite code" placeholder="Invite code" autoComplete="off" autoCapitalize="none" spellCheck={false} value={code} onChange={(e) => setCode(e.target.value)} style={inputStyle} />}
         {mode === 'login' && <button onClick={() => { setError(null); setSent(false); setMode('forgot'); }} style={{ alignSelf: 'flex-end', background: 'none', border: 'none', color: C.link, fontSize: 13, cursor: 'pointer', padding: '2px 0 12px', fontFamily: "'DM Sans',sans-serif" }}>Forgot your password?</button>}
 
         {error && <p style={{ color: C.danger, fontSize: 12, margin: '2px 0 10px' }}>{error}</p>}

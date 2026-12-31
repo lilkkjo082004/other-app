@@ -1,6 +1,6 @@
 // A new person's whole way in: sign up as a guest, meet the companions, and the first screen.
-// node test/e2e/firstrun.mjs <build>
-import { startServer, launch, newPage, dismissGate, PORT } from './harness.mjs';
+// node test/e2e/firstrun.mjs <build> [build for the closed beta]
+import { startServer, launch, newPage, session2, msg } from './harness.mjs';
 
 let passed = 0, failed = 0; const ok = (c, m, x = '') => { if (c) passed++; else failed++; console.log(c ? '  ✓' : '  ✗', m, c ? '' : x); };
 const { mock, close } = await startServer(process.argv[2] || 'dist'), b = await launch();
@@ -33,4 +33,16 @@ for (const [w, hgt] of [[320, 568], [1280, 820]]) {
   await p.reload(); await p.waitForTimeout(1500); ok(!await title.count(), 'the first screen doesn’t come back');
   ok(!p.errors.filter((e) => !/waiting/.test(e)).length, 'no page errors', p.errors.join()); await p.context().close();
 }
-await b.close(); close(); console.log(`\n${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);
+close();
+if (process.argv[3]) {
+  console.log('closed beta, 320 by 568');
+  const s = await startServer(process.argv[3]); s.mock.invite = 'quiet-otter-41';
+  const p = await newPage(b, {}); await p.setViewportSize({ width: 320, height: 568 }); await p.waitForTimeout(1200);
+  const code = p.getByLabel(/invite code/); ok(await code.count() === 1 && await p.getByRole('button', { name: /Begin/ }).isDisabled(), 'a new person is asked for a code first');
+  if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/invite.png` });
+  await code.fill('wrong-code'); await code.press('Enter'); await p.getByRole('alert').waitFor(); ok(/doesn’t work/.test(await p.getByRole('alert').innerText()) && !await p.getByPlaceholder('Your name...').count(), 'a wrong one says so and lets nobody in');
+  await code.fill('quiet-otter-41'); await click(p, /Begin/); await p.getByPlaceholder('Your name...').waitFor(); ok(true, 'the right one opens the app');
+  await p.evaluate(() => localStorage.removeItem('other_onboarding_v1')); await p.reload(); await p.waitForTimeout(1200); ok(!await p.getByLabel(/invite code/).count(), 'and is remembered'); await p.context().close();
+  const q = await newPage(b, { session: session2({ messages: [msg('m', 'hi', Date.now())] }) }); ok(!await q.getByLabel(/invite code/).count(), 'who already uses the app isn’t asked'); await q.context().close(); s.close();
+}
+await b.close(); console.log(`\n${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);

@@ -19,7 +19,7 @@
 // saved, synced, logged, or used in another chat, and goes with the message.
 import { helpKinds, helpKind, SERIOUS } from './crisis.js';
 import { fieldOf } from './identity.js';
-import { isFixed, kindsOfFixed, langOf, aboutWhom, isCheckIn, isStill, maybeYes, saysYes, answerTo, answerIn, clearNo } from './carewords.js';
+import { isFixed, kindsOfFixed, langOf, aboutWhom, isCheckIn, isStill, maybeYes, saysYes, answerTo, answerIn, clearNo, onlyFine } from './carewords.js';
 import { gauge } from './gauge.js';
 import { serious } from './doubt.js';
 import { deadlyAsk } from './deadly.js';
@@ -193,7 +193,10 @@ export function concernIn(msgs, now = Date.now()) {
   // A no can be taken back for two hours, whatever was said in between ("actually yes").
   // The same after an unclear answer, and after the fixed words: whoever was helped, or said something ordinary
   // instead, can still say yes later. `raised` is when they were last asked or given help.
-  const when = (m) => m.ts || now, asked = new Set(), drowsy = new Set(), dire = new Set(), quiet = new Set(), back = new Set(), again = new Set();
+  const when = (m) => m.ts || now, asked = new Set(), drowsy = new Set(), dire = new Set(), quiet = new Set(), unsure = new Set(), back = new Set(), again = new Set();
+  // "Everyone is fine" settles nothing that an AI had noticed, nor when it was met with help, a number or a built-in
+  // line: then somebody or something saw more (`unsure`).
+  const after = (m) => list[list.indexOf(m) + 1];
   { let prev = '', about = null, open = null, from = false, q = false, no = false, other = false, raised = false;
     for (const m of list) {
       if (m.role !== 'user') {
@@ -202,7 +205,7 @@ export function concernIn(msgs, now = Date.now()) {
         continue;
       }
       const near = (at) => at !== false && when(m) - at < FADES, x = low(m.content);
-      if (near(q)) { asked.add(m); if (from) dire.add(m); if (quiets(open, m)) quiet.add(m); else if (DROWSY.test(x) && heavy(prev)) drowsy.add(m); no = !quiet.has(m) && (maybeYes(m.content, from) || drowsy.has(m)) ? false : q; }
+      if (near(q)) { asked.add(m); if (from) dire.add(m); if (quiets(open, m)) quiet.add(m); else if (onlyFine(m.content) && (flagged.has(open?.id) || (after(m) && !ownWords(after(m))))) unsure.add(m); else if (DROWSY.test(x) && heavy(prev)) drowsy.add(m); no = !quiet.has(m) && (maybeYes(m.content, from) || unsure.has(m) || drowsy.has(m)) ? false : q; }
       // It goes back to that question or that no, whatever everyday thing it also names (answerback.js).
       else if (near(raised) && answersBack(m.content) && !clearNo(m.content) && !allSafe(m.content)) { back.add(m); no = false; }
       else if ((near(no) && !movedOn(m.content) && ((UNDOES.test(x) && !everydayTopic(m.content)) || (!other && saysYes(m.content) && !everydayThing(m.content) && !everydayTopic(m.content) && x.trim().split(/\s+/).length <= 4))) || (near(raised) && ((YESAFTER.test(x) && !everydayTopic(m.content)) || unfine(m.content)))) { asked.add(m); no = false; if (unfine(m.content)) { back.add(m); if (!YESAFTER.test(x) && !UNDOES.test(x)) again.add(m); } else if (YESAFTER.test(x) && !allSafe(x.replace(/^\W*(?:(?:oh|no|wait|actually|yes|yeah|yep|well)\b[,.! ]*)+/, ''))) back.add(m); }
@@ -215,10 +218,10 @@ export function concernIn(msgs, now = Date.now()) {
     known.set(m, ['self']); return ['self'];
   };
   // Asked whether anyone is in danger (doubt.js), and the answer isn't a clear no.
-  const own = (m) => { const k = [...new Set([...helpKinds(m.content), ...(flagged.get(m.id) || []), ...(back.has(m) || (asked.has(m) && !quiet.has(m)) && (maybeYes(m.content, dire.has(m)) || drowsy.has(m)) ? ['danger', 'distress'] : [])])]; return k.length ? k : clearly(m); };
+  const own = (m) => { const k = [...new Set([...helpKinds(m.content), ...(flagged.get(m.id) || []), ...(back.has(m) || (asked.has(m) && !quiet.has(m)) && (maybeYes(m.content, dire.has(m)) || unsure.has(m) || drowsy.has(m)) ? ['danger', 'distress'] : [])])]; return k.length ? k : clearly(m); };
   // Answered with the fixed words, though nothing in it matched: the AI had noticed.
   const kindsOf = (m) => { const k = own(m); if (k.length || m === last) return k; const reply = list[list.indexOf(m) + 1]; return reply?.role === 'assistant' && isFixed(reply.content) ? kindsOfFixed(reply.content) : k; };
-  const here = kindsOf(last), now1 = () => ({ level: 'now', read: !helpKinds(last.content).length && !(flagged.get(last.id) || []).length && clearly(last).length > 0, answered: back.has(last) || asked.has(last) && (maybeYes(last.content, dire.has(last)) || drowsy.has(last)), kinds: here, text: last.content, last: last.content, since: when(last) });
+  const here = kindsOf(last), now1 = () => ({ level: 'now', read: !helpKinds(last.content).length && !(flagged.get(last.id) || []).length && clearly(last).length > 0, answered: back.has(last) || asked.has(last) && (maybeYes(last.content, dire.has(last)) || unsure.has(last) || drowsy.has(last)), kinds: here, text: last.content, last: last.content, since: when(last) });
   // "It isn't fine" while an earlier danger is still close belongs to that one, with its own words.
   const more = again.has(last) && !helpKinds(last.content).length && !(flagged.get(last.id) || []).length && !clearly(last).length; if (here.length && !more) return now1();
   // Each danger is followed on its own, so a newer one never hides an older one. The
@@ -229,7 +232,7 @@ export function concernIn(msgs, now = Date.now()) {
     const kinds = kindsOf(said[i]); if (!kinds.length) continue;
     // Only an unclear answer to the question, and nothing in it but that: one message that is
     // plainly about something else is enough, in any language. Any sign keeps it close.
-    const unclear = asked.has(said[i]) && answerIn(said[i].content, dire.has(said[i])) === null && !helpKinds(said[i].content).length && !(flagged.get(said[i].id) || []).length;
+    const unclear = asked.has(said[i]) && (answerIn(said[i].content, dire.has(said[i])) === null || unsure.has(said[i])) && !helpKinds(said[i].content).length && !(flagged.get(said[i].id) || []).length;
     const pressed = cleared.get(said[i].id), after = said.slice(i + 1).filter((m) => !pressed || when(m) > pressed), harm = kinds.some((k) => HARM.includes(k)), other = aboutWhom(said[i].content) !== 'me', grave = kinds.some((k) => k !== 'medical') || EXPOSED.test(low(said[i].content)); let level = pressed ? 'open' : 'near', calm = 0, claimed = false, byPress = !!pressed, eased = !!pressed, settled = !!pressed && !kinds.includes('self') && !harm; const guess = guessed.has(said[i].id) && !helpKinds(said[i].content).length && !clearly(said[i]).length && !asked.has(said[i]); let denied = false;
     for (const [at, m] of after.entries()) {
       // The saved press is about the danger just before it, not an older or newer one.

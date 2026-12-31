@@ -45,6 +45,8 @@ Nothing deploys on a push. To release: GitHub > Actions > **Release to productio
 
 **First release with the AI budget**
 
+- [ ] Closed beta: `BETA_CODES` secret set (`cd server && npx wrangler secret put BETA_CODES`). Without it nobody new gets in. To end a code, set the list again without it; people already in stay in
+- [ ] Closed beta: after the release, a wrong code is refused on the live site and a right one works
 - [ ] `ADMIN_TOKEN` secret set
 - [ ] Owner setup in `AI_BUDGET.md` finished, and a test alert received
 

@@ -9,3 +9,4 @@ public/models/
 .e2e-dist-new/
 dist-bench/
 scripts/space-assets/__pycache__/
+.e2e-dist-beta/
