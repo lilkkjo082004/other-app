@@ -186,7 +186,7 @@ How it works and how to set it up: `AI_BUDGET.md`.
 
 ## 2026-12-25: Emergencies, live tests and new companions
 
-- **Fixed emergency wording:** accepted for development only. It may change, and a qualified clinician must review it before release.
+- **Fixed emergency wording:** accepted for development only. It may change, and a qualified clinician must review it before the public launch (a closed beta may start without it, 2026-12-31).
 - **Live AI tests:** not yet. They wait until the review findings are fixed and checked again.
 - **New companions** can't see or change projects and tasks from before they joined, unless the person shares them again.
 - **Pull requests 14, 15 and 16** can be closed. Their branches stay.
@@ -262,6 +262,11 @@ How it works and how to set it up: `AI_BUDGET.md`.
 - Paid live tests are still not authorized. Nothing is merged or deployed. All four release blockers stay open.
 
 *As built:* `SAFETY.md`. On unless a build sets `VITE_CHECK_EVERY=0`.
+
+## 2026-12-31: a closed beta without the clinician's review
+
+- **A small invited closed beta may start before a clinician has reviewed the fixed emergency wording. The public launch may not.** Every other release blocker still stops the beta too.
+- The app is on a public website, so a closed beta first needs a way to let in only invited people (`beta_access` in `release-blockers.json`).
 
 ## Still open
 

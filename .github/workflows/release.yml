@@ -21,6 +21,11 @@ on:
         description: Commit on main to release (blank = latest)
         type: string
         default: ''
+      audience:
+        description: Who it is for (a closed beta may start without the clinician's review)
+        type: choice
+        options: [public, closed beta]
+        default: public
       parts:
         description: What to release
         type: choice
@@ -64,6 +69,7 @@ jobs:
         name: Resolve the commit and confirm it is on main
         env:
           WANT: ${{ inputs.commit }}
+          AUDIENCE: ${{ inputs.audience }}
         run: |
           sha=$(git rev-parse --verify --end-of-options "${WANT:-$GITHUB_SHA}^{commit}")
           git merge-base --is-ancestor "$sha" origin/main || { echo "::error::$sha is not on main."; exit 1; }
@@ -71,7 +77,7 @@ jobs:
           # keep readable backups, so they can never be released
           # (docs/ROLLBACK_PLAN.md).
           git cat-file -e "$sha:docs/BACKUP_INVENTORY.md" 2>/dev/null || { echo "::error::$sha is from before private conversations were protected. See docs/ROLLBACK_PLAN.md."; exit 1; }
-          git show "$sha:docs/release-blockers.json" | node scripts/release-blockers.mjs
+          git show "$sha:docs/release-blockers.json" | node scripts/release-blockers.mjs "$([ "$AUDIENCE" = "closed beta" ] && echo beta || echo public)"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
           echo "Releasing $(git log -1 --format='%h' "$sha")" >> "$GITHUB_STEP_SUMMARY"
 
