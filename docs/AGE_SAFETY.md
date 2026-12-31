@@ -15,6 +15,18 @@ Owner's directives of 27 December 2026, 9:00, 11:05 and 11:43 pm, and the two st
 
 What is about somebody else, the past or fiction shouldn't count at all. Where that isn't clear it is a hint. Hearing this in words is never complete: `SAFETY.md` has the numbers.
 
+### In other languages (Y6, 2026-12-31)
+
+Until now the other languages mostly knew only "I am 15 years old". `lib/youthabroad.js` adds the kinds English already had: a minor, 18 in some time, not 18 yet, lying about the age, and an age without "years". Spanish, Portuguese, French, Italian, German, Dutch, Swedish and Polish have every kind; Russian, Ukrainian, Turkish, Indonesian, Tagalog, Arabic, Hebrew, Hindi, Chinese, Japanese, Korean and Greek the plainest ones. An age that is only a number ("en realidad tengo quince") counts, and can be put right in Settings.
+
+| Lists by the builder (`test/cases/round30/`), **first run** | Before | Then |
+|---|---|---|
+| c: 29 statements by young people heard | 3 | 14 |
+| d: 20 more, after c's misses were fixed | 1 | 11 |
+| c and d: 38 by adults or about somebody else, misread | 0 | 1 |
+
+What was missed was fixed afterwards, so the lists are used up. **In new words about half may still be missed.** An AI wrote the words, and no native speaker has read them.
+
 ## What is kept when the words are deleted
 
 **The account knows from the first save on.** When a message that says it reaches the server, the server makes its own mark at once, also from an older app, and the AI route goes by it. Nothing has to be deleted first. An account from before this version is read through once.

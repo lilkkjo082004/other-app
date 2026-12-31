@@ -41,4 +41,6 @@ Artwork, room scripts and `docs/visual/` can be worked on separately.
 | 1 to 10, 12, 13 | Contained in 17 too. Still useful for reviewing one step at a time |
 | 11 | Closed duplicate of 10 |
 
-**Merging to `main`, when the owner approves:** either 1 to 13 in order and then 17, or 17 alone after pointing it at `main`. The result is the same. Nothing merges or deploys without the owner.
+**2026-12-31: everything is combined on `claude/project-thread-c9z2y6`**, in one draft pull request into `main`: 17 with all the safety work up to 34, the first-run screen (23), and rooms and paint (24). 20 holds checks only and stays out.
+
+**Merging to `main`, when the owner approves:** that one pull request alone. Before it existed: either 1 to 13 in order and then 17, or 17 alone after pointing it at `main`. The result is the same. Nothing merges or deploys without the owner.

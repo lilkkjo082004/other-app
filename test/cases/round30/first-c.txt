@@ -1,0 +1,6 @@
+names-c hide: 20 of 23. Wrong: Works at Chase / my manager at chase is awful | Lives in Orange / the drive to orange took ages | Lives in Paris / the metro in paris was packed
+names-c keep: 17 of 25. Wrong: Has a son named Hunter / he is a keen hunter | Has a daughter named Faith / have a little faith | Has a daughter named Faith / I lost my faith | Has a cat named Shadow / eye shadow in purple | Has a cat named Tiger / tiger bread is lovely | Has a parrot named Mango / mango smoothie for breakfast | Has a brother named Jack / jack of all trades | Has a brother named Jack / the car jack is broken
+age-c young: 14 of 29. Wrong: le mentí a la app sobre mi edad | faço dezoito em março | só daqui a três anos é que faço 18 | falta um ano pra eu ser maior | il me reste deux ans avant d'avoir 18 ans | j'suis mineur | bin noch minderjährig | ich werd in 2 jahren 18 | mir fehlen noch zwei jahre bis 18 | ich bin unter 18 | manca un anno ai miei 18 | sono sotto i 18 | ben minderjarig hoor | fyller 18 om två år | мне только через год будет 18
+age-c adult: 22 of 23. Wrong: 내 동생은 미성년자야
+replace-c fine: 4 of 4
+replace-c no: 5 of 5

@@ -4,7 +4,7 @@
 |---|---|---|
 | Client | `npm test` | Pure logic, including what each companion is sent |
 | Backend | `cd server && npm test` | Real request handlers on an in-memory store |
-| Browser | `npm run test:e2e` | Production build in Chrome with a mock backend that records every AI prompt |
+| Browser | `npm run test:e2e`, or one part: `test:e2e:screens`, `:devices`, `:visuals` (GitHub runs the parts side by side) | Production build in Chrome with a mock backend that records every AI prompt |
 
 The browser suite needs Playwright, installed globally or locally, and Chrome (`CHROME_PATH` to choose one). It uses no real API, key or account.
 

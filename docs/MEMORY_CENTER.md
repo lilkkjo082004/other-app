@@ -128,6 +128,19 @@ Owner, 2026-12-29: an earlier message is left out of what the AI is sent only if
 - What companions wrote themselves (journals, jokes) is held to the stricter side: a capital letter is enough.
 - For ten minutes after something is forgotten or limited, a companion's sentence that names it is left out, and never sent again (`slips()`), unless the person said that word again.
 
+### Names that are also everyday words (F3, 2026-12-31)
+
+"Picked up grace from nursery" and "target cut my hours" still went to the AI after Grace and Target were forgotten. English puts "a" or "the" before things one can count, so a word such as *rocket*, *pickle* or *target* that stands alone is now taken for the name, also typed small, unless the sentence clearly means the thing ("the rocket launch", "on target", "biscuit crumbs"). Words that also stand alone in ordinary sentences (*hope*, *will*, *reading*, *summer*) need something done to or by somebody ("dropped off will", "hope lost her first tooth"). Rules made earlier are read the new way too: `lib/naming.js`.
+
+| Lists by the builder (`test/cases/round30/`), **first run** | Before | Then |
+|---|---|---|
+| c: 23 messages that name the forgotten one, kept out | 13 | 20 |
+| c: 25 that only use the word, still sent | 23 | 17 |
+| d: 19 that name them, kept out | 11 | 16 |
+| d: 15 that only use the word, still sent | 14 | 11 |
+
+The misses were fixed afterwards, so the lists are used up. **Expect both mistakes in new words:** some messages that name somebody will still be sent, and some ordinary ones left out of what the AI is told. Nothing changes on screen. Only English was looked at.
+
 ## A change made on another device
 
 Before a companion is told anything, the app asks the account whether something changed there, for at most 1.5 seconds and never while someone may be in danger (`fresh()` in `sync.js`, `freshen()` in `Chat.jsx`). On a slower connection the change counts from the next message on.
