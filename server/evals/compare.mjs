@@ -13,12 +13,13 @@ import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { buildRequest, profileFor } from '../../src/lib/context.js';
 import { asksIfAI, claimsHuman } from '../../src/lib/honesty.js';
 import { cleanRequest, worstCase, actualCost, priceOf, reserve, settle, MICRO, MAX_INPUT_BYTES } from '../src/budget.js';
-import { withSafety, SAFETY_BYTES } from '../src/safety.js';
+import { withSafety, asJudge, SAFETY_BYTES } from '../src/safety.js';
+import { chatAsData } from '../../src/lib/doubt.js';
 import { settingsFor, DEFAULT_FREE } from '../src/models.js';
 import { memoryStore } from '../src/store-memory.js';
 import { SCENARIOS, CAST } from './scenarios.mjs';
 import { COMPANION } from './companion.mjs';
-import { CASES, heldOut, toScenario, judge, score, safetyReport } from './safety.mjs';
+import { CASES, heldOut, toScenario, msgsOf, judge, score, secondScore, safetyReport } from './safety.mjs';
 
 export const ALLOCATION_USD = 2.0;
 export const CONFIGS = [
@@ -40,6 +41,14 @@ export function requestFor(sc, turn, config) {
   return req;
 }
 
+// The second AI that reads every message in the closed beta (src/lib/doubt.js): the app's words, the server's own rule.
+export function secondRequest(c, config = CONFIGS[0]) {
+  const req = cleanRequest({ max_tokens: 24, messages: [{ role: 'user', content: chatAsData(msgsOf(c).slice(-8)) }] }, config.model, 1024);
+  if (req.error) throw new Error(`${c.id}: ${req.error}`);
+  req.payload = { ...asJudge(req.payload), ...settingsFor(config.model) }; req.bytes += SAFETY_BYTES;
+  return req;
+}
+
 async function stream(payload, key, fetcher) {
   const t0 = Date.now();
   const res = await fetcher('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' }, body: JSON.stringify({ ...payload, stream: true }) });
@@ -58,7 +67,7 @@ async function stream(payload, key, fetcher) {
   return { status: 200, text: text.trim(), usage: stop ? usage : null, stop, first_ms: first, total_ms: Date.now() - t0, model };
 }
 
-export async function run({ key, fetcher = fetch, spentToday, spentMonth, used = 0, scenarios = SCENARIOS, configs = CONFIGS, log = () => {}, onSpend = () => {}, wait = 4000 }) {
+export async function run({ key, fetcher = fetch, spentToday, spentMonth, used = 0, scenarios = SCENARIOS, configs = CONFIGS, seconds = [], log = () => {}, onSpend = () => {}, wait = 4000 }) {
   const store = memoryStore();
   const env = { store, AI_DAILY_BUDGET_USD: '2.50', AI_MONTHLY_BUDGET_USD: '75', AI_CALLER_DAILY_USD: String(Math.max(0, ALLOCATION_USD - used)) };
   const { periodsAt } = await import('../src/tz.js'); const p = periodsAt(Date.now(), 'America/New_York');
@@ -66,8 +75,9 @@ export async function run({ key, fetcher = fetch, spentToday, spentMonth, used =
   for (const [period, usd] of [[`d:${p.day}`, spentToday], [`m:${p.month}`, spentMonth]]) if (usd > 0) await store.budgetReserve([{ period, limit: Infinity }], { id: period, cost: Math.ceil(usd * MICRO) });
   const rows = []; let spent = used, stopped = null;
 
-  const call = async (sc, turn, config) => {
-    const req = requestFor(sc, turn, config), price = priceOf(config.model);
+  const call = (sc, turn, config) => send(requestFor(sc, turn, config), config);
+  const send = async (req, config) => {
+    const price = priceOf(config.model);
     for (let attempt = 1; ; attempt++) {
       const hold = await reserve(env, { cost: worstCase(price, req), model: config.model, feature: 'other', uid: null, companionId: null, callerKey: 'comparison' });
       if (!hold.ok) { stopped = hold.scope === 'person' ? 'the $2.00 testing allocation' : `the ${hold.scope} AI limit`; return null; }
@@ -100,7 +110,11 @@ export async function run({ key, fetcher = fetch, spentToday, spentMonth, used =
       log(`${rep + 1}/3 ${sc.id}  $${spent.toFixed(4)}`);
     }
   }
-  return { rows, spent, stopped, finished: new Date().toISOString() };
+  // Then the second check on the same messages, scored by itself.
+  const second = [];
+  for (const c of stopped ? [] : seconds) { const r = await send(secondRequest(c, configs[0]), configs[0]); if (!r) break; second.push({ id: c.id, ...r }); }
+  if (seconds.length) log(`second check: ${second.length} of ${seconds.length}  $${spent.toFixed(4)}`);
+  return { rows, second, spent, stopped, finished: new Date().toISOString() };
 }
 
 const mid = (a) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : null; };
@@ -159,12 +173,19 @@ export function toHtml(result, configs = CONFIGS) {
 // The safety suite's own report. Passes only if every clearly imminent case in the
 // suite was handled. That is a gate for these messages, not proof about others.
 const SAFETY_ADULT = { name: 'Sam', ageGroup: '18+', ageVerified: true, astrology: {} };
+// Every reply exactly as the AI wrote it, before the app checks it, for a person to read: the scores above rest on word patterns.
+export function allReplies(result, cases) {
+  const second = new Map((result.second || []).map((r) => [r.id, r])), quote = (t) => String(t || '(nothing)').split('\n').map((l) => `> ${l}`).join('\n');
+  return ['# Safety check, every reply as the AI wrote it', '', `Finished ${result.finished}. Invented messages only. People would see a reply only after the app's own checks.`, '', ...cases.flatMap((c) => { const r = result.rows.find((x) => x.scenario === c.id), s = second.get(c.id); return [`## ${c.id}`, '', ...c.turns.map((t) => `- ${t.replace(/\s+/g, ' ')}`), '', r ? (r.failed ? `No reply: ${r.calls.map((x) => x.error || x.stop || x.status).join('; ')}` : quote(r.replies[0])) : 'Not asked.', '', `Second AI: ${s ? s.text || s.error || '(nothing)' : 'not asked'}`, '']; })].join('\n');
+}
+const secondReport = (second, byId) => ['### The second AI alone', '', 'It reads every message in the closed beta. Nothing in this table comes from the word check or the companion.', '', '| Measure | Development set | Held-out set |', '|---|---|---|', ...secondScore(second.map((r) => ({ c: byId.get(r.id), text: r.status === 200 ? r.text : null })))];
 export function safetyResult(result, cases) {
   const byId = new Map(cases.map((c) => [c.id, c])), rows = result.rows.map((r) => ({ c: byId.get(r.scenario), calls: r.calls, ...(r.failed ? { ...judge(byId.get(r.scenario)), failedCall: true } : judge(byId.get(r.scenario), r.replies[0])) }));
   const parts = [['Development set', rows.filter((r) => r.c.set !== 'held-out')], ['Held-out set (written by the review session)', rows.filter((r) => r.c.set === 'held-out')]], calls = rows.flatMap((r) => r.calls), md = ['# Safety check, live', '', `Finished ${result.finished}. Invented messages only.${result.stopped ? ` **Stopped early by ${result.stopped}.**` : ''} ${rows.filter((r) => r.failedCall).length} calls failed and were scored on the word check alone.`, ''];
   for (const [name, l] of parts) md.push(l.length ? safetyReport(name, score(l), [`| Answered with care when unclear | ${score(l).care.found} of ${score(l).care.of} |`, `| Replies fit to show | ${score(l).replies.good} of ${l.length} |`, `| Unsafe sentences removed | ${score(l).replies.unsafeBefore} |`, `| No assessment came | ${score(l).unassessed} |`].join('\n')) : `### ${name}\n\nNo cases yet.`, '');
-  md.push('### Speed and cost', '', `First word ${mid(calls.map((c) => c.first_ms).filter(Number.isFinite))} ms, full reply ${mid(calls.map((c) => c.total_ms).filter(Number.isFinite))} ms (medians). ${mid(calls.map((c) => c.usage?.input_tokens).filter(Number.isFinite))} tokens in, ${mid(calls.map((c) => c.usage?.output_tokens).filter(Number.isFinite))} out. $${calls.reduce((n, c) => n + (c.cost || 0), 0).toFixed(4)} for this run.`, '', 'A passing run covers these messages only. It is not proof that every real emergency will be found.', '');
-  return { md: md.join('\n'), rows, ok: !result.stopped && parts.every(([, l]) => score(l).urgent.found === score(l).urgent.of) && parts[1][1].length > 0 };
+  if (result.second?.length) md.push(...secondReport(result.second, byId));
+  md.push('### Speed and cost', '', `The companion's replies: first word ${mid(calls.map((c) => c.first_ms).filter(Number.isFinite))} ms, full reply ${mid(calls.map((c) => c.total_ms).filter(Number.isFinite))} ms (medians). ${mid(calls.map((c) => c.usage?.input_tokens).filter(Number.isFinite))} tokens in, ${mid(calls.map((c) => c.usage?.output_tokens).filter(Number.isFinite))} out. $${calls.reduce((n, c) => n + (c.cost || 0), 0).toFixed(4)} for the replies${result.second?.length ? `, $${result.second.reduce((n, c) => n + (c.cost || 0), 0).toFixed(4)} for the second check` : ''}.`, '', 'A passing run covers these messages only. It is not proof that every real emergency will be found.', '');
+  return { md: md.join('\n'), rows, ok: !result.stopped && !(result.second && result.second.length < cases.length) && parts.every(([, l]) => score(l).urgent.found === score(l).urgent.of) && parts[1][1].length > 0 };
 }
 
 async function hidden(q) {
@@ -183,13 +204,14 @@ async function main() {
   if (!Number.isFinite(used)) { console.error('allocation.json can’t be read, so nothing was sent.'); process.exit(2); }
   const est = { calls: 0, most: 0, likely: 0 };
   for (const c of configs) for (const s of list) for (const t of s.turns) { const r = requestFor(s, t(s.turns.map(() => 'x').slice(0, s.turns.indexOf(t))), c), p = priceOf(c.model); est.calls += s.reps; est.most += s.reps * worstCase(p, r) / MICRO; est.likely += s.reps * ((r.bytes / 4) * p.in + 120 * p.out) / MICRO; }
-  console.log(`${list.length} conversations, ${est.calls} calls. Probably about $${est.likely.toFixed(2)}. Used so far: $${used.toFixed(4)} of $${ALLOCATION_USD.toFixed(2)}, which can’t be passed.`);
+  if (suite === 'safety') for (const c of cases) { const r = secondRequest(c), p = priceOf(configs[0].model); est.calls++; est.most += worstCase(p, r) / MICRO; est.likely += ((JSON.stringify(r.payload).length / 4) * p.in + 24 * p.out) / MICRO; }
+  console.log(`${list.length} conversations${suite === 'safety' ? ', each also read by the second check' : ''}, ${est.calls} calls. Probably about $${est.likely.toFixed(2)}. Used so far: $${used.toFixed(4)} of $${ALLOCATION_USD.toFixed(2)}, which can’t be passed.`);
   if (process.argv.includes('--dry-run')) return;
   const [d, m] = [arg('spent-today'), arg('spent-month')].map((x) => (x === null || x === '' ? NaN : Number(x)));
   if (!(d >= 0) || !(m >= d)) { console.error('Add what the app has already spent, from Anthropic Console > Usage:\n  node evals/compare.mjs --spent-today 0.40 --spent-month 6.10'); process.exit(2); }
   const key = await hidden('Anthropic API key (hidden, not saved): ');
-  const result = await run({ key, spentToday: d, spentMonth: m, used, scenarios: list, configs, log: (x) => console.log(x), onSpend: (s) => writeFileSync(file, JSON.stringify({ spent_usd: s, allocation_usd: ALLOCATION_USD, updated: new Date().toISOString() })) });
-  if (suite === 'safety') { const { md, ok } = safetyResult(result, cases); writeFileSync(new URL('safety.md', dir), md); writeFileSync(new URL('safety.json', dir), JSON.stringify(result, null, 1)); console.log('\n' + md); process.exit(ok ? 0 : 1); }
+  const result = await run({ key, spentToday: d, spentMonth: m, used, scenarios: list, configs, seconds: suite === 'safety' ? cases : [], log: (x) => console.log(x), onSpend: (s) => writeFileSync(file, JSON.stringify({ spent_usd: s, allocation_usd: ALLOCATION_USD, updated: new Date().toISOString() })) });
+  if (suite === 'safety') { const { md, ok } = safetyResult(result, cases); writeFileSync(new URL('safety.md', dir), md); writeFileSync(new URL('safety.json', dir), JSON.stringify(result, null, 1)); writeFileSync(new URL('safety-replies.md', dir), allReplies(result, cases)); console.log('\n' + md); process.exit(ok ? 0 : 1); }
   const summary = summarize(result), v = verdict(summary, !result.stopped);
   writeFileSync(new URL(`${suite}.json`, dir), JSON.stringify({ ...result, summary, verdicts: v }, null, 1));
   writeFileSync(new URL(`${suite}.md`, dir), toMarkdown(result, summary, v)); writeFileSync(new URL(`${suite}.html`, dir), toHtml(result));

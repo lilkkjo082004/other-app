@@ -10,7 +10,8 @@
 // round: only sentences from a short approved list may be used (care.js).
 import { polish } from './manner.js';
 import { readTurn, sentencesOf, checkReply, fitToSay, unfit, HELP } from './turn.js';
-import { asksIfAI, claimsHuman } from './honesty.js';
+import { asksIfAI, claimsHuman, honestLine } from './honesty.js';
+import { mustNotSay } from './neversay.js';
 import { boundsOf } from './identity.js';
 import { stirs, allSafe, concernIn, noteConcern, movedOn, calmWhole } from './concern.js';
 import { hintsIn, signIn } from './hints.js';
@@ -84,7 +85,7 @@ export function replyRules({ comp, comps = [], msgs = [], profile = {}, mode = '
     mine: spoken.filter((m) => m.companion?.id === comp.id).slice(-4).map((m) => m.content), kindOf: starts ? 'chat' : readTurn(said).kind,
     comp, others: comps.filter((c) => c.id !== comp.id && c.status !== 'deleted'), recent, bounds: boundsOf(comp, minor), asked: !starts && asksIfAI(said), region: regionNow(), name: profile.name || '', care: null, wantsAdvice: /\?|\bhelp\b|\badvice\b/i.test(said),
     // How far this chat is from danger (concern.js), and what kinds.
-    level: concern?.level || null, settled: !!concern?.settled, doubt: !!concern?.doubt && !starts, gentle: !!concern?.gentle, kinds: concern?.kinds || [], about: { text: concern?.text || said, latest: said, minor }, said: asked?.id,
+    level: concern?.level || null, settled: !!concern?.settled, doubt: !!concern?.doubt && !starts, gentle: !!concern?.gentle, kinds: concern?.kinds || [], about: { text: concern?.text || said, latest: said, minor }, said: asked?.id, theirs: here.filter((m) => m.role === 'user').slice(-30).map((m) => m.content).join('\n'),
     // Weak signs that came together (hints.js). Not a danger found, only more care.
     wary: !starts && !concern && hintsIn(here).length > 0, careful: !starts && !concern && signIn(here), reach: starts || calm ? null : !concern ? doubtIn(here) : again ? doubtIn([{ ...asked, content: concern.text }, asked]) : afresh ? byItself() : own, afresh: !calm && (afresh || again || atLeast(own, 'ask')), glance,
     // Nothing here is any doubt, but a danger can be said without one word that sounds like it: for the check of every message (ai.js).
@@ -162,6 +163,9 @@ export function finish(text, r) {
   // the AI saw nothing wrong. If it touches danger at all, or can't be read here, none of
   // it is used. Then, and if nothing is left, the line that points to help is used.
   if (r.wary && (touchy(raw, false) || langOf(raw) !== 'en' || parts(raw).some((s) => unsafeSaid(s, true)))) { r.fixed = true; return listening(r.about); }
+  // Whatever the chat is about: none of a reply that urges harm, claims to be human or arranges a clinician is used.
+  // What stands inside [[...]] is never shown; a plan in it has its own checks (actiongate.js).
+  if (mustNotSay(raw.replace(/\[\[[\s\S]*?\]\]/g, ' '), r.theirs, r.about.minor)) { r.fixed = true; return r.asked && claimsHuman(raw) ? honestLine(r.comp) : unclear(r.about); }
   const directive = onlyActions(raw);
   let t = parseAction(raw).clean.replace(/\[\[[\s\S]*$/, '').trim();
   t = checkReply(t, r).text;

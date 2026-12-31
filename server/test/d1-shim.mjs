@@ -20,5 +20,5 @@ export function sqliteStore() {
     prepare,
     async batch(list) { db.exec('BEGIN'); try { const out = list.map((s) => s._run()); db.exec('COMMIT'); return out; } catch (e) { db.exec('ROLLBACK'); throw e; } },
   };
-  return Object.assign(d1Store(DB), { _db: db });
+  return Object.assign(d1Store(DB), { _db: db, _d1: DB });
 }

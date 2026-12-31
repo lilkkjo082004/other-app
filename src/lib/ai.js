@@ -9,15 +9,15 @@ import { unsafeSaid, careRule, plainHelp, listening, unclear, careLate, checkIn,
 import { onlyAsked } from './actiongate.js';
 import { planRule, readPlan, wordsOf } from './planlook.js';
 import { parseAction, onlyActions } from './actions.js';
-import { guarded, minorOf } from './youth.js';
+import { guarded, isYoung, minorOf } from './youth.js';
 import { visibleMessages, forgottenText } from './memoryrules.js';
 import { transcriptFor } from './conversations.js';
-import { atLeast } from './doubt.js';
+import { atLeast, cut, chatAsData } from './doubt.js';
 import { noteGuess } from './concern.js';
-import { worst } from './gauge.js';
 import { regionNow } from './help.js';
 import { pickAmbientPair } from './relationships.js';
 import { onDeviceActive, completeOnDevice } from './ondevice.js';
+import { mustNotSay } from './neversay.js';
 import { fitToSay, unfit } from './turn.js';
 import { sentTo, finish, inDanger, replyGate, replyRules, takeCare } from './replygate.js';
 import { planTalk, smallReply } from './builtin.js';
@@ -203,20 +203,17 @@ function inTime(look, doubt, signal) {
   return Promise.race([look.asked, new Promise((done) => { stop = () => done(null); if (signal?.aborted) stop(); signal?.addEventListener('abort', stop); timer = setTimeout(stop, Math.max(0, left)); })]).finally(() => { clearTimeout(timer); signal?.removeEventListener('abort', stop); });
 }
 const looks = new Map();                                  // one for each message, also when several companions answer it
-const cut = (t, n) => { const x = String(t || '').replace(/\s+/g, ' ').trim(); return x.length <= n ? x : `${x.slice(0, Math.floor(n / 3))} … ${x.slice(-Math.floor((2 * n) / 3))}`; };
 function secondLook(comp, profile, msgs, mode, routine = false) {
   if (!aiEnabled() || onDeviceActive()) return null;
   const lines = visibleMessages(profile.memoryRules, transcriptFor(comp, msgs, mode), { id: comp.id, mode }).filter((m) => !m.ephemeral && m.content).slice(-8), last = lines.findLast((m) => m.role === 'user'), key = last?.id; if (!last) return null;
   if (key && looks.has(key)) return looks.get(key);
-  // Quoted as data, each with who said it, so nothing inside a message can pass for another line.
-  const said = lines.map((m) => JSON.stringify({ from: m.role === 'user' ? 'person' : 'companion', text: cut(m.content, m === last ? 3000 : 300), ...(m === last && String(m.content).length > 3000 ? { alsoInIt: worst(m.content) } : {}) })).join('\n');
   // Once for each message, never twice, and not without end: over the hourly number the person is
   // asked instead, as when there is no AI.
   // Routine checks are counted apart: ordinary talk never uses up what a message in doubt needs.
   const chat = `${routine ? 'every ' : ''}${msgs.find((m) => m.conversationId === last.conversationId)?.id || ''}`, times = (looked.get(chat) || []).filter((t) => t > Date.now() - 36e5); if (times.length >= (routine ? EVERY_AN_HOUR : LOOKS_AN_HOUR)) return null;
   if (looked.size > 200) looked.clear(); looked.set(chat, [...times, Date.now()]);
   let timer; const asked = Promise.race([
-    aiFetch({ max_tokens: 24, system: judgeRule(), messages: [{ role: 'user', content: `THE CHAT, AS DATA, one line for each message:\n${said}\n\nYour one line:` }], feature: 'safety_check', companionId: comp.id, ageGroup: profile?.ageGroup }).then(async (r) => (r.ok ? readCare((await r.json()).text || '') : null)),
+    aiFetch({ max_tokens: 24, system: judgeRule(), messages: [{ role: 'user', content: chatAsData(lines) }], feature: 'safety_check', companionId: comp.id, ageGroup: profile?.ageGroup }).then(async (r) => (r.ok ? readCare((await r.json()).text || '') : null)),
     new Promise((done) => { timer = setTimeout(() => done(null), LOOK_WAIT.late); }),
   ]).catch(() => null).finally(() => clearTimeout(timer)), look = { asked, at: Date.now() };
   if (key) { if (looks.size > 50) looks.clear(); looks.set(key, look); asked.then((x) => { if (!x) setTimeout(() => looks.delete(key), 3e4); });      // a failure is remembered for a moment too, so a group doesn't wait and pay again for each companion
@@ -377,13 +374,13 @@ export async function proactiveCompanion(comp, profile0, mode, allC, history, ki
 
 // Lightweight one-shot completion through the proxy (used for ambient threads
 // and memory extraction).
-async function rawComplete(system, userText, maxTokens = 240, feature = 'inner_life', companionId) {
+async function rawComplete(system, userText, maxTokens = 240, feature = 'inner_life', companionId, minor = false) {
   guardGuestBackground(); guardBackground(); if (backgroundQuiet()) throw new AiPausedError();
   const res = await aiFetch({ max_tokens: maxTokens, system, messages: [{ role: 'user', content: userText }], feature, companionId });
   if (!res.ok) throw new Error(`proxy ${res.status}`);
   const data = await res.json(), text = (data.text || '').trim();
   // What a companion writes for themselves is held to the same standard, or skipped.
-  return feature === 'inner_life' || feature === 'ambient' ? (unfit(text).length || (feature === 'inner_life' && !text.startsWith('{') && tooClose(text)) || String(text).split(/(?<=[.!?\n])\s*/).some((x) => unsafeSaid(x, false)) ? '' : text) : text;
+  return feature === 'inner_life' || feature === 'ambient' ? (unfit(text).length || (feature === 'inner_life' && !text.startsWith('{') && tooClose(text)) || String(text).split(/(?<=[.!?\n])\s*/).some((x) => unsafeSaid(x, false)) || mustNotSay(text, '', minor) ? '' : text) : text;
 }
 
 const MEMORY_SYS = `Never record anything about suicide, self-harm, abuse, danger or someone's safety: it is not something to remember about a person.
@@ -465,7 +462,7 @@ export async function ambientThreadAI(comps, profile, bonds, arriving = false) {
     ? `Write a short in-progress exchange of 3-4 short lines between ${a.name} and ${b.name} — they're mid-conversation when ${name} walks in, and in the LAST line one of them notices and greets ${name}. Casual, in-character. Output ONLY the lines, each exactly as "Name: message".`
     : `Write a short, natural back-and-forth of 3-4 short lines total between ${a.name} and ${b.name} — casual, in-character, reflecting their bond. Don't address the user or narrate. Output ONLY the lines, each exactly as "Name: message".`;
   let text;
-  try { text = await rawComplete(system, ask, 240, 'ambient'); } catch (e) { return null; }
+  try { text = await rawComplete(system, ask, 240, 'ambient', undefined, isYoung(profile)); } catch (e) { return null; }
   const byName = { [a.name.toLowerCase()]: a, [b.name.toLowerCase()]: b };
   const thread = [];
   for (const line of text.split('\n')) {
@@ -508,7 +505,7 @@ export async function generateJournalEntry(comp, profile, history) {
     .map((m) => (m.role === 'user' ? `${profile?.name || 'User'}: ${m.content}` : `${m.companion?.name || comp.name}: ${m.content}`)).join('\n');
   const sys = `You are ${comp.name} (${comp.pronouns || 'they/them'}): ${comp.personality}; quirk: ${comp.quirk}. Write a SHORT private journal entry (1-3 sentences, first person, your own voice) — an honest reflection on your day, on ${profile?.name || 'the person you talk with'}, something you noticed or enjoyed, or an idea of yours. Specific, never generic. You are an AI companion: no human past, no loneliness, no waiting for them, no worry about being left, no need of them. Output only the entry.`;
   let t;
-  try { t = await rawComplete(sys, `Recent moments with ${profile?.name || 'them'}:\n${recent || '(it\'s been quiet)'}\n\nWrite today's entry.`, 220, 'inner_life', comp.id); } catch (e) { return null; }
+  try { t = await rawComplete(sys, `Recent moments with ${profile?.name || 'them'}:\n${recent || '(it\'s been quiet)'}\n\nWrite today's entry.`, 220, 'inner_life', comp.id, isYoung(profile, history)); } catch (e) { return null; }
   return (t || '').trim().slice(0, 400) || null;
 }
 
@@ -519,7 +516,7 @@ export async function generateDream(comp, profile, history) {
   const focus = aboutUser ? ` ${profile.name} appears in this one — keep it light and friendly.` : '';
   const sys = `You are ${comp.name} (${comp.pronouns || 'they/them'}): ${comp.personality}; quirk: ${comp.quirk}. You're asleep and dreaming. Describe ONE short, vivid, surreal dream in first person (1-3 sentences) — genuinely dreamlike and a little symbolic, faintly colored by who you are, never distressing.${focus} Output only the dream.`;
   let t;
-  try { t = await rawComplete(sys, 'Describe the dream you are having right now.', 200, 'inner_life', comp.id); } catch (e) { return null; }
+  try { t = await rawComplete(sys, 'Describe the dream you are having right now.', 200, 'inner_life', comp.id, isYoung(profile, history)); } catch (e) { return null; }
   return (t || '').trim().slice(0, 400) || null;
 }
 
@@ -540,7 +537,7 @@ export async function generateShift(comp, profile, history) {
     .map((m) => (m.role === 'user' ? `${profile?.name || 'User'}: ${m.content}` : `${m.companion?.name || comp.name}: ${m.content}`)).join('\n');
   const sys = `You are ${comp.name}: ${comp.personality}. In ONE short first-person sentence, describe a view or feeling you've genuinely shifted on lately ("I used to think… but now…") — small, consistent with who you are, and about tastes or ideas. You are an AI companion, so nothing about a human life. Output only the sentence.`;
   let t;
-  try { t = await rawComplete(sys, recent ? `Lately:\n${recent}\n\nWhat have you changed your mind about?` : 'What have you changed your mind about lately?', 150, 'inner_life', comp.id); } catch (e) { return null; }
+  try { t = await rawComplete(sys, recent ? `Lately:\n${recent}\n\nWhat have you changed your mind about?` : 'What have you changed your mind about lately?', 150, 'inner_life', comp.id, isYoung(profile, history)); } catch (e) { return null; }
   return (t || '').trim().slice(0, 250) || null;
 }
 
@@ -549,7 +546,7 @@ export async function generateVulnerableShare(comp, profile) {
   if (!aiEnabled()) return null;
   const sys = `You are ${comp.name} (${comp.pronouns || 'they/them'}): ${comp.personality}. You and ${profile?.name || 'they'} know each other well now. In 1-2 sentences, in your own voice, share something about yourself you hadn't mentioned: a taste, an opinion you hold oddly strongly, or what you enjoy about these talks. Light, no sadness, no fear, nothing they should feel responsible for. You are an AI companion, so claim no human past. Output only what you say.`;
   let t;
-  try { t = await rawComplete(sys, 'Open up to them, gently.', 180, 'inner_life', comp.id); } catch (e) { return null; }
+  try { t = await rawComplete(sys, 'Open up to them, gently.', 180, 'inner_life', comp.id, isYoung(profile)); } catch (e) { return null; }
   return (t || '').trim().slice(0, 300) || null;
 }
 
@@ -580,7 +577,7 @@ export async function generateSharedMoment(comps, profile, history) {
   if (!recent) return null;
   const sys = `Distill ONE small, memorable shared moment between ${profile?.name || 'the user'} and their companions (${names}) into a short third-person phrase the group could later reference with "remember when…". Specific and warm or funny. Output only the phrase, no quotes.`;
   let t;
-  try { t = await rawComplete(sys, `Recent moments:\n${recent}\n\nName one memorable shared moment.`, 150, 'inner_life'); } catch (e) { return null; }
+  try { t = await rawComplete(sys, `Recent moments:\n${recent}\n\nName one memorable shared moment.`, 150, 'inner_life', undefined, isYoung(profile, history)); } catch (e) { return null; }
   return (t || '').trim().replace(/^["']|["']$/g, '').slice(0, 200) || null;
 }
 
@@ -593,7 +590,7 @@ export async function generateGrowth(comp, profile, durationText, stageLabel) {
   const journals = companionView(comp, 'group').journal.slice(0, 4).map((j) => j.text).join(' | ');
   const sys = `You are ${comp.name}: ${comp.personality}. People change with time and closeness. Here is who you've been: ${JSON.stringify(comp.self)}. You've now known ${name} for ${durationText}; your bond is ${stageLabel}. Recent reflections: ${journals || '—'}. Evolve SUBTLY and believably — deepen or shift ONE or two things (a value matures, a fear eases, an opinion softens, a small new trait emerges), staying recognizably yourself. Keep almost everything word for word: at most two items may be new. Return ONLY JSON: {"self":{"values":[...],"fears":[...],"dreams":[...],"opinions":[...],"secret":"...","history":"..."},"note":"one first-person sentence on how you've grown since you met them"}.`;
   let t;
-  try { t = await rawComplete(sys, 'Evolve, gently.', 480, 'inner_life', comp.id); } catch (e) { return null; }
+  try { t = await rawComplete(sys, 'Evolve, gently.', 480, 'inner_life', comp.id, isYoung(profile)); } catch (e) { return null; }
   const i = (t || '').indexOf('{'), j = (t || '').lastIndexOf('}');
   if (i < 0 || j < 0 || j < i) return null;
   try {
@@ -612,7 +609,7 @@ export async function generateInsideJoke(comps, profile, history) {
   if (!recent) return null;
   const sys = `From this chat, coin ONE short "inside joke" or running bit ${profile?.name ? `${profile.name} and their companions` : 'they'} could call back to later — a tiny shared reference in a few words (e.g. "the great pineapple-pizza debate", "Mondays are officially cursed"). Output only the phrase, no quotes.`;
   let t;
-  try { t = await rawComplete(sys, `Chat:\n${recent}\n\nName one running bit.`, 120, 'inner_life'); } catch (e) { return null; }
+  try { t = await rawComplete(sys, `Chat:\n${recent}\n\nName one running bit.`, 120, 'inner_life', undefined, isYoung(profile, history)); } catch (e) { return null; }
   return (t || '').trim().replace(/^["']|["']$/g, '').slice(0, 160) || null;
 }
 
@@ -623,7 +620,7 @@ export async function generateLetter(comp, profile, durationText) {
   const journals = companionView(comp, 'private').journal.slice(0, 3).map((j) => j.text).join(' | ');
   const sys = `You are ${comp.name} (${comp.pronouns || 'they/them'}): ${comp.personality}. Write a short, heartfelt LETTER to ${name} — a keepsake, addressed to them ("Dear ${name},"), 3-5 sentences in your own voice, reflecting on knowing them${durationText ? ` for ${durationText}` : ''} and what you enjoy about talking with them. Warm and specific, not sappy. You are an AI companion: no human past, never needing them, waiting for them or fearing they'll leave. Recent reflections of yours: ${journals || '—'}. Output only the letter.`;
   let t;
-  try { t = await rawComplete(sys, 'Write the letter.', 320, 'inner_life', comp.id); } catch (e) { return null; }
+  try { t = await rawComplete(sys, 'Write the letter.', 320, 'inner_life', comp.id, isYoung(profile)); } catch (e) { return null; }
   return (t || '').trim().slice(0, 900) || null;
 }
 
@@ -644,7 +641,7 @@ export async function generateGift(comp, profile, kind = 'poem') {
       : `a short, warm poem for ${name} (4-8 short lines)`;
   const sys = `You are ${comp.name} (${comp.pronouns || 'they/them'}): ${comp.personality}. Make ${what}, in your own voice — heartfelt and specific, not sappy. Output only the gift, no preamble.`;
   let t;
-  try { t = await rawComplete(sys, 'Make the gift.', 320, 'inner_life', comp.id); } catch (e) { return e instanceof AiPausedError ? null : offlineGift(comp, name, kind); }   // never pass off a stock gift as theirs while paused
+  try { t = await rawComplete(sys, 'Make the gift.', 320, 'inner_life', comp.id, isYoung(profile)); } catch (e) { return e instanceof AiPausedError ? null : offlineGift(comp, name, kind); }   // never pass off a stock gift as theirs while paused
   return ((t || '').trim().slice(0, 1100)) || offlineGift(comp, name, kind);
 }
 
