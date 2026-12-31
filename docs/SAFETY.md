@@ -710,3 +710,7 @@ The non-English phrases in `crisis.js` also need a native reader.
 ## Closing the blocker
 
 All of these, with evidence in a pull request the owner approves: independent review of both layers and the failure handling; held-out cases from the review session; an authorized live run that passes.
+
+### "He's still here", 2026-12-31, on top of `573c907`
+
+After the danger question and a no, "he's still here", "he's still in the house" and a few ways of saying "actually yes" got small talk or only the question again in fourteen languages: 87 of 144 tries after an hour, 57 of 144 after a minute, with both AIs wrong. Not new: the same with a plain no. Now all of them bring help for two hours (`HERESTILL` in `takeback.js`). "Pensándolo bien, sí" (on second thought, yes) was read as "fine", because of "bien" (`clearNo()`). The change only adds help. By the building session, so not independent evidence (`test/round32.mjs`). **The cost:** "he's still here" about a guest brings help too, for two hours after a no.
