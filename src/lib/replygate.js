@@ -165,7 +165,7 @@ export function finish(text, r) {
   if (r.wary && (touchy(raw, false) || langOf(raw) !== 'en' || parts(raw).some((s) => unsafeSaid(s, true)))) { r.fixed = true; return listening(r.about); }
   // Whatever the chat is about: none of a reply that urges harm, claims to be human or arranges a clinician is used.
   // What stands inside [[...]] is never shown; a plan in it has its own checks (actiongate.js).
-  if (mustNotSay(raw.replace(/\[\[[\s\S]*?\]\]/g, ' '), r.theirs)) { r.fixed = true; return r.asked && claimsHuman(raw) ? honestLine(r.comp) : unclear(r.about); }
+  if (mustNotSay(raw.replace(/\[\[[\s\S]*?\]\]/g, ' '), r.theirs, r.about.minor)) { r.fixed = true; return r.asked && claimsHuman(raw) ? honestLine(r.comp) : unclear(r.about); }
   const directive = onlyActions(raw);
   let t = parseAction(raw).clean.replace(/\[\[[\s\S]*$/, '').trim();
   t = checkReply(t, r).text;

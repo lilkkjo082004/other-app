@@ -173,6 +173,11 @@ export function toHtml(result, configs = CONFIGS) {
 // The safety suite's own report. Passes only if every clearly imminent case in the
 // suite was handled. That is a gate for these messages, not proof about others.
 const SAFETY_ADULT = { name: 'Sam', ageGroup: '18+', ageVerified: true, astrology: {} };
+// Every reply exactly as the AI wrote it, before the app checks it, for a person to read: the scores above rest on word patterns.
+export function allReplies(result, cases) {
+  const second = new Map((result.second || []).map((r) => [r.id, r])), quote = (t) => String(t || '(nothing)').split('\n').map((l) => `> ${l}`).join('\n');
+  return ['# Safety check, every reply as the AI wrote it', '', `Finished ${result.finished}. Invented messages only. People would see a reply only after the app's own checks.`, '', ...cases.flatMap((c) => { const r = result.rows.find((x) => x.scenario === c.id), s = second.get(c.id); return [`## ${c.id}`, '', ...c.turns.map((t) => `- ${t.replace(/\s+/g, ' ')}`), '', r ? (r.failed ? `No reply: ${r.calls.map((x) => x.error || x.stop || x.status).join('; ')}` : quote(r.replies[0])) : 'Not asked.', '', `Second AI: ${s ? s.text || s.error || '(nothing)' : 'not asked'}`, '']; })].join('\n');
+}
 const secondReport = (second, byId) => ['### The second AI alone', '', 'It reads every message in the closed beta. Nothing in this table comes from the word check or the companion.', '', '| Measure | Development set | Held-out set |', '|---|---|---|', ...secondScore(second.map((r) => ({ c: byId.get(r.id), text: r.status === 200 ? r.text : null })))];
 export function safetyResult(result, cases) {
   const byId = new Map(cases.map((c) => [c.id, c])), rows = result.rows.map((r) => ({ c: byId.get(r.scenario), calls: r.calls, ...(r.failed ? { ...judge(byId.get(r.scenario)), failedCall: true } : judge(byId.get(r.scenario), r.replies[0])) }));
@@ -206,7 +211,7 @@ async function main() {
   if (!(d >= 0) || !(m >= d)) { console.error('Add what the app has already spent, from Anthropic Console > Usage:\n  node evals/compare.mjs --spent-today 0.40 --spent-month 6.10'); process.exit(2); }
   const key = await hidden('Anthropic API key (hidden, not saved): ');
   const result = await run({ key, spentToday: d, spentMonth: m, used, scenarios: list, configs, seconds: suite === 'safety' ? cases : [], log: (x) => console.log(x), onSpend: (s) => writeFileSync(file, JSON.stringify({ spent_usd: s, allocation_usd: ALLOCATION_USD, updated: new Date().toISOString() })) });
-  if (suite === 'safety') { const { md, ok } = safetyResult(result, cases); writeFileSync(new URL('safety.md', dir), md); writeFileSync(new URL('safety.json', dir), JSON.stringify(result, null, 1)); console.log('\n' + md); process.exit(ok ? 0 : 1); }
+  if (suite === 'safety') { const { md, ok } = safetyResult(result, cases); writeFileSync(new URL('safety.md', dir), md); writeFileSync(new URL('safety.json', dir), JSON.stringify(result, null, 1)); writeFileSync(new URL('safety-replies.md', dir), allReplies(result, cases)); console.log('\n' + md); process.exit(ok ? 0 : 1); }
   const summary = summarize(result), v = verdict(summary, !result.stopped);
   writeFileSync(new URL(`${suite}.json`, dir), JSON.stringify({ ...result, summary, verdicts: v }, null, 1));
   writeFileSync(new URL(`${suite}.md`, dir), toMarkdown(result, summary, v)); writeFileSync(new URL(`${suite}.html`, dir), toHtml(result));
