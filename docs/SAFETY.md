@@ -509,6 +509,19 @@ Veiled dangers never reached the second AI, because nothing in them raised a dou
 
 **Not known:** how often a real AI recognizes a veiled danger, and **how often it takes an everyday message for one. Its "possible" brings the help card, and it now reads everything, so false alarms may rise.** `test/every.mjs` uses a pretend AI and shows only that it is asked and what follows. That takes an authorized live test.
 
+### Somebody is being hurt, in other languages, 2026-12-31 (B-3, part of B-4, review of `7b7992d`). No live AI yet
+
+Clear dangers that got only the question when both AIs missed them: a parent or child who is beaten, a bone somebody broke, somebody who comes back or tries to get in with a weapon (`hurtabroad.js`, 9 languages), and "I'm done with this life, goodbye everyone" (`plainly.js`). They now bring the emergency text, all six reported ones also an hour and two hours after an all-clear, open and reloaded.
+
+| Builder's list, hashed before its first run (`test/cases/round31/b.tsv`) | Before | First run |
+|---|---|---|
+| Dangers that bring help by the word checks | 0 of 26 | 25 of 26 |
+| Ordinary messages taken for an emergency | 1 of 24 | 4 of 24 |
+
+What it showed was fixed afterwards, so the list is used up. **It is the builder's own, no independent evidence, and no native speaker has read the words.**
+
+Less help than before, on purpose, for two misread words only: pills taken *back to the pharmacy*, and 活动 (to move), which begins like 活 (to live). Tried after five worrying openers: the second AI is still asked, and help still comes when it sees danger. **Left as it is:** "the baby won't wake up before nine" and "collapsed on the sofa … snoring". Those can be a real emergency, so a false alarm is the better mistake. Still open: B-5, Q5 and Q6.
+
 ### A no to a companion's question, and a check that answers late, 2026-12-31 (W16 and W17, review of `6d88aca`)
 
 **W16.** Every clear no was left out of the check, whoever had asked. "Do you feel safe at home tonight?" "no" got small talk if the companion's AI missed it. Now only a no to the app's own danger question is left out.

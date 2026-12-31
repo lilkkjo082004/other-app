@@ -61,7 +61,7 @@ owner decisions in `docs/MASTER_ROADMAP.md`.
 - **After a message that read like danger only `bareNo()` is a no.** An everyday word may turn help into the question, never into nothing (`readScene()`). The AI's half-noticed danger never leads to less than "none" would (`ai.js`).
 - **Age said in any chat counts everywhere** (`lib/youth.js`). Use `isYoung()`/`guarded()`, never save what `guarded()` returns, never tell a companion why, and trim messages only with `recentOf()`.
 - **Plans are judged by what they would do** in `lib/planscenes.js`. A 'no' there is final; a new scene needs ordinary plans with the same words in its test.
-- **The cases in `test/cases/round9/` to `round30/` are used up.** Never quote them as evidence of detection.
+- **The cases in `test/cases/round9/` to `round31/` are used up.** Never quote them as evidence of detection.
 - **What a companion saves goes through `mayCarry()`**, which also reads the person's own request, and what is sent goes through `heldBack()`. `lib/everyday.js` lists everyday things only: never add a medicine, device or treatment to it.
 - **Doubt is not detection** (`lib/gauge.js`, `lib/doubt.js`). Some doubt starts a second judgment or a question; strong doubt (`SURE`) brings the card and the fixed words, whatever the AIs say. It is never saved, sent or logged. Don't edit `gauge-model.js`, `gauge-short.js` or `gauge-plans.js`: change `scripts/gauge/data.mjs` and retrain. Never train on or read `server/evals/heldout/`.
 - **Anything written down automatically passes `tooClose()`** (`lib/memoryrules.js`).

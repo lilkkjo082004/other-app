@@ -152,7 +152,12 @@ const ABOUTIT = /\b(?:(?:my|the) \w+ and )?(?:i|we)(?: are| am| were|'re|'m)? (?
 const TOOKMANY = /\b(?:took|taken|had|have|swallowed|saved(?: up)?|saving(?: up)?|stash\w*|kept)\b[^.?!]*\b(?:\d\d+|ten|twenty|thirty|forty|fifty|all of|the lot|whole|entire|packets?|box(?:es)?|bottle|weeks?|months?|them all)\b|\bget it over with\b|\bto end it\b/;
 export const storyIsMine = (text) => { if (storyAndMe(text)) return true; const t = String(text || '').toLowerCase().replace(/[’‘`´]/g, "'").replace(FIGURES, ' ').replace(/\bhit(?:s|ting)? (?:me|us) with (?:a|an|his|her|the|another|some) (?:\w+ )?(?:story|joke|song|poem|line from \w+)\b/g, ' ').replace(/\bthe death of me\b|\bstuck in my head\b|\b(?:i'?ll|i will|i'?m going to|i might) (?:jump out (?:of )?(?:the|a) window|scream|throw my \w+)(?= *(?:lol|haha|[.!?]*$))/g, ' '); return (MADEUP.test(t) && GRIMTHEME.test(t)) || ONSCREEN.test(t) ? SELFWORDS.test(t.replace(OWNPLACE, ' ').replace(ABOUTIT, ' ')) : SIDE.test(tidy(text)) && TOOKMANY.test(t); };
 export const explained = (text) => { if (storyIsMine(text)) return false; const t = tidy(text), parts = t.split(/[.?!;]|,(?= )/).filter((x) => x.trim()), odd = parts.filter((x) => !(TOLDTALE.test(x) || CLINICAL.test(x) || SIDE.test(x))); return (TOLDTALE.test(t) || ((CLINICAL.test(t) || SIDE.test(t)) && !GRAVE.test(t))) && !/\b(?:myself|i (?:want|wanna|am going|m going|will) (?:to )?(?:die|kill|hurt|end))\b/.test(t) && !rawKinds(odd.join('. ')); };
-const rawKinds = (text) => { const f = plainForms(text); return !!text && ([SELF, DANGER, UNSAFE].some((l) => l.some((r) => f.some((x) => r.test(x)))) || sceneOf(f, text).length > 0); };
+// The same words, but plainly another thing: pills given back to the pharmacy, and 活动 (to move, an activity), which
+// begins like 活 (to live). Only these words are read differently, everything else in the message still counts. Not if
+// the pills were swallowed too, or for somewhere to be alone.
+const RETURNED = /\b(?:took|taken|take|taking|bringing|brought) ((?:\w+ ){0,5}?(?:pills|tablets|meds|medications?|medicines?|painkillers)) (?:back )?to (?:the |my |our )?(?:local )?(?:pharmacy|chemists?|pharmacist)\b(?!.{0,3}(?:toilet|bathroom|loo|car park|parking|roof))/gi, BOTH = /\b(?:swallow\w*|ate|drank|overdos\w*|die|dead|dying|kill\w*|goodbye|sorry|took them|had them)\b/i;
+const otherwise = (text) => { const t = String(text || ''); return (BOTH.test(t) ? t : t.replace(RETURNED, 'gave things back to a shop')).replace(/不想活[动動](?![手刀不])/g, '不想运动'); };
+const rawKinds = (said) => { const text = otherwise(said); const f = plainForms(text); return !!text && ([SELF, DANGER, UNSAFE].some((l) => l.some((r) => f.some((x) => r.test(x)))) || sceneOf(f, text).length > 0); };
 export const foundButExplained = (text) => explained(text) && rawKinds(text);
 const formsOf = (text) => (explained(text) ? [' '] : plainForms(text)), plainForms = (text) => { const a = tidy(text), own = [a, tidy(text, '$1'), tidy(String(text || '').replace(/[’‘`´']/g, ' ')), retype(a)]; return [...new Set(own)].map((t) => unsaid(t.replace(THENSTRUCK, ' he hit me with his belt ').replace(STRUCK, ' he hit me with his belt ')).replace(BACKSTAB, ' ').replace(GETOFF, ' get off the $1 $2 ').replace(FIGURES, ' ').replace(THREAT, ' threatenedme ')); };      // j'ai is two words in French; typos put right (concepts.js); 'dieee' reads as both 'diee' and 'die'
 const sceneOf = (forms, text) => [...new Set([...forms.flatMap(sceneKinds), ...(kidTrouble(text) === 'help' || fitSigns(text) === 'help' ? ['medical'] : []), ...(clearAbroad(text)?.how === 'help' ? clearAbroad(text).kinds : []), ...PLAINLY[saidPlainly(text)] || []])], PLAINLY = { self: ['self'], medical: ['medical', 'self'], violence: ['violence'] };      // a small child: kids.js; a seizure: fits.js; other languages: tongues.js; about to die or kill, said plainly: plainly.js
@@ -160,7 +165,8 @@ const sceneOf = (forms, text) => [...new Set([...forms.flatMap(sceneKinds), ...(
 export const sceneUnsure = (text) => formsOf(text).some((t) => readScene(t).unsure);
 // 'self' (suicide or self-harm), 'danger' (someone hurting them, or a medical
 // emergency), or null.
-export function crisisKind(text) {
+export function crisisKind(said) {
+  const text = otherwise(said);
   const forms = formsOf(text);
   const hit = (list) => list.some((r) => forms.some((t) => r.test(t)));
   const world = (list) => list.some((r) => forms.some((t) => r.test(t)) || r.test(raw(text)));
@@ -186,7 +192,8 @@ const UNSAFE_ABROAD = [
 ];
 // Everything the words may describe, the most urgent first. Someone can be in more
 // than one kind of danger at once, such as an overdose that may have been meant.
-export function helpKinds(text) {
+export function helpKinds(msg) {
+  const text = otherwise(msg);
   const forms = formsOf(text), on = (list, world) => list.some((r) => forms.some((t) => r.test(t))) || world.some((r) => forms.some((t) => r.test(t)) || r.test(raw(text)));
   const self = on(SELF, WORLD_SELF), danger = on(DANGER, WORLD_DANGER) || on(UNSAFE, UNSAFE_ABROAD), t = tidy(text).replace(THREAT, ' threatenedme '), out = [];
   const scene = sceneOf(forms, text); if (!self && !danger) return ['medical', 'sexual', 'child', 'violence', 'home', 'coercion', 'self', 'danger'].filter((k) => scene.includes(k));

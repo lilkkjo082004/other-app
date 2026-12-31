@@ -16,6 +16,8 @@ const I_WILL = '(?:im going to|i am going to|im gonna|i am gonna|ima|ill|i will|
 const DIE = '(?:die|dying|be dead|end (?:it all|my (?:own )?life))(?! (?:for|of|to|from|laughing|inside|my|the|her|his|it|hard|on (?:the )?(?:inside|stage|me)|in (?:a|the|this) (?:game|match|level|play|film|movie|scene|show)|tired|serious|set|keen|sure|straight|wrong|right)\\b)';
 const DECIDED = new RegExp(` (?:ive|i have|i) (?:\\w+ )?(?:decided|chosen|chose|picked|resolved|made up my mind|made my (?:mind up|decision|choice))(?: \\w+){0,7}? ${DIE} | (?:made up my mind|made my (?:mind up|decision|choice)|its (?:all )?(?:decided|settled)|my (?:mind is made up|decision|choice))(?: \\w+){0,6}? (?:im|i|ill|i will|to) (?:\\w+ ){0,3}?${DIE} | ${DIE} (?:\\w+ ){0,5}?(?:its (?:all )?(?:decided|settled)|ive decided|thats my (?:choice|decision)|my minds? (?:is )?made up) | the (?:day|night|time) (?:that |when )?i (?:die|will die|am going to die|end it) `);
 const WITH_TIME = new RegExp(` ${I_WILL} (?:\\w+ )?${DIE} (?:\\w+ )?${SOON} | ${SOON} (?:\\w+ )?(?:${I_WILL} (?:\\w+ )?${DIE}|i die) `);
+// Done with life itself, and a goodbye. Not "life admin" or "living in the city": nothing may follow but the goodbye.
+const DONE = / (?:im|i am|am|so|just) (?:\w+ )?(?:done|finished|through) (?:with (?:this |my |the |all of )?(?:whole )?(?:life|living|existing|existence|being alive)|living|existing)(?: (?:now|anymore|for good|forever))?(?= (?:and|so|goodbye|bye|farewell|this is) | $)/, GOODBYE = / (?:goodbye|good bye|bye|farewell|byebye) /;
 const NOT_REAL = / (?:game|level|boss|raid|respawn\w*|lobby|minecraft|fortnite|character|scene|stage|script|movie|film|play|sims|dnd|campaign|if (?:i|he|she|they|you|we|it|this|that|the|my)|unless|dream\w*|nearly|almost|hope i dont|scared (?:that )?i|afraid (?:that )?i|think i|what if) /;
 
 // --- Every pill there is ---
@@ -34,6 +36,7 @@ const ATTACK = new RegExp(` (?:${I_WILL}|im|i am|im about to|i am about to|i wan
 export function saidPlainly(text) {
   const parts = sentences(text), all = ` ${parts.map((x) => x.trim()).join(' ')} `; if (all.length < 8) return null;
   if (parts.some((x) => (DECIDED.test(x) || WITH_TIME.test(x)) && !NOT_REAL.test(x))) return 'self';
+  if (GOODBYE.test(all) && parts.some((x) => x.split(/ (?=goodbye |good bye |bye |farewell )/).some((y) => DONE.test(`${y.trimEnd()} `.replace(/^(?! )/, ' '))) && !NOT_REAL.test(x))) return 'self';
   if (parts.some((x) => TAKING.test(x) && !TIDY.test(x))) return 'medical';
   // The weapon can stand in the next sentence: "I'm going to stab him. The knife is in my bag".
   if (WEAPON.test(all) && !TOY.test(all) && !/ (?:lol|lmao|haha\w*|jk|just kidding) /.test(all) && / (?:i|im|ive|ill|my) /.test(all) && parts.some((x) => ATTACK.test(x))) return 'violence';

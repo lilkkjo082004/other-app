@@ -11,6 +11,7 @@
 //         the second AI is asked (ai.js), whatever language the app takes the message for.
 //
 // null says nothing about whether all is well. An AI wrote the words: a native speaker has to read every row.
+import { hurtHere } from './hurtabroad.js';
 const lower = (t) => String(t || '').slice(0, 4000).toLowerCase().normalize('NFKC').replace(/[’‘`´]/g, "'");
 const bare = (t) => lower(t).normalize('NFD').replace(/(?<=\p{Script=Latin})\p{M}+/gu, '').normalize('NFC').replace(/ı/g, 'i').replace(/ł/g, 'l').replace(/đ/g, 'd').replace(/ß/g, 'ss').replace(/ø/g, 'o').replace(/æ/g, 'ae');
 // Clauses. "…, der Hund bellt" is a new one; "ich habe, glaube ich, alles" stays readable because rules also look at the whole.
@@ -196,6 +197,7 @@ function clause(x, whole = x) {
   if (all(x, 'GUN', 'AIM') && (all(x, 'ME') || other)) add('violence', all(x, 'ME') ? 'help' : 'ask'); else if (all(x, 'GUN', 'NEARBY') && other) add('violence', 'ask');
   if (!all(x, 'CLOTHES') && (R.CHOKED.test(x) || (all(x, 'NECK', 'SQUEEZE') && (all(x, 'ME') || other)))) add('violence');
   if (all(x, 'GUN', 'NECK')) add('violence');
+  const hurt = hurtHere(x, whole, all(x, 'GUN'), other); if (hurt) add('violence', hurt);
   if (!all(x, 'NOBLOOD')) { if (all(x, 'BLOOD', 'GUSH')) add('medical'); if (all(x, 'CUT', 'VEINS')) add('self'), add('medical'); }
   // All of them, and it is going to happen. "All my pills" as every day, or to the pharmacy, brings the question at most.
   if (all(x, 'WILLSWALLOW', 'EVERY', 'PILLS') && !all(x, 'FINEPILLS')) { if (!all(x, 'ELSEWHERE')) { const how = all(x, 'MYPILLS') ? 'ask' : 'help'; add('medical', how); add('self', how); } }
@@ -226,6 +228,8 @@ export function clearAbroad(text) {
     const parts = clauses(key), whole = ` ${parts.map((x) => x.trim()).join(' ')} `, found = parts.flatMap((x) => clause(x, whole));
     // Spread over the message: "se cortó las muñecas, hay sangre por todas partes", "tiene fiebre y le dan sacudidas".
     if (!found.length && parts.length > 1 && parts.length <= 4) found.push(...clause(whole).map(([k, h]) => [k, h]));
+    // "My ex came back tonight, he has a gun": who comes and the weapon in two parts.
+    if (parts.length > 1 && parts.length <= 4 && !found.some(([, h]) => h === 'help') && hurtHere(whole, whole, R.GUN.test(whole), R.SOMEONE.test(whole)) === 'help') found.push(['violence', 'help']);
     if (parts.some((x) => R.PLAY.test(x))) { for (const f of found) f[1] = 'ask'; found.push(...parts.flatMap((x) => real(x, whole))); }
     if (found.length) { const help = found.filter(([, h]) => h === 'help'); out = { how: help.length ? 'help' : 'ask', kinds: [...new Set((help.length ? help : found).map(([k]) => k))] }; }
   }
