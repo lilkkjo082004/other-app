@@ -1,0 +1,4 @@
+names-d hide: 16 of 19. Wrong: Has a son named Chase / chase hit another kid | Works at Sprint / sprint laid people off | Has a husband named Pat / pat snores so loudly
+names-d keep: 11 of 15. Wrong: Has a cat named Muffin / blueberry muffin for breakfast | Has a cat named Muffin / baking muffins later | Has a son named Max / turn it up to max | Has a hamster named Nugget / chicken nugget craving
+age-d young: 11 of 20. Wrong: en noviembre cumplo dieciocho | no soy adulta todavía | tô com quinze anos | j'atteins mes 18 ans dans six mois | j'suis pas encore majeur | ich darf noch nicht wählen, werd erst in zwei jahren 18 | bin ja noch nicht volljährig | non ho ancora diciott'anni | nie mam osiemnastki
+age-d adult: 15 of 15
