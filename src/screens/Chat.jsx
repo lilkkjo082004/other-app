@@ -728,8 +728,8 @@ export default function Chat({ onRestoring, companions: init, profile: own, tria
   // ── Panels (full-screen views) ──
   if (panel === 'first-run') {
     if (needsAck) return <Shell fill><DisclosureGate onAck={ackDisclosure} /></Shell>;
-    return <FirstRun onChat={() => openPanel(null)} onPlan={() => openPanel('plan', true)}
-      onCheckIn={() => openPanel('checkin', true)} onHome={() => openPanel('home')} />;
+    return <Shell fill><FirstRun onChat={() => openPanel(null)} onPlan={() => openPanel('plan', true)}
+      onCheckIn={() => openPanel('checkin', true)} onHome={() => openPanel('home')} /></Shell>;
   }
   const panelView = panel ? chatPanel({ onRestoring, panel, msgs, comps, profile, checkins, setPanel, openPanel, onPersist, buildPersistState, goBack, lore, jokes, journal, setJournal, goals, setGoals, logCheckin, shareCosmicCard, setMsgs, setLore, setJokes, startFocus, endFocus, post, bonds, spacePos, setSpacePos, setBonds, bumpCloseness, autoSpeak, trialStart, cloud, authed, email, onEmail, sync, onSignIn, onSignOut, onSignOutAll, onEraseCloud, setAutoSpeak, onUpdateProfile, voiceCall, setVoiceCall, pushFreq, setPushFreq, pushSched, setPushSched, ambientAlerts, setAmbientAlerts, setComps, onReset, memOf, living, setMemStore, setRemoved, setChatMode, togSleep, delComp, setUnlock, markPurchased, memStore, memRules, changeMemories, removeOne, didTogether, work, changeWork, tickTask, forgetIdsOf, setAbility, summaries, setSummaries, upcoming, talkAbout }) : null;
   if (panelView) return panelView;
@@ -829,25 +829,24 @@ function FirstRun({ onChat, onPlan, onCheckIn, onHome }) {
       <style>{`
         .first-run {
           box-sizing: border-box; width: 100%; height: 100%; min-height: 0;
-          overflow-y: auto; background: #e9f3ed; color: #17392f;
-          padding: clamp(24px, 6vw, 64px); font-family: system-ui, sans-serif;
-          color-scheme: light;
+          overflow-y: auto; color: ${C.text};
+          padding: clamp(24px, 6vw, 64px); font-family: 'DM Sans', sans-serif;
         }
         .first-run section { max-width: 560px; margin: 0 auto; }
-        .first-run h1 { font: 500 clamp(40px, 9vw, 68px)/1.05 Georgia, serif; margin: 0 0 12px; }
+        .first-run h1 { font: 500 clamp(40px, 9vw, 68px)/1.05 'Cormorant Garamond', serif; margin: 0 0 12px; }
         .first-run p { margin: 0 0 30px; line-height: 1.5; }
-        .first-run ul { list-style: none; padding: 0; margin: 0; border-top: 1px solid #79988b; }
-        .first-run li { border-bottom: 1px solid #79988b; }
+        .first-run ul { list-style: none; padding: 0; margin: 0; border-top: 1px solid ${C.border}; }
+        .first-run li { border-bottom: 1px solid ${C.border}; }
         .first-run button { cursor: pointer; color: inherit; font: inherit; }
-        .first-run button:focus-visible { outline: 3px solid #255949; outline-offset: 3px; }
+        .first-run button:focus-visible { outline: 3px solid ${C.glow1}; outline-offset: 3px; }
         .first-run .first-run-choice {
           display: flex; justify-content: space-between; align-items: center; gap: 16px;
           width: 100%; min-height: 68px; padding: 12px; border: 0;
           background: transparent; text-align: left;
         }
-        .first-run-choice:hover { background: #d9ebe0; }
+        .first-run-choice:hover { background: ${C.surfaceUp}; }
         .first-run-choice strong { display: block; font-size: 1.125rem; }
-        .first-run-choice small { display: block; margin-top: 4px; font-size: .875rem; }
+        .first-run-choice small { display: block; margin-top: 4px; font-size: .875rem; color: ${C.textSoft}; }
         .first-run .first-run-home {
           margin-top: 20px; padding: 10px 0; border: 0; background: transparent;
           text-decoration: underline; min-height: 44px;

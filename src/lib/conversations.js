@@ -235,12 +235,35 @@ export const later = (...seen) => Math.max(Date.now(), ...seen.map((t) => (t || 
 export const ROOM_CHOICES = ['layout', 'light', 'names', 'motion'];
 export function mergeSpace(newer, older) {
   const a = newer?._room, b = older?._room; if (!b) return newer || older; if (!a) return { ...newer, _room: b };
-  const room = { ...a, at: { ...a.at } };
+  const room = { ...a, at: { ...a.at } }, lost = {};
+  if (a.here === undefined && b.here !== undefined) room.here = b.here;      // each device's own, never synced
   for (const k of ROOM_CHOICES) {
-    const ta = a.at?.[k] || 0, tb = b.at?.[k] || 0;
+    const ta = a.at?.[k] || 0, tb = b.at?.[k] || 0; if (k === 'layout') lost.layout = [a.layout, ta, b.layout, tb];
     // Same moment on both: pick the same one on every device, so they settle.
     if (tb > ta || (tb === ta && tb && JSON.stringify(b[k] ?? null) > JSON.stringify(a[k] ?? null))) { room.at[k] = tb; if (k in b) room[k] = b[k]; else delete room[k]; }
   }
+  // Each added room, and each name, by its own time. A room only one side knows is kept.
+  if (a.rooms || b.rooms) {
+    room.rooms = {};
+    for (const id of new Set([...Object.keys(a.rooms || {}), ...Object.keys(b.rooms || {})])) {
+      const has = (r) => !!r.rooms && Object.hasOwn(r.rooms, id), x = has(a) ? a.rooms[id] : null, y = has(b) ? b.rooms[id] : null, out = { ...(x || y) };
+      for (const [k, f] of [[`room:${id}`, 'layout'], [`name:${id}`, 'name']]) {
+        const ta = a.at?.[k] || 0, tb = b.at?.[k] || 0, vb = y?.[f]; if (f === 'layout') lost[k] = [x?.layout, ta, vb, tb];
+        if (vb !== undefined && (!x || x[f] === undefined || tb > ta || (tb === ta && tb && JSON.stringify(vb) > JSON.stringify(x[f])))) out[f] = vb;
+        if (Math.max(ta, tb)) room.at[k] = Math.max(ta, tb);
+      }
+      room.rooms[id] = out;
+    }
+  }
+  // The same room changed on two devices that didn't know of each other: the later version counts, and
+  // the other one is kept beside it until the person has chosen (R2). `was`: the versions that a version
+  // was made from or that were already chosen against.
+  const was = {}, other = {};
+  for (const [k, [la, ta, lb, tb]] of Object.entries(lost)) {
+    const seen = [...new Set([...(a.was?.[k] || []), ...(b.was?.[k] || [])])].sort((p, q) => q - p).slice(0, 24); if (seen.length) was[k] = seen;
+    const [win, tw, lose, tl] = tb > ta ? [lb, tb, la, ta] : [la, ta, lb, tb], made = (tb > ta ? b : a).was?.[k], one = [a.other?.[k], b.other?.[k], ...(made && (tb > ta ? a : b).was?.[k] && tl && tl !== tw && lose && JSON.stringify(lose) !== JSON.stringify(win) ? [{ layout: lose, at: tl }] : [])].filter((o) => o?.layout && o.at !== tw && !seen.includes(o.at)).sort((p, q) => q.at - p.at)[0]; if (one) other[k] = one;
+  }
+  if (Object.keys(was).length) room.was = was; else delete room.was; if (Object.keys(other).length) room.other = other; else delete room.other;
   return { ...newer, _room: room };
 }
 // Help cards are shown, never kept: whether someone was in danger is not saved.

@@ -13,7 +13,9 @@ import { recentOf, keepAge, withMarks } from './youth.js';
 const KEEP = 600;                       // older messages stay in this device's archive
 // Sensitive memories still waiting for a yes never leave the device.
 const trim = (s) => ((s.messages || []).length > KEEP ? { ...s, messages: recentOf(s.messages, KEEP) } : s);
-export const forUpload = (s) => { const r = rulesForUpload(s.memoryRules); return trim(r === s.memoryRules ? s : { ...s, memoryRules: r }); };
+// Which room is open is this device's own (R6).
+const noHere = (s) => { const r = s.spacePos?._room; if (!r || !('here' in r)) return s; const { here, ...rest } = r; return { ...s, spacePos: { ...s.spacePos, _room: rest } }; };
+export const forUpload = (s) => { const r = rulesForUpload(s.memoryRules); return noHere(trim(r === s.memoryRules ? s : { ...s, memoryRules: r })); };
 const living = (s) => !!s && (s.companions || []).some((c) => c.status !== 'deleted');
 
 export class Sync {
@@ -86,7 +88,7 @@ export class Sync {
       for (let tries = 0; this.pending && !this.stopped; ) {
         const sending = this.pending; this.pending = null;
         try {
-          const r = await this.api.push({ schema: SCHEMA_VERSION, base: this.base, state: forUpload(sending), ...(this.dropBackup ? { drop_backup: true } : {}) });
+          const r = await this.api.push({ schema: SCHEMA_VERSION, knows: ['rooms'], base: this.base, state: forUpload(sending), ...(this.dropBackup ? { drop_backup: true } : {}) });
           if (typeof r?.rev !== 'number') throw Object.assign(new Error('server is older than this app'), { code: 'server_outdated' });
           this.base = { rev: r.rev, legacy_at: 0 }; this.dropBackup = false; this.note(); tries = 0;
           const l = this.getLocal?.(), all = this.marks(r, l); if (all !== l && living(l)) this.onIncoming(all, {});

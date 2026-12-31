@@ -13,6 +13,7 @@ import { seal, backupsReady } from './backups.js';
 import { noteAge, ageNotes, noteMarks, saidIn } from './age.js';
 import { beforeErasing } from './holds.js';
 import { carryAge, withMarks, isMark, marksSince } from '../../src/lib/youth.js';
+import { keepRooms, knowsRooms } from './space.js';
 
 export const SCHEMA = 2;
 export const MAX_STATE_BYTES = 1_900_000;      // D1 rows are limited to 2 MB
@@ -36,7 +37,7 @@ export async function saveState(env, uid, b) {
   const { store } = env;
   if (!b || typeof b.state === 'undefined') return { status: 400, body: { error: 'state required' } };
   if ((await store.getConfig()).sync_paused === '1') return { status: 503, body: { error: 'Sync is paused. Your data is safe on this device.', code: 'sync_paused' } };
-  const blob = JSON.stringify(b.state);
+  let state = b.state, blob = JSON.stringify(state);
   if (new TextEncoder().encode(blob).length > MAX_STATE_BYTES) return { status: 413, body: { error: 'Too much to sync at once.', code: 'too_large' } };
   const schema = Number(b.schema) || 1;
   if (schema < 2) {
@@ -51,6 +52,9 @@ export async function saveState(env, uid, b) {
   const rev = Math.max(0, Math.floor(Number(b.base?.rev)) || 0);
   const age = await noteAge(store, uid, b.state?.profile?.dob);
   if (age.tooYoung) return { status: 403, body: { error: 'Other is for people 13 and older.', code: 'under_age' } };
+  // An older app leaves out rooms and paint it doesn't know. They are put back, never erased (space.js).
+  // The write below only happens if `cur` is still what is stored.
+  if (cur && b.state && !knowsRooms(b)) { if (cur.rev !== rev) return { status: 409, body: { error: 'A newer copy exists.', code: 'conflict', rev: cur.rev || 0 } }; const full = keepRooms(b.state, parse(cur.blob)); if (full !== b.state) { state = full; blob = JSON.stringify(full); if (new TextEncoder().encode(blob).length > MAX_STATE_BYTES) return { status: 413, body: { error: 'Too much to sync at once.', code: 'too_large' } }; } }
   // First save after the upgrade: the original becomes an encrypted backup. With
   // no key to encrypt it, wait rather than keep a readable copy.
   const legacy = rev === 0 ? await store.getLegacyState(uid) : null;
@@ -59,7 +63,7 @@ export async function saveState(env, uid, b) {
   // session if there is room, and always in the account's own list (age.js).
   const notes = await ageNotes(store, uid), sent = Array.isArray(b.state?.messages) ? b.state.messages : null, had = sent && cur ? parse(cur.blob)?.messages : null;
   let kept = blob; const all = sent && withMarks(Array.isArray(had) ? carryAge(had, sent) : sent, notes);
-  if (all && all !== sent) { const more = JSON.stringify({ ...b.state, messages: all }); if (new TextEncoder().encode(more).length <= MAX_STATE_BYTES) kept = more; }
+  if (all && all !== sent) { const more = JSON.stringify({ ...state, messages: all }); if (new TextEncoder().encode(more).length <= MAX_STATE_BYTES) kept = more; }
   // What is said about it is noted from the first save on, not only once it is deleted. An account
   // that has no list yet is read through once. Before the save itself: if noting fails, the save
   // fails too and is sent again, so it can't be lost in between.
