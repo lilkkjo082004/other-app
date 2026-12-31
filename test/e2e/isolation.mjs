@@ -194,7 +194,7 @@ await step('guests', async () => {
   mock.ai.length = 0; mock.auth.length = 0; mock.passes = 0;
   const p = await h.newPage(b, { session: h.session2() }); await h.openChat(p); await h.say(p, '@Ava hello');
   ok(mock.passes === 1 && mock.auth.every((a) => a === 'Bearer guest-pass') && promptsTo('Ava').length > 0, 'someone without an account can talk to a companion');
-  ok(mock.ai.every((r) => ['chat', 'greeting'].includes(r.feature)), 'with no paid background activity');
+  ok(mock.ai.every((r) => ['chat', 'greeting', 'safety_check'].includes(r.feature)) && mock.ai.filter((r) => r.feature === 'safety_check').length === 1, 'with one safety check for the message, and no paid background activity');
   mock.budgetScope = 'guest'; mock.budgetUntil = Date.now() + 5 * 3600000; await h.say(p, '@Ava more?'); await p.waitForTimeout(300);
   ok(await p.getByText(/today’s guest replies/).count() === 1, 'at the guest limit, the notice says so');
   await shot(p, 'guest'); await p.getByRole('button', { name: 'Sign in or sign up' }).click(); await p.waitForTimeout(200);
