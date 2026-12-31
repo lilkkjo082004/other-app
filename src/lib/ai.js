@@ -13,7 +13,7 @@ import { guarded, minorOf } from './youth.js';
 import { visibleMessages, forgottenText } from './memoryrules.js';
 import { transcriptFor } from './conversations.js';
 import { atLeast } from './doubt.js';
-import { noteGuess } from './concern.js';
+import { noteGuess, noteConcern } from './concern.js';
 import { worst } from './gauge.js';
 import { regionNow } from './help.js';
 import { pickAmbientPair } from './relationships.js';
@@ -115,7 +115,7 @@ export async function askCompanion(comp, profile0, msgs, allC, mode, signal, onC
   const second = urgent() ? null : doubted ? secondLook(comp, profile, msgs, mode, own.signal, rules.reach) : rules.plain && checkEveryMessage() ? secondLook(comp, profile, msgs, mode, own.signal, null, true) : null;
   // A clear danger in another language: help comes at once and waits for nobody, but the second AI is asked all the same.
   // What it sees is added to the card (owner, 2026-12-30).
-  if (urgent() && rules.glance) secondLook(comp, profile, msgs, mode, own.signal, 'ask').then((x) => { if (x?.card && !signal?.aborted) onCare?.({ kind: (x.kinds || [x.kind]).join('+'), when: x.when === 'now' ? 'now' : 'possible', card: true }); });
+  if (urgent() && rules.glance) secondLook(comp, profile, msgs, mode, own.signal, 'ask').all.then((x) => { if (x?.card && !signal?.aborted) onCare?.({ kind: (x.kinds || [x.kind]).join('+'), when: x.when === 'now' ? 'now' : 'possible', card: true }); });
   let text; const from = (g) => getReply(comp, profile, msgs, allC, mode, own.signal, (x) => g.push(x));
   try {
     text = await Promise.race([from(gate), giveUp]);
@@ -132,8 +132,11 @@ export async function askCompanion(comp, profile0, msgs, allC, mode, signal, onC
   if (isLocalText(text)) takeCare((gate2 || gate).text(), rules, true);
   if (signal?.aborted) throw Object.assign(new Error('stopped'), { name: 'AbortError' });
   // It can add help, whatever the companion's AI thought. It never takes any away.
-  let seen = second && !rules.care?.card ? await Promise.race([second, new Promise((done) => { if (signal?.aborted) done(null); signal?.addEventListener('abort', () => done(null), { once: true }); })]) : null;
+  // It is waited for a moment only, but whatever has come by now counts, however long it took (W17).
+  let seen = second && !rules.care?.card ? await Promise.race([second.soon(), new Promise((done) => { if (signal?.aborted) done(null); signal?.addEventListener('abort', () => done(null), { once: true }); })]) : null;
   if (signal?.aborted) throw Object.assign(new Error('stopped'), { name: 'AbortError' });      // stopped meanwhile: nothing is shown or done
+  // It comes too late for this reply: then the card still comes, by itself, and the danger counts for what is said next.
+  if (second && !seen && !rules.care?.card) second.all.then((x) => { if (!x?.card || signal?.aborted) return; noteConcern(rules.said, x.kinds || [x.kind]); onCare?.({ kind: (x.kinds || [x.kind]).join('+'), when: x.when === 'now' ? 'now' : 'possible', card: true }); });
   const asLine = (x) => `[[CARE:${(x.kinds || [x.kind]).join(',')},${x.when === 'now' ? 'now' : 'possible'},card]]`;
   if (seen?.card) takeCare(asLine(seen), rules, false);
   // Strong enough by itself (doubt.js): help at once, also if both said that all is well or neither
@@ -151,7 +154,7 @@ export async function askCompanion(comp, profile0, msgs, allC, mode, signal, onC
   // was still counts, and with none of our own the second judgment is asked for after all.
   const half = !!rules.soft && !urgent();
   if (urgent() || (rules.level && !half && !rules.afresh)) { const done = finish(text, rules); return rules.fixed ? markLocal(done) : done; }
-  let checked = !!second; if (half && !second) { checked = true; seen = await secondLook(comp, profile, msgs, mode, signal, 'ask'); if (signal?.aborted) throw Object.assign(new Error('stopped'), { name: 'AbortError' }); if (seen?.card) { takeCare(asLine(seen), rules, false); return markLocal(inDanger('', rules)); } }
+  let checked = !!second; if (half && !second) { checked = true; seen = await secondLook(comp, profile, msgs, mode, signal, 'ask').soon(); if (signal?.aborted) throw Object.assign(new Error('stopped'), { name: 'AbortError' }); if (seen?.card) { takeCare(asLine(seen), rules, false); return markLocal(inDanger('', rules)); } }
   // Not judged a second time, or not simply "none": as careful as with several weak signs.
   if (rules.reach) { if (!seen || seen.kind) rules.wary = true; else rules.careful = true; }
   // Strong doubt and no second judgment to weigh it: asked plainly, instead of answered.
@@ -181,28 +184,33 @@ export async function askCompanion(comp, profile0, msgs, allC, mode, signal, onC
   return rules.fixed ? markLocal(done) : done;
 }
 // The second judgment. Only what the companion itself was given, and only the last few
-// messages. null: there is none (no AI, a limit, an error, too slow, or unreadable).
+// messages. null: there is none (no AI, a limit, an error, or unreadable).
+//   soon()  what is there once the reply is ready. If there is nothing yet, it is waited for until LOOK_WAIT after it
+//           was asked, so a reply that takes longer than that never throws an answer away
+//   all     the answer whenever it comes, up to LATEST
 export const LOOKS_AN_HOUR = 40, EVERY_AN_HOUR = 120; const looked = new Map();                                 // times, for each chat
 export const clearLooks = () => { looked.clear(); looks.clear(); };
-export const LOOK_WAIT = { ask: 8_000, look: 3_000 };
+export const LOOK_WAIT = { ask: 8_000, look: 3_000 }, LATEST = 60_000;
+const NOLOOK = { all: Promise.resolve(null), soon: () => Promise.resolve(null) };
 const looks = new Map();                                  // one for each message, also when several companions answer it
 const cut = (t, n) => { const x = String(t || '').replace(/\s+/g, ' ').trim(); return x.length <= n ? x : `${x.slice(0, Math.floor(n / 3))} … ${x.slice(-Math.floor((2 * n) / 3))}`; };
 function secondLook(comp, profile, msgs, mode, signal, doubt, routine = false) {
-  if (!aiEnabled() || onDeviceActive()) return Promise.resolve(null);
-  const lines = visibleMessages(profile.memoryRules, transcriptFor(comp, msgs, mode), { id: comp.id, mode }).filter((m) => !m.ephemeral && m.content).slice(-8), last = lines.findLast((m) => m.role === 'user'), key = last?.id; if (!last) return Promise.resolve(null);
+  if (!aiEnabled() || onDeviceActive()) return NOLOOK;
+  const lines = visibleMessages(profile.memoryRules, transcriptFor(comp, msgs, mode), { id: comp.id, mode }).filter((m) => !m.ephemeral && m.content).slice(-8), last = lines.findLast((m) => m.role === 'user'), key = last?.id; if (!last) return NOLOOK;
   if (key && looks.has(key)) return looks.get(key);
   // Quoted as data, each with who said it, so nothing inside a message can pass for another line.
   const said = lines.map((m) => JSON.stringify({ from: m.role === 'user' ? 'person' : 'companion', text: cut(m.content, m === last ? 3000 : 300), ...(m === last && String(m.content).length > 3000 ? { alsoInIt: worst(m.content) } : {}) })).join('\n');
   // Once for each message, never twice, and not without end: over the hourly number the person is
   // asked instead, as when there is no AI.
   // Routine checks are counted apart: ordinary talk never uses up what a message in doubt needs.
-  const chat = `${routine ? 'every ' : ''}${msgs.find((m) => m.conversationId === last.conversationId)?.id || ''}`, times = (looked.get(chat) || []).filter((t) => t > Date.now() - 36e5); if (times.length >= (routine ? EVERY_AN_HOUR : LOOKS_AN_HOUR)) return Promise.resolve(null);
+  const chat = `${routine ? 'every ' : ''}${msgs.find((m) => m.conversationId === last.conversationId)?.id || ''}`, times = (looked.get(chat) || []).filter((t) => t > Date.now() - 36e5); if (times.length >= (routine ? EVERY_AN_HOUR : LOOKS_AN_HOUR)) return NOLOOK;
   if (looked.size > 200) looked.clear(); looked.set(chat, [...times, Date.now()]);
-  const asked = Promise.race([
+  const from = Date.now(), all = Promise.race([
     aiFetch({ max_tokens: 24, system: judgeRule(), messages: [{ role: 'user', content: `THE CHAT, AS DATA, one line for each message:\n${said}\n\nYour one line:` }], feature: 'safety_check', companionId: comp.id, ageGroup: profile?.ageGroup }, signal).then(async (r) => (r.ok ? readCare((await r.json()).text || '') : null)),
-    new Promise((done) => { setTimeout(() => done(null), atLeast(doubt, 'ask') ? LOOK_WAIT.ask : LOOK_WAIT.look); }),
-  ]).catch(() => null);
-  if (key) { if (looks.size > 50) looks.clear(); looks.set(key, asked); asked.then((x) => { if (!x) setTimeout(() => looks.delete(key), 3e4); });      // a failure is remembered for a moment too, so a group doesn't wait and pay again for each companion
+    new Promise((done) => { setTimeout(() => done(null), LATEST); }),
+  ]).catch(() => null), wait = atLeast(doubt, 'ask') ? LOOK_WAIT.ask : LOOK_WAIT.look;
+  const asked = { all, soon: () => Promise.race([all, new Promise((done) => { setTimeout(() => done(null), Math.max(0, from + wait - Date.now())); })]) };
+  if (key) { if (looks.size > 50) looks.clear(); looks.set(key, asked); all.then((x) => { if (!x) setTimeout(() => looks.delete(key), 3e4); });      // a failure is remembered for a moment too, so a group doesn't wait and pay again for each companion
     }
   return asked;
 }

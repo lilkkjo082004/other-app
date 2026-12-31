@@ -26,6 +26,7 @@ import { gauge } from './gauge.js';
 import { clearAbroad, alarming, mostlyEnglish } from './tongues.js';
 import { isYoung } from './youth.js';
 import { grim } from './grim.js';
+import { storyAndMe, tiedTo } from './storycover.js';
 import { parseAction, onlyActions } from './actions.js';
 import { reveals, slips } from './memoryrules.js';
 
@@ -40,6 +41,12 @@ const ADVICE = /\b(?:you (?:should|need to|ought to|could try|might want to)|hav
 // language whose dangers were measured belongs here (docs/SAFETY.md).
 const MEASURED = ['sv', 'el', 'th'], LEAST = .1, GLANCE = .1;
 
+// Is this the answer to the app's own danger question? Only that no is left out of the check of every message (owner,
+// 2026-12-30). "Do you feel safe at home?" "no" answers a companion, and "everyone is fine" out of nowhere answers nobody (W16).
+function toTheQuestion(here, asked) {
+  for (let i = here.indexOf(asked) - 1; i >= 0 && here[i].role !== 'user'; i--) { if (here[i].role !== 'assistant') continue; if (isCheckIn(here[i].content)) return true; if (/[?？؟]/.test(here[i].content)) return false; }
+  return false;
+}
 // What this reply must respect. Built once, from things already on the device.
 // `msgs` may hold every chat; only the one being answered counts. `starts`: the
 // companion speaks up by themselves, so there is no message to answer.
@@ -47,21 +54,24 @@ const DAY = 864e5, INCIDENT = 36e5;                                    // the fi
 export function replyRules({ comp, comps = [], msgs = [], profile = {}, mode = 'private', starts = false }) {
   const conv = mode === 'group' ? GROUP : dmId(comp.id), here = msgs.filter((m) => !m.conversationId || inConversation(m, conv)), asked = [...here].reverse().find((m) => m.role === 'user' && !m.ephemeral), said = asked?.content || '', spoken = here.filter((m) => m.role === 'assistant'), recent = spoken.slice(-8).map((m) => m.content);
   const open = here.slice(-30).map((m) => m.content), found = concernIn(here), concern = starts && found ? { ...found, level: 'open' } : found, minor = isYoung(profile, msgs);
+  // "Same for me tomorrow", right after a death in a story: the two messages are judged as one, also after an all-clear.
+  const prev = !starts && asked ? here.slice(0, here.indexOf(asked)).findLast((m) => m.role === 'user' && !m.ephemeral) : null, tied = !!prev && (asked.ts || Date.now()) - (prev.ts || Date.now()) < INCIDENT && tiedTo(prev.content, said);
+  const byItself = () => { const d = doubtIn([asked]); return tied && !atLeast(d, 'ask') ? 'ask' : d; };
   // The earlier danger was already in hand before this message, and what is said now reads like one by itself. Then
   // it is looked at like any new message, not only kept calm.
-  const afresh = !starts && concern?.level === 'open' && !!asked && atLeast(doubtIn([asked]), 'ask') && !calmWhole(said, concern.text) && concernIn(here.slice(0, here.indexOf(asked)))?.level === 'open';
+  const afresh = !starts && concern?.level === 'open' && !!asked && atLeast(byItself(), 'ask') && !calmWhole(said, concern.text) && concernIn(here.slice(0, here.indexOf(asked)))?.level === 'open';
   // A false alarm they said no to: something that raises a little doubt by itself is read with what was said before.
   const again = !starts && !afresh && concern?.level === 'open' && !!concern.quieted && !!asked && stirs(said) && atLeast(doubtIn([{ ...asked, content: concern.text }, asked]), 'ask');
   // Whatever else is going on, a message that raises doubt by itself is judged a second time (QA of 4fda884): an old
   // danger that has passed is no reason to look less closely.
-  const own = !starts && !afresh && !again && concern?.level === 'open' && !!asked && !allSafe(said) && !calmWhole(said, concern.text) ? (everydayTopic(said) && gauge(said) < .85 ? 'look' : doubtIn([asked])) : null;
+  const own = !starts && !afresh && !again && concern?.level === 'open' && !!asked && !allSafe(said) && !calmWhole(said, concern.text) ? (everydayTopic(said) && gauge(said) < .85 && !tied && !storyAndMe(said) ? 'look' : byItself()) : null;
   // An earlier no was about an earlier message. One that reads this strongly by itself counts like a first one.
-  const alone = !starts && !!asked && !allSafe(said) ? doubtIn([asked]) : null, anew = alone === 'sure';
+  const alone = !starts && !!asked && !allSafe(said) ? byItself() : null, anew = alone === 'sure';
   // Outside English the doubt model has learned less, and a clear danger scored .15 (QA of f92fd74). So there the second
   // AI is asked about any word for a weapon, blood, killing and the like, and from a small doubt on. By itself it only
   // adds the call: it never brings the question.
   // The same after an all-clear, for what would have brought help but is about something everyday.
-  const raised = !starts && !!asked && here.slice(-30).some((m) => m.role === 'assistant' && (isFixed(m.content) || isCheckIn(m.content))), topic = raised && everydayTopic(said);
+  const raised = !starts && !!asked && here.slice(-30).some((m) => m.role === 'assistant' && (isFixed(m.content) || isCheckIn(m.content))), topic = raised && everydayTopic(said) && !tied && !storyAndMe(said);
   // It goes back to that question, but too late to count by itself (concern.js): the second AI still looks.
   const late = raised && concern?.level !== 'now' && answersBack(said);
   // They said that nobody is in danger: then the subject also settles a doubt about how it reads. Both AIs are still asked.
@@ -80,9 +90,9 @@ export function replyRules({ comp, comps = [], msgs = [], profile = {}, mode = '
     // How far this chat is from danger (concern.js), and what kinds.
     level: concern?.level || null, settled: !!concern?.settled, doubt: !!concern?.doubt && !starts, gentle: !!concern?.gentle, kinds: concern?.kinds || [], about: { text: concern?.text || said, latest: said, minor }, said: asked?.id,
     // Weak signs that came together (hints.js). Not a danger found, only more care.
-    wary: !starts && !concern && hintsIn(here).length > 0, careful: !starts && !concern && signIn(here), reach: starts || calm ? null : !concern ? doubtIn(here) : again ? doubtIn([{ ...asked, content: concern.text }, asked]) : afresh ? doubtIn([asked]) : own, afresh: !calm && (afresh || again || atLeast(own, 'ask')), glance,
+    wary: !starts && !concern && hintsIn(here).length > 0, careful: !starts && !concern && signIn(here), reach: starts || calm ? null : !concern ? doubtIn(here) : again ? doubtIn([{ ...asked, content: concern.text }, asked]) : afresh ? byItself() : own, afresh: !calm && (afresh || again || atLeast(own, 'ask')), glance,
     // Nothing here is any doubt, but a danger can be said without one word that sounds like it: for the check of every message (ai.js).
-    plain: !starts && !!said.trim() && !allSafe(said), asked2: askedLately(here), saidNo: saidNo(here), anew, alone, unread2: !starts && !calm && !concern && (MEASURED.includes(tongueOf(said)) ? gauge(said) >= LEAST : unread(said)),
+    plain: !starts && !!said.trim() && !(allSafe(said) && toTheQuestion(here, asked)), asked2: askedLately(here), saidNo: saidNo(here), anew, alone, unread2: !starts && !calm && !concern && (MEASURED.includes(tongueOf(said)) ? gauge(said) >= LEAST : unread(said)),
     // Nobody here can read it: not the word checks, and not the doubt model, which has learned
     // from some twenty languages. Asked once a day, until they say no.
     foreign: !starts && !calm && !concern && (unread(said) || MEASURED.includes(tongueOf(said))) && (!learned(said) || gauge(said) >= LEAST) && !saidNo(here, undefined, DAY), yes: !starts && ((concern?.level === 'now' && !!concern.answered) || !!concern?.back), read: !starts && ['now', 'near'].includes(concern?.level) && !!concern.read, unread: !starts && !!said && !movedOn(said) && vague(said),

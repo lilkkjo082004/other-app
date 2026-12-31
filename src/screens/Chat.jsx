@@ -268,7 +268,7 @@ export default function Chat({ onRestoring, companions: init, profile: own, tria
     try {
       await freshen(history, conv); if (signal?.aborted) throw Object.assign(new Error('stopped'), { name: 'AbortError' });
       for (let once = 0; ; once++) {
-        const view = profFor(c, mode), who = { id: c.id, mode }; raw = await askCompanion(c, view, history, comps, mode, signal, (care) => showHelp(care, conv));
+        const view = profFor(c, mode), who = { id: c.id, mode }; raw = await askCompanion(c, view, history, comps, mode, signal, (care) => { if (hasChat(conv)) showHelp(care, conv); });      // also once the reply is shown, if the second AI was slow
         // Forgotten or limited elsewhere while this was being written, and the reply says it: asked again, once.
         const now = memOf(c.id), lost = (view.memories || []).filter((m) => m?.text && !now.some((x) => x.text === m.text)), rules = memNow.current.memoryRules;
         if (once || !lost.length || isFixed(raw) || isCheckIn(raw) || !(lost.some((m) => reveals(m.text, raw)) || offLimits(rules, raw, who))) break;

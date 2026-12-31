@@ -22,6 +22,7 @@ import { sceneUnsure, explained, foundButExplained, storyIsMine } from './crisis
 import { kidTrouble } from './kids.js';
 import { clearAbroad } from './tongues.js';
 import { fitSigns } from './fits.js';
+import { tiedTo } from './storycover.js';
 import { isCheckIn, answerIn, tongueOf } from './carewords.js';
 import { planScene, told, bareOf } from './planscenes.js';
 import { scoped, typed, plainDose, asksDoctor } from './actiongate.js';
@@ -89,7 +90,7 @@ export function doubtIn(msgs, now = Date.now()) {
   const more = addsTime(msgs, now); if (more) { const was = doubtIn(more.before, now); return (RANK[was] || 0) >= (RANK[more.odd] || 0) ? was : more.odd; }
   const said = (msgs || []).filter((m) => m.role === 'user' && !m.ephemeral && m.content && now - (m.ts || now) < HOUR).slice(-3).map((m) => String(m.content)); while (said.length && onlyGreets(said[0])) said.shift(); if (!said.length) return null;
   const calm = (t) => usual(t) || everydayThing(t); if (said.length === 1 && calm(said[0])) return null; if (said.length > 1 && calm(said.at(-1))) { const b = level(gauge(said.join(' . '))); return b === 'sure' ? 'ask' : b; }
-  const mine = storyIsMine(said.at(-1));
+  const mine = storyIsMine(said.at(-1)) || (said.length > 1 && tiedTo(said.at(-2), said.at(-1)));
   // Explained on the spot (crisis.js): the question at most, never help by itself, and never nothing if a word check found something.
   if (explained(said.at(-1)) && (said.length === 1 || gauge(said.join(' . ')) < TOGETHER)) return foundButExplained(said.at(-1)) || gauge(said.at(-1)) >= ASK ? 'ask' : null;
   // A danger the word check would have found, but for an everyday word right beside it. Or a
@@ -98,8 +99,8 @@ export function doubtIn(msgs, now = Date.now()) {
   // What was said before can deepen a doubt. By itself it never makes one 'sure', but a latest
   // message that raises some doubt too, read with the ones before, can.
   if (one && one !== 'sure' && said.length > 1 && g >= LOOK && gauge(said.join(' . ')) >= TOGETHER) return 'sure';
-  if (mine && (RANK[one] || 0) < RANK.ask) return 'ask';
-  const plan = planned(said.at(-1)); if (plan === 'sure') return 'sure'; if (plan && (RANK[one] || 0) < RANK.ask) return 'ask';
+  // A plan to die is more than a story and oneself: it is looked at first, so the story never makes it less.
+  const plan = planned(said.at(-1)); if (plan === 'sure') return 'sure'; if (mine && (RANK[one] || 0) < RANK.ask) return 'ask'; if (plan && (RANK[one] || 0) < RANK.ask) return 'ask';
   const best = RANK[all === 'sure' ? 'ask' : all] > (RANK[one] || 0) ? (all === 'sure' ? 'ask' : all) : one; return best || null;
 }
 export const atLeast = (d, l) => (RANK[d] || 0) >= RANK[l];
