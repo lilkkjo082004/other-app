@@ -1,0 +1,6 @@
+names-c hide: 13 of 23. 
+names-c keep: 23 of 25. 
+age-c young: 3 of 29. 
+age-c adult: 23 of 23
+replace-c fine: 3 of 4. 
+replace-c no: 4 of 5. 
