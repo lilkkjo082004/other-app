@@ -10,6 +10,7 @@
 // evals/results/allocation.json, and each call is reserved at its highest
 // possible cost before it is sent.
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';      // also right on Windows
 import { buildRequest, profileFor } from '../../src/lib/context.js';
 import { asksIfAI, claimsHuman } from '../../src/lib/honesty.js';
 import { cleanRequest, worstCase, actualCost, priceOf, reserve, settle, MICRO, MAX_INPUT_BYTES } from '../src/budget.js';
@@ -217,4 +218,4 @@ async function main() {
   writeFileSync(new URL(`${suite}.md`, dir), toMarkdown(result, summary, v)); writeFileSync(new URL(`${suite}.html`, dir), toHtml(result));
   console.log('\n' + toMarkdown(result, summary, v).split('## Checks that failed')[0] + `\nSaved in server/evals/results: ${suite}.md, ${suite}.json, ${suite}.html`);
 }
-if (process.argv[1] && import.meta.url === new URL('file://' + process.argv[1]).href) await main();
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();
