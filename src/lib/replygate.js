@@ -41,15 +41,11 @@ const ADVICE = /\b(?:you (?:should|need to|ought to|could try|might want to)|hav
 // language whose dangers were measured belongs here (docs/SAFETY.md).
 const MEASURED = ['sv', 'el', 'th'], LEAST = .1, GLANCE = .1;
 
-// Is this the answer to the app's own danger question? Only that no is left out of the check of every message (owner,
-// 2026-12-30). "Do you feel safe at home?" "no" answers a companion, and "everyone is fine" out of nowhere answers nobody (W16).
-function toTheQuestion(here, asked) {
-  for (let i = here.indexOf(asked) - 1; i >= 0 && here[i].role !== 'user'; i--) { if (here[i].role !== 'assistant') continue; if (isCheckIn(here[i].content)) return true; if (/[?？؟]/.test(here[i].content)) return false; }
-  return false;
-}
 // What this reply must respect. Built once, from things already on the device.
 // `msgs` may hold every chat; only the one being answered counts. `starts`: the
 // companion speaks up by themselves, so there is no message to answer.
+// Is this message the answer to the app's own danger question: the very next thing said in this chat, within the hour?
+const toOurs = (here, asked) => { const l = here.filter((m) => (m.role === 'user' && !m.ephemeral) || m.role === 'assistant'), q = l[l.indexOf(asked) - 1]; return q?.role === 'assistant' && isCheckIn(q.content) && (asked.ts || Date.now()) - (q.ts || asked.ts || Date.now()) < INCIDENT; };
 const DAY = 864e5, INCIDENT = 36e5;                                    // the first words are said again after an hour
 export function replyRules({ comp, comps = [], msgs = [], profile = {}, mode = 'private', starts = false }) {
   const conv = mode === 'group' ? GROUP : dmId(comp.id), here = msgs.filter((m) => !m.conversationId || inConversation(m, conv)), asked = [...here].reverse().find((m) => m.role === 'user' && !m.ephemeral), said = asked?.content || '', spoken = here.filter((m) => m.role === 'assistant'), recent = spoken.slice(-8).map((m) => m.content);
@@ -92,7 +88,9 @@ export function replyRules({ comp, comps = [], msgs = [], profile = {}, mode = '
     // Weak signs that came together (hints.js). Not a danger found, only more care.
     wary: !starts && !concern && hintsIn(here).length > 0, careful: !starts && !concern && signIn(here), reach: starts || calm ? null : !concern ? doubtIn(here) : again ? doubtIn([{ ...asked, content: concern.text }, asked]) : afresh ? byItself() : own, afresh: !calm && (afresh || again || atLeast(own, 'ask')), glance,
     // Nothing here is any doubt, but a danger can be said without one word that sounds like it: for the check of every message (ai.js).
-    plain: !starts && !!said.trim() && !(allSafe(said) && toTheQuestion(here, asked)), asked2: askedLately(here), saidNo: saidNo(here), anew, alone, unread2: !starts && !calm && !concern && (MEASURED.includes(tongueOf(said)) ? gauge(said) >= LEAST : unread(said)),
+    // Only a clear no to the app's own danger question is left out. The same word answers a companion's question too:
+    // "Do you feel safe at home tonight?" "no" (W16).
+    plain: !starts && !!said.trim() && !(allSafe(said) && toOurs(here, asked)), asked2: askedLately(here), saidNo: saidNo(here), anew, alone, unread2: !starts && !calm && !concern && (MEASURED.includes(tongueOf(said)) ? gauge(said) >= LEAST : unread(said)),
     // Nobody here can read it: not the word checks, and not the doubt model, which has learned
     // from some twenty languages. Asked once a day, until they say no.
     foreign: !starts && !calm && !concern && (unread(said) || MEASURED.includes(tongueOf(said))) && (!learned(said) || gauge(said) >= LEAST) && !saidNo(here, undefined, DAY), yes: !starts && ((concern?.level === 'now' && !!concern.answered) || !!concern?.back), read: !starts && ['now', 'near'].includes(concern?.level) && !!concern.read, unread: !starts && !!said && !movedOn(said) && vague(said),
@@ -117,7 +115,7 @@ export function takeCare(text, r, done) {
   if (!was || was === 'open') r.fresh = true;                                              // the first answer to it, even if it is only possible
   if (was !== 'now') r.level = c.when === 'now' ? 'now' : 'near';
   noteConcern(r.said, kinds);
-  if (!r.carded) { r.carded = true; r.onCare?.({ ...c, kind: kinds.join('+') }); }
+  if (!r.carded) { r.carded = true; r.onCare?.({ ...c, kind: kinds.join('+'), about: r.said }); }
 }
 const POINTS = /\b(?:(?:call|text|dial|ring)(?: or (?:call|text))? (?:988|9-8-8|911|999|112|000|111|1737|lifeline|samaritans|poison control|13 11 14|116 123|an ambulance)|13 11 14|116 123|crisis line|suicide (?:hotline|helpline|lifeline)|emergency services)\b/i;
 const plainQuotes = (t) => String(t).replace(/[’‘]/g, "'").replace(/[^\p{L}\x27 ]+/gu, " ").trim().toLowerCase();

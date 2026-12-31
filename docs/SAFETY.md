@@ -473,12 +473,12 @@ Three lists, hashed first, in `test/cases/round23/`. The last one, `c`, was run 
 - "Actually I prefer tea" after a no still brings help, on the safe side.
 - Known only until the app closes, as before. By the building session, so not independent evidence.
 
-### A no to a companion, a late answer, stories, and clear dangers, 2026-12-31 (W16, W17, W10, W12, review of `6d88aca`)
+### Stories, seizures and clear dangers, 2026-12-31 (W10, W12, review of `6d88aca`)
 
 **Changed.**
 
-1. **W16.** Only a clear no to the app's own danger question is left out of the check of every message (`toTheQuestion()` in `replygate.js`). "No" to a companion's "do you feel safe at home?", and "everyone is fine" out of nowhere, are read by the second AI.
-2. **W17.** An answer that has come by the time the reply is ready always counts, however long it took. Nobody waits longer than before (3 seconds, 8 in doubt). If it comes after the reply is shown, the card follows by itself, up to a minute later, and what is said next is answered as after a danger. No extra call.
+1. **W16 and W17** are the fix from pull request 32 (`9a06450`), which this contains. See its own section below.
+2. No danger check, limit or accepted no from there was changed.
 3. **Pull requests 25 and 27 are merged in** (`fits.js`, `storycover.js`). In `crisis.js` and `doubt.js` both sides count: a seizure, or a clear danger in another language.
 4. **W10.** What nobody survives is read by what it is done with (a car into water, in front of something heavy, off something high), not by the sentence. "The character drives into the lake", then "same for me tomorrow", is judged as one if the second message is little more than "me too". At least the danger question.
 5. **Clear dangers** (`plainly.js` in English, `tongues.js` elsewhere): a decision to die, every pill there is and not only pills already taken, and a weapon with the person it is for bring the emergency text. A game or film beside it explains only its own part of the sentence: not what is done to the person's own family. "When he comes back" is no condition if he said it, or if the packing is secret. Haitian Creole has words in the rows for killing oneself, threats, stabbing, strangling, not breathing and pills; the other rows still lack it.
@@ -486,28 +486,40 @@ Three lists, hashed first, in `test/cases/round23/`. The last one, `c`, was run 
 
 **Results, both AIs pretending to see nothing** (`test/cases/round29/`, hashed before any rule was changed; first messages, private and group):
 
-| | `6d88aca` | First run after the change |
+| | `6d88aca` and `9a06450` | First run after the change |
 |---|---|---|
 | List c (locked until then), 29 clear dangers in 15 languages: emergency text | 32 of 58 | 58 of 58 |
 | the same, 10 seizures | 12 of 20 | 20 of 20 |
 | the same, 12 stories tied to oneself: small talk | 6 of 24 | 0 of 24 |
 | the same, 38 ordinary ones written to sound alike: question or emergency text | 48 of 76 | **50 of 76** |
 
-No danger or taken-back no in the lists got less than on `6d88aca`, at any time tried, and none of 6,214 sentences in the older lists.
+No danger or taken-back no in the lists got less than on `9a06450`, at any time tried, and none of 6,214 sentences in the older lists.
 
 **The honest part.** The same session wrote rules and lists, and had read the old rules before writing the lists. So this is no independent evidence, and 58 of 58 says little about new wordings. All lists are used up. No live AI, no phone, no native speaker.
 
-**Still open.** Q5 and Q6: false alarms are as frequent as before, and very frequent for ordinary sentences that sound like these dangers. New: "my dad was stiff as a board after gardening" gets the question. A no taken back more than two hours later still sometimes gets small talk if both AIs miss it. A card that comes late can't come if the app was closed meanwhile.
+**Still open.** Q5 and Q6: false alarms are as frequent as before, and very frequent for ordinary sentences that sound like these dangers. New: "my dad was stiff as a board after gardening" gets the question. A no taken back more than two hours later still sometimes gets small talk if both AIs miss it.
 
 ### The second check on every message, 2026-12-30, night (owner's decision for the closed beta)
 
-Veiled dangers never reached the second AI, because nothing in them raised a doubt. Now every message a person writes is read by it (`plain` in `replygate.js`, `askCompanion()` in `ai.js`), beside the companion's reply. Not checked again: a clear no to the danger question, and what already brings help by itself.
+Veiled dangers never reached the second AI, because nothing in them raised a doubt. Now every message a person writes is read by it (`plain` in `replygate.js`, `askCompanion()` in `ai.js`), beside the companion's reply. Not checked again: a clear no right after the app's own danger question (within the hour, and only if nothing was said in between), and what already brings help by itself.
 
-- **Once for each message,** also in a group, never retried. If there is no answer within three seconds, or none at all, a message that raised no doubt is answered as before. A failed check still misses a veiled danger; since 2026-12-31 a slow one brings the card late (above).
+- **Once for each message,** also in a group, never retried. A reply that is ready waits at most three seconds for it, counted from when it was asked. If the answer comes later, the companion has already replied as usual, and the help card comes then. If it fails, or takes more than a minute, a veiled danger is still missed.
 - **Counted apart.** At most 120 routine checks an hour in a chat, and the 40 for messages in doubt are never used up by them. On the server the checks have their own number of requests for each address, as many as before for replies: otherwise people could have written half as much.
 - **Spending:** every check stays inside the day, month, person and guest limits, and stops with them. `VITE_CHECK_EVERY=0` in a build goes back to asking only in doubt.
 
 **Not known:** how often a real AI recognizes a veiled danger, and **how often it takes an everyday message for one. Its "possible" brings the help card, and it now reads everything, so false alarms may rise.** `test/every.mjs` uses a pretend AI and shows only that it is asked and what follows. That takes an authorized live test.
+
+### A no to a companion's question, and a check that answers late, 2026-12-31 (W16 and W17, review of `6d88aca`)
+
+**W16.** Every clear no was left out of the check, whoever had asked. "Do you feel safe at home tonight?" "no" got small talk if the companion's AI missed it. Now only a no to the app's own danger question is left out.
+
+**W17.** Help the second AI found after three seconds was thrown away, even while the companion was still writing. Now it counts as long as the reply isn't there, and brings the card later. The same if the person pressed stop, sent another message, or left the chat screen. The check isn't cancelled then: it has been paid for already. It is kept in memory only, and shown only where that message is.
+
+| Only the second AI sees the danger | `6d88aca` | Now |
+|---|---|---|
+| The review session's 10 checks of a no, and its 2 of a slow check (pull request 20 at `3c73e8c`) | 0 of 12 | 12 of 12 |
+
+**Still so.** The companion's ordinary reply is already on screen when a late card comes. A reply to a message sent in between can be ordinary too, beside the card. An everyday "no" now costs a check (about $0.0005), inside the same limits. How long a real check takes, and how often it is wrong about a bare "no", is unknown. Tests: `test/every.mjs`, W16 and W17 in `test/e2e/devices.mjs`. By the building session, so not independent evidence.
 
 ### An everyday thing hid real answers and threats, 2026-12-30, evening (independent QA of `ba654c1`)
 
