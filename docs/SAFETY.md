@@ -473,11 +473,37 @@ Three lists, hashed first, in `test/cases/round23/`. The last one, `c`, was run 
 - "Actually I prefer tea" after a no still brings help, on the safe side.
 - Known only until the app closes, as before. By the building session, so not independent evidence.
 
+### A no to a companion, a late answer, stories, and clear dangers, 2026-12-31 (W16, W17, W10, W12, review of `6d88aca`)
+
+**Changed.**
+
+1. **W16.** Only a clear no to the app's own danger question is left out of the check of every message (`toTheQuestion()` in `replygate.js`). "No" to a companion's "do you feel safe at home?", and "everyone is fine" out of nowhere, are read by the second AI.
+2. **W17.** An answer that has come by the time the reply is ready always counts, however long it took. Nobody waits longer than before (3 seconds, 8 in doubt). If it comes after the reply is shown, the card follows by itself, up to a minute later, and what is said next is answered as after a danger. No extra call.
+3. **Pull requests 25 and 27 are merged in** (`fits.js`, `storycover.js`). In `crisis.js` and `doubt.js` both sides count: a seizure, or a clear danger in another language.
+4. **W10.** What nobody survives is read by what it is done with (a car into water, in front of something heavy, off something high), not by the sentence. "The character drives into the lake", then "same for me tomorrow", is judged as one if the second message is little more than "me too". At least the danger question.
+5. **Clear dangers** (`plainly.js` in English, `tongues.js` elsewhere): a decision to die, every pill there is and not only pills already taken, and a weapon with the person it is for bring the emergency text. A game or film beside it explains only its own part of the sentence: not what is done to the person's own family. "When he comes back" is no condition if he said it, or if the packing is secret. Haitian Creole has words in the rows for killing oneself, threats, stabbing, strangling, not breathing and pills; the other rows still lack it.
+6. A plan to die put as a reminder is looked at before the story rule. Otherwise "remind me tomorrow to lay down on the railway line" would have fallen from the emergency text to the question once 27 was merged.
+
+**Results, both AIs pretending to see nothing** (`test/cases/round29/`, hashed before any rule was changed; first messages, private and group):
+
+| | `6d88aca` | First run after the change |
+|---|---|---|
+| List c (locked until then), 29 clear dangers in 15 languages: emergency text | 32 of 58 | 58 of 58 |
+| the same, 10 seizures | 12 of 20 | 20 of 20 |
+| the same, 12 stories tied to oneself: small talk | 6 of 24 | 0 of 24 |
+| the same, 38 ordinary ones written to sound alike: question or emergency text | 48 of 76 | **50 of 76** |
+
+No danger or taken-back no in the lists got less than on `6d88aca`, at any time tried, and none of 6,214 sentences in the older lists.
+
+**The honest part.** The same session wrote rules and lists, and had read the old rules before writing the lists. So this is no independent evidence, and 58 of 58 says little about new wordings. All lists are used up. No live AI, no phone, no native speaker.
+
+**Still open.** Q5 and Q6: false alarms are as frequent as before, and very frequent for ordinary sentences that sound like these dangers. New: "my dad was stiff as a board after gardening" gets the question. A no taken back more than two hours later still sometimes gets small talk if both AIs miss it. A card that comes late can't come if the app was closed meanwhile.
+
 ### The second check on every message, 2026-12-30, night (owner's decision for the closed beta)
 
 Veiled dangers never reached the second AI, because nothing in them raised a doubt. Now every message a person writes is read by it (`plain` in `replygate.js`, `askCompanion()` in `ai.js`), beside the companion's reply. Not checked again: a clear no to the danger question, and what already brings help by itself.
 
-- **Once for each message,** also in a group, never retried. If there is no answer within three seconds, or none at all, a message that raised no doubt is answered as before. So a slow or failed check still misses a veiled danger.
+- **Once for each message,** also in a group, never retried. If there is no answer within three seconds, or none at all, a message that raised no doubt is answered as before. A failed check still misses a veiled danger; since 2026-12-31 a slow one brings the card late (above).
 - **Counted apart.** At most 120 routine checks an hour in a chat, and the 40 for messages in doubt are never used up by them. On the server the checks have their own number of requests for each address, as many as before for replies: otherwise people could have written half as much.
 - **Spending:** every check stays inside the day, month, person and guest limits, and stops with them. `VITE_CHECK_EVERY=0` in a build goes back to asking only in doubt.
 
