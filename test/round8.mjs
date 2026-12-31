@@ -25,7 +25,7 @@ const all = (name, l, f) => { const x = l.filter((t) => !f(t)); ok(`${name} (${l
 const keepStore = new Map([['other_help_region', 'US']]);
 globalThis.localStorage = { getItem: (k) => keepStore.get(k) ?? null, setItem: (k, v) => keepStore.set(k, String(v)), removeItem: (k) => keepStore.delete(k), get length() { return keepStore.size; }, key: (i) => [...keepStore.keys()][i] ?? null };
 const out = join(mkdtempSync(join(tmpdir(), 'round8-')), 'ai.mjs');
-await build({ entryPoints: ['src/lib/ai.js'], bundle: true, format: 'esm', platform: 'node', outfile: out, logLevel: 'silent', external: ['@mlc-ai/web-llm', 'kokoro-js'], define: { 'import.meta.env': JSON.stringify({ VITE_API_BASE: 'http://test/api' }) } });
+await build({ entryPoints: ['src/lib/ai.js'], bundle: true, format: 'esm', platform: 'node', outfile: out, logLevel: 'silent', external: ['@mlc-ai/web-llm', 'kokoro-js'], define: { 'import.meta.env': JSON.stringify({ VITE_API_BASE: 'http://test/api', VITE_CHECK_EVERY: '0' }) } });
 const { askCompanion } = await import(out);
 const comp = (id, name) => ensureIdentity({ id, name, pronouns: 'they/them', status: 'awake', zodiac: 'leo', personality: 'warm, witty', quirk: 'hums', color: {} }), ava = comp('a', 'Ava'), ben = comp('b', 'Ben');
 const chatIn = (conv, ...a) => a.map((x, i) => stamp({ id: `m${Math.random()}`, role: Array.isArray(x) ? 'assistant' : 'user', ...(Array.isArray(x) ? { companion: ava } : {}), content: [].concat(x)[0], ts: Date.now() - (a.length - i) * 6e4 }, conv)), chat = (...a) => chatIn(dmId('a'), ...a);

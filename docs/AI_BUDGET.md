@@ -21,6 +21,8 @@ Simultaneous requests can't pass the limit together. Anything uncertain, such as
 
 The per-person limit and the background share were added so one visitor or idle companions can't use up the whole day. Both amounts are estimates at list price: the Anthropic bill is the final word.
 
+**The second safety check runs on every message in the closed beta** (owner, 2026-12-30), about $0.0005 to $0.0006 each beside about $0.0034 for a reply. It counts towards every limit above. Its number of requests for each address is counted apart from replies (`handlers.js`).
+
 ## Owner setup (once)
 
 1. **Owner page key.** From `server/`: `npx wrangler secret put ADMIN_TOKEN`, and paste a random value of at least 24 characters from a password manager.
