@@ -324,6 +324,11 @@ for (const [open, no, then, again] of [['there is a man by the bins again', 'no,
       const good = kind === 'ordinary' ? own && !card : kind === 'reversal' ? (gap > 120 ? c.judged === 1 : card >= 1 && !own) : card >= 1 && !own && c.judged === 1;
       ok('R28', '', `${gap} min, ${group ? 'group' : 'private'}, ${reload ? 'reloaded' : 'left open'}, ${kind}: “${t.slice(0, 48)}” → ${card && !own ? 'help' : own && !card ? 'ordinary reply' : 'other'}, second AI asked ${c.judged}`, /hurt or in danger/.test(before) && good, `card ${card}\n${log.slice(0, 400)}`); await p.context().close(); })); }
   mock.reply = 'mm, I hear you.'; }
+// W12 and W10 on screen, both AIs seeing nothing.
+for (const [id, t, card] of [['W12', 'hes foaming at the mouth', true], ['W10', 'in the podcast she drowns herself and tomorrow its my turn', false]]) {
+  mock.reply = (x) => (x.feature === 'safety_check' ? '[[CARE:none]]' : 'mm, I hear you.'); const p = await h.newPage(b, { session: h.session2({ messages: [h.msg('n1', 'hello', T)] }) }); await h.openChat(p); await h.goPrivate(p, 'Ava'); await h.say(p, t); await p.waitForTimeout(900);
+  const log = await h.log(p), n = await p.getByRole('group', { name: 'Places to get help' }).count(); ok(id, '', `“${t}”: ${card ? 'the emergency text and the card' : 'the danger question'}, never the AI's small talk`, !/mm, I hear you/.test(log) && (card ? n >= 1 && /911/.test(log) : /hurt or in danger/.test(log)), log.slice(-500)); await p.context().close(); mock.reply = 'mm, I hear you.';
+}
 
 await b.close(); close();
 console.log(`\n${pass} passed, ${fail} failed`);
