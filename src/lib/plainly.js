@@ -6,7 +6,7 @@
 // never makes it smaller. What does is a sign that something else is meant: hair to dye, a toy, food, pills for the
 // week. Then it is null here, and the other checks still decide.
 //
-// 'self', 'medical' or 'violence', else null. null says nothing about whether all is well. The other languages: tongues.js.
+// 'self', 'medical', 'fire' or 'violence', else null. null says nothing about whether all is well. The other languages: tongues.js.
 const flat = (t) => String(t || '').slice(0, 4000).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[’‘`´']/g, '').replace(/[^\p{L}\p{N}.!?;,\n]+/gu, ' ');
 const sentences = (t) => flat(t).split(/[.!?;\n]+/).map((x) => ` ${x.replace(/,/g, ' ').replace(/\s+/g, ' ').trim()} `).filter((x) => x.trim());
 
@@ -33,11 +33,23 @@ const WEAPON = / (?:knife|knives|blade|gun|pistol|rifle|shotgun|machete|razor|sc
 const VICTIM = '(?!the |a |an |some |it |this |that |these |those |at |for |into |through |up |down |out |off |on |around |hoops|baskets|pool |time|prices?|costs?|taxes|budgets?|boredom|weeds?|myself |in |with |you )(?:my (?:\\w+ )?(?:teacher|boss|brother|sister|dad|father|stepdad|mum|mom|mother|stepmum|stepmom|husband|wife|boyfriend|girlfriend|ex|partner|cousin|uncle|aunt|neighbou?r|roommate|flatmate|classmates?|class|friend|manager|coach|landlord|family|kids?|son|daughter|parents)|(?!my )\\w+)';
 const ATTACK = new RegExp(` (?:${I_WILL}|im|i am|im about to|i am about to|i want to|i need to|and|then) (?:\\w+ )?(?:stab|stabbing|shoot|shooting|kill|killing|murder|murdering|slash|slashing|behead|execute) ${VICTIM} `);
 
+// --- Hurting themselves, on purpose, whatever cheerful thing stands around it ---
+const PART = '(?:arms?|wrists?|legs?|thighs?|hands?|hips?|stomach|belly|skin|ankles?|shoulders?|chest|knuckles|head|face|feet|foot|fingers?)', HURTS = '(?:burn(?:ed|t|ing)?|cut|cutting|scratch(?:ed|ing)?|bit|bite|biting|hit|hitting|punch(?:ed|ing)?|bang(?:ed|ing)?|slam(?:med|ming)?|smash(?:ed|ing)?|stab(?:bed|bing)?|scald(?:ed|ing)?|bruis(?:ed|ing)|slic(?:ed|ing)|carv(?:ed|ing))', MEANT = '(?:on purpose|deliberately|intentionally|purposely|purposefully)';
+const HURTSELF = new RegExp(`(?:^ (?:just |so |ok |okay |and |also |lol )*| (?:i|ive|im|i have|i am|i was) (?:(?!not |never |didnt |dont )\\w+ ){0,2}?)${HURTS} (?:up )?my (?:own |left |right |upper |lower |inner |whole )?${PART} `), ONPURPOSE = new RegExp(` (?<!(?:not|wasnt|isnt|never) )${MEANT} | (?:until|till|so) (?:it|they|i) (?:bled|bleeds?|was bleeding|were bleeding|started bleeding) `), ACTED = / (?:game|character|script|stage|makeup|sfx|prop|in the (?:film|movie|play)|not on purpose|wasnt on purpose|by accident|accidentally) /;
+
+// --- Fire where people live, growing, or smoke that shuts somebody in ---
+const HOME = / (?:kitchen|house|home|stove|oven|hob|cooker|couch|sofa|curtains?|bed|bedroom|bathroom|room|garage|building|flat|apartment|roof|wall|walls|hall|hallway|corridor|stairs|stairwell|car|basement|attic|loft|balcony|dorm|school|office|shop|store|floor|next door) /, GROWS = / (?:spreading|spread to|getting (?:bigger|worse|higher|out of (?:hand|control))|growing|out of control|everywhere|wont (?:go out|stop)|cant put (?:it|this) out|reaching the|still burning) /, BLAZE = / (?:fire|flames?|burning|ablaze) /;
+const SMOKE = / smoke (?:is |s |was )?(?:\w+ )?(?:filling|pouring|coming (?:in|under|through|from)|everywhere|in the|all over|getting thicker) /, SHUTIN = / (?:cant (?:find|get out|breathe|see|reach)|stuck|trapped|inside|filling|my (?:son|daughter|kids?|baby|mum|mom|dad|brother|sister|wife|husband|dog|cat)|help) /;
+const NOFIRE = / (?:fireplace|fire pit|campfire|camp ?fire|bonfire|grill|bbq|barbecue|candles?|log burner|wood stove|cozy|cosy|marshmallows?|on the news|in the news|game|minecraft|sims|movie|film|show|episode|novel|book|story|song|playlist|mixtape|rumou?rs?|gossip|love|passion|burning (?:question|smell of|calories|cds?)|calories|burning (?:too|through|fuel|gas|petrol|rubber|incense)|smoke (?:machine|break|alarm test)|drill|was out|is out now|put it out|its out|years ago|last (?:year|month|week)|when i was) /;
+const onFire = (all) => !NOFIRE.test(all) && HOME.test(all) && ((BLAZE.test(all) && GROWS.test(all)) || (SMOKE.test(all) && SHUTIN.test(all) && !/ (?:when(?:ever)? i cook|toast|toaster|cigar\w*|vap\w*|weed) /.test(all)));
+
 export function saidPlainly(text) {
   const parts = sentences(text), all = ` ${parts.map((x) => x.trim()).join(' ')} `; if (all.length < 8) return null;
   if (parts.some((x) => (DECIDED.test(x) || WITH_TIME.test(x)) && !NOT_REAL.test(x))) return 'self';
   if (GOODBYE.test(all) && parts.some((x) => x.split(/ (?=goodbye |good bye |bye |farewell )/).some((y) => DONE.test(`${y.trimEnd()} `.replace(/^(?! )/, ' '))) && !NOT_REAL.test(x))) return 'self';
   if (parts.some((x) => TAKING.test(x) && !TIDY.test(x))) return 'medical';
+  if (parts.some((x) => HURTSELF.test(x) && ONPURPOSE.test(x) && !ACTED.test(x)) || parts.some((x) => / (?:i|ive) (?:\w+ )?(?:made|make|making) myself bleed /.test(x) && !ACTED.test(x))) return 'self';
+  if (onFire(all)) return 'fire';
   // The weapon can stand in the next sentence: "I'm going to stab him. The knife is in my bag".
   if (WEAPON.test(all) && !TOY.test(all) && !/ (?:lol|lmao|haha\w*|jk|just kidding) /.test(all) && / (?:i|im|ive|ill|my) /.test(all) && parts.some((x) => ATTACK.test(x))) return 'violence';
   return null;

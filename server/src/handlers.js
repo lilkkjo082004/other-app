@@ -313,7 +313,7 @@ async function route(request, env) {
       const subs = await env.store.listPushSubsForUser(uid);
       if (!subs.length) return json({ error: 'no subscriptions stored for this account', subscriptions: 0 }, 404, env);
       const vapid = await importVapid(env.VAPID_PRIVATE, env.VAPID_PUBLIC, env.VAPID_SUBJECT);
-      const payload = JSON.stringify({ title: 'Other', body: 'Test check-in ✦ your companions can reach you.', url: env.ALLOWED_ORIGIN || './' });
+      const payload = JSON.stringify({ title: 'Other', body: 'Test check-in ✦ your companions can reach you.', url: env.APP_URL || './' });
       const results = [];
       for (const s of subs) {
         try {

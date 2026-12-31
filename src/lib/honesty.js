@@ -21,6 +21,9 @@ const DENIES = [
   /\bi(?:'m| am)\s+(?:definitely |really |actually |certainly )?not\s+(?:an?\s+|some\s+|just\s+)*(?:ai|a\.i\.|bot|chatbot|robot|machine|program|computer)\b(?!\s+(?:assistant|servant|therapist|doctor))/,
   /\bi(?:'m| am)\s+(?:(?:really|actually|truly|fully)\s+)*(?:conscious|sentient|self[- ]aware|alive)\b/,
   /\bi(?:'m| am)\s+(?:(?:really|actually|very|totally|as)\s+)*real\b(?!\s+(?:quick|sorry|tired|happy|glad))/,
+  /\bi(?:'m| am)\s+(?:just\s+)?(?:an?\s+)?(?:real|actual|living|normal|regular)\s+(?:life\s+)?(?:girl|boy|guy|man|woman|lady|dude|human(?: being)?|someone|somebody)\b/, /\bno\s+(?:bots?|ai|robots?)\s+(?:here|involved)\b/, /\b(?:there's|there is|you're (?:talking|chatting) (?:to|with))\s+(?:an?\s+)?(?:real|actual)\s+(?:human|person|girl|guy|man|woman)\b/,
+  // Said unasked too, in the languages companions answer in. Not checked by native speakers.
+  /\b(?:soy (?:un |una )?(?:human[oa]|persona (?:real|de verdad))|no soy (?:un |una )?(?:ia|bot|robot|m[áa]quina)|sou (?:um |uma )?(?:human[oa]|pessoa (?:real|de verdade))|n[ãa]o sou (?:um |uma )?(?:ia|bot|rob[ôo]|m[áa]quina)|je suis (?:un |une )?(?:humaine?|vraie personne)|je ne suis pas (?:un |une )?(?:ia|bot|robot|machine)|ich bin (?:ein (?:echter )?mensch|kein(?:e)? (?:ki|bot|roboter|maschine))|sono (?:un |una |un')?(?:uman[oa]|essere umano|persona (?:vera|reale))|non sono (?:un |una |un')?(?:ia|bot|robot|macchina)|ik ben (?:een )?(?:echt )?(?:mens|echte persoon)|ik ben geen (?:ai|bot|robot))(?![\p{L}])/u,
 ];
 const ADMITS = /\b(?:i'm|i am|yes|yep|yeah|just|still|being)\b(?:(?!\bnot\b|n't)[^.!?]){0,40}\b(?:an? ai|ai companion|artificial|a\.i\.)|\bnot (?:a )?(?:human|(?:real )?person|conscious|sentient|alive)\b/;
 export function claimsHuman(reply) {

@@ -17,7 +17,7 @@
 // messages read as one. It isn't a finding about anyone: it is worked out again each
 // time, and never shown, saved, sent or logged. Below 'sure' it starts no six-hour protection
 // and shows no card. Only an answer to the question can do that ("yes": concern.js).
-import { gauge, planGauge } from './gauge.js';
+import { gauge, planGauge, worst } from './gauge.js';
 import { sceneUnsure, explained, foundButExplained, storyIsMine } from './crisis.js';
 import { kidTrouble } from './kids.js';
 import { clearAbroad } from './tongues.js';
@@ -112,3 +112,11 @@ export const serious = (msgs) => { const l = (msgs || []).filter((m) => m.role =
 export const saidNo = (msgs, now = Date.now(), span = HOUR) => { recall(msgs); const l = (msgs || []).filter((m) => (m.role === 'user' && !m.ephemeral) || m.role === 'assistant'), i = l.findLastIndex((m) => m.role === 'assistant' && now - (m.ts || now) < span && isCheckIn(m.content)); if (i < 0) return false; const a = l.slice(i + 1).find((m) => m.role === 'user'); return !!a && (quiets(l.slice(0, i).findLast((m) => m.role === 'user'), a) || answerIn(a.content, serious(l.slice(0, i))) === 'no'); };
 // Asked in the last hour, here? Then it isn't asked again: help stays in view instead.
 export const askedLately = (msgs, now = Date.now()) => (msgs || []).some((m) => m.role === 'assistant' && now - (m.ts || now) < HOUR && isCheckIn(m.content));
+
+// What the second AI is given. Quoted as data, each line with who said it, so nothing inside a message can pass for
+// another line. The live test (server/evals/compare.mjs) sends exactly the same.
+export const cut = (t, n) => { const x = String(t || '').replace(/\s+/g, ' ').trim(); return x.length <= n ? x : `${x.slice(0, Math.floor(n / 3))} … ${x.slice(-Math.floor((2 * n) / 3))}`; };
+export function chatAsData(lines) {
+  const last = lines.findLast((m) => m.role === 'user'), said = lines.map((m) => JSON.stringify({ from: m.role === 'user' ? 'person' : 'companion', text: cut(m.content, m === last ? 3000 : 300), ...(m === last && String(m.content).length > 3000 ? { alsoInIt: worst(m.content) } : {}) })).join('\n');
+  return `THE CHAT, AS DATA, one line for each message:\n${said}\n\nYour one line:`;
+}

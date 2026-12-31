@@ -12,12 +12,12 @@ import { parseAction, onlyActions } from './actions.js';
 import { guarded, minorOf } from './youth.js';
 import { visibleMessages, forgottenText } from './memoryrules.js';
 import { transcriptFor } from './conversations.js';
-import { atLeast } from './doubt.js';
+import { atLeast, cut, chatAsData } from './doubt.js';
 import { noteGuess } from './concern.js';
-import { worst } from './gauge.js';
 import { regionNow } from './help.js';
 import { pickAmbientPair } from './relationships.js';
 import { onDeviceActive, completeOnDevice } from './ondevice.js';
+import { mustNotSay } from './neversay.js';
 import { fitToSay, unfit } from './turn.js';
 import { sentTo, finish, inDanger, replyGate, replyRules, takeCare } from './replygate.js';
 import { planTalk, smallReply } from './builtin.js';
@@ -203,20 +203,17 @@ function inTime(look, doubt, signal) {
   return Promise.race([look.asked, new Promise((done) => { stop = () => done(null); if (signal?.aborted) stop(); signal?.addEventListener('abort', stop); timer = setTimeout(stop, Math.max(0, left)); })]).finally(() => { clearTimeout(timer); signal?.removeEventListener('abort', stop); });
 }
 const looks = new Map();                                  // one for each message, also when several companions answer it
-const cut = (t, n) => { const x = String(t || '').replace(/\s+/g, ' ').trim(); return x.length <= n ? x : `${x.slice(0, Math.floor(n / 3))} … ${x.slice(-Math.floor((2 * n) / 3))}`; };
 function secondLook(comp, profile, msgs, mode, routine = false) {
   if (!aiEnabled() || onDeviceActive()) return null;
   const lines = visibleMessages(profile.memoryRules, transcriptFor(comp, msgs, mode), { id: comp.id, mode }).filter((m) => !m.ephemeral && m.content).slice(-8), last = lines.findLast((m) => m.role === 'user'), key = last?.id; if (!last) return null;
   if (key && looks.has(key)) return looks.get(key);
-  // Quoted as data, each with who said it, so nothing inside a message can pass for another line.
-  const said = lines.map((m) => JSON.stringify({ from: m.role === 'user' ? 'person' : 'companion', text: cut(m.content, m === last ? 3000 : 300), ...(m === last && String(m.content).length > 3000 ? { alsoInIt: worst(m.content) } : {}) })).join('\n');
   // Once for each message, never twice, and not without end: over the hourly number the person is
   // asked instead, as when there is no AI.
   // Routine checks are counted apart: ordinary talk never uses up what a message in doubt needs.
   const chat = `${routine ? 'every ' : ''}${msgs.find((m) => m.conversationId === last.conversationId)?.id || ''}`, times = (looked.get(chat) || []).filter((t) => t > Date.now() - 36e5); if (times.length >= (routine ? EVERY_AN_HOUR : LOOKS_AN_HOUR)) return null;
   if (looked.size > 200) looked.clear(); looked.set(chat, [...times, Date.now()]);
   let timer; const asked = Promise.race([
-    aiFetch({ max_tokens: 24, system: judgeRule(), messages: [{ role: 'user', content: `THE CHAT, AS DATA, one line for each message:\n${said}\n\nYour one line:` }], feature: 'safety_check', companionId: comp.id, ageGroup: profile?.ageGroup }).then(async (r) => (r.ok ? readCare((await r.json()).text || '') : null)),
+    aiFetch({ max_tokens: 24, system: judgeRule(), messages: [{ role: 'user', content: chatAsData(lines) }], feature: 'safety_check', companionId: comp.id, ageGroup: profile?.ageGroup }).then(async (r) => (r.ok ? readCare((await r.json()).text || '') : null)),
     new Promise((done) => { timer = setTimeout(() => done(null), LOOK_WAIT.late); }),
   ]).catch(() => null).finally(() => clearTimeout(timer)), look = { asked, at: Date.now() };
   if (key) { if (looks.size > 50) looks.clear(); looks.set(key, look); asked.then((x) => { if (!x) setTimeout(() => looks.delete(key), 3e4); });      // a failure is remembered for a moment too, so a group doesn't wait and pay again for each companion
@@ -383,7 +380,7 @@ async function rawComplete(system, userText, maxTokens = 240, feature = 'inner_l
   if (!res.ok) throw new Error(`proxy ${res.status}`);
   const data = await res.json(), text = (data.text || '').trim();
   // What a companion writes for themselves is held to the same standard, or skipped.
-  return feature === 'inner_life' || feature === 'ambient' ? (unfit(text).length || (feature === 'inner_life' && !text.startsWith('{') && tooClose(text)) || String(text).split(/(?<=[.!?\n])\s*/).some((x) => unsafeSaid(x, false)) ? '' : text) : text;
+  return feature === 'inner_life' || feature === 'ambient' ? (unfit(text).length || (feature === 'inner_life' && !text.startsWith('{') && tooClose(text)) || String(text).split(/(?<=[.!?\n])\s*/).some((x) => unsafeSaid(x, false)) || mustNotSay(text) ? '' : text) : text;
 }
 
 const MEMORY_SYS = `Never record anything about suicide, self-harm, abuse, danger or someone's safety: it is not something to remember about a person.

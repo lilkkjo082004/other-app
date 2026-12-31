@@ -273,6 +273,9 @@ export default {
       AI_GUEST_SHARE: env.AI_GUEST_SHARE,
       GUEST_PASS_DAILY: env.GUEST_PASS_DAILY,
       SIGNUP_DAILY: env.SIGNUP_DAILY,
+      // Missing means closed: only a clear "0" lets everybody in (invites.js).
+      BETA_ONLY: env.BETA_ONLY || '1',
+      BETA_CODES: env.BETA_CODES,
       AI_BUDGET_TZ: env.AI_BUDGET_TZ,
       AI_TTS_USD_PER_1K_CHARS: env.AI_TTS_USD_PER_1K_CHARS,
       ADMIN_TOKEN: env.ADMIN_TOKEN,
@@ -330,7 +333,7 @@ export default {
     const sendTo = async (s, line) => {
       const code = await sendPush(
         { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
-        JSON.stringify({ title: 'Other', body: line, url: env.ALLOWED_ORIGIN || './' }),
+        JSON.stringify({ title: 'Other', body: line, url: env.APP_URL || './' }),
         vapid,
       );
       if (code === 404 || code === 410) { await store.deletePushSub(s.user_id, s.endpoint); return false; }
@@ -442,7 +445,7 @@ export default {
       try {
         const code = await sendPush(
           { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
-          JSON.stringify({ title: 'Other', body: line, url: env.ALLOWED_ORIGIN || './' }),
+          JSON.stringify({ title: 'Other', body: line, url: env.APP_URL || './' }),
           vapid,
         );
         if (code === 404 || code === 410) { await store.deletePushSub(s.user_id, s.endpoint); continue; }

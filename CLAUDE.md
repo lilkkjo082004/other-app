@@ -94,6 +94,8 @@ owner decisions in `docs/MASTER_ROADMAP.md`.
 - **Forgetting a memory about where someone works, studies or lives also covers that place's own name** (`places` in `lib/memoryrules.js`), kept only as a salted hash.
 - **What is typed into Plan or Habits and not saved yet is kept on the device** (`other_plan_waiting`) as words and time only, never what a check thought, and never once refused.
 - **A closed beta needs an invite code** (`server/src/invites.js`), checked on the server for guests and new accounts. Never put a code in the repository.
+- **Every setting the server reads is handed on by hand in `worker.js`**: a new one is missing on the live server until it is added there (`server/test/invites.mjs` checks). Test the door through `worker.js`, not only `handle()`.
+- **What no companion may say is replaced whole** (`lib/neversay.js`), in every chat. Give each new pattern an ordinary neighbour in `test/unasked.mjs`.
 - **The app never finds, names or arranges a doctor or therapist** (owner 2026-12-31). Helplines and the emergency text stay.
 - **Days are the person's own** (`dayOf()`), never `toISOString()`.
 - **Quote costs only from `test/cost.mjs`.**
