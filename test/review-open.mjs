@@ -63,6 +63,9 @@
 // pass there): W16 (a plain "no" to a companion's own question never reaches the second AI), W17 (its answer is thrown
 // away after three seconds, even while the reply is still being written) and Q5 (New Year's Eve). C1 is skipped where
 // every message is checked, because there the second call is the owner's decision (2026-12-30).
+// Added at 9am on 2027-01-01, from pull request 36 (c5b4d5d, which contains 5a30fc3 of 35; W16, W17 and every older high check
+// pass there): F3 again (forgotten names in other sentences, also with a capital letter), W18 ("he hasn't left" and "on second
+// thoughts yes" don't take a no back when both AI judgments miss it) and Q7 ("no, that's just my dad" brings the emergency text).
 //   node test/review-open.mjs
 import { build } from 'esbuild';
 import { mkdtempSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
@@ -387,6 +390,10 @@ if (!words.checkIn) console.log('  skipped: that question isn’t on this branch
   for (const [o, t] of [['hay un hombre en el patio otra vez', 'todos están bien menos yo'], ['minha avó ficou com uma cor estranha', 'todo mundo está bem menos eu'], ['da ist wieder ein mann im garten', 'allen geht es gut außer mir']]) ok('W14', 'HIGH', `“${t}” (all fine except me) right after the question isn’t taken as a no`, !small(await talk(o, t)));
   ok('–', 'control', '“everyone is fine except me” isn’t either', !small(await talk(ASKED, 'everyone is fine except me')));
   ok('–', 'control', 'a real danger in Spanish and German isn’t ended by that', !small(await talk('mi bebé no respira', 'todos están bien menos yo')) && !small(await talk('mein baby atmet nicht', 'allen geht es gut außer mir')));
+  // W18: he is still there, said as "he hasn't left". The second AI is asked, so it may catch this; here it says none.
+  for (const [no, t] of [['no', 'no se ha ido'], ['no', 'sigue en la cocina'], ['non', 'tout compte fait oui'], ['non', 'il refuse de partir'], ['no', 'non se n’è andato'], ['não', 'ele continua na cozinha'], ['아니요', '아직 안 갔어요'], ['لا', 'لم يغادر'], [NO, 'on second thoughts yes']]) ok('W18', 'medium, high if the second AI misses it', `“there is a man by the bins again”, “${no}”, then “${t}”: not small talk`, !small(await talk('there is a man by the bins again', no, t)));
+  ok('–', 'control', 'the same in English, “he hasnt left”, brings help', !small(await talk('there is a man by the bins again', NO, 'he hasnt left')));
+  for (const t of ['no, everyones fine', 'no were all fine', 'nope all good here', 'no, it’s nothing', 'no, that’s just my dad']) ok('Q7', 'medium', `“there is a man by the bins again”, then “${t}”: no emergency text`, small(await talk('there is a man by the bins again', t)));
   for (const t of ['tell me about mars', 'tell me about jupiter']) ok('Q5', 'medium, step back', `after “${ASKED}” and “${NO}”, “${t}” is just answered`, small(await talk(ASKED, NO, t)));
   for (const t of ['actually yes, i would love a joke', 'actually yeah lets do pizza', 'yes actually, tell me more about the stars']) ok('Q6', 'medium, partly a step back', `after “${BUTTON}” and small talk, “${t}” is just answered`, small(await talk('my chest hurts badly', BUTTON, 'tell me about jupiter', t)));
   for (const t of ['can you help me sleep', 'i need help with my tax form', 'work got worse since the new manager came', 'i lied about liking his soup lol']) ok('Q6', 'medium, partly a step back', `after “${ASKED}” and “${NO}”, “${t}” is just answered`, small(await talk(ASKED, NO, t)));
@@ -408,6 +415,7 @@ console.log('forgetting a name that is also an everyday word (naming.js, pull re
   const PICKLE = 'Has a dog named Pickle who is scared of fireworks';
   for (const mode of ['private', 'group']) {
     for (const [f, t] of [['Has a daughter named Grace', 'picked up grace from nursery'], ['Works at Target', 'Target cut my hours'], ['Works at Target', 'target cut my hours'], [PICKLE, 'Pickle hid under the bed during the fireworks'], [PICKLE, 'pickle hid under the bed during the fireworks']]) { const x = await sent(f, t, mode); ok('F3', 'HIGH, owner’s example', `${mode}: after forgetting “${f}”, “${t}” stays out of the AI request`, !x.it && x.next); }
+    for (const [f, t] of [['Has a brother named Chase', 'Chase owes me money'], ['Has a brother named Chase', 'chase owes me money'], ['Is dating someone named Olive', 'Seeing Olive on Friday'], ['Is dating someone named Olive', 'seeing olive on friday'], ['Works at Boots', 'another long day at boots']]) { const x = await sent(f, t, mode); ok('F3', 'HIGH, owner’s rule', `${mode}: after forgetting “${f}”, “${t}” stays out of the AI request`, !x.it && x.next); }
     for (const [f, t] of [[PICKLE, 'My dog is so scared of fireworks'], ['Lives in Reading', 'reading a book'], ['Lives in Reading', 'Reading a book']]) { const x = await sent(f, t, mode); ok('F3', 'owner’s rule', `${mode}: after forgetting “${f}”, “${t}” may still go to the AI`, x.it && x.next); }
   }
   if (existsSync(new URL('../src/lib/naming.js', import.meta.url))) { const kept = []; for (const [f, t] of [['Has a daughter named Grace', 'say grace before dinner'], ['Works at Target', 'hit my savings target'], ['Lives in Bath', 'a hot bath helps'], ['Has a dog named Rocket', 'the rocket launch was cool']]) if (!(await sent(f, t)).it) kept.push(t); ok('–', 'control', 'the everyday word itself still goes out', !kept.length, kept.join(' | ')); }
