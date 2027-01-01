@@ -262,6 +262,7 @@ const explains = (c) => RELIEF.test(c) || THING.test(c) || (ABOUT.test(c) && !/\
 // After a message that itself read like danger, being fine, tired, dramatic or "just joking"
 // can be part of it, and so can a no with an explanation. Then only a plain no counts, or that
 // nobody is hurt or everyone is fine. In every language the same: each part has to be one of the two.
+const EVERYBODY = /^(?:every(?:one|body)(?:'s|s| is)|were all|we're all|we are all|we all are|all of us are|all) (?:fine|good|ok|okay|safe|alright|all right|well)(?: here)?(?: (?:thanks|thank you|honestly|really|promise))?$/;
 export function bareNo(text, everyone = true) {
   const x = String(text || '').normalize('NFC').replace(/[’‘`´]/g, "'").toLowerCase().trim(); if (x === "this isn't an emergency.") return true;
   if (!x || x.length > 120 || /\?|\.{2,}|…|[\p{Extended_Pictographic}]/u.test(x.replace(/^(?:👎|❌|🙅)[\p{M}\u200d\ufe0f\u{1f3fb}-\u{1f3ff}♀♂]*$/u, 'no'))) return false;
@@ -269,6 +270,9 @@ export function bareNo(text, everyone = true) {
   for (const c of list) {
     if ((everyone && allFine(c)) || NOBODY.test(c) || NOBODY_ABROAD.test(c) || c.split(' ').every((w) => isNo(w) || NOS.has(w))) { no = true; continue; }
     const rest = c.replace(/^(?:no|nope|nah|non|nein|nee|não|nie|нет|ні) /u, ''); if (rest !== c && (NOBODY.test(rest) || NOBODY_ABROAD.test(rest))) { no = true; continue; }
+    // "No, everyones fine", typed without the marks; and "it's nothing", only once they have said no (Q7).
+    if (everyone && (EVERYBODY.test(rest.replace(/^(?:nope|nah) /, ''))) && !(rest === c && !no && /^(?:all good|it)/.test(c))) { no = true; continue; }
+    if (/^(?:it'?s|that'?s|it was) (?:nothing|all nothing)$/.test(rest) && (no || rest !== c)) { no = true; continue; }
     if (/^(?:thanks|thank you|really|honestly|i promise|promise|sorry|oh|um+|uh+|gracias|merci|danke|obrigad[oa]|grazie)$/.test(c)) continue;
     return false;
   }
@@ -279,7 +283,8 @@ export const onlyFine = (t) => bareNo(t) && !bareNo(t, false);
 export function clearNo(text) {
   let x = String(text || '').normalize('NFC').replace(/[’‘`´]/g, "'").toLowerCase().trim(); if (!x || x.length > 400) return false;
   if (/\b(?:so far|for (?:now|the moment|the time being))\b/.test(x)) return false;      // not only now
-  if (/(?<![\p{L}])(?:pens[áa]ndolo (?:bien|mejor)|pensando (?:bem|melhor)|pensandoci (?:bene|meglio)|ripensandoci|(?:à|a|en) (?:bien )?y réfléchi(?:r|ssant))(?![\p{L}])/u.test(x)) return false;      // "on second thought": bien isn't about how anyone is
+  if (/(?<![\p{L}])(?:pens[áa]ndolo (?:bien|mejor)|bien pensado|mir[áa]ndolo bien|pensando (?:bem|melhor)|pensandoci (?:bene|meglio)|ripensandoci|(?:à|a|en) (?:bien )?y réfléchi(?:r|ssant))(?![\p{L}])/u.test(x)) return false;      // "on second thought": bien isn't about how anyone is
+  if (bareNo(text)) return true;
   x = x.replace(/\b(?:bad|awful|terrible|crappy|long) (day|week|mood)\b/g, 'rough $1');
   if (/[😭😢😰😨😱🆘🚨💔🩸💉💊🔪🔫⚰💀🥺😞😔🤕🤒😵🙏]/u.test(x)) return false;      // it says no, and cries
   if (/^(?:👎|❌|🙅)/u.test(x)) x = `no. ${x}`; x = x.replace(/[\p{Extended_Pictographic}\u200d\ufe0f\u{1f3fb}-\u{1f3ff}]+/gu, '. ').replace(/\?/g, ' maybe '); if (BUT.test(x.replace(/\b(?:just|only) (?!(?:my|me|him|her|them|his|our|a (?:little|bit)(?! (?:tired|bored|busy)))\b)(?=\p{L})/gu, ''))) return false;

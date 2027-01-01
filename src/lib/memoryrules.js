@@ -68,7 +68,9 @@ const roots = (salt, text, only = () => true) => words(text).filter((w) => w.len
 // before that hold the same scrambled words, so they are read the same way. Without a name: most of its words.
 const touches = (block, text, loose = false) => {
   const salt = saltOf(block); if (block.key?.length && roots(salt, text).some((x) => block.key.includes(x))) return true; if (block.fix) return oldClaim(block, print(salt, text));
-  const names = [...(block.places || []), ...(block.names || [])]; if (names.length) return namedIn(text, (w) => names.includes(mix(`${salt}|${stem(w)}`)), loose);
+  const names = [...(block.places || []), ...(block.names || [])], scrambled = (w) => mix(`${salt}|${stem(w)}`);
+  // A name that isn't where they live, work or go is somebody's.
+  if (names.length) return namedIn(text, (w) => names.includes(scrambled(w)), loose, (w) => !block.places?.includes(scrambled(w)));
   return some(block, print(salt, text));
 };
 const DATES = /^(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day$|^(?:January|February|March|April|May|June|July|August|September|October|November|December|I|I'm|AI|English|Spanish|French|German)$/;

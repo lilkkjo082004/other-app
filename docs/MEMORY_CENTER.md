@@ -141,6 +141,15 @@ Owner, 2026-12-29: an earlier message is left out of what the AI is sent only if
 
 The misses were fixed afterwards, so the lists are used up. **Expect both mistakes in new words:** some messages that name somebody will still be sent, and some ordinary ones left out of what the AI is told. Nothing changes on screen. Only English was looked at.
 
+**Again, 2027-01-01 (daily review, F3).** Sentences of other kinds still got through ("hope goes to my school"). Two changes in `naming.js`: more signs that somebody is meant, and a rule whose name isn't a place where the person lives, works or goes is now known to be **somebody's** name. Such a name stays out unless the sentence clearly means the thing ("hope you win", "summer clothes"). It works for rules made earlier, and nothing new is saved.
+
+| Two lists by the builder, **first run** | Before | Then |
+|---|---|---|
+| 45 messages that name the forgotten one, still sent | 17 | 4 |
+| 55 that only use the word, left out by mistake | 2 | 21 |
+
+Most mistakes were fixed afterwards, so these lists are used up too. **The cost:** someone who forgot a person called Hope will see a companion miss some ordinary messages with the word "hope". Nobody else is affected. Tests: `test/round33.mjs`.
+
 ## A change made on another device
 
 Before a companion is told anything, the app asks the account whether something changed there, for at most 1.5 seconds and never while someone may be in danger (`fresh()` in `sync.js`, `freshen()` in `Chat.jsx`). On a slower connection the change counts from the next message on.
