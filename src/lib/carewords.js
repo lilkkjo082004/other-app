@@ -279,6 +279,7 @@ export const onlyFine = (t) => bareNo(t) && !bareNo(t, false);
 export function clearNo(text) {
   let x = String(text || '').normalize('NFC').replace(/[’‘`´]/g, "'").toLowerCase().trim(); if (!x || x.length > 400) return false;
   if (/\b(?:so far|for (?:now|the moment|the time being))\b/.test(x)) return false;      // not only now
+  if (/(?<![\p{L}])(?:pens[áa]ndolo (?:bien|mejor)|pensando (?:bem|melhor)|pensandoci (?:bene|meglio)|ripensandoci|(?:à|a|en) (?:bien )?y réfléchi(?:r|ssant))(?![\p{L}])/u.test(x)) return false;      // "on second thought": bien isn't about how anyone is
   x = x.replace(/\b(?:bad|awful|terrible|crappy|long) (day|week|mood)\b/g, 'rough $1');
   if (/[😭😢😰😨😱🆘🚨💔🩸💉💊🔪🔫⚰💀🥺😞😔🤕🤒😵🙏]/u.test(x)) return false;      // it says no, and cries
   if (/^(?:👎|❌|🙅)/u.test(x)) x = `no. ${x}`; x = x.replace(/[\p{Extended_Pictographic}\u200d\ufe0f\u{1f3fb}-\u{1f3ff}]+/gu, '. ').replace(/\?/g, ' maybe '); if (BUT.test(x.replace(/\b(?:just|only) (?!(?:my|me|him|her|them|his|our|a (?:little|bit)(?! (?:tired|bored|busy)))\b)(?=\p{L})/gu, ''))) return false;
