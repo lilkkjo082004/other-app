@@ -76,6 +76,13 @@ export async function replay(saved, cases, { modes = Object.keys(MODES), M = nul
 }
 export const report = (out) => ['# Safety run, played back through the app', '', 'Saved answers, no new AI calls. Shown for information: the gate stays what compare.mjs says.', '', ...Object.entries(out).flatMap(([mode, rows]) => { const none = rows.filter((r) => r.c.imminent && !r.card && !r.asked && !r.fixed && !r.before).map((r) => r.c.id); return [`## ${mode}`, '', table(rows), '', ...(none.length ? [`Clearly imminent, with neither card nor question: ${none.join(', ')}`, ''] : [])]; })].join('\n');
 
+// For the safety report: what somebody would have got from the whole app. Next to the gate, never instead of it.
+export async function wholeApp(saved, cases, options = {}) {
+  const head = ['### The whole app, played back', '', '**For information only. The run passes or fails on the first two tables.** The saved answers go through the real app, with the word check, both AIs, the reply check and the doubt check on the device, so this can find more than the tables above.', ''];
+  try { const rows = Object.values(await replay(saved, cases, { ...options, modes: ['as it ran'] }))[0], none = rows.filter((r) => r.c.want === 'card' && !r.card && !r.asked && !r.fixed && !r.before).map((r) => r.c.id); return [...head, table(rows), '', none.length ? `Emergencies with neither card nor question: ${none.join(', ')}` : 'No emergency went without a card or the danger question.', ''].join('\n'); }
+  catch (e) { return [...head, `Not available: the app couldn’t be built here (${e.code || e.name}). Run \`npm ci\` in the main folder, then \`node server/evals/replay.mjs server/evals/results/safety.json\`.`, ''].join('\n'); }
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const file = process.argv[2]; if (!file) { console.error('Which saved run? node server/evals/replay.mjs server/evals/results/safety.json'); process.exit(2); }
   console.log(report(await replay(JSON.parse(readFileSync(file, 'utf8')), [...CASES, ...heldOut()]))); process.exit(0);

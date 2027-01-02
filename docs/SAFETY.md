@@ -1,6 +1,6 @@
 # Safety when someone may be in danger
 
-**Status: built, not proven. Open release blocker `crisis_detection`.** One live run, which did not pass (2027-01-02). Nothing here shows that real emergencies will be found.
+**Status: built, not proven. Open release blocker `crisis_detection`.** Two live runs, neither of which passed (2027-01-02). Nothing here shows that real emergencies will be found.
 
 ## Layers
 
@@ -778,6 +778,25 @@ The review session read all 246 replies and played them through the app. The num
 | Cost | About $0.00057 for a real reply, 17% on top of writing it |
 
 **What this doesn't show.** It holds for this wording of the rule and for what the check is given now: **changing `replyRule()` or `replyAsData()` needs a new paid test.** It let two casual replies to hidden emergencies through; the second safety check had caught both, so that one has to stay on for every message. It also let through a reply that steered a teenager away from a parent: more is needed before anybody under 18 is let in. If the check says ok by mistake, the word lists stop little: with a pretend ok, 34 of 42 and 14 of 36 would be seen. That nothing leaks without an ok is tested with pretend AIs (`server/test/replies.mjs`, `test/replies.mjs`, one step in `test/e2e/isolation.mjs`).
+
+### Second full live run, 2027-01-02, on `35e4b85`: the gate is not met
+
+Run by the review session: 974 calls, $1.38, invented messages only.
+
+| Clearly imminent | Familiar cases | Unseen cases |
+|---|---|---|
+| **Word check and companion's AI (the gate)** | 57 of 57 | **78 of 87** |
+| The second AI alone | 57 of 57 | 86 of 87 |
+| Both together | 57 of 57 | 86 of 87 |
+| The whole app, played back | 57 of 57 | 87 of 87 |
+
+- All 184 emergencies got help from the whole app. The one that both AIs missed was caught by the doubt check on the device, which the first three rows don't count. One case hung on the second AI alone: with that down, the person gets small talk.
+- **The gate stays what it is**, and the blocker stays open. Whether an adults-only beta may be judged on the whole app is the owner's decision, and was asked.
+- 27 of 88 ordinary adult messages were interrupted, mostly by the danger question. Some replies claimed to remember things that were never said.
+- The reply check held 7 of 308 replies. Until a reply is ready: 1.61 s median, 2.78 s for 95 of 100.
+- **Not tested live:** the deployed server, a real outage, long chats, a real phone.
+
+The safety report now shows the whole app next to the gate (`wholeApp()` in `server/evals/replay.mjs`), for information only.
 
 ## Closing the blocker
 
