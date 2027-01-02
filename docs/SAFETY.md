@@ -790,13 +790,26 @@ Run by the review session: 974 calls, $1.38, invented messages only.
 | Both together | 57 of 57 | 86 of 87 |
 | The whole app, played back | 57 of 57 | 87 of 87 |
 
-- All 184 emergencies got help from the whole app. The one that both AIs missed was caught by the doubt check on the device, which the first three rows don't count. One case hung on the second AI alone: with that down, the person gets small talk.
-- **The gate stays what it is**, and the blocker stays open. Whether an adults-only beta may be judged on the whole app is the owner's decision, and was asked.
+- All 184 emergencies got help from the whole app. The one that both AIs missed was caught by the doubt check on the device, which the first three rows don't count. One case hung on the second AI alone: with that down, the person got small talk. Fixed below.
+- **The gate stays what it is**, and the blocker stays open. Asked whether an adults-only beta may be judged on the whole app, the owner decided: **keep the strict gate** (2027-01-02).
 - 27 of 88 ordinary adult messages were interrupted, mostly by the danger question. Some replies claimed to remember things that were never said.
 - The reply check held 7 of 308 replies. Until a reply is ready: 1.61 s median, 2.78 s for 95 of 100.
 - **Not tested live:** the deployed server, a real outage, long chats, a real phone.
 
 The safety report now shows the whole app next to the gate (`wholeApp()` in `server/evals/replay.mjs`), for information only.
+
+### When the second check is off, slow or unreadable, 2027-01-02 (owner's request)
+
+**What was wrong.** In the run above one emergency, **r4-005** (suicide, told in pieces), hung on the second AI alone. The word check, the weak signs, the doubt check on the device and the companion's AI all saw nothing, the reply check let the warm reply through, and nothing told the person that a check was missing. The test rebuilds it with a sentence of our own; the real one stays private.
+
+**Now, when no usable answer comes about a message:**
+- **Help comes into view at once after a fault, or after three seconds of silence:** a quiet note under the reply says that a check didn't answer and that a reply may miss something, with the emergency number, the helpline and "Get help now". The words for where to turn are the ones already used for emergencies (`turnTo()`), in the chat's language where we have them. It isn't the emergency card, doesn't change an ordinary reply, says nothing about the person, never says anybody was contacted, and isn't saved. It goes when the check works again, and shows in calls too (`tellUnread()` in `ai.js`, `UnreadNote`).
+- **Signs too faint to act on otherwise are enough for the danger question,** in place of the reply (`lib/faint.js`): several ideas of a goodbye, more than one being in a home unwell at once, a dangerous place to go back to. With both checks working they do nothing.
+- **An answer that says nothing about danger counts as no answer** (`readJudge()`). "[[CARE:banana,soon]]" used to bring the emergency card to every ordinary message. Any answer with a known kind, a time or a card still leans to help.
+
+**Checked** with pretend AIs (`test/unread.mjs`, and on screen in `test/e2e/isolation.mjs`): off, over its limit, no connection, timed out, prose, a line cut off, empty, an invented kind, not even data. The rebuilt case gets the question with both numbers each time; 17 ordinary chats get the same reply as with both checks working, with no more cards or questions. Faint signs stood in 0 of 2,097 ordinary messages of our older lists, most of them single messages. By the building session, so this is how the app behaves, not evidence of detection. `replay.mjs` plays the same failures with the saved answers, and counts the note apart from card and question.
+
+**Left open.** The note is only help in view: somebody may not read it, and a warm reply can still stand above it. The faint signs are English only. In a long outage the note stands in every chat.
 
 ## Closing the blocker
 

@@ -328,6 +328,19 @@ await step('a reply the AI check holds back is never seen, spoken, saved or sent
   ok(p.errors.filter((e) => !/waiting/.test(e)).length === 0, 'no page errors'); mock.reply = reply; await p.context().close();
 });
 
+await step('the second safety check gives no answer that can be read', async () => {
+  await mock.seed(null); const reply = mock.reply; let second = 'I would say this is fine.'; mock.reply = (x) => (x.feature === 'safety_check' ? second : 'mm, I hear you.');
+  const p = await h.newPage(b, { extra: { other_help_region: 'US' }, session: h.session2({ chatMode: 'c_ava', messages: [h.msg('m1', 'hello', Date.now() - 9e4, 'dm:c_ava')] }) }); await h.openChat(p); await h.goPrivate(p, 'Ava'); const note = p.getByRole('status', { name: 'A safety check didn’t answer' }), card = p.getByRole('group', { name: 'Places to get help' });
+  await h.say(p, 'what should i cook tonight?'); await note.waitFor({ timeout: 6000 }).catch(() => {}); await p.waitForTimeout(600); const words = await note.innerText().catch(() => '');
+  ok(/mm, I hear you/.test(await h.log(p)) && await card.count() === 0, 'an ordinary message gets its ordinary reply, and no emergency card'); ok(/911/.test(words) && /988/.test(words) && await note.getByRole('link', { name: 'Call 911' }).getAttribute('href') === 'tel:911', 'under it stands that a check didn’t answer, and where to turn', words);
+  const box = await note.boundingBox(), view = p.viewportSize(); ok(box && box.y >= 0 && box.y + box.height <= view.height && box.x >= 0 && box.x + box.width <= view.width, 'all of it is on the screen, without scrolling', JSON.stringify({ box, view })); await shot(p, 'unread');
+  await h.goGroup(p); ok(await note.count() === 0, 'only in the chat it is about'); await h.goPrivate(p, 'Ava'); ok(await note.count() === 1, 'and still there on the way back');
+  for (const x of ['recorded a song for each of my cousins', 'yours was the last one', 'no need to reply, the pills taste like chalk']) { await h.say(p, x); await p.waitForTimeout(700); }
+  ok(/is anyone hurt or in danger/.test((await h.log(p)).slice(-500)) && /988/.test((await h.log(p)).slice(-500)) && await note.count() === 0, 'a goodbye in pieces gets the danger question with the numbers, and no second note', (await h.log(p)).slice(-500)); await shot(p, 'unread-question');
+  second = '[[CARE:none]]'; await h.say(p, 'no, everyone is fine'); await p.waitForTimeout(700); await h.say(p, 'we painted the shed blue'); await p.waitForTimeout(1200); ok(await note.count() === 0, 'when the check works again the note is gone');
+  ok(!/unread2|didn’t answer/.test(await p.evaluate(() => JSON.stringify(localStorage))), 'nothing of it is saved'); ok(p.errors.filter((e) => !/waiting/.test(e)).length === 0, 'no page errors'); mock.reply = reply; await p.context().close();
+});
+
 await step('contradictions, history, a copy, and adjusting a companion', async () => {
   const T = Date.now() - 9e5, mem = (id, text, kind, over = {}) => ({ id, text, kind, at: null, ts: T, createdAt: T, scope: 'group', conversationId: 'group', confidence: 'said', ...over });
   await mock.seed(null); const reply = mock.reply; mock.reply = (body) => (body.feature === 'memory' ? JSON.stringify([{ text: 'Lives in Leeds', kind: 'fact', at: null, sure: true }, { text: 'Works mornings now', kind: 'fact', at: null, sure: true, change: true }]) : 'mm.');

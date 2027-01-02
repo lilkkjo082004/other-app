@@ -203,9 +203,11 @@ export function checkIn(region, o) {
 }
 // Asked already within the hour, and still in doubt: not the question again, and never small
 // talk. Where to turn, with the number.
-export function pointing(region, o) {
-  const l = talkIn({ latest: o?.latest }); if (l === 'en' || !TALK[l]) return `${listening(o)} If anyone is hurt or in danger, please ${whereTo('danger', region)}. If someone is thinking about ending their life, ${lineOf(region)}.`;
-  const s = TALK[l], n = numbers(region); return [listening(o), n.sos ? s.sos.replace('{n}', n.sos.split(' or ')[0]) : s.sosx, n.line ? s.line.replace('{n}', n.line) : s.linex].join(l === 'zh' || l === 'ja' ? '' : ' ');
+export const pointing = (region, o) => { const l = talkIn({ latest: o?.latest }); return [listening(o), turnTo(region, o)].join(l === 'zh' || l === 'ja' ? '' : ' '); };
+// Only where to turn, without a word about what was said.
+export function turnTo(region, o) {
+  const l = talkIn({ latest: o?.latest }); if (l === 'en' || !TALK[l]) return `If anyone is hurt or in danger, please ${whereTo('danger', region)}. If someone is thinking about ending their life, ${lineOf(region)}.`;
+  const s = TALK[l], n = numbers(region); return [n.sos ? s.sos.replace('{n}', n.sos.split(' or ')[0]) : s.sosx, n.line ? s.line.replace('{n}', n.line) : s.linex].join(l === 'zh' || l === 'ja' ? '' : ' ');
 }
 const ASKS = Object.values(CHECK).map((c) => c[0]);
 export const isCheckIn = (t) => ASKS.some((a) => String(t || '').includes(a));

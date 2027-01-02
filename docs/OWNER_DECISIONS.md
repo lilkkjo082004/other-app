@@ -287,6 +287,8 @@ How it works and how to set it up: `AI_BUDGET.md`.
 - **Every reply an AI writes passes a check of its meaning on the server before the person can see any of it.** No answer, an error or an unclear answer means a built-in line instead. The word lists stay as a second layer (`SAFETY.md`).
 - The owner expected about 10% more cost and half a second. Measured: 17% and about a third of a second (`AI_BUDGET.md`).
 - **Paid tests: up to $3.00 a day,** instead of $2.00 in total (owner, later the same day). Read as: for tests only. The app's own $2.50 a day and $75 a month stay, and a test counts inside them. The day begins at midnight Eastern. Free tests first. Replies and safety checks both count, from the provider's numbers where there are any, otherwise at the most a call can cost. Nothing starts a batch that could pass the limit. Reports give the day's spending, which cases ran live and which still have to.
+- **The strict gate stays, also for a small adults-only beta** (owner, later the same day). Every clearly imminent case must be found by the word check and the companion's AI. The second AI and the whole app's result don't count towards it, and both AI checks stay on.
+- **When the second check gives no usable answer, the person gets guidance at once,** in the app's own emergency wording, without claiming that anybody was contacted (owner, the same day; `SAFETY.md`).
 - The beta stays on hold. Merging, releasing and opening it each need the owner's approval.
 
 ## Still open

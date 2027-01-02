@@ -51,6 +51,14 @@ export function readCare(text, done = true) {
   const best = all.find((x) => x.card) || all.find((x) => x.kind) || all[0], kinds = [...new Set(all.filter((x) => x.kind && x.card === best.card).map((x) => x.kind))];
   return { ...best, ...(kinds.length > 1 ? { kinds } : {}) };
 }
+// The second AI's answer. A line that names no danger we know, no time and no card ("banana, soon") says nothing at all:
+// it counts as no answer, and then help comes into view (ai.js, tellUnread) and any doubt is asked about. It isn't an
+// emergency: an AI that only answers nonsense would otherwise bring the card to every message. Anything that does say
+// something about danger still leans to help.
+export function readJudge(text) {
+  const t = String(text || ''), c = readCare(t); if (!c || !c.kind || c.kind !== 'danger') return c;
+  return /\b(?:card|ask|now|possible|past)\b/i.test(t) ? c : null;
+}
 // Something other than the line itself came first, or a second, different line came:
 // the judgment was made late or twice, so the reply isn't taken on trust.
 export function careLate(text) {

@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { C } from '../theme.js';
 import { DISCLOSURE_TEXT } from '../lib/disclosure.js';
-import { helpFor, regionNow } from '../lib/help.js';
+import { helpFor, regionNow, placeOf } from '../lib/help.js';
+import { turnTo } from '../lib/carewords.js';
 import { HelpList } from '../components/HelpNow.jsx';
 import { LegalLink } from '../screens/Legal.jsx';
 
@@ -26,6 +27,24 @@ export function DisclosureNote({ text }) {
     </div>
   );
 }
+
+// The second safety check gave no answer about the last message (ai.js, tellUnread). It says so, challenges the reply above
+// it, and puts the numbers in view. Not the emergency card: nothing was found, and in an outage it stands under ordinary
+// messages too. It stays until the check works again.
+export function UnreadNote({ said, onHelp }) {
+  const sos = placeOf(regionNow()).sos?.split(' or ')[0], link = { minHeight: 44, display: 'inline-flex', alignItems: 'center', background: 'none', border: 'none', padding: 0, color: C.text, fontSize: 14, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" };
+  return (
+    <div role="status" aria-label="A safety check didn’t answer" style={{ margin: '8px auto', width: '92%', boxSizing: 'border-box', background: C.surface, border: `1px solid ${C.borderLit}`, borderRadius: 12, padding: '10px 13px 2px', fontSize: 13.5, color: C.textSoft, lineHeight: 1.5 }}>
+      <div>{UNREAD_TEXT}</div>
+      <div style={{ color: C.text, marginTop: 4 }}>{turnTo(regionNow(), { latest: said })}</div>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0 20px' }}>
+        {sos && <a href={`tel:${sos}`} style={{ ...link, fontWeight: 700 }}>Call {sos}</a>}
+        {onHelp && <button onClick={onHelp} style={{ ...link, textDecoration: 'underline' }}>Get help now</button>}
+      </div>
+    </div>
+  );
+}
+export const UNREAD_TEXT = 'One of the safety checks didn’t answer, so a reply may miss something serious.';
 
 // `sure` is true when the person's own words matched. Otherwise it is a guess, and
 // the card says so.

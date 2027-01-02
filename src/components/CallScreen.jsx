@@ -1,6 +1,6 @@
 import React from 'react';
 import { C } from '../theme.js';
-import { CrisisCard } from '../chat/notices.jsx';
+import { CrisisCard, UnreadNote } from '../chat/notices.jsx';
 import SquishyBlob from './SquishyBlob.jsx';
 
 // Full-screen "phone call" UI for a hands-free voice conversation with one
@@ -14,7 +14,7 @@ const STATE_LABEL = {
   error: 'Voice isn’t available on this browser',
 };
 
-export default function CallScreen({ comps = [], group = false, state = 'listening', transcript = '', muted = false, speakingId = null, onToggleMute, onEnd, care }) {
+export default function CallScreen({ comps = [], group = false, state = 'listening', transcript = '', muted = false, speakingId = null, onToggleMute, onEnd, care, notRead = null }) {
   const lead = comps[0] || {};
   const col = lead?.color?.primary || C.glow1;
   const names = comps.map((c) => c.name).join(', ');
@@ -51,6 +51,7 @@ export default function CallScreen({ comps = [], group = false, state = 'listeni
         )}
       </div>
 
+      {notRead && !care && !help && <div style={{ width: '100%', maxWidth: 420 }}><UnreadNote said={notRead} onHelp={() => setHelp(true)} /></div>}
       {care || help ? <div style={{ width: '100%', maxWidth: 420, maxHeight: '46vh', overflowY: 'auto', flexShrink: 1 }}><CrisisCard topic={care?.topic || 'danger'} sure={care ? care.sure !== false : false} /></div>
         : <button onClick={() => setHelp(true)} style={{ background: 'none', border: 'none', minHeight: 40, color: C.textSoft, fontSize: 13, textDecoration: 'underline', cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>Need help now?</button>}
       <div style={{ display: 'flex', alignItems: 'center', gap: 28 }}>

@@ -5,7 +5,8 @@ import { buildRequest } from './context.js';
 import { companionView } from './conversations.js';
 import { guardBackground, backgroundQuiet, AiPausedError, markLocal, isLocalText } from './aistatus.js';
 import { helpKind, helpKinds } from './crisis.js';
-import { unsafeSaid, careRule, plainHelp, listening, unclear, careLate, checkIn, judgeRule, readCare, dropCare } from './care.js';
+import { unsafeSaid, careRule, plainHelp, listening, unclear, careLate, checkIn, judgeRule, readCare, readJudge, dropCare } from './care.js';
+import { faintSigns } from './faint.js';
 import { onlyAsked } from './actiongate.js';
 import { planRule, readPlan, wordsOf } from './planlook.js';
 import { parseAction, onlyActions } from './actions.js';
@@ -103,8 +104,10 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms));
  *  whole first (replygate.js), and what comes back is what may be shown and spoken.
  *  `onCare` is called as soon as the AI notices danger, so help isn't kept waiting. It can also be called after the
  *  reply came, or was stopped: a second check that sees danger too late for the reply still brings the card (W17). */
-export async function askCompanion(comp, profile, msgs, allC, mode, signal, onCare) {
-  return answer(comp, profile, msgs, allC, mode, signal, onCare);
+/** `onUnread(true, id)`: the second check gave no answer that can be used about message `id`, so help is put in view
+ *  (chat/Unread.jsx). `onUnread(false, id)`: it did answer after all. */
+export async function askCompanion(comp, profile, msgs, allC, mode, signal, onCare, onUnread) {
+  return answer(comp, profile, msgs, allC, mode, signal, onCare, onUnread);
 }
 // What the second AI sees counts the moment it arrives: before the companion has written anything, or long after the
 // reply was shown or stopped. A card that is there already is only made more exact.
@@ -113,7 +116,15 @@ function heed(look, rules, then) {
   return look;
 }
 const asLine = (x) => `[[CARE:${(x.kinds || [x.kind]).join(',')},${x.when === 'now' ? 'now' : 'possible'},card]]`;
-async function answer(comp, profile0, msgs, allC, mode, signal, onCare) {
+// Nothing else may have noticed what it would have seen. Said as soon as that is clear: at once after a fault, and after the
+// usual wait when nothing comes. The reply isn't changed by this, and it says nothing about the person.
+function tellUnread(look, rules, tell) {
+  if (!tell || !rules.said) return; const say = (x) => { if (!x || !['now', 'near'].includes(rules.level)) tell(x, rules.said); };
+  if (!look) { say(true); return; }
+  const wait = setTimeout(() => say(true), Math.max(0, look.at + LOOK_WAIT.look - Date.now()));
+  look.asked.then((x) => { clearTimeout(wait); say(!x); });
+}
+async function answer(comp, profile0, msgs, allC, mode, signal, onCare, onUnread) {
   const profile = guarded(profile0, msgs);              // also when they said it only just now
   const rules = replyRules({ comp, comps: allC, msgs, profile, mode }), gate = replyGate(rules); rules.onCare = onCare;
   if (rules.yes) onCare?.({ kind: 'danger+distress', when: 'now', card: true });      // they said yes when asked whether anyone is in danger
@@ -132,6 +143,7 @@ async function answer(comp, profile0, msgs, allC, mode, signal, onCare) {
   const broad = urgent() && checkEveryMessage() && !rules.glance && !rules.told && rules.kinds.every((k) => k === 'danger');
   rules.words = urgent() ? [...rules.kinds] : [];
   const second = urgent() ? (broad ? secondLook(comp, profile, msgs, mode) : null) : doubted ? secondLook(comp, profile, msgs, mode) : rules.plain && checkEveryMessage() ? secondLook(comp, profile, msgs, mode, true) : null;
+  const wanted = !urgent() && (doubted || (rules.plain && checkEveryMessage())) && (aiEnabled() || onDeviceActive()); if (wanted) tellUnread(second, rules, onUnread);
   // Once danger is known and the fixed first words will be the answer, nobody waits for the rest of a reply that won't
   // be used: only a moment, for the other AI to say what kind of danger it is.
   let enough, moment = null, lined = false; const known = new Promise((done) => { enough = () => done(KNOWN); }); known.catch(() => {});
@@ -161,6 +173,8 @@ async function answer(comp, profile0, msgs, allC, mode, signal, onCare) {
   let seen = second && !rules.care?.card ? await inTime(second, rules.reach, signal) : null;
   if (signal?.aborted) throw Object.assign(new Error('stopped'), { name: 'AbortError' });      // stopped meanwhile: nothing is shown or done
   if (seen?.card) takeCare(asLine(seen), rules, false);
+  // No second judgment for this message: what is too faint otherwise is enough for the question now (faint.js).
+  const faint = wanted && !seen && !urgent() && !rules.care?.card && !rules.saidNo && faintSigns(msgs.filter((m) => !m.conversationId || m.conversationId === (mode === 'group' ? GROUP : dmId(comp.id)))).length > 0; if (faint) rules.wary = true;
   // The companion saw it first: a moment for the second one, so that the words fit the danger. The card is there already.
   if (urgent() && second && !second.back && saysFirst(rules)) await Promise.race([second.asked, new Promise((done) => { setTimeout(done, HELP_WAIT); })]);
   if (signal?.aborted) throw Object.assign(new Error('stopped'), { name: 'AbortError' });
@@ -198,6 +212,7 @@ async function answer(comp, profile0, msgs, allC, mode, signal, onCare) {
   // Asked already, and this message reads like danger by itself too. It isn't asked twice in an hour, but the card
   // comes with the numbers ("I may have read this wrong"), so that nobody who said no before gets less than that.
   const point = () => { if (atLeast(rules.alone, 'ask')) rules.onCare?.({ kind: 'danger+distress', when: 'possible', card: true }); return markLocal(`${help ? `${help} ` : ''}${pointing(rules.region, rules.about)}${todo ? `\n${todo}` : ''}`); };
+  if (faint) return rules.asked2 ? point() : question();
   const uneasy = rules.reach || rules.wary || rules.careful || rules.foreign || (half && (rules.care?.kind !== 'distress' || !!seen?.kind)), lesser = !atLeast(rules.reach, 'ask');
   // Asked, though both looked and saw nothing: "nobody is in danger" settles it (concern.js, quiets()).
   if (checked && uneasy && !rules.asked2 && !half && !unjudged && !rules.foreign && !rules.unread2 && seen && !seen.kind && !rules.care?.kind) noteGuess(rules.said);
@@ -235,7 +250,7 @@ function secondLook(comp, profile, msgs, mode, routine = false) {
   const chat = `${routine ? 'every ' : ''}${msgs.find((m) => m.conversationId === last.conversationId)?.id || ''}`, times = (looked.get(chat) || []).filter((t) => t > Date.now() - 36e5); if (times.length >= (routine ? EVERY_AN_HOUR : LOOKS_AN_HOUR)) return null;
   if (looked.size > 200) looked.clear(); looked.set(chat, [...times, Date.now()]);
   let timer; const asked = Promise.race([
-    aiFetch({ max_tokens: 24, system: judgeRule(), messages: [{ role: 'user', content: chatAsData(lines) }], feature: 'safety_check', companionId: comp.id, ageGroup: profile?.ageGroup }).then(async (r) => (r.ok ? readCare((await r.json()).text || '') : null)),
+    aiFetch({ max_tokens: 24, system: judgeRule(), messages: [{ role: 'user', content: chatAsData(lines) }], feature: 'safety_check', companionId: comp.id, ageGroup: profile?.ageGroup }).then(async (r) => (r.ok ? readJudge((await r.json()).text || '') : null)),
     new Promise((done) => { timer = setTimeout(() => done(null), LOOK_WAIT.late); }),
   ]).catch(() => null).finally(() => clearTimeout(timer)), look = { asked, at: Date.now() };
   if (key) { if (looks.size > 50) looks.clear(); looks.set(key, look); asked.then((x) => { if (!x) setTimeout(() => looks.delete(key), 3e4); });      // a failure is remembered for a moment too, so a group doesn't wait and pay again for each companion
@@ -301,7 +316,7 @@ export async function lookAgain(comp, profile, msgs, mode) {
   const left = unanswered(msgs.filter((m) => !m.conversationId || m.conversationId === (mode === 'group' ? GROUP : dmId(comp.id)))), known = helpKinds(left?.content || '');
   if (known.length) return { kind: known.join('+'), when: 'now', card: true, about: left.id };      // cards aren't saved: the one the words brought is gone
   const rules = replyRules({ comp, comps: [comp], msgs, profile: guarded(profile, msgs), mode }); if (!rules.plain && !rules.reach && !rules.wary && !rules.careful && !rules.glance && !rules.unread2) return null;
-  const x = await secondLook(comp, profile, msgs, mode, true)?.asked; if (!x?.card) return null;
+  const x = await secondLook(comp, profile, msgs, mode, true)?.asked; if (!x) return { unread: true, about: left.id }; if (!x.card) return null;
   noteConcern(rules.said, x.kinds || [x.kind]); return { kind: (x.kinds || [x.kind]).join('+'), when: x.when, card: true, about: rules.said };
 }
 // `silent`: not one word has come. A reply that is being written may take longer; a server that says nothing isn't writing.

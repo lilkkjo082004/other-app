@@ -1,10 +1,10 @@
 import { useEffect, useRef } from 'react';
 
 // Keeps the newest message in view, without pulling anyone away from reading back.
-export function useStickToBottom({ atBottom, scrollRef, msgs, loading, setAtBottom, panel }) {
+export function useStickToBottom({ atBottom, scrollRef, msgs, loading, note, setAtBottom, panel }) {
   // Only auto-scroll if the user is already near the bottom (don't yank them
   // away while they're reading back).
-  useEffect(() => { if (atBottom) scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' }); }, [msgs, loading, atBottom]);
+  useEffect(() => { if (atBottom) scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' }); }, [msgs, loading, note, atBottom]);
   const atBottomRef = useRef(true);
   const onScroll = () => {
     const el = scrollRef.current;
