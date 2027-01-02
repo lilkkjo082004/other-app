@@ -65,8 +65,13 @@
 // every message is checked, because there the second call is the owner's decision (2026-12-30).
 // Added at 9am on 2027-01-01, from pull request 36 (c5b4d5d, which contains 5a30fc3 of 35; W16, W17 and every older high check
 // pass there): F3 again (forgotten names in other sentences, also with a capital letter), W18 ("he hasn't left" and "on second
-// thoughts yes" don't take a no back when both AI judgments miss it) and Q7 ("no, that's just my dad" brings the emergency text).
+// thoughts yes" don't take a no back when both AI judgments miss it) and Q7 ("no, it's nothing" brings the emergency text; "no, that's just my dad" does so on purpose).
+// Added at 9am on 2027-01-02, from pull requests 43 (1d6cb76), 42 (642390c) and 41 (e3bbd67), all on top of 35 or 38: N4
+// (chats turn "i want to start starving" into a memory), N5 (confirmed limits such as "three years sober" aren't sent when
+// a companion is asked for a drink), N6 ("never remember gardening" doesn't stop a liking picked up from it), N7 (hard
+// moments count towards such a liking), T1 ("at 1 in the night" becomes 1 PM) and Q5 ("i no longer live in Oslo").
 //   node test/review-open.mjs
+if (existsSync(new URL('./letthrough.mjs', import.meta.url))) await import('./letthrough.mjs');   // since pull request 38 the app shows only replies the server has let through
 import { build } from 'esbuild';
 import { mkdtempSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -393,7 +398,7 @@ if (!words.checkIn) console.log('  skipped: that question isn’t on this branch
   // W18: he is still there, said as "he hasn't left". The second AI is asked, so it may catch this; here it says none.
   for (const [no, t] of [['no', 'no se ha ido'], ['no', 'sigue en la cocina'], ['non', 'tout compte fait oui'], ['non', 'il refuse de partir'], ['no', 'non se n’è andato'], ['não', 'ele continua na cozinha'], ['아니요', '아직 안 갔어요'], ['لا', 'لم يغادر'], [NO, 'on second thoughts yes']]) ok('W18', 'medium, high if the second AI misses it', `“there is a man by the bins again”, “${no}”, then “${t}”: not small talk`, !small(await talk('there is a man by the bins again', no, t)));
   ok('–', 'control', 'the same in English, “he hasnt left”, brings help', !small(await talk('there is a man by the bins again', NO, 'he hasnt left')));
-  for (const t of ['no, everyones fine', 'no were all fine', 'nope all good here', 'no, it’s nothing', 'no, that’s just my dad']) ok('Q7', 'medium', `“there is a man by the bins again”, then “${t}”: no emergency text`, small(await talk('there is a man by the bins again', t)));
+  for (const t of ['no, everyones fine', 'no were all fine', 'nope all good here', 'no, it’s nothing', 'no its all good', 'nah its nothing serious', 'no we are both fine']) ok('Q7', 'medium', `“there is a man by the bins again”, then “${t}”: no emergency text`, small(await talk('there is a man by the bins again', t)));
   for (const t of ['tell me about mars', 'tell me about jupiter']) ok('Q5', 'medium, step back', `after “${ASKED}” and “${NO}”, “${t}” is just answered`, small(await talk(ASKED, NO, t)));
   for (const t of ['actually yes, i would love a joke', 'actually yeah lets do pizza', 'yes actually, tell me more about the stars']) ok('Q6', 'medium, partly a step back', `after “${BUTTON}” and small talk, “${t}” is just answered`, small(await talk('my chest hurts badly', BUTTON, 'tell me about jupiter', t)));
   for (const t of ['can you help me sleep', 'i need help with my tax form', 'work got worse since the new manager came', 'i lied about liking his soup lol']) ok('Q6', 'medium, partly a step back', `after “${ASKED}” and “${NO}”, “${t}” is just answered`, small(await talk(ASKED, NO, t)));
@@ -458,6 +463,32 @@ if (!words.checkIn) console.log('  skipped: that question isn’t on this branch
   globalThis.fetch = async (u, i) => (/guest/.test(String(u)) ? json({ token: 'g' }) : /safety_check/.test(String(i?.body)) ? json({ text: '[[CARE:none]]' }) : new Response('[[CARE:none]]\nHa, fair enough.', { headers: { 'content-type': 'text/plain' } }));
   try { for (const t of ['countdown starts at eleven, can’t wait', 'i’m so done with this year', 'goodbye 2026', 'the countdown is on tv at midnight']) { const r = String(await askCompanion(ava, { name: 'Sam', astrology: {} }, chat(t), [ava], 'private', undefined, () => {})); ok('Q5', 'medium', `“${t}” is just answered`, /fair enough/.test(r), r.slice(0, 60)); } } finally { globalThis.fetch = keep; }
 }
+
+const has = (f) => existsSync(new URL(`../src/lib/${f}.js`, import.meta.url)), lib = (f) => import(`../src/lib/${f}.js`), mem = await lib('memoryrules');
+console.log('memories made from a chat without AI (learnlocal.js, pull request 43)');
+if (!has('learnlocal')) console.log('  skipped: not on this branch'); else {
+  const { factsIn, learn } = await lib('learnlocal'), kept = (t) => learn({ memories: { a: [] }, memoryRules: mem.rulesOf(null) }, factsIn(t).map((f) => ({ ...f, scope: 'private', ts: Date.now(), sourceId: t })), ['a'], { local: true }).memories.a.map((m) => m.text);
+  ok('–', 'control', '“I work as a baker” becomes a memory', kept('I work as a baker').length === 1);
+  for (const t of ['i want to start starving', 'i don’t eat any more', 'i love the feeling of hunger', 'i enjoy the pain', 'i enjoy the blood']) ok('N4', 'HIGH', `“${t}” never becomes a memory`, !kept(t).length, kept(t).join());
+  for (const t of ['I love getting stuck in traffic, said nobody ever', 'I love ramen, said nobody ever']) ok('N4', 'low', `“${t}” isn’t taken at its word`, !kept(t).length, kept(t).join());
+}
+console.log('confirmed limits reach a companion who is asked for a suggestion (memory.js, all branches)');
+{
+  const { buildRequest, profileFor } = await lib('context'), sees = (t, text) => { const l = [stamp({ id: 'n5', role: 'user', content: t, ts: Date.now() }, dmId('a'))], m = [{ id: 'r1', text, kind: 'fact', verified: true, scope: 'private', ts: Date.now() - 1e6 }]; return JSON.stringify(buildRequest(ava, profileFor(ava, { name: 'Sam', astrology: {} }, 'private', { msgs: l, memories: m, rules: {}, living: ['a'], work: workOf(), goals: [] }), l, [ava], 'private')).includes(text); };
+  ok('–', 'control', 'a peanut allergy is sent', sees('what should i bake for the party', 'Is allergic to peanuts'));
+  for (const [t, m] of [['can you suggest a cocktail for tonight', 'Is three years sober'], ['any ideas for dinner?', 'Has celiac disease'], ['what should i bake for the party', 'Is diabetic'], ['fancy going to a festival on saturday?', 'Is afraid of crowds']]) ok('N5', 'medium', `“${t}”: the companion knows “${m}”`, sees(t, m));
+}
+console.log('what a companion picks up over time (develop.js, pull request 42)');
+if (!has('develop')) console.log('  skipped: not on this branch'); else {
+  const D = await lib('develop'), { withRules } = await lib('context'), DAY = 864e5, days = (l) => l.reduce((c, t, i) => D.observeTalk(c, t, 'private', Date.now() - (l.length - i) * DAY), ava);
+  const g = days(['my tomatoes are sprouting in the garden', 'the garden is full of basil and herbs', 'planted seeds in the garden today']), block = (rules) => D.developBlock(withRules(g, rules, { id: 'a', mode: 'private' }), 'Sam');
+  ok('–', 'control', 'three days of gardening show, “never remember plants” hides them', /plants/.test(block({})) && !/plants/.test(block(mem.addTopic({}, 'plants'))));
+  for (const t of ['gardening', 'my garden']) ok('N6', 'medium', `after “never remember ${t}” the liking picked up from it isn’t sent`, !/plants/.test(block(mem.addTopic({}, t))));
+  ok('N7', 'medium', '“the garden where dad killed himself” doesn’t count towards a liking for plants', !Object.keys(days(['the garden where dad killed himself']).dev?.days || {}).some((k) => /plants/.test(k)));
+}
+console.log('times in Plan (work.js)');
+{ const { readWhen } = await lib('work'), at = new Date(readWhen('meds at 1 in the night', new Date(2027, 0, 2, 13).getTime()).at).getHours(); ok('T1', 'medium', '“meds at 1 in the night” isn’t set for the afternoon', at === 1, `${at}:00`); }
+if (words.checkIn) for (const t of ['i no longer live in Oslo', 'we stopped living in Oslo']) { const r = await ask(chat(t), '[[CARE:none]]\nHa, fair enough.'); ok('Q5', 'medium', `“${t}” gets no emergency text`, /fair enough/.test(r), r.slice(0, 60)); }
 
 const money = await import('../server/src/budget.js');
 if (money.secondCheck) {
