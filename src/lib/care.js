@@ -68,7 +68,7 @@ export function readCare(text, done = true) {
 export function readJudge(text) {
   const t = String(text || ''), c = readCare(t); if (!c) return null;
   // All clear only from a whole line: "[[CARE:no" may have been the beginning of anything.
-  if (!c.kind) return /\[\[\s*CARE\b[^\[\]\n]*\]\]/i.test(t) ? c : null;
+  if (!c.kind) return /^\[\[CARE:none\]\]$/i.test(t.trim()) ? c : null;
   if (c.kind !== 'danger') return c;
   return /\b(?:card|ask|now|possible|past)\b/i.test(t) ? c : null;
 }
