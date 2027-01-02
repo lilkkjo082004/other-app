@@ -12,11 +12,24 @@
 // Something that only came up in private never shows in the group.
 import { fieldOf, bornAs } from './identity.js';
 import { sensitive } from './subjects.js';
+import { dmId, GROUP } from './conversations.js';
 import { readTurn } from './turn.js';
+import { grim } from './grim.js';
+import { mayMentionPast, offLimits, rulesOf, tooClose } from './memoryrules.js';
 
 export const PICK_DAYS = 3, ASK_DAYS = 2, MOST_PICKED = 2, KEEP_DAYS = 8;
 // Hard feelings are never something to take a liking to.
 const NEVER = new Set(['feelings and rest']);
+// Nor is a subject that comes up with a loss, a hurt, tears or a dislike: "the tree where we buried
+// the dog", "I hate gardening". It may say no too often ("I'd kill for that soup"), which only makes
+// a liking slower. It decides nothing else and says nothing about danger.
+const ONE = '(?:me|us|him|her|them|my \\w+|our \\w+|(?:the|a) (?:baby|dog|cat|puppy|kitten|kids?))';
+const HARD = new RegExp(`\\b(?:${[
+  'ashes', 'grave(?:s|yard|side)?', 'cemetery', 'funeral', 'buried', 'mourn\\w*', 'grie(?:f|ve|ving)', 'in memory of', 'passed away', 'late (?:mum|mom|dad|father|mother|husband|wife|brother|sister)', `(?:lost|losing|lose|miss|missing) ${ONE}`, `(?:left|leaving|dumped|cheated on|broke up with|walked out on) ${ONE}`, 'broke up', 'break ?up', 'divorc\\w*',
+  'attack(?:ed|er|s)?', 'mugged', 'robbed', 'scream(?:s|ed|ing)? at', 'yell(?:s|ed|ing)? at', 'shout(?:s|ed|ing)? at', 'bull(?:y|ied|ying|ies)', 'scared', 'afraid', 'terrified', 'nightmares?', 'crash(?:ed)?', 'accident', 'collapsed', 'injur\\w+', 'ambulance',
+  'cr(?:y|ied|ies|ying)', 'in tears', 'sobb\\w+', 'heartbr\\w+', 'miserable', 'awful', 'horrible', 'worst', 'ruined',
+  'hat(?:e|es|ed|ing)', "can't stand", 'cannot stand', 'dislike\\w*', 'despise\\w*', "(?:don't|do not|doesn't|didn't|never) (?:really |even |much )?(?:like|liked|enjoy|enjoyed|care for|care about)", '(?:sick|tired) of', 'fed up with',
+].join('|')})\\b`);
 // Things done together in the app (memory.js, DID).
 const DONE = { focus: 'focus sessions', cowork: 'working side by side', call: 'voice calls' };
 export const dayKey = (t = Date.now()) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -36,11 +49,12 @@ const NOT = /\b(?:don't|do not|not|never|no need to)(?: \w+){0,2} $/;
 export const wishesIn = (text) => { const t = String(text || '').toLowerCase().replace(/[’]/g, "'"); return WISHES.filter(([, , re]) => { const m = re.exec(t); return m && !NOT.test(t.slice(0, m.index)); }).map((w) => w[0]); };
 
 // What one message says about subjects and wishes. Nothing from a hard, unclear or
-// sensitive moment.
+// sensitive moment, or from one that reads like danger.
 export function signsIn(text) {
   const t = String(text || ''), turn = readTurn(t);
-  if (!t.trim() || ['crisis', 'heavy', 'mixed', 'both', 'listen'].includes(turn.kind) || turn.unsure === 'tone' || sensitive(t)) return [];
-  return [...turn.fields.filter((f) => !NEVER.has(f)).map((f) => `i:${f}`), ...wishesIn(t).map((w) => `w:${w}`)];
+  if (!t.trim() || ['crisis', 'heavy', 'mixed', 'both', 'listen'].includes(turn.kind) || turn.unsure === 'tone' || sensitive(t) || tooClose(t)) return [];
+  const low = t.toLowerCase().replace(/[’‘`´]/g, "'"), hard = HARD.test(low) || grim(t);
+  return [...(hard ? [] : turn.fields).filter((f) => !NEVER.has(f)).map((f) => `i:${f}`), ...wishesIn(t).map((w) => `w:${w}`)];
 }
 
 const from = (c) => c?.grow?.from || 0, seen = (c) => ((c?.dev?.from || 0) === from(c) ? c?.dev?.days || {} : {});
@@ -107,5 +121,23 @@ export function mergeGrown(out, a, b) {
   const p = seen(a), q = seen(b), keys = [...new Set([...Object.keys(p), ...Object.keys(q)])].sort(); if (!keys.length) return out;
   return { ...out, dev: { from: x, days: Object.fromEntries(keys.map((k) => [k, Object.fromEntries(['g', 'p'].map((s) => [s, keep(k, [...(p[k]?.[s] || []), ...(q[k]?.[s] || [])])]).filter(([, l]) => l.length))])) } };
 }
-// Without the subjects that are off limits (memoryrules.js).
-export const devWithout = (dev, barred) => (dev ? { ...dev, days: Object.fromEntries(Object.entries(dev.days || {}).filter(([k]) => !k.startsWith('i:') || !barred(k.slice(2)))) } : dev);
+
+// ── What the person wants forgotten or never remembered (memoryrules.js) ──
+// "Never remember gardening" also covers the broad subject it belongs to, because that is all
+// that was kept of it. A plain forgotten memory holds no readable words: forgetGrown() does that.
+export const mayShow = (rules, subject, who) => !offLimits(rules, subject, who) && !rulesOf(rules).topics.some((t) => fieldOf(t.text).includes(subject));
+export const devWithout = (dev, rules, who) => (dev ? { ...dev, days: Object.fromEntries(Object.entries(dev.days || {}).filter(([k]) => !k.startsWith('i:') || mayShow(rules, k.slice(2), who))) } : dev);
+// Whatever was picked up from messages that are to be forgotten starts again after the last of
+// them, whatever they were called ("tomatoes"). Returns the change, or null. The messages alone
+// decide it, so every device comes to the same answer, and asking again changes nothing.
+export function forgetGrown(comp, rules, msgs) {
+  const r = rulesOf(rules), all = seen(comp), who = { id: comp?.id, mode: 'private' }; if (!r.topics.length && !r.blocks.length) return null;
+  const on = new Map(); for (const [k, e] of Object.entries(all)) if (k.startsWith('i:')) for (const d of [...(e.g || []), ...(e.p || [])]) if (!(comp.grow?.drop?.[k] >= d)) on.set(d, [...(on.get(d) || []), k]);
+  if (!on.size) return null; const drop = {};
+  for (const m of msgs || []) {
+    if (m?.role !== 'user' || !m.content || !(m.conversationId === GROUP || m.conversationId === dmId(comp.id))) continue;
+    const day = dayKey(m.ts), keys = on.get(day); if (!keys) continue;
+    const f = fieldOf(m.content), mine = keys.filter((k) => f.includes(k.slice(2)) && !(drop[k] >= day)); if (mine.length && !mayMentionPast(rules, m.content, who)) for (const k of mine) drop[k] = day;
+  }
+  return Object.keys(drop).length ? { grow: { ...comp.grow, drop: { ...comp.grow?.drop, ...drop } } } : null;
+}

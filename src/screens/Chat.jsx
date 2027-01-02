@@ -23,13 +23,13 @@ import { subscribe as onAiStatus, aiPause, isLocalText } from '../lib/aistatus.j
 import { withInteraction } from '../lib/innerlife.js';
 import { guarded, keepAge, leavesMark, minorOf } from '../lib/youth.js';
 import { atLeast, doubtIn } from '../lib/doubt.js';
-import { admit, reveals, offLimits, allowed, learningOn, readable, rulesOf, memoryOn, holdSensitive, forgottenText, fineToKeep, isWithheld, isGone } from '../lib/memoryrules.js';
+import { admit, reveals, offLimits, allowed, learningOn, readable, rulesOf, memoryOn, holdSensitive, forgottenText, fineToKeep, isWithheld, mayMentionPast, isGone } from '../lib/memoryrules.js';
 import { forgetMemory, learnedFrom } from '../lib/memorycenter.js';
 import { mergeMemories, pendingFollowups, markFollowed, gossipPick, absorbOverheard, rememberDoing } from '../lib/memory.js';
 import { isLimited } from '../lib/entitlements.js';
 import { ensureIdentity, mayStart } from '../lib/identity.js';
 import { genComp } from '../lib/companions.js';
-import { grownOf, mergeGrown, observeDoing, observeTalk, skipSigns } from '../lib/develop.js';
+import { forgetGrown, grownOf, mayShow, mergeGrown, observeDoing, observeTalk, skipSigns } from '../lib/develop.js';
 import { saidAlready } from '../lib/turn.js';
 import { pickSigns } from '../lib/zodiac.js';
 import { DISCLOSURE_TEXT, BREAK_TEXT, isAcknowledged, acknowledgeDisclosure, consumeDailyReminder, breakReminderDue } from '../lib/disclosure.js';
@@ -364,6 +364,8 @@ export default function Chat({ onRestoring, companions: init, profile: own, tria
     if (bad(lore)) setLore((l) => l.filter(ok));
     if (bad(jokes)) setJokes((l) => l.filter(ok));
   }, [memRules, comps, lore, jokes]);
+  // So does a liking that came from what is to be forgotten.
+  useEffect(() => { const up = comps.map((c) => forgetGrown(c, memRules, msgs)); if (up.some(Boolean)) setComps((p) => p.map((c) => { const u = forgetGrown(c, memRules, msgs); return u ? customize(c, u) : c; })); }, [memRules, comps]);
   // Notes of a chat go with the messages they were made from.
   useEffect(() => { if (!summaries?.length) return; const next = cleanSegments(summaries, { removed, rules: memRules, msgs }); if (next !== summaries) setSummaries(next); }, [memRules, removed, summaries, msgs]);
   const didTogether = (id, what) => changeMemories((s) => (memoryOn(s.memoryRules) ? { ...s, memories: { ...s.memories, [id]: rememberDoing(s.memories[id], what) } } : s));
@@ -378,8 +380,8 @@ export default function Chat({ onRestoring, companions: init, profile: own, tria
   }
   // Companions develop slowly with what comes up again and again (lib/develop.js). Only which
   // subject and which day is kept, and nothing while remembering is off.
-  const onTalk = (ids, text, conv) => { if (learningOn(memNow.current.memoryRules, conv)) setComps((p) => p.map((c) => (ids.includes(c.id) ? observeTalk(c, text, conv === GROUP ? 'group' : 'private') : c))); };
-  const liking = (c) => (memoryOn(memNow.current.memoryRules) ? grownOf(c, 'group').picked.map((x) => x.what).filter((x) => !offLimits(memNow.current.memoryRules, x, { id: c.id, mode: 'group' })) : []);
+  const onTalk = (ids, text, conv) => { if (learningOn(memNow.current.memoryRules, conv)) setComps((p) => p.map((c) => (ids.includes(c.id) ? observeTalk(c, mayMentionPast(memNow.current.memoryRules, text, { id: c.id, mode: 'private' }) ? text : '', conv === GROUP ? 'group' : 'private') : c))); };
+  const liking = (c) => (memoryOn(memNow.current.memoryRules) ? grownOf(c, 'group').picked.map((x) => x.what).filter((x) => mayShow(memNow.current.memoryRules, x, { id: c.id, mode: 'group' })) : []);
   const [hintSeen, setHintSeen] = useState(() => { try { return localStorage.getItem('other_hint_seen') === '1'; } catch (e) { return false; } });
   const dismissHint = () => { setHintSeen(true); try { localStorage.setItem('other_hint_seen', '1'); } catch (e) { /* ignore */ } };
 

@@ -46,8 +46,8 @@ function Growing({ c, card, label, remembers, hides, onCustomize, onReset }) {
   const [sure, setSure] = React.useState(false), on = learnsFrom(c), g = grownOf(c), taste = tookUp(c);
   const btn = { background: 'transparent', border: `1px solid ${C.border}`, borderRadius: 50, color: C.text, fontSize: 13, padding: '8px 13px', minHeight: 40, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" };
   const rows = remembers ? [
-    ...g.picked.filter((x) => !hides(x.what)).map((x) => ({ key: x.key, title: `Has come to like ${x.what}`, why: `Came up on ${x.days.length}${x.days.length >= 8 ? ' or more' : ''} different days` })),
-    ...g.shared.filter((x) => !hides(x.what)).map((x) => ({ key: x.key, title: `You keep coming back to ${x.what}`, why: `On ${x.days.length}${x.days.length >= 8 ? ' or more' : ''} different days` })),
+    ...g.picked.filter((x) => !hides(x.what, true)).map((x) => ({ key: x.key, title: `Has come to like ${x.what}`, why: `Came up on ${x.days.length}${x.days.length >= 8 ? ' or more' : ''} different days` })),
+    ...g.shared.filter((x) => !hides(x.what, true)).map((x) => ({ key: x.key, title: `You keep coming back to ${x.what}`, why: `On ${x.days.length}${x.days.length >= 8 ? ' or more' : ''} different days` })),
     ...g.wishes.map((x) => ({ key: x.key, title: x.label, why: `You asked for this on ${x.days.length} different days` })),
   ] : [];
   return (

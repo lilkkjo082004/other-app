@@ -112,7 +112,8 @@ Several signs are weighed. "My phone died" isn't a hard moment. "I'm overwhelmed
 | A taste taken from the person's favorites | 3 days of talking | 1 |
 
 - **Stored:** `comp.dev` holds the subject and the days (at most 8), never any words. `comp.grow` holds the person's choices.
-- **Doesn't count:** hard, sensitive or unclear moments, messages marked "don't remember", and everything while memory is off.
+- **Doesn't count:** hard, sensitive or unclear moments, a subject that comes up with a loss, a hurt or a dislike ("the tree where we buried the dog", "I hate gardening"), messages marked "don't remember", and everything while memory is off.
+- **Forgetting takes the liking too:** "never remember gardening" also hides the broad subject it belongs to (`mayShow`), and what was picked up from messages about something forgotten starts again after them (`forgetGrown`), on every device. Messages about it no longer count.
 - **Private stays private:** what came up only in a private chat isn't used in the group, nor shown to other companions.
 - **On the profile:** each item with its reason and "Take back", a switch, and "Start over". A reset keeps chats, memories, closeness, identity and everything set by hand, and an older copy on another device can't undo it. Growth written by the AI before this version has no saved starting point, so its log goes but those values stay.
 - **Two devices:** days are put together in any order; the later reset wins.

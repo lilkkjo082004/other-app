@@ -26,6 +26,7 @@ import Settings from '../screens/Settings.jsx';
 import CompanionProfile from '../screens/CompanionProfile.jsx';
 import { resetGrown } from '../lib/develop.js';
 import { memoryOn, offLimits } from '../lib/memoryrules.js';
+import { mayShow } from '../lib/develop.js';
 import { listMemories, forgetMemory, setAudience } from '../lib/memorycenter.js';
 import MemoryCenter from '../screens/MemoryCenter.jsx';
 
@@ -127,7 +128,7 @@ export function chatPanel({ onRestoring, panel, msgs, comps, profile, checkins, 
           memories={memStore[pc.id] || []} onShareMemory={living.length > 1 ? (id) => onMemory(pc.id, id, (st, g) => setAudience(st, g, 'everyone', living.map((c) => c.id))) : undefined}
           onForgetMemory={(id) => onMemory(pc.id, id, (st, g) => forgetMemory(st, g))}
           onMemories={() => setPanel({ memories: pc.id })}
-          remembers={memoryOn(memRules)} hides={(what) => offLimits(memRules, what, { id: pc.id, mode: 'private' })}
+          remembers={memoryOn(memRules)} hides={(what, grown) => { const who = { id: pc.id, mode: 'private' }; return grown ? !mayShow(memRules, what, who) : offLimits(memRules, what, who); }}
           onResetGrown={() => setComps((p) => p.map((c) => { if (c.id !== pc.id) return c; const r = resetGrown(c); return customize(r, { grow: r.grow }); }))}
           onCustomize={(updates) => setComps((p) => p.map((c) => (c.id === pc.id ? customize(c, updates) : c)))}
           onBack={goBack}

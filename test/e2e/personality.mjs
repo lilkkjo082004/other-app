@@ -26,4 +26,11 @@ for (const [w, hgt] of [[320, 568], [412, 860]]) { await p.setViewportSize({ wid
 await card.getByRole('button', { name: 'Start over…' }).click(); if (process.env.SHOTS) await card.screenshot({ path: `${process.env.SHOTS}/develop-reset.png` }); await card.getByRole('button', { name: 'Reset development' }).click(); await p.waitForTimeout(300);
 { const s = await saved(p), [a, bn] = s.companions; ok(!(await card.innerText()).includes('Has come to like') && !Object.keys(a.dev.days).length, 'reset clears what grew'); ok(JSON.stringify(a.identity) === JSON.stringify(identity) && s.messages.some((m) => m.content === 'kept message') && s.messages.some((m) => m.content === line) && JSON.stringify(s.memories).includes('Likes green tea'), 'identity, chats and memories stay'); ok(bn.dev.days[`i:${field}`].p.length === 2, 'and the other companion is untouched'); }
 await card.getByRole('switch').click(); await p.waitForTimeout(200); ok((await saved(p)).companions[0].grow.off === true, 'development can be switched off'); ok(!p.errors.filter((e) => !/waiting/.test(e)).length, 'no errors on the page', p.errors.join());
+
+console.log('what is to be forgotten');
+{ const three = [3, 2, 1].map((d) => t - d * 864e5), had = { from: 0, days: { [`i:${field}`]: { p: three.map((x) => dayKey(x)) }, talk: { p: three.map((x) => dayKey(x)) } } };
+  const q = await h.newPage(b, { session: session({ chatMode: 'c_ava', companions: [{ ...h.ava, dev: had }, { ...h.ben, dev: had }, cleo], messages: three.map((x, i) => h.msg(`z${i}`, `${line}, with zinnias`, x, 'dm:c_ava')), memoryRules: { blocks: [], topics: [{ id: 'r_z', at: t - 1000, text: 'zinnias' }], learn: {}, pending: [], since: 0 } }) });
+  await tab(q, 'Chat'); await q.waitForTimeout(400); await h.dismissGate(q); const s = await saved(q);
+  ok(s.companions[0].grow?.drop?.[`i:${field}`] === had.days.talk.p.at(-1) && !s.companions[1].grow?.drop, 'the liking goes for the one who was told, not for the other');
+  await h.say(q, 'hello again'); ok(!sys(chats().at(-1)).includes('WHAT HAS GROWN'), 'and the companion isn’t told it'); ok(!q.errors.filter((e) => !/waiting/.test(e)).length, 'no errors on the page', q.errors.join()); }
 await b.close(); close(); console.log(`\n${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0);

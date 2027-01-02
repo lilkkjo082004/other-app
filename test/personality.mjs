@@ -6,11 +6,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build } from 'esbuild';
 import { addressed } from '../src/lib/address.js';
-import { ASK_DAYS, developBlock, dropGrown, grownOf, mergeGrown, observe, observeDoing, observeTalk, PICK_DAYS, resetGrown, setGrowing, signsIn, skipSigns, tookUp } from '../src/lib/develop.js';
+import { ASK_DAYS, developBlock, dropGrown, grownOf, mergeGrown, observe, forgetGrown, mayShow, observeDoing, observeTalk, PICK_DAYS, resetGrown, setGrowing, signsIn, skipSigns, tookUp } from '../src/lib/develop.js';
 import { bornAs, ensureIdentity, identityBlock, identityOf, mannerOf } from '../src/lib/identity.js';
 import { chooseSpeakers, saidAlready, unfit } from '../src/lib/turn.js';
 import { buildRequest, profileFor } from '../src/lib/context.js';
 import { customize, dmId, GROUP, mergeSessions, slimCompanion } from '../src/lib/conversations.js';
+import { addBlock, addTopic } from '../src/lib/memoryrules.js';
 import { deriveInner, layersOf } from '../src/lib/innerlife.js';
 import { smallReply } from '../src/lib/builtin.js';
 import { quirkAs } from '../src/lib/companions.js';
@@ -89,6 +90,31 @@ console.log('private stays private');
   ok('what came up only in private isn’t used in the group', developBlock(c, 'Sam', 'group') === '' && !prompt(c, 'group', msgs, all).includes('WHAT HAS GROWN')); ok('nor told to anyone else, in any chat', [flint, lyra].every((x) => ['group', 'private'].every((m) => { const p = prompt(x, m, msgs, all); return !p.includes('zqsecret') && !p.includes('WHAT HAS GROWN'); })));
   const g = talk(wren, line, [0, 1, 2], 'group'); ok('what came up in the group may be', prompt(g, 'group', msgs, [g, flint, lyra]).includes(`a liking for ${field}`));
   const off = { v: 1, learn: { '*': { on: false, at: 1 } }, blocks: [], topics: [], pending: [] }; ok('with memory off it isn’t used', !prompt(c, 'private', msgs, all, off).includes('WHAT HAS GROWN')); ok('it isn’t copied into messages', !('dev' in slimCompanion(c)) && !('grow' in slimCompanion({ ...c, grow: {} })));
+}
+
+console.log('what is to be forgotten takes the liking with it');
+{
+  const OUT = 'plants and the outdoors', c = talk({ ...flint, tune: { interests: ['music'] } }, 'my garden is full of basil', [0, 1, 2]), dm = dmId(c.id), said = (t, conv = dm) => [0, 1, 2].map((n) => msg(`g${n}`, 'user', t, conv, null, day(n)));
+  const told = (rules, msgs = said('hello there'), x = c) => prompt({ ...x, ...forgetGrown(x, rules, msgs) }, 'private', msgs, room, rules).includes(`liking for ${OUT}`), now = day(4);
+  ok('without a rule the companion knows the liking', told({}));
+  for (const t of ['gardening', 'my garden', 'plants', 'birds', 'anything about flowers']) ok(`“never remember ${t}” takes it away`, !told(addTopic({}, t, now)));
+  ok('the profile doesn’t show it either', !mayShow(addTopic({}, 'gardening', now), OUT, { id: c.id, mode: 'private' }));
+  for (const t of ['football', 'my boss', 'cooking']) ok(`“never remember ${t}” leaves it`, told(addTopic({}, t, now)));
+  const basil = addTopic({}, 'basil', now); ok('a word the subject doesn’t know is found in the messages', !told(basil, said('my garden is full of basil')) && told(basil, said('my garden has a new bird')));
+  ok('so is a forgotten memory', !told(addBlock({}, 'Has a garden full of basil', [], now), said('my garden is full of basil')));
+  ok('kept to another companion counts as forgotten here', forgetGrown(c, addBlock({}, 'Has a garden full of basil', ['x9'], now), said('my garden is full of basil')) && !forgetGrown(c, addBlock({}, 'Has a garden full of basil', [c.id], now), said('my garden is full of basil')));
+  ok('another companion’s private chat is never looked at', forgetGrown(c, basil, said('my garden is full of basil', dmId('x9'))) === null);
+  const once = { ...c, ...forgetGrown(c, basil, said('my garden is full of basil')) }; ok('asking again changes nothing', forgetGrown(once, basil, said('my garden is full of basil')) === null);
+  ok('the same subject can grow again from other talk', grownOf(talk(once, 'the sea was calm on my walk', [5, 6, 7])).picked.some((x) => x.what === OUT));
+  ok('the rest of what grew stays', grownOf({ ...talk(c, 'shorter replies please', [0, 1]), ...forgetGrown(c, basil, said('my garden is full of basil')) }).wishes.length === 1);
+}
+
+console.log('hard moments and dislikes are no liking');
+{
+  const subj = (t) => signsIn(t).filter((k) => k.startsWith('i:'));
+  for (const t of ['the garden where my uncle killed himself', 'we scattered her ashes by the sea', 'the tree where we buried the dog', 'i was attacked on a walk last year', 'he used to scream at me over dinner', 'i cried through the whole concert', 'that song was playing when she left me', 'i hate gardening', 'i can’t stand cooking', 'i don’t really like painting']) ok(`“${t}”`, !subj(t).length, subj(t).join());
+  for (const t of ['the garden is full of herbs', 'baked bread for dinner', 'killed it at the gym today', 'this recipe is to die for', 'read a murder mystery novel', 'went for a walk, the weather was lovely', 'we left the concert early to beat the rain', 'i miss gardening in the winter']) ok(`still counts: “${t}”`, subj(t).length > 0);
+  ok('a wish said with annoyance still counts', same(signsIn('i hate this, your replies are too long'), ['w:length:shorter']));
 }
 
 console.log('who is spoken to');
