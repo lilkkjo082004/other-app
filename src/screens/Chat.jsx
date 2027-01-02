@@ -4,7 +4,7 @@ import { Shell } from '../components/ui.jsx';
 import { speakAs, speakAsAsync, stopSpeaking, useSpeechRec } from '../lib/voice.js';
 import CallScreen from '../components/CallScreen.jsx';
 import { genAmbient, bumpBond } from '../lib/relationships.js';
-import { askCompanion, lookAgain, unanswered, lookAtPlan, greetCompanion, proactiveCompanion, ambientThreadAI, extractMemories } from '../lib/ai.js';
+import { askCompanion, lookAgain, unanswered as notAnswered, lookAtPlan, greetCompanion, proactiveCompanion, ambientThreadAI, extractMemories } from '../lib/ai.js';
 import Paywall from '../components/Paywall.jsx';
 import { PlanWaiting, setPlanHost } from '../components/usePlanCheck.jsx';
 import { useWork } from '../chat/useWork.js';
@@ -246,9 +246,9 @@ export default function Chat({ onRestoring, companions: init, profile: own, tria
   // every unanswered one alike: it says nothing about what was in it.
   useEffect(() => {
     let old = []; try { old = JSON.parse(localStorage.getItem('other_looked_again') || '[]'); } catch (e) { /* none */ }
-    const open = [GROUP, ...comps.map((c) => dmId(c.id))].map((conv) => [conv, unanswered(messagesIn(msgsRef.current, conv))]).filter(([, m]) => m && !old.includes(m.id)).slice(0, 3); if (!open.length) return;
+    const open = [GROUP, ...comps.map((c) => dmId(c.id))].map((conv) => [conv, notAnswered(messagesIn(msgsRef.current, conv))]).filter(([, m]) => m && !old.includes(m.id)).slice(0, 3); if (!open.length) return;
     try { localStorage.setItem('other_looked_again', JSON.stringify([...old, ...open.map(([, m]) => m.id)].slice(-20))); } catch (e) { return; }
-    for (const [conv] of open) { const c = isDm(conv) ? comps.find((x) => x.id === dmCompanion(conv)) : active[0]; if (c) lookAgain(c, profFor(c, modeOfConv(conv)), msgsRef.current, modeOfConv(conv)).then((care) => { if (care) showHelp(care, conv); }, () => {}); }
+    for (const [conv] of open) { const c = isDm(conv) ? comps.find((x) => x.id === dmCompanion(conv)) : active[0]; if (c) lookAgain(c, profFor(c, modeOfConv(conv)), msgsRef.current, modeOfConv(conv)).then((care) => { if (!care) return; setPanel((k) => { if (k !== 'home') return k; setChatMode(isDm(conv) ? c.id : 'group'); return null; }); showHelp(care, conv); }, () => {}); }      // Home is open first: the card must not wait behind it
   }, []);
   // Their own words go into the chat, so it still counts after the app was closed.
   function notEmergency(card) {

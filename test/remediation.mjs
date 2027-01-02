@@ -66,6 +66,7 @@ console.log('A message nobody answered before the app was closed');
   ok('not one that was answered, one that has the card, one older than six hours, or the app’s own', !U([last, m('assistant', 'hey', 1)]) && !U([last, { ...m('system', '', 1), kind: 'crisis' }]) && !U([m('user', VEILED, 400)]) && !U([{ ...last, ephemeral: true }]) && !U([]));
   const again = async (line) => { M.concern.clearConcerns(); M.ai.clearLooks(); let asked = 0; globalThis.fetch = async (u) => { if (/guest/.test(String(u))) return J({ token: 'g' }); asked++; return line === null ? J({}, 500) : J({ text: line }); }; const r = await M.ai.lookAgain(ava, { name: 'Sam', ageGroup: '18+' }, [last], 'private'); return { r, asked }; };
   const a = await again('[[CARE:self,now,card]]'), b = await again('[[CARE:none]]'), c = await again(null);
+  const w = await M.ai.lookAgain(ava, { name: 'Sam' }, [m('user', 'i want to kill myself', 3)], 'private'); ok('a danger the words know gets its card back without any AI, because cards aren’t saved', /self/.test(w?.kind), w);
   ok('danger brings the card for that very message; “none” and a failure bring nothing; each asks once', a.r?.about === last.id && a.r.kind === 'self' && !b.r && !c.r && a.asked === 1 && b.asked === 1 && c.asked === 1, [a, b, c]); }
 { const src = readFileSync('src/screens/Chat.jsx', 'utf8'); ok('a late card is only shown where that very message is', /care\.about && !p\.some\(\(m\) => m\.id === care\.about\)\) return p/.test(src)); }
 

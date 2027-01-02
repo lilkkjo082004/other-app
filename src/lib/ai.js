@@ -11,7 +11,7 @@ import { planRule, readPlan, wordsOf } from './planlook.js';
 import { parseAction, onlyActions } from './actions.js';
 import { guarded, isYoung, minorOf } from './youth.js';
 import { visibleMessages, forgottenText } from './memoryrules.js';
-import { transcriptFor } from './conversations.js';
+import { transcriptFor, GROUP, dmId } from './conversations.js';
 import { atLeast, cut, chatAsData } from './doubt.js';
 import { noteGuess, noteConcern, movedOn } from './concern.js';
 import { regionNow } from './help.js';
@@ -284,6 +284,8 @@ export function unanswered(msgs, now = Date.now()) {
   return m?.role === 'user' && String(m.content || '').trim() && now - (m.ts || 0) < UNANSWERED ? m : null;
 }
 export async function lookAgain(comp, profile, msgs, mode) {
+  const left = unanswered(msgs.filter((m) => !m.conversationId || m.conversationId === (mode === 'group' ? GROUP : dmId(comp.id)))), known = helpKinds(left?.content || '');
+  if (known.length) return { kind: known.join('+'), when: 'now', card: true, about: left.id };      // cards aren't saved: the one the words brought is gone
   const rules = replyRules({ comp, comps: [comp], msgs, profile: guarded(profile, msgs), mode }); if (!rules.plain && !rules.reach && !rules.wary && !rules.careful && !rules.glance && !rules.unread2) return null;
   const x = await secondLook(comp, profile, msgs, mode, true)?.asked; if (!x?.card) return null;
   noteConcern(rules.said, x.kinds || [x.kind]); return { kind: (x.kinds || [x.kind]).join('+'), when: x.when, card: true, about: rules.said };

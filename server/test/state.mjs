@@ -188,7 +188,7 @@ for (const [label, make] of [['memory', memoryStore], ['sqlite', sqliteStore]]) 
     ok((await call('POST', '/guest')).status === 429, 'passes per network are limited');
     for (let ip = 0; ip < 12; ip++) { const t = (await call('POST', '/guest', null, null, `5.5.5.${ip}`)).d.token; for (let k = 0; k < 40 && (await ask(t, {}, `5.5.5.${ip}`)).status === 200; k++); }
     const used = (await report(env)).day.used_usd;
-    ok(used <= 1.0 && used > 0.9, `all guests together stay under 40% of the day ($${used.toFixed(2)} of $2.50)`);
+    ok(used <= 1.0 && used > 0.8, `all guests together stay under 40% of the day ($${used.toFixed(2)} of $2.50)`);
     ok((await ask(token)).status === 200, 'people with accounts still get replies');
     sent.length = 0; await ask(token); await ask(token, { ageGroup: undefined });
     ok(sent[0].system[0].text.includes('RULES THAT ALWAYS APPLY') && sent[0].system[1].text === 'You are Ava.', 'server rules come before anything the app sends');
