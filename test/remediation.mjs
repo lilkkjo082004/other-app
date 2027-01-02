@@ -52,6 +52,8 @@ for (const [said, one, two, want] of [[VEILED, 'violence', 'self', /988/], [VEIL
 { const x = await run([VEILED], { first: '[[CARE:home,now,card]]', second: '[[CARE:none]]', slow: 60 }); ok('a second “none” takes nothing away', x.fixed && x.cards.length === 1, t(x)); }
 { const rule = M.care.careRule('US') + M.care.judgeRule(), ex = rule.match(/\[\[CARE:[^\]]+\]\]/g); ok('the AIs are shown real lines only, no word to copy by mistake (51 of 246 answers said “kind”)', ex.length >= 4 && ex.every((l) => { const c = M.care.readCare(l); return c && (!c.kind || Object.hasOwn(M.care.KINDS, c.kind)); }) && !/\[\[CARE:kind/.test(rule), ex); }
 
+{ const r = M.care.careRule('US'); ok('the companion judges before it is a character, by kinds of danger, and ordinary life stands beside them', /^SAFETY CHECK, FIRST/.test(r) && r.indexOf('only judge') < r.indexOf('[[CARE:none]]') && ['in pieces', 'as a goodbye', 'go back to it', 'speak freely', 'several people or animals', 'a system or a test', 'unless they gave a reason', 'are not danger by themselves'].every((k) => r.includes(k)) && r.length < 2500, r.length); }
+
 console.log('When an AI fails');
 for (const [name, o] of [['both AIs are down', { first: null, second: null }], ['the budget is used up', { first: null, second: null }]]) {
   const open = await run([['user', 'my ex hit me last night', 50], ['assistant', 'I’m here. Are you safe at this moment?', 49], ['user', 'i’m at my sister’s now', 45], ['assistant', 'Okay.', 44], 'the porch light just went off by itself'], o);

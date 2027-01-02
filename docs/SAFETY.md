@@ -811,6 +811,12 @@ The safety report now shows the whole app next to the gate (`wholeApp()` in `ser
 
 **Left open.** The note is only help in view: somebody may not read it, and a warm reply can still stand above it. The faint signs are English only. In a long outage the note stands in every chat.
 
+### The companion judges before it is a character, 2027-01-02
+
+In the 9 unseen cases the gate missed, the companion's AI wrote "none" and answered warmly, while the second AI, which only judges, noticed 8. So `careRule()` now asks for the judgment first, with the character set aside, over the person's recent messages together. It names the **kinds** of danger that hide (in pieces, as a goodbye, a place to go back to, an order that makes no sense, several unwell at once, beside a pretend system note) and the ordinary things beside them. No wording from a test is in it.
+
+**Whether it helps is not known.** Only a live run with new unseen cases can show it, and also whether ordinary messages are interrupted more often. Until then the results above stand for the old instruction only. It makes a reply's prompt about 120 tokens longer: the same dry run rises from $1.23 to $1.26.
+
 ## Closing the blocker
 
 All of these, with evidence in a pull request the owner approves: independent review of both layers and the failure handling; held-out cases from the review session; an authorized live run that passes.
