@@ -23,6 +23,10 @@ export const aiEnabled = () => aiEndpoint().length > 0;
 // the field. release.yml sets it.
 export const betaOnly = () => cloudEnabled() && ['1', 'true', 'yes'].includes(String(import.meta.env.VITE_BETA || '').toLowerCase());
 
+// The first beta is for adults only (owner, 2027-01-02). The server decides (ADULTS_ONLY, server/src/age.js); this makes
+// the app say so before anything is asked. release.yml sets both.
+export const adultsOnly = () => cloudEnabled() && ['1', 'true', 'yes'].includes(String(import.meta.env.VITE_ADULTS_ONLY || '').toLowerCase());
+
 // The second AI safety check on every message, not only in doubt (owner, 2026-12-30, for the closed beta). It is on
 // unless a build says VITE_CHECK_EVERY=0, so that leaving a setting out never turns it off. Then only doubt starts it.
 export const checkEveryMessage = () => !['0', 'false', 'no', 'off'].includes(String(import.meta.env.VITE_CHECK_EVERY ?? '').toLowerCase());

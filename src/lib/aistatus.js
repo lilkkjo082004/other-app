@@ -12,6 +12,9 @@ export const aiPause = () => pause;
 
 export class AiPausedError extends Error { constructor() { super('cloud AI paused'); this.name = 'AiPausedError'; } }
 
+// The server says this person is under 18, and this beta is for adults (adults.js).
+export class AdultsOnlyError extends Error { constructor() { super('adults only'); this.name = 'AdultsOnlyError'; } }
+
 // Background work only: is it worth asking right now?
 export function guardBackground(now = Date.now()) { if (pause && now < pause.until) throw new AiPausedError(); }
 
@@ -20,6 +23,7 @@ export function guardBackground(now = Date.now()) { if (pause && now < pause.unt
 let quietUntil = 0;
 export async function checkResponse(res, now = Date.now()) {
   if (res.ok) { if (pause) set(null); return; }
+  if (res.status === 403) { let d = null; try { d = await res.clone().json(); } catch (e) { /* not ours */ } if (d?.code === 'adults_only' || d?.code === 'under_age') throw new AdultsOnlyError(); return; }
   if (res.status !== 429) return;
   let d = null; try { d = await res.clone().json(); } catch (e) { /* not ours */ }
   if (d?.error !== 'ai_budget') return;

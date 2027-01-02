@@ -1,6 +1,6 @@
 // The one way the app talks to paid AI. Uses the account if there is one, or a
 // guest pass so people can meet a companion before signing up.
-import { API_BASE, aiEndpoint, cloudEnabled } from '../config.js';
+import { API_BASE, aiEndpoint, adultsOnly, cloudEnabled } from '../config.js';
 import { authHeader, isAuthed } from './api.js';
 import { checkResponse, AiPausedError } from './aistatus.js';
 
@@ -10,7 +10,11 @@ const write = (t) => { try { t ? localStorage.setItem(KEY, t) : localStorage.rem
 // The invite code of a closed beta, kept for the next guest pass and for making an account.
 const INVITE = 'other_invite';
 export const invite = () => { try { return localStorage.getItem(INVITE) || ''; } catch (e) { return ''; } };
-const askPass = (code) => fetch(API_BASE + '/guest', { method: 'POST', ...(code ? { headers: { 'content-type': 'application/json' }, body: JSON.stringify({ invite: code }) } : {}) });
+// While Other is for adults only, the person confirms it once, with the code.
+const askPass = (code) => { const b = { ...(code ? { invite: code } : {}), ...(adultsOnly() ? { adult: confirmed() } : {}) }; return fetch(API_BASE + '/guest', { method: 'POST', ...(Object.keys(b).length ? { headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) } : {}) }); };
+const ADULT = 'other_adult';
+export const confirmed = () => { try { return localStorage.getItem(ADULT) === '1'; } catch (e) { return false; } };
+export const confirmAdult = (yes) => { try { yes ? localStorage.setItem(ADULT, '1') : localStorage.removeItem(ADULT); } catch (e) { /* private mode: asked again next time */ } };
 // Resolves once the server has accepted the code, and throws with what to tell the person if not.
 export async function useInvite(code) {
   let r; try { r = await askPass(code.trim()); } catch (e) { throw new Error('Couldn’t reach Other. Check your connection and try again.'); }

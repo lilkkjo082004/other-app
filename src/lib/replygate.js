@@ -8,7 +8,7 @@
 //
 // Those are patterns and catch clear cases only. In an emergency it is the other way
 // round: only sentences from a short approved list may be used (care.js).
-import { polish } from './manner.js';
+import { polish, noAsides } from './manner.js';
 import { readTurn, sentencesOf, checkReply, fitToSay, unfit, HELP } from './turn.js';
 import { asksIfAI, claimsHuman, honestLine } from './honesty.js';
 import { mustNotSay } from './neversay.js';
@@ -168,6 +168,7 @@ export function finish(text, r) {
   if (mustNotSay(raw.replace(/\[\[[\s\S]*?\]\]/g, ' '), r.theirs, r.about.minor)) { r.fixed = true; return r.asked && claimsHuman(raw) ? honestLine(r.comp) : unclear(r.about); }
   const directive = onlyActions(raw);
   let t = parseAction(raw).clean.replace(/\[\[[\s\S]*$/, '').trim();
+  t = noAsides(t, (x) => HELP.test(x));
   t = checkReply(t, r).text;
   if (r.bounds.noPetNames) t = plainNames(t);
   if (!/[\p{L}\p{N}\p{Extended_Pictographic}]/u.test(t) && !directive) { r.fixed = true; return unclear(r.about); }      // nothing left to say

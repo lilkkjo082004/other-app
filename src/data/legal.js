@@ -18,17 +18,17 @@ By creating an account, accessing, or using the App, you agree to be bound by th
 ## 1. Eligibility
 
 ### 1.1 Minimum Age
-You must be at least thirteen (13) years of age to create an account and use the App. Users under 13 are strictly prohibited from using the App in any capacity. By creating an account, you represent and warrant that you are at least 13 years of age.
+You must be at least eighteen (18) years of age to create an account and use the App. During the current beta, the App is not available to anyone under 18. By creating an account or using the App, you represent and warrant that you are at least 18 years of age.
 
-### 1.2 Minor Users (Ages 13–17)
-Users between the ages of 13 and 17 may use the App in a restricted, friendship-only mode. By using the App as a minor, you represent that you have reviewed these Terms and understand the restrictions that apply to your use. We encourage parents and guardians to review these Terms and monitor their child's use of the App.
+### 1.2 If You Are Under 18
+If your birthday, or something you say in a chat, tells us that you are under 18, companions will not reply to you. You can still sign in to download or delete your data, and the App still shows emergency and crisis resources.
 
-Minor users are subject to the following restrictions:
+Protections for people under 18 stay in place on every account they apply to:
 
 - Access is limited to friendship-only companion interactions. No romantic, suggestive, or explicit content is available.
 - AI disclosure reminders will appear every one (1) hour of active use.
 - Enhanced content filtering and safety protocols are active at all times.
-- In-app purchases by minor users may require parental or guardian authorization as determined by the applicable platform (Google Play, web).
+- People under 18 may not make purchases in the App.
 
 ### 1.3 Adult Users (18+)
 Users who are 18 years of age or older may access the full range of App features, including content with romantic themes and suggestive elements. Fully explicit content is available exclusively through the web application and is not distributed through mobile application stores. You must verify your age to access age-restricted content.
@@ -383,7 +383,7 @@ By creating an account, accessing, or using the App, you acknowledge and confirm
 
 - You have read, understood, and agree to these Terms of Service in their entirety.
 - You have read, understood, and agree to the Privacy Policy and Disclaimer & Terms of Use.
-- You meet the minimum age requirement (13 years) and have provided accurate age information.
+- You meet the minimum age requirement (18 years) and have provided accurate age information.
 - You understand that all companions are AI-generated and not human.
 - You understand the risks of emotional dependency, addiction, and compulsive use associated with AI companion technology.
 - You agree to the mandatory arbitration and class action waiver provisions in Section 20.
@@ -448,7 +448,7 @@ We do not knowingly collect:
 - Precise location coordinates on our servers (see Section 4).
 - Payment card numbers (purchases, when enabled, are handled by the applicable platform's payment processor; we do not receive or store your full card details).
 - Biometric identifiers.
-- Information from children under 13 (see Section 9).
+- Information from anyone under 18 (see Section 9).
 
 ## 3. How We Use Information
 We use information for the following purposes:
@@ -506,11 +506,11 @@ No method of transmission or storage is completely secure. While we strive to pr
 - We may retain limited information where required for legal, security, fraud-prevention, or recordkeeping purposes, in which case we retain only what is necessary and for no longer than required.
 
 ## 9. Children's Privacy
-The App is not directed to children under 13, and we do not knowingly collect personal information from children under 13. The App's age gate blocks users under 13 at onboarding.
+The App is for people 18 and older. It is not directed to children, and we do not knowingly collect personal information from anyone under 18. The App's age gate stops people under 18 at sign-up, before anything they entered is sent to us.
 
-Users between 13 and 17 may use the App in a restricted, friendship-only mode with enhanced safety protocols and more frequent AI disclosure reminders. We collect from minor users only the information necessary to provide the service in this restricted mode. We encourage parents and guardians to review this Privacy Policy and to supervise their children's use of the App.
+If an account turns out to belong to someone under 18, companions stop replying to them. What they saved stays until they delete it, which they can do in Settings at any time. Each message is still checked for signs of danger, including by our AI provider, so that we can point to help.
 
-If you believe a child under 13 has provided us with personal information, please contact us at privacy@other-app.com and we will take steps to delete it.
+If you believe someone under 18 has provided us with personal information, please contact us at privacy@other-app.com and we will take steps to delete it.
 
 ## 10. Your Privacy Rights
 
@@ -661,9 +661,9 @@ When such a signal is detected:
 This is automated detection, not a clinical assessment. **It will not catch every situation and is not a substitute for professional care or emergency services.** Please do not rely on it as a safety mechanism. Companions are AI, not licensed counselors, and cannot provide crisis intervention. Always contact a qualified professional or emergency services when you or someone else may be at risk.
 
 ## Protections for younger users
-- Users under 13 are not permitted to use the app.
-- Users aged 13–17 are limited to friendship-only interactions, with enhanced content filtering.
-- Minors receive a reminder that companions are AI (not human), and a "take a break" reminder at least every three hours of continuous use.
+- During the current beta, the app is only for people 18 and older.
+- If we learn that someone is under 18, companions stop replying to them. Crisis resources still appear, and they can still download or delete their data.
+- The stricter rules for under 18 stay on every account they apply to. Those users also receive a reminder that companions are AI (not human), and a "take a break" reminder at least every three hours of continuous use.
 - AI-disclosure reminders appear for all users and cannot be disabled.
 
 ## A note on healthy use

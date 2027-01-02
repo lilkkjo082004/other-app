@@ -5,7 +5,7 @@ import { admin } from './admin.js';
 import { readState, saveState, SCHEMA } from './state.js';
 import { withSafety, asJudge, asPlanJudge, SAFETY_BYTES } from './safety.js';
 import { readPlan } from '../../src/lib/planlook.js';
-import { rulesFor, ageNotes, keepNotes } from './age.js';
+import { rulesFor, ageNotes, keepNotes, adultsOnly, grownUp, ADULTS_ONLY } from './age.js';
 import { readCare } from '../../src/lib/care.js';
 import { invited, NOT_INVITED } from './invites.js';
 import { applyBillingEvent, sameSecret } from './billing.js';
@@ -65,7 +65,8 @@ async function guestPass(request, env) {
   if (!env.SECRET) return json({ error: 'auth not configured' }, 503, env);
   const limited = await rateLimited(env, `guest:${clientIp(request)}`, numEnv(env.GUEST_PASS_DAILY, 10), 86_400_000);
   if (limited) return limited;      // counted before the code is looked at, so codes can't be guessed
-  if (!(await invited(env, (await body(request))?.invite))) return json(NOT_INVITED, 403, env);
+  const b = await body(request); if (!(await invited(env, b?.invite))) return json(NOT_INVITED, 403, env);
+  if (adultsOnly(env) && b?.adult !== true) return json(ADULTS_ONLY, 403, env);
   return json({ token: await signToken(GUEST + crypto.randomUUID(), env.SECRET) }, 200, env);
 }
 // Sign-in for an account this request just proved.
@@ -355,6 +356,7 @@ async function tts(request, env) {
   if (!(rate > 0)) return json({ error: 'tts price not configured' }, 503, env);
   const uid = await authUid(request, env);
   if (!uid) return signInNeeded(env, 'Sign in to use natural voices.');
+  const age = adultsOnly(env) ? await rulesFor(env.store, uid) : null; if (age?.known && !age.adult) return json(ADULTS_ONLY, 403, env);
   const hold = await reserve(env, { cost: Math.ceil((text.length / 1000) * rate * MICRO), model: 'elevenlabs-tts', feature: 'voice', uid, callerKey: uid });
   if (!hold.ok) return paused(env, hold);
   const voices = (env.ELEVEN_VOICE_IDS || '').split(',').map((s) => s.trim()).filter(Boolean);
@@ -466,6 +468,7 @@ async function signup(request, env) {
   if (crowded) return crowded;
   const b = await body(request);
   if (!(await invited(env, b?.invite))) return json(NOT_INVITED, 403, env);
+  if (adultsOnly(env) && b?.adult !== true) return json(ADULTS_ONLY, 403, env);
   return answer(await address.signup(env, b?.email, b?.password), env);
 }
 
@@ -616,7 +619,9 @@ async function ai(request, env) {
   const age = uid ? await rulesFor(env.store, uid) : { adult: false };
   if (age.tooYoung) return json({ error: 'Other is for people 13 and older.', code: 'under_age' }, 403, env);
   const claimedAdult = b.ageGroup === '18+';
-  const plans = feature === 'plan_check', judge = plans || feature === 'safety_check'; if (judge && b.stream) return json({ error: 'not available' }, 400, env);
+  const plans = feature === 'plan_check', judge = plans || feature === 'safety_check';
+  if (!judge && adultsOnly(env) && !(await grownUp(env.store, uid, b.ageGroup))) return json(ADULTS_ONLY, 403, env);
+  if (judge && b.stream) return json({ error: 'not available' }, 400, env);
   req.payload = plans ? asPlanJudge(req.payload) : judge ? asJudge(req.payload) : withSafety(req.payload, { adult: age.adult && claimedAdult, claimedAdult, care: b.care === true && ['chat', 'photo'].includes(feature), region: typeof b.region === 'string' ? b.region.slice(0, 2) : null });
   req.bytes += SAFETY_BYTES;
   const who = {

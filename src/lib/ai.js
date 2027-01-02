@@ -24,6 +24,7 @@ import { planTalk, smallReply } from './builtin.js';
 import { tooClose } from './memoryrules.js';
 import { langOf, isCheckIn, pointing } from './carewords.js';
 import { steadyGrowth } from './identity.js';
+import { closedTo, closedLine, isClosedLine } from './adults.js';
 
 // ── Real responses via the Cloudflare Worker proxy ──
 // `feature` tells the server what a call is for, so costs can be tracked and
@@ -84,6 +85,7 @@ function placeholderText(comp, profile, userMsg, msgs = []) {
 
 const placeholderGreeting = (...a) => markLocal(placeholderGreetingText(...a));   // labelled as built-in
 function placeholderGreetingText(comp, profile) {
+  if (closedTo(profile)) return closedLine();
   const name = profile.name || 'there';
   return pick([
     `Hey ${name}! I'm ${comp.name}. ${comp.personality.split(',')[0]} — fair warning. So what's on your mind?`,
@@ -248,6 +250,7 @@ function builtIn(text, rules, unjudged) {
   if (unjudged) return unclear(rules.about);
   if (doubt) return `${pointing(rules.region, rules.about)}${todo ? `\n${todo}` : ''}`;
   if (rules.wary || (rules.level === 'open' && !rules.settled)) return listening(rules.about);
+  if (isClosedLine(text)) return text;
   if (langOf(rules.about.latest) !== 'en') return unclear(rules.about);                    // built-in lines are English only
   return finish(text, { ...rules, unsure: false });
 }
@@ -257,6 +260,7 @@ export const WAIT = { urgent: 12_000, any: 45_000 };
 // always falls back to the built-in voice on error.
 async function getReply(comp, profile, msgs, allC, mode, signal, onDelta) {
   const lastUser = [...msgs].reverse().find((m) => m.role === 'user');
+  if (closedTo(profile, msgs)) return markLocal(closedLine());
   // Preferred: the user's own device (free, private). Falls through on any error.
   if (onDeviceActive()) {
     try {
@@ -274,6 +278,7 @@ async function getReply(comp, profile, msgs, allC, mode, signal, onDelta) {
         : await viaProxy(comp, profile, msgs, allC, mode, signal);
     } catch (e) {
       if (e?.name === 'AbortError') throw e; // let the caller stop cleanly
+      if (e?.name === 'AdultsOnlyError') return markLocal(closedLine());
       return placeholder(comp, profile, lastUser?.content, msgs);
     }
   }
@@ -331,6 +336,7 @@ function placeholderProactiveText(comp, profile, kind, focus) {
  *  unprompted thought during a lull ('idle'). Falls back to placeholders. */
 export async function proactiveCompanion(comp, profile0, mode, allC, history, kind = 'return', awayLabel = '', focus = '') {
   const profile = guarded(profile0, history);
+  if (closedTo(profile, history)) throw new AiPausedError();            // nobody writes first to someone they can't answer
   if (aiEnabled()) {
     try {
       const foc = focus ? ` Specifically, naturally bring up and ask how this went: "${focus}". Sound like you've genuinely been wondering, not like you're reading a reminder.` : '';
@@ -669,8 +675,8 @@ export async function reactToPhoto(comp, profile0, base64, mediaType, allC, mode
   const profile = guarded(profile0, history);
   const rules = replyRules({ comp, comps: allC, msgs: history, profile, mode }); rules.onCare = onCare;
   // With no AI, a photo sent in the middle of something serious still gets help.
-  const without = () => (rules.level === 'now' || rules.level === 'near' ? markLocal(inDanger('', rules)) : rules.wary || (rules.level === 'open' && !rules.settled) ? markLocal(listening(rules.about)) : offlinePhoto(comp, profile));
-  if (!aiEnabled()) { await delay(400); return without(); }
+  const closed = closedTo(profile, history), without = () => (rules.level === 'now' || rules.level === 'near' ? markLocal(inDanger('', rules)) : rules.wary || (rules.level === 'open' && !rules.settled) ? markLocal(listening(rules.about)) : closed ? markLocal(closedLine()) : offlinePhoto(comp, profile));
+  if (closed || !aiEnabled()) { await delay(400); return without(); }
   const own = new AbortController(), stop = () => own.abort(); signal?.addEventListener('abort', stop); if (signal?.aborted) stop();
   let late; const giveUp = new Promise((_, no) => { late = setTimeout(() => no(new Error('slow')), rules.level === 'now' || rules.level === 'near' ? WAIT.urgent : WAIT.any); });
   const name = profile?.name || 'they';
@@ -693,6 +699,7 @@ export async function reactToPhoto(comp, profile0, base64, mediaType, allC, mode
   } catch (e) {
     if (e instanceof PlusRequiredError || signal?.aborted) throw e;
     stop();
+    if (e?.name === 'AdultsOnlyError' && !rules.level && !rules.wary) return markLocal(closedLine());
     return without();
   } finally { clearTimeout(late); signal?.removeEventListener('abort', stop); }
 }

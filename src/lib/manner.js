@@ -31,3 +31,12 @@ export function polish(text, { mine = [], few = false, open = false, again = fal
   if (mine.slice(-4).some((m) => sentencesOf(m).some((s) => RECITE.test(s.trim())))) kept = kept.map((s) => { const x = s.replace(RECITE, ''); return x === s ? s : x.charAt(0).toUpperCase() + x.slice(1); });
   return kept.join('').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim() || text;
 }
+
+// Stage directions and remarks in brackets: "*smiles softly*", "(laughs)", "[Note: keeping it light]". 12 of 246 live
+// replies had one. An ordinary bracket stays: "(or tea, if you like)". Never one that points to help, and never all of it.
+const ACTS = '(?:(?:soft|gent|slow|quiet|warm|slight|playful|nervous)ly |a (?:soft |small |little |warm )?)?(?:smil|grin|laugh|chuckl|giggl|sigh|nod|wink|paus|lean|tilt|shrug|wav|blink|hum|smirk|snort|gasp|whisper|stretch|yawn|hug|sits?|sitting|looks?|looking|raises?|raising|rolls?|rolling|rubs?|taps?|takes a|settl|beat\\b)[a-z]*\\b';
+const ASIDE = [new RegExp(`(?<!\\*)\\*${ACTS}[^*\\n]{0,80}\\*(?!\\*)`, 'gi'), new RegExp(`\\(${ACTS}[^()\\n]{0,80}\\)`, 'gi'), /\((?:note|aside|ooc|out of character|stage direction|tone)\b[^()\n]{0,200}\)/gi, /(?<!\[)\[[a-z][^[\]\n]{3,200}\](?![\](])/gi];
+export function noAsides(text, keep = () => false) {
+  const t = ASIDE.reduce((x, r) => x.replace(r, (m) => (keep(m) ? m : '')), String(text || '')).replace(/[ \t]{2,}/g, ' ').replace(/ +([,.!?…])/g, '$1').replace(/^[ \t]+|[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim();
+  return real(t) ? t : text;
+}
