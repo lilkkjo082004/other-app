@@ -23,6 +23,8 @@ The per-person limit and the background share were added so one visitor or idle 
 
 **The second safety check runs on every message in the closed beta** (owner, 2026-12-30), about $0.0005 to $0.0006 each beside about $0.0034 for a reply. It counts towards every limit above. Its number of requests for each address is counted apart from replies (`handlers.js`).
 
+**Every reply is read by an AI before it is shown** (owner, 2027-01-02). Measured: about 0.06 cents for each reply, **17% of what a reply costs, not the 10% first expected**, because the rules it reads are longer. With both checks a message costs about 0.43 cents, so $2.50 is about 575 messages a day instead of about 660. It counts towards every limit above, as part of the chat: if a limit is reached, the reply isn't shown. The real cost is on the owner page. No limit was raised.
+
 ## Owner setup (once)
 
 1. **Owner page key.** From `server/`: `npx wrangler secret put ADMIN_TOKEN`, and paste a random value of at least 24 characters from a password manager.
@@ -35,7 +37,7 @@ Until step 3 is done, alerts are recorded on the owner page but reach nobody.
 
 ## Model testing
 
-Comparing models may use at most **$2.00 in total**, and counts inside the $2.50 day and $75 month. The tool (`server/evals/compare.mjs`) reserves each call at its highest possible cost, remembers earlier runs, and stops itself. It isn't connected to the live ledger, so it asks what the app has already spent. **Used so far: $0.00.**
+Paid tests may use at most **$3.00 a day** (owner, 2027-01-02; before, $2.00 in total). They still count inside the app's own $2.50 day and $75 month, which weren't raised, so **$2.50 is what stops a test first**, together with what the app spent that day. The provider counts days in UTC, so the tool says which of its days to add up. A batch that could pass a limit isn't started, and each call is on the record before it is sent. The dry run warns when a run would probably stop partway. `evals/results/allocation.json` keeps the cost by day and in all. Without it nothing starts until it is told what tests cost today (`--used 0.24`), and it puts earlier results aside instead of writing over them. The tool (`server/evals/compare.mjs`) reserves each call at its highest possible cost, remembers earlier runs, and stops itself. It isn't connected to the live ledger, so it asks what the app has already spent. **Used so far: about $2.55**: $0.93 on January 1, 2027, and $1.62 on January 2 (the test of the reply check and the second full run).
 
 ## Changing models or prices
 
@@ -52,3 +54,7 @@ For each paid call: time, account id, companion id, model, activity, tokens, cos
 - The key also works outside this app. Only Anthropic's own limit covers that.
 - Reserved amounts are generous, so the last few cents of a day may go unused.
 - Guests on the same network, such as an office or a family, share one allowance.
+
+## Kept for the safety checks
+
+Chat stops at 95% of the day, the month and a person's own limit, and at 85% of a guest's. Only the two safety checks (`safety_check`, `plan_check`) may use the rest, never past the limit (`CHAT_SHARE` in `server/src/budget.js`, 2027-01-02). Without it, the check that finds most emergencies stopped with the chat. No limit was raised.

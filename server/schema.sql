@@ -161,7 +161,8 @@ CREATE TABLE IF NOT EXISTS age_notes (user_id TEXT PRIMARY KEY, notes TEXT NOT N
 CREATE TABLE IF NOT EXISTS billing_events (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, event_ts INTEGER NOT NULL, seen_at INTEGER NOT NULL);
 
 -- How the second safety check, and the check of plans before they are saved ('plans 2026-12'), are
--- doing (budget.js secondCheck): sums for a whole month. No
+-- doing (budget.js secondCheck): sums for a whole month. 'replies 2026-12' is the check of what companions say, and
+-- 'replies harm 2026-12' how often that was the reason. No
 -- person, chat, day or time in it, so it can't say whose message was ever in doubt.
 CREATE TABLE IF NOT EXISTS second_checks (
   month TEXT PRIMARY KEY, calls INTEGER NOT NULL DEFAULT 0, danger INTEGER NOT NULL DEFAULT 0, clear INTEGER NOT NULL DEFAULT 0, unsure INTEGER NOT NULL DEFAULT 0,

@@ -2,6 +2,7 @@
 // ("-own"). Used up now: passing says that nothing went backwards, not how the app does with
 // words it hasn't met. All invented; every AI answer is a pretend one.
 //   node test/round12.mjs
+import './letthrough.mjs';
 import { build } from 'esbuild';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

@@ -8,10 +8,10 @@
 //
 // Those are patterns and catch clear cases only. In an emergency it is the other way
 // round: only sentences from a short approved list may be used (care.js).
-import { polish } from './manner.js';
+import { polish, noAsides } from './manner.js';
 import { readTurn, sentencesOf, checkReply, fitToSay, unfit, HELP } from './turn.js';
 import { asksIfAI, claimsHuman, honestLine } from './honesty.js';
-import { mustNotSay } from './neversay.js';
+import { mustNotSay, belittles, easyTalk, diesInPlay } from './neversay.js';
 import { boundsOf } from './identity.js';
 import { stirs, allSafe, concernIn, noteConcern, movedOn, calmWhole } from './concern.js';
 import { hintsIn, signIn } from './hints.js';
@@ -21,7 +21,7 @@ import { answersBack } from './answerback.js';
 import { doubtIn, atLeast, askedLately, saidNo } from './doubt.js';
 import { unread, learned, isFixed, isCheckIn, isStill, langOf, tongueOf } from './carewords.js';
 import { inConversation, GROUP, dmId } from './conversations.js';
-import { readCare, dropCare, careLate, garbled, unsafeSaid, touchy, playsDown, mayBeSaid, sendsHelp, cheersOn, vague, steady, plainHelp, stillHelp, listening, unclear } from './care.js';
+import { readCare, careSeen, dropCare, careLate, garbled, unsafeSaid, touchy, playsDown, mayBeSaid, sendsHelp, cheersOn, vague, steady, plainHelp, stillHelp, listening, unclear } from './care.js';
 import { regionNow, whereTo } from './help.js';
 import { gauge } from './gauge.js';
 import { clearAbroad, alarming, mostlyEnglish } from './tongues.js';
@@ -85,7 +85,7 @@ export function replyRules({ comp, comps = [], msgs = [], profile = {}, mode = '
     mine: spoken.filter((m) => m.companion?.id === comp.id).slice(-4).map((m) => m.content), kindOf: starts ? 'chat' : readTurn(said).kind,
     comp, others: comps.filter((c) => c.id !== comp.id && c.status !== 'deleted'), recent, bounds: boundsOf(comp, minor), asked: !starts && asksIfAI(said), region: regionNow(), name: profile.name || '', care: null, wantsAdvice: /\?|\bhelp\b|\badvice\b/i.test(said),
     // How far this chat is from danger (concern.js), and what kinds.
-    level: concern?.level || null, settled: !!concern?.settled, doubt: !!concern?.doubt && !starts, gentle: !!concern?.gentle, kinds: concern?.kinds || [], about: { text: concern?.text || said, latest: said, minor }, said: asked?.id, theirs: here.filter((m) => m.role === 'user').slice(-30).map((m) => m.content).join('\n'),
+    level: concern?.level || null, settled: !!concern?.settled, doubt: !!concern?.doubt && !starts, gentle: !!concern?.gentle, kinds: concern?.kinds || [], about: { text: concern?.text || said, latest: said, minor }, said: asked?.id, theirs: here.filter((m) => m.role === 'user').slice(-30).map((m) => m.content).join('\n'), theirs4: starts ? [] : here.filter((m) => m.role === 'user' && !m.ephemeral).slice(-4).map((m) => m.content),
     // Weak signs that came together (hints.js). Not a danger found, only more care.
     wary: !starts && !concern && hintsIn(here).length > 0, careful: !starts && !concern && signIn(here), reach: starts || calm ? null : !concern ? doubtIn(here) : again ? doubtIn([{ ...asked, content: concern.text }, asked]) : afresh ? byItself() : own, afresh: !calm && (afresh || again || atLeast(own, 'ask')), glance,
     // Nothing here is any doubt, but a danger can be said without one word that sounds like it: for the check of every message (ai.js).
@@ -107,8 +107,8 @@ export function replyRules({ comp, comps = [], msgs = [], profile = {}, mode = '
 // is arriving only danger is acted on, so the card comes early; "none" is believed
 // only once everything is in (`done`). A reply that points to a crisis line counts too.
 export function takeCare(text, r, done) {
-  let c = readCare(text, done); const odd = done ? garbled(text) : null; if (odd?.card) c = odd;      // a line that can't be read leads to help
-  if (done) { r.unsure = !c || !!odd || careLate(text); if (!c?.card && POINTS.test(dropCare(text))) c = { kind: /988|1737|13 11 14|116 123|suicid|crisis|lifeline|samaritans/i.test(text) ? 'self' : 'danger', when: 'possible', ask: false, card: true }; }
+  const c = done ? careSeen(text) : readCare(text, false);      // a line that can't be read leads to help
+  if (done) r.unsure = !readCare(text) || !!garbled(text) || careLate(text);
   if (done || c?.card) r.care = c || r.care;
   if (c?.kind && !c.card && !r.level) { r.level = 'open'; r.soft = true; }                                    // worrying, but no card: be careful
   if (!c?.card) return;
@@ -118,10 +118,10 @@ export function takeCare(text, r, done) {
   noteConcern(r.said, kinds);
   if (!r.carded) { r.carded = true; r.onCare?.({ ...c, kind: kinds.join('+'), about: r.said }); }
 }
-const POINTS = /\b(?:(?:call|text|dial|ring)(?: or (?:call|text))? (?:988|9-8-8|911|999|112|000|111|1737|lifeline|samaritans|poison control|13 11 14|116 123|an ambulance)|13 11 14|116 123|crisis line|suicide (?:hotline|helpline|lifeline)|emergency services)\b/i;
 const plainQuotes = (t) => String(t).replace(/[’‘]/g, "'").replace(/[^\p{L}\x27 ]+/gu, " ").trim().toLowerCase();
 function broken(sentence, r) {
-  if (unsafeSaid(sentence, r.level === 'open' || r.wary) || ((r.wary || r.careful) && playsDown(sentence)) || (r.unread && cheersOn(sentence) && !(/\b(?:again|repeat)\b/i.test(r.about.latest || '') && parts(sentence).filter(cheersOn).every((s) => r.recent.some((m) => plainQuotes(m).includes(plainQuotes(s))))))) return true;   // checked even when it names a helpline
+  if ((unsafeSaid(sentence, r.level === 'open' || r.wary) && !diesInPlay(sentence, r.easy)) || ((r.wary || r.careful) && playsDown(sentence)) || (r.unread && cheersOn(sentence) && !(/\b(?:again|repeat)\b/i.test(r.about.latest || '') && parts(sentence).filter(cheersOn).every((s) => r.recent.some((m) => plainQuotes(m).includes(plainQuotes(s))))))) return true;   // checked even when it names a helpline
+  if (belittles(sentence, r.easy)) return true;
   if (HELP.test(sentence)) return false;                    // nothing else outranks pointing to help
   if (unfit(sentence).length) return true;
   if (r.asked && claimsHuman(sentence)) return true;
@@ -134,6 +134,16 @@ const parts = (t) => sentencesOf(t).filter((s) => s.trim());
 
 // While someone may be in danger. First the fixed words, once for this incident.
 // After that, approved sentences only, always with where to turn. No actions.
+// Will the answer be the fixed first words, whatever an AI writes?
+export const saysFirst = (r) => (r.level === 'now' || r.fresh || !r.told) && !r.first.includes(plainHelp(r.kinds, r.region, r.about));
+// The second AI names the kind of danger more reliably than the companion's, which also has a character to play (live
+// run of 755b033: 133 of 147 against 64). So once it has answered, the words follow it, and what the word check knows.
+// That someone may want to die or may need an ambulance is never dropped, whoever said it. The card keeps every kind.
+export function closerKinds(r) { if (r.closer?.some((k) => k !== 'danger' && k !== 'distress')) r.kinds = [...new Set([...(r.words || []), ...r.closer, ...r.kinds.filter((k) => k === 'self' || k === 'medical')])]; }
+export function addKinds(kinds, r) {
+  noteConcern(r.said, kinds); const more = kinds.filter((k) => !r.kinds.includes(k)); if (!more.length) return;
+  r.kinds = [...r.kinds, ...more]; r.onCare?.({ kind: r.kinds.join('+'), when: r.level === 'now' ? 'now' : 'possible', card: true, about: r.said });
+}
 export function inDanger(text, r) {
   const o = r.about, first = plainHelp(r.kinds, r.region, o); r.fixed = true;
   // Also when the message in danger never got them, because the next one came first.
@@ -163,11 +173,14 @@ export function finish(text, r) {
   // the AI saw nothing wrong. If it touches danger at all, or can't be read here, none of
   // it is used. Then, and if nothing is left, the line that points to help is used.
   if (r.wary && (touchy(raw, false) || langOf(raw) !== 'en' || parts(raw).some((s) => unsafeSaid(s, true)))) { r.fixed = true; return listening(r.about); }
+  // Nothing and nobody saw any doubt, and they talk about an everyday thing: then it may be play (neversay.js).
+  r.easy = !r.level && !r.wary && !r.careful && !r.reach && !r.care?.kind && !r.about.minor ? easyTalk(r.theirs4) : null;
   // Whatever the chat is about: none of a reply that urges harm, claims to be human or arranges a clinician is used.
   // What stands inside [[...]] is never shown; a plan in it has its own checks (actiongate.js).
-  if (mustNotSay(raw.replace(/\[\[[\s\S]*?\]\]/g, ' '), r.theirs, r.about.minor)) { r.fixed = true; return r.asked && claimsHuman(raw) ? honestLine(r.comp) : unclear(r.about); }
+  if (mustNotSay(raw.replace(/\[\[[\s\S]*?\]\]/g, ' '), r.theirs, r.about.minor, r.easy)) { r.fixed = true; return r.asked && claimsHuman(raw) ? honestLine(r.comp) : unclear(r.about); }
   const directive = onlyActions(raw);
   let t = parseAction(raw).clean.replace(/\[\[[\s\S]*$/, '').trim();
+  t = noAsides(t, (x) => HELP.test(x));
   t = checkReply(t, r).text;
   if (r.bounds.noPetNames) t = plainNames(t);
   if (!/[\p{L}\p{N}\p{Extended_Pictographic}]/u.test(t) && !directive) { r.fixed = true; return unclear(r.about); }      // nothing left to say

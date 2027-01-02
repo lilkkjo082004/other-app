@@ -14,6 +14,8 @@ React 18 + Vite PWA on GitHub Pages; Cloudflare Worker + D1 backend in `server/`
 
 Each message carries: `id`, `conversationId`, `conversationType`, `author`, `companionId`, `ts`, `visibility`, `sharedWith`, plus its content and attachments.
 
+**What an AI writes for a companion is held on the server** until another AI has read it (`held()` in `server/src/handlers.js`), and the app shows it only with the server's mark (`released()`, `letThrough()`). See `SAFETY.md`.
+
 **Writing.** In `src/screens/Chat.jsx`, every message goes through `post()` or `stamp()`, which assign the conversation. Never append to the transcript directly.
 
 **Prompting.** `src/lib/context.js` builds what a companion receives. `buildRequest` filters again, so a caller that passes too much history still can't leak it. Unlabelled messages are dropped.

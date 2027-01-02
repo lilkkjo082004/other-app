@@ -35,8 +35,8 @@ async function call(path, { method = 'GET', body } = {}) {
   return data;
 }
 
-export async function signup(email, password, invite) {
-  const d = await call('/auth/signup', { method: 'POST', body: { email, password, ...(invite ? { invite } : {}) } });
+export async function signup(email, password, invite, adult) {
+  const d = await call('/auth/signup', { method: 'POST', body: { email, password, ...(invite ? { invite } : {}), ...(adult ? { adult: true } : {}) } });
   if (d.pending) return d;                                  // finished from the emailed link
   setToken(d.token); setEmail(d.email || email);
   return d;

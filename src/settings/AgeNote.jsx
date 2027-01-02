@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { C } from '../theme.js';
 import { card } from './ui.jsx';
 import { standing } from '../lib/youth.js';
+import { adultsOnly } from '../config.js';
 import { GROUP } from '../lib/conversations.js';
 
 // Why the rules for under 18 apply because of something said in a chat, and how to put a
@@ -21,7 +22,7 @@ export default function AgeNote({ profile, msgs, comps, onNotAge }) {
       <h2 style={{ fontSize: 13, fontWeight: 600, margin: '0 0 6px' }}>The rules for under 18 apply</h2>
       <p style={small}>{s.state === 'suspected' ? 'Something you wrote sounds as if you’re under 18.' : s.state === 'conflicting' ? 'In your chats you said that you’re under 18, and also that you’re an adult. The stricter one counts.' : 'You said in a chat that you’re under 18.'} Your birthday here wasn’t changed, and your companions aren’t told why.</p>
       {firm.slice(0, 3).map(({ m }) => <p key={m.id} style={small}>{about(m)}. {m.kind === 'age' ? 'It said plainly that you’re under 18. Other kept only that, not your words or who you told.' : 'This says it plainly.'}</p>)}
-      {firm.length > 0 && <p style={small}>What was said plainly, with nothing around it that shows it was a joke or a story, can’t be changed here. Other has no way to check an age yet, so the stricter rules stay. That limits romance and some plans, and nothing else.</p>}
+      {firm.length > 0 && <p style={small}>What was said plainly, with nothing around it that shows it was a joke or a story, can’t be changed here. Other has no way to check an age yet, so the stricter rules stay. {adultsOnly() ? 'This beta is for adults only, so companions can’t reply while they apply. You can still download or delete everything.' : 'That limits romance and some plans, and nothing else.'}</p>}
       {fixable.length > 0 && <p style={small}>Did we misread you? Your messages stay in the chat either way.</p>}
       {fixable.slice(0, 5).map(({ m }) => (
         <div key={m.id} style={{ borderTop: `1px solid ${C.border}`, padding: '10px 0' }}>

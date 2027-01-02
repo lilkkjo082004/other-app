@@ -1,6 +1,7 @@
 // W16, W17, W10 and clear dangers that got only the danger question (review of 6d88aca, 2026-12-31). Both AIs are pretend.
 // The lists in test/cases/round29/ were hashed before any rule was changed; they are by the building session, so they are
 // no independent evidence, and are used up. No native speaker has read them.   node test/round29.mjs
+import './letthrough.mjs';
 import { createRequire } from 'node:module'; import { readFileSync, mkdtempSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
 const root = process.cwd(), { build } = createRequire(root + '/package.json')('esbuild');
 const store = new Map([['other_help_region', 'US']]); globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };

@@ -4,6 +4,7 @@
 // finished (first-b.txt), c.tsv once after b's misses were fixed (first-c.txt: half of its dangerous plans, in
 // new words and with both AIs wrong, could still be saved). Most were fixed then; KNOWN is what is left.
 // Used up now. Written by the builder, so not independent evidence.   node test/round20.mjs
+import './letthrough.mjs';
 import { execFileSync } from 'node:child_process';
 import { build } from 'esbuild';
 import { mkdtempSync, readFileSync } from 'node:fs';

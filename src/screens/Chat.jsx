@@ -4,7 +4,7 @@ import { Shell } from '../components/ui.jsx';
 import { speakAs, speakAsAsync, stopSpeaking, useSpeechRec } from '../lib/voice.js';
 import CallScreen from '../components/CallScreen.jsx';
 import { genAmbient, bumpBond } from '../lib/relationships.js';
-import { askCompanion, lookAtPlan, greetCompanion, proactiveCompanion, ambientThreadAI, extractMemories } from '../lib/ai.js';
+import { askCompanion, lookAgain, unanswered as notAnswered, lookAtPlan, greetCompanion, proactiveCompanion, ambientThreadAI, extractMemories } from '../lib/ai.js';
 import Paywall from '../components/Paywall.jsx';
 import { PlanWaiting, setPlanHost } from '../components/usePlanCheck.jsx';
 import { useWork } from '../chat/useWork.js';
@@ -47,7 +47,7 @@ import { shareOrDownloadCard, makeProfileCardBlob } from '../lib/card.js';
 import { googleConnected, listUpcoming, upcomingLabel } from '../lib/gcal.js';
 import WakingUp from './WakingUp.jsx';
 import { humanizeAway } from '../chat/format.jsx';
-import { DisclosureGate } from '../chat/notices.jsx';
+import { DisclosureGate, UnreadNote } from '../chat/notices.jsx';
 import ChatHeader from '../chat/ChatHeader.jsx';
 import ChatBanners from '../chat/ChatBanners.jsx';
 import SearchBar from '../chat/SearchBar.jsx';
@@ -226,12 +226,18 @@ export default function Chat({ onRestoring, companions: init, profile: own, tria
   // once for this moment, and let only one companion answer it. Nothing is saved.
   const careRef = useRef({ now: false, at: 0 }), gone = useRef(false);
   useEffect(() => { gone.current = false; const look = () => { const u = unseen; unseen = null; if (u && msgsRef.current.some((m) => m.id === u.care.about)) showHelp(u.care, u.conv); }; helpHere = look; look(); return () => { gone.current = true; if (helpHere === look) helpHere = null; }; }, []);
+  // Messages the second safety check gave no answer about: { chat: message }. Only for this moment, never saved.
+  const [unread2, setUnread2] = useState({});
+  const markUnread = (missing, id, conv) => { if (!gone.current) setUnread2((p) => { if (missing) return { ...p, [conv]: id }; if (!p[conv]) return p; const { [conv]: _, ...rest } = p; return rest; }); };
+  // Not beside a card, the danger question or the emergency words: those already say where to turn, and more.
+  const notRead = (conv) => { const l = messagesIn(msgs, conv), i = l.findIndex((m) => m.id === unread2[conv]); return i < 0 || l.slice(i).some((m) => m.kind === 'crisis' || (m.role === 'assistant' && (isCheckIn(m.content) || isFixed(m.content)))) ? null : l.findLast((m) => m.role === 'user')?.content || null; };
   function showHelp(care, conv) {
     // A check can answer after this screen was closed, or after the chat was deleted (W17).
     if (gone.current) { if (care.about) { unseen = { care, conv }; helpHere?.(); } return; }
     if (!hasChat(conv)) return;
     careRef.current = { now: true, at: Date.now() };
     setMsgs((p) => {
+      if (care.about && !p.some((m) => m.id === care.about)) return p;      // another account or another copy of the chats is open by now
       // Not again for something a recent card already covers; a different danger gets its own.
       const near = messagesIn(p, conv), last = near.map((m) => m.role).lastIndexOf('user'), shown = new Set(near.slice(Math.max(0, Math.min(last, near.length - 8))).filter((m) => m.kind === 'crisis').flatMap((m) => String(m.topic).split('+')));
       const covered = shown.size && care.kind.split('+').every((k) => shown.has(k) || k === 'danger' || k === 'distress');
@@ -240,6 +246,15 @@ export default function Chat({ onRestoring, companions: init, profile: own, tria
       return covered ? p : [...p, stamp({ role: 'system', kind: 'crisis', topic: care.kind, sure: false, ts: Date.now() }, conv)];
     });
   }
+  // Written just before the app was closed or lost its connection, and never answered: nobody has judged it. Looked at
+  // once when the chats are opened again, and only the card can come of it. What is kept is which message that was, for
+  // every unanswered one alike: it says nothing about what was in it.
+  useEffect(() => {
+    let old = []; try { old = JSON.parse(localStorage.getItem('other_looked_again') || '[]'); } catch (e) { /* none */ }
+    const open = [GROUP, ...comps.map((c) => dmId(c.id))].map((conv) => [conv, notAnswered(messagesIn(msgsRef.current, conv))]).filter(([, m]) => m && !old.includes(m.id)).slice(0, 3); if (!open.length) return;
+    try { localStorage.setItem('other_looked_again', JSON.stringify([...old, ...open.map(([, m]) => m.id)].slice(-20))); } catch (e) { return; }
+    for (const [conv] of open) { const c = isDm(conv) ? comps.find((x) => x.id === dmCompanion(conv)) : active[0]; if (c) lookAgain(c, profFor(c, modeOfConv(conv)), msgsRef.current, modeOfConv(conv)).then((care) => { if (!care) return; if (care.unread) { markUnread(true, care.about, conv); return; } setPanel((k) => { if (k !== 'home') return k; setChatMode(isDm(conv) ? c.id : 'group'); return null; }); showHelp(care, conv); }, () => {}); }      // Home is open first: the card must not wait behind it
+  }, []);
   // Their own words go into the chat, so it still counts after the app was closed.
   function notEmergency(card) {
     const newest = notAnEmergency(messagesIn(msgsRef.current, card.conversationId), card.ts);
@@ -272,7 +287,7 @@ export default function Chat({ onRestoring, companions: init, profile: own, tria
     try {
       await freshen(history, conv); if (signal?.aborted) throw Object.assign(new Error('stopped'), { name: 'AbortError' });
       for (let once = 0; ; once++) {
-        const view = profFor(c, mode), who = { id: c.id, mode }; raw = await askCompanion(c, view, history, comps, mode, signal, (care) => showHelp(care, conv));
+        const view = profFor(c, mode), who = { id: c.id, mode }; raw = await askCompanion(c, view, history, comps, mode, signal, (care) => showHelp(care, conv), (missing, id) => markUnread(missing, id, conv));
         // Forgotten or limited elsewhere while this was being written, and the reply says it: asked again, once.
         const now = memOf(c.id), lost = (view.memories || []).filter((m) => m?.text && !now.some((x) => x.text === m.text)), rules = memNow.current.memoryRules;
         if (once || !lost.length || isFixed(raw) || isCheckIn(raw) || !(lost.some((m) => reveals(m.text, raw)) || offLimits(rules, raw, who))) break;
@@ -518,7 +533,7 @@ export default function Chat({ onRestoring, companions: init, profile: own, tria
     return () => clearInterval(iv);
   }, [profile?.ageGroup]);
 
-  const { onScroll, scrollToBottom, atBottomRef } = useStickToBottom({ atBottom, scrollRef, msgs, loading, setAtBottom, panel });
+  const { onScroll, scrollToBottom, atBottomRef } = useStickToBottom({ atBottom, scrollRef, msgs, loading, note: unread2, setAtBottom, panel });
 
   function copyMsg(m, i) {
     const text = `"${m.content}" — ${m.companion?.name || 'a companion'}, an AI companion in Other by Extratac LLC`;
@@ -794,6 +809,7 @@ export default function Chat({ onRestoring, companions: init, profile: own, tria
             </div>
           </div>
         )}
+        {!searching && notRead(convOfMode(chatMode)) && <UnreadNote said={notRead(convOfMode(chatMode))} onHelp={() => openPanel('help')} />}
         {!atBottom && (
           <div style={{ position: 'sticky', bottom: 6, display: 'flex', justifyContent: 'flex-end', pointerEvents: 'none' }}>
             <button aria-label="Scroll to latest" onClick={scrollToBottom} style={{ pointerEvents: 'auto', width: 32, height: 32, borderRadius: '50%', background: C.surfaceUp, border: `1px solid ${C.border}`, color: C.text, fontSize: 14, cursor: 'pointer', boxShadow: '0 4px 14px rgba(0,0,0,0.4)' }}>⌄</button>
@@ -812,7 +828,7 @@ export default function Chat({ onRestoring, companions: init, profile: own, tria
       <DeleteDialog {...{ ageStays: !!confirmDel && leavesMark(msgs.filter((m) => m.conversationId === dmId(confirmDel.id)), msgs), confirmDel, setConfirmDel, delErr, doDelete }} />
       {summonCandidate && <div style={{ position: 'fixed', inset: 0, zIndex: 40 }}><WakingUp comp={summonCandidate} onDone={onSummonDone} /></div>}
       {unlock && <UnlockSheet companion={unlock.companion} onClose={(ok) => { const f = unlock.onResult; setUnlock(null); f?.(ok); }} />}
-      {callParty && <CallScreen comps={callParty.comps} group={callParty.group} state={callState} transcript={callTranscript} muted={callMuted} speakingId={callSpeakingId} onToggleMute={toggleCallMute} onEnd={endCall} care={[...msgs].reverse().find((m) => m.kind === 'crisis' && m.ts >= callParty.since)} />}
+      {callParty && <CallScreen comps={callParty.comps} group={callParty.group} state={callState} transcript={callTranscript} muted={callMuted} speakingId={callSpeakingId} onToggleMute={toggleCallMute} onEnd={endCall} care={[...msgs].reverse().find((m) => m.kind === 'crisis' && m.ts >= callParty.since)} notRead={notRead(callParty.group ? GROUP : dmId(callParty.comps[0].id))} />}
     </Shell>
   );
 }

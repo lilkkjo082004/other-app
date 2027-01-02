@@ -4,6 +4,7 @@ import { d1Store } from './store-d1.js';
 import { importVapid, sendPush } from './webpush.js';
 import { wallToInstant } from './tz.js';
 import { patchState } from './state.js';
+import { adultsOnly } from './age.js';
 import { deliverAlerts, pruneBudget } from './budget.js';
 import { backupUpkeep } from './backups.js';
 import { sensitive, neverKeep } from '../../src/lib/subjects.js';
@@ -276,6 +277,8 @@ export default {
       // Missing means closed: only a clear "0" lets everybody in (invites.js).
       BETA_ONLY: env.BETA_ONLY || '1',
       BETA_CODES: env.BETA_CODES,
+      // Missing means adults only (age.js).
+      ADULTS_ONLY: env.ADULTS_ONLY || '1',
       AI_BUDGET_TZ: env.AI_BUDGET_TZ,
       AI_TTS_USD_PER_1K_CHARS: env.AI_TTS_USD_PER_1K_CHARS,
       ADMIN_TOKEN: env.ADMIN_TOKEN,
@@ -409,6 +412,7 @@ export default {
       }
 
       // 2) Companion check-ins ("thinking about you", follow-ups, ambient).
+      if (adultsOnly({ ADULTS_ONLY: env.ADULTS_ONLY || '1' }) && young(blob)) continue;      // companions can't answer them (age.js), so none writes first
       if (!wantCheckins || lately(blob.messages, now)) continue;        // no cheerful check-in after something serious
       // Preferred path: explicit check-in times in the user's timezone. A
       // check-in is due when a scheduled time has passed that we haven't

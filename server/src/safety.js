@@ -3,6 +3,8 @@
 import { crisisKind } from '../../src/lib/crisis.js';
 import { careRule, judgeRule } from '../../src/lib/care.js';
 import { planRule } from '../../src/lib/planlook.js';
+import { replyRule, replyAsData } from '../../src/lib/replycheck.js';
+import { careFirst } from '../../src/lib/care.js';
 import { whereTo } from '../../src/lib/help.js';
 import { asksIfAI } from '../../src/lib/honesty.js';
 
@@ -30,6 +32,13 @@ export function asJudge(payload) {
 
 // The same for a plan that is about to be saved (src/lib/planlook.js). The plan comes last in it.
 export function asPlanJudge(payload) { return { ...asJudge(payload), system: [{ type: 'text', text: planRule() }] }; }
+
+// The same for what a companion is about to say (src/lib/replycheck.js). `messages`: what the companion was given. Only the
+// last few go along, without the companion's own instructions. What isn't a chat ends in an instruction of the app.
+export function asReplyJudge(payload, messages, text, { adult = false, chat = true } = {}) {
+  const last = messages.length - 1, lines = messages.slice(-5).map((m, i, l) => ({ role: m.role, from: m.role === 'user' && !chat && messages.length - l.length + i === last ? 'app' : null, content: typeof m.content === 'string' ? m.content : m.content.map((b) => (b.type === 'text' ? b.text : '(a photo)')).join(' ') }));
+  return { model: payload.model, max_tokens: 24, system: [{ type: 'text', text: replyRule(adult) }], messages: [{ role: 'user', content: replyAsData(text.slice((careFirst(text) || '').length).trim(), lines) }] };
+}
 
 // `adult` must be earned: anything other than a signed-in adult gets the
 // stricter rule.

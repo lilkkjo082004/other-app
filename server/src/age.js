@@ -66,3 +66,17 @@ export async function rulesFor(store, uid, now = Date.now()) {
   let profile = null; try { profile = JSON.parse((await store.getState(uid))?.blob || 'null')?.profile; } catch (e) { /* unknown */ }
   return saysYoung(notes, profile) ? { ...age, adult: false } : age;
 }
+
+// ── Adults only ──
+// The first beta is for adults (owner, 2027-01-02). ADULTS_ONLY: anything but "0" or empty turns it on, and worker.js
+// takes a missing one as on. A new account or guest pass needs the person's word; after that the AI and voices go by what
+// the account knows: the birthday, what was said in a chat, and what the app itself reports. The safety checks stay open to
+// everyone, and so do signing in, syncing, downloading and deleting. The rules for under 18 are still there underneath.
+export const adultsOnly = (env) => !['', '0', 'false', 'no', 'off'].includes(String(env.ADULTS_ONLY ?? '').trim().toLowerCase());
+export const ADULTS_ONLY = { error: 'This beta of Other is only for people 18 and older.', code: 'adults_only' };
+export async function grownUp(store, uid, claimed) {
+  if (claimed === 'under18') return false;
+  if (!uid) return claimed === '18+';
+  const age = await rulesFor(store, uid); if (age.known) return age.adult;
+  return claimed === '18+' && !saysYoung(await ageNotes(store, uid), null);
+}

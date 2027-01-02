@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { C } from '../theme.js';
 import { Shell } from '../components/ui.jsx';
-import { betaOnly } from '../config.js';
-import { invite, useInvite as acceptInvite } from '../lib/aifetch.js';
+import { adultsOnly, betaOnly } from '../config.js';
+import { invite, confirmed, confirmAdult, useInvite as acceptInvite } from '../lib/aifetch.js';
 import { LegalLink } from './Legal.jsx';
 
 export default function Welcome({ onStart, onSignIn }) {
@@ -10,7 +10,9 @@ export default function Welcome({ onStart, onSignIn }) {
   useEffect(() => { const t = setTimeout(() => setShown(true), 150); return () => clearTimeout(t); }, []);
   const [code, setCode] = useState(''), [busy, setBusy] = useState(false), [error, setError] = useState('');
   const needsCode = betaOnly() && !invite();
-  const enter = async (e) => { e.preventDefault(); if (busy || !code.trim()) return; setBusy(true); setError(''); try { await acceptInvite(code); onStart(); } catch (x) { setError(x.message); setBusy(false); } };
+  const [adult, setAdult] = useState(!adultsOnly() || confirmed());      // the first beta is for adults only
+  const askAge = adultsOnly() && <label style={{ display: 'flex', gap: 10, alignItems: 'center', justifyContent: 'center', color: C.textSoft, fontSize: 14, minHeight: 44, marginBottom: 10, cursor: 'pointer' }}><input type="checkbox" checked={adult} onChange={(e) => { setAdult(e.target.checked); confirmAdult(e.target.checked); }} style={{ width: 20, height: 20 }} />I’m 18 or older</label>;
+  const enter = async (e) => { e.preventDefault(); if (busy || !code.trim() || !adult) return; setBusy(true); setError(''); try { await acceptInvite(code); onStart(); } catch (x) { setError(x.message); setBusy(false); } };
   return (
     <Shell>
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', padding: 32, textAlign: 'center', opacity: shown ? 1 : 0, transform: shown ? 'none' : 'translateY(20px)', transition: 'all 0.9s cubic-bezier(0.22,1,0.36,1)' }}>
@@ -20,12 +22,13 @@ export default function Welcome({ onStart, onSignIn }) {
         <p style={{ color: C.textSoft, fontSize: 16, lineHeight: 1.7, maxWidth: 320, marginBottom: 48 }}>Companions who choose their own names, form their own opinions, and grow alongside you.</p>
         {needsCode ? (
           <form onSubmit={enter} style={{ width: '100%', maxWidth: 320 }}>
-            <label htmlFor="invite" style={{ display: 'block', color: C.textSoft, fontSize: 13, marginBottom: 8 }}>Other is in a closed beta. Enter your invite code.</label>
+            <label htmlFor="invite" style={{ display: 'block', color: C.textSoft, fontSize: 13, marginBottom: 8 }}>Other is in a closed beta{adultsOnly() ? ' for adults' : ''}. Enter your invite code.</label>
             <input id="invite" value={code} onChange={(e) => setCode(e.target.value)} autoComplete="off" autoCapitalize="none" spellCheck={false} aria-invalid={!!error} aria-describedby={error ? 'invite-error' : undefined} style={{ width: '100%', background: C.surface, border: `1px solid ${C.border}`, borderRadius: 12, padding: '13px 16px', fontSize: 16, color: C.text, textAlign: 'center', marginBottom: 10 }} />
             {error && <p id="invite-error" role="alert" style={{ color: C.danger, fontSize: 13, marginBottom: 10 }}>{error}</p>}
-            <button className="bp" type="submit" disabled={busy || !code.trim()} style={{ width: '100%', fontSize: 16 }}>{busy ? 'Just a moment…' : 'Begin ✦'}</button>
+            {askAge}
+            <button className="bp" type="submit" disabled={busy || !code.trim() || !adult} style={{ width: '100%', fontSize: 16 }}>{busy ? 'Just a moment…' : 'Begin ✦'}</button>
           </form>
-        ) : <button className="bp" onClick={onStart} style={{ padding: '16px 52px', fontSize: 16 }}>Begin ✦</button>}
+        ) : <>{askAge}<button className="bp" onClick={onStart} disabled={!adult} style={{ padding: '16px 52px', fontSize: 16 }}>Begin ✦</button></>}
         {onSignIn && (
           <button onClick={onSignIn} style={{ background: 'none', border: 'none', color: C.textSoft, fontSize: 13, cursor: 'pointer', marginTop: 22, fontFamily: "'DM Sans',sans-serif" }}>
             Have an account? <span style={{ color: C.link }}>Sign in</span>

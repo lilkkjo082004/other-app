@@ -19,11 +19,15 @@ import { retention } from './backups.js';
 import { freeModel } from './models.js';
 import { emailReady } from './email.js';
 import { holdsOn } from './holds.js';
+import { KINDS as REPLY_KINDS } from '../../src/lib/replycheck.js';
 
 export const MICRO = 1_000_000;
 export const LEVELS = [80, 95, 100];
 // Background companion activity stops here, leaving the rest for conversations.
 export const BACKGROUND_SHARE = 0.8;
+// Ordinary chat stops a little before each limit, and only the two safety checks may use the rest: when the day's money is
+// gone, the word checks alone found 13 of 60 unseen emergencies (docs/SAFETY.md). The limits themselves don't move.
+export const CHAT_SHARE = { all: 0.95, person: 0.95, guest: 0.85 };
 export const MAX_INPUT_BYTES = 100_000;
 export const GUEST_MAX_BYTES = 60_000;
 
@@ -113,20 +117,20 @@ export function actualCost(price, u) {
 }
 
 // Try to set money aside. Returns { ok, res } or { ok: false, scope, resetsAt }.
-export async function reserve(env, { cost, model, feature, uid, companionId, callerKey, guestNetwork = null }, now = Date.now()) {
+export async function reserve(env, { cost, model, feature, uid, companionId, callerKey, guestNetwork = null, safety = false }, now = Date.now()) {
   const kind = FEATURES[feature] || 'live';
   try {
     const L = await limits(env);
     const p = periodsAt(now, timeZone(env));
-    const share = kind === 'background' ? BACKGROUND_SHARE : 1;
+    const share = kind === 'background' ? BACKGROUND_SHARE : safety ? 1 : CHAT_SHARE.all, mine = safety ? 1 : guestNetwork ? CHAT_SHARE.guest : CHAT_SHARE.person;
     const cap = (x, s = 1) => Math.floor(x * MICRO * s);
     const checks = [
       { period: `d:${p.day}`, limit: cap(L.daily, share), scope: 'day', resetsAt: p.dayEnds },
       { period: `m:${p.month}`, limit: cap(L.monthly, share), scope: 'month', resetsAt: p.monthEnds },
-      { period: `u:${callerKey}:${p.day}`, limit: cap(guestNetwork ? L.guest : L.caller), scope: guestNetwork ? 'guest' : 'person', resetsAt: p.dayEnds },
+      { period: `u:${callerKey}:${p.day}`, limit: cap(guestNetwork ? L.guest : L.caller, mine), scope: guestNetwork ? 'guest' : 'person', resetsAt: p.dayEnds },
       ...(guestNetwork ? [
-        { period: `u:${guestNetwork}:${p.day}`, limit: cap(L.guestNetwork), scope: 'guest', resetsAt: p.dayEnds },
-        { period: `u:guests:${p.day}`, limit: cap(L.daily, L.guestShare), scope: 'guest', resetsAt: p.dayEnds },
+        { period: `u:${guestNetwork}:${p.day}`, limit: cap(L.guestNetwork, mine), scope: 'guest', resetsAt: p.dayEnds },
+        { period: `u:guests:${p.day}`, limit: cap(L.daily, L.guestShare * mine), scope: 'guest', resetsAt: p.dayEnds },
       ] : []),
     ];
     const id = crypto.randomUUID();
@@ -164,7 +168,7 @@ async function noteLevels(env, now, blockedScope = null) {
   for (const [scope, period, limit] of list) {
     const pct = limit > 0 ? ((used[period] || 0) / (limit * MICRO)) * 100 : 0;
     for (const level of LEVELS) {
-      if (pct < level && !(level === 100 && blockedScope === scope && limit > 0)) continue;
+      if (pct < level && !(level >= 95 && blockedScope === scope && limit > 0)) continue;
       fresh = (await env.store.alertClaim(period, level, now, `${(used[period] || 0) / MICRO}|${limit}`)) || fresh;
     }
   }
@@ -219,9 +223,11 @@ export async function pruneBudget(env, now = Date.now()) {
 // Counted by the month: how many, what they cost, how long they took and what came out. Never who,
 // in which chat, on which day, or a word of it. Failing to count never stops a check.
 // `plans`: the check of a plan before it is saved. The same sums, kept apart.
-export function secondCheck(env, { outcome, cost = 0, ms = 0, plans = false }, now = Date.now()) {
+// `replies`: the check of what a companion is about to say, with which kind of thing it stopped (`kind`) or why there was
+// no answer. `kind` gets a count of its own and nothing else.
+export function secondCheck(env, { outcome, cost = 0, ms = 0, plans = false, replies = false, kind = null }, now = Date.now()) {
   const add = { calls: 1, [outcome]: 1, cost: Math.round(cost), ...(outcome === 'stopped' ? {} : { ms: Math.round(ms), [ms < 1000 ? 'under1' : ms < 3000 ? 'under3' : ms < 8000 ? 'under8' : 'slower']: 1 }) };      // one a limit stopped was never asked, so it says nothing about speed
-  return later(env, Promise.resolve().then(() => env.store.addCheck(`${plans ? 'plans ' : ''}${periodsAt(now, timeZone(env)).month}`, add)).catch(() => console.error('second check not counted')));
+  return later(env, Promise.resolve().then(() => env.store.addCheck(`${plans ? 'plans ' : replies ? 'replies ' : ''}${periodsAt(now, timeZone(env)).month}`, add)).then(() => (kind ? env.store.addCheck(`replies ${kind} ${periodsAt(now, timeZone(env)).month}`, { calls: 1 }) : null)).catch(() => console.error('second check not counted')));
 }
 // Under this many in a month, nothing is shown: with a handful of people it could point to one.
 export const ENOUGH = 20;
@@ -230,6 +236,13 @@ async function checksReport(env, month, chats, key = month) {
   const share = (x, of = n) => (of ? Math.round((1000 * (x || 0)) / of) / 10 : 0), ran = n - (c.stopped || 0);
   return { month, enough: true, calls: n, percent_of_chat_calls: share(n, Math.max(n, chats)), cost_usd: (c.cost || 0) / MICRO, average_ms: ran ? Math.round((c.ms || 0) / ran) : 0,
     percent: { danger: share(c.danger), clear: share(c.clear), unsure: share(c.unsure), unreadable: share(c.unreadable), failed: share(c.failed), stopped: share(c.stopped), within_3s: share((c.under1 || 0) + (c.under3 || 0), ran), over_8s: share(c.slower, ran) } };
+}
+
+// Why replies were held back, by kind.
+async function repliesReport(env, month) {
+  const r = await checksReport(env, month, 0, `replies ${month}`); if (!r.enough) return r; const held = {};
+  for (const k of [...REPLY_KINDS, 'other', 'timeout', 'provider', 'limit', 'unreadable', 'cut']) held[k] = (await env.store.checksOf(`replies ${k} ${month}`).catch(() => null))?.calls || 0;
+  return { ...r, held };
 }
 
 export async function report(env, now = Date.now()) {
@@ -248,6 +261,7 @@ export async function report(env, now = Date.now()) {
     person_daily_limit_usd: L.caller,
     alerts_to: { email: L.alertEmail, push_ready: !!(env.VAPID_PRIVATE && env.VAPID_PUBLIC), webhook: !!env.ALERT_WEBHOOK_URL },
     ...usage, second_checks: await checksReport(env, p.month, usage.by_feature.find((x) => x.name === 'chat')?.calls || 0),
+    reply_checks: await repliesReport(env, p.month),
     plan_checks: await checksReport(env, p.month, usage.by_feature.find((x) => x.name === 'chat')?.calls || 0, `plans ${p.month}`),
   };
 }

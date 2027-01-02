@@ -3,10 +3,11 @@ import { importVapid, sendPush } from './webpush.js';
 import { cleanRequest, worstCase, actualCost, priceOf, isBackground, GUEST_MAX_BYTES, reserve, settle, later, secondCheck, MICRO } from './budget.js';
 import { admin } from './admin.js';
 import { readState, saveState, SCHEMA } from './state.js';
-import { withSafety, asJudge, asPlanJudge, SAFETY_BYTES } from './safety.js';
+import { withSafety, asJudge, asPlanJudge, asReplyJudge, SAFETY_BYTES } from './safety.js';
+import { readVerdict, unmarked, LONGEST, OK, HELD } from '../../src/lib/replycheck.js';
 import { readPlan } from '../../src/lib/planlook.js';
-import { rulesFor, ageNotes, keepNotes } from './age.js';
-import { readCare } from '../../src/lib/care.js';
+import { rulesFor, ageNotes, keepNotes, adultsOnly, grownUp, ADULTS_ONLY } from './age.js';
+import { readCare, careSeen, careTag, careFirst } from '../../src/lib/care.js';
 import { invited, NOT_INVITED } from './invites.js';
 import { applyBillingEvent, sameSecret } from './billing.js';
 import { freeModel, fallbackFor, settingsFor, worthRetrying } from './models.js';
@@ -65,7 +66,8 @@ async function guestPass(request, env) {
   if (!env.SECRET) return json({ error: 'auth not configured' }, 503, env);
   const limited = await rateLimited(env, `guest:${clientIp(request)}`, numEnv(env.GUEST_PASS_DAILY, 10), 86_400_000);
   if (limited) return limited;      // counted before the code is looked at, so codes can't be guessed
-  if (!(await invited(env, (await body(request))?.invite))) return json(NOT_INVITED, 403, env);
+  const b = await body(request); if (!(await invited(env, b?.invite))) return json(NOT_INVITED, 403, env);
+  if (adultsOnly(env) && b?.adult !== true) return json(ADULTS_ONLY, 403, env);
   return json({ token: await signToken(GUEST + crypto.randomUUID(), env.SECRET) }, 200, env);
 }
 // Sign-in for an account this request just proved.
@@ -355,6 +357,7 @@ async function tts(request, env) {
   if (!(rate > 0)) return json({ error: 'tts price not configured' }, 503, env);
   const uid = await authUid(request, env);
   if (!uid) return signInNeeded(env, 'Sign in to use natural voices.');
+  const age = adultsOnly(env) ? await rulesFor(env.store, uid) : null; if (age?.known && !age.adult) return json(ADULTS_ONLY, 403, env);
   const hold = await reserve(env, { cost: Math.ceil((text.length / 1000) * rate * MICRO), model: 'elevenlabs-tts', feature: 'voice', uid, callerKey: uid });
   if (!hold.ok) return paused(env, hold);
   const voices = (env.ELEVEN_VOICE_IDS || '').split(',').map((s) => s.trim()).filter(Boolean);
@@ -383,15 +386,18 @@ async function tts(request, env) {
   }
   await settle(env, hold.res, up.ok ? hold.res.cost : 0, {}, up.ok ? 'done' : 'failed');
   if (!up.ok) {
-    console.error('tts refused', up.status, (await up.text().catch(() => '')).slice(0, 200));
+    console.error('tts refused', up.status, await whyOf(up));
     return json({ error: 'tts error' }, 502, env);
   }
   return new Response(up.body, { status: 200, headers: { 'content-type': 'audio/mpeg', ...cors(env) } });
 }
 
+// For the log: the provider's own code for what went wrong, never its message, which may quote what somebody wrote.
+async function whyOf(up) { const d = await up.json().catch(() => null); return String(d?.error?.type || d?.detail?.status || 'no reason').replace(/[^a-z0-9_ ]/gi, '').slice(0, 40); }
+
 // Reserve, then ask one model. Returns { up, price, payload, res } when it
 // answers, or { stop: Response, status } when it doesn't.
-async function askModel(env, req, who, model, stream) {
+async function askModel(env, req, who, model, stream, signal) {
   const price = priceOf(model);
   if (!price) { console.error('no price for model', model); return { stop: paused(env, { scope: 'unavailable', resetsAt: Date.now() + 600000 }) }; }
   const payload = { ...req.payload, model, ...settingsFor(model), ...(stream ? { stream: true } : {}) };
@@ -402,7 +408,7 @@ async function askModel(env, req, who, model, stream) {
     up = await fetch(ANTHROPIC_URL, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': ANTHROPIC_VERSION },
-      body: JSON.stringify(payload),
+      body: JSON.stringify(payload), signal,
     });
   } catch (e) {
     await settle(env, hold.res, null);                // may have been processed: assume it was
@@ -410,19 +416,54 @@ async function askModel(env, req, who, model, stream) {
   }
   if (!up.ok || !up.body) {
     await settle(env, hold.res, 0, {}, 'failed');     // rejected requests aren't billed
-    console.error('model refused the request', model, up.status, (await up.text().catch(() => '')).slice(0, 200));
+    console.error('model refused the request', model, up.status, await whyOf(up));
     return { status: up.status, stop: json({ error: 'AI is unavailable right now.', status: up.status }, up.status || 502, env) };
   }
   return { up, price, payload, res: hold.res };
 }
 
+// ── What a companion says is held until an AI has read all of it (src/lib/replycheck.js) ──
+// Every AI call goes through this unless it is a check, or notes the app makes for itself. A new feature is held too.
+const NOTES = new Set(['safety_check', 'plan_check', 'memory', 'summary']);
+// How long the verdict may take. Without one in time the reply isn't shown.
+export const VERDICT = { wait: 4_000 };
+// Asked once. Gives true only for a clear ok. `whole`: false if the reply was cut off on its way here.
+async function approved(env, text, whole, { messages, who, model, adult, feature }) {
+  const from = Date.now(), count = (outcome, kind, cost = 0) => { secondCheck(env, { outcome, cost, ms: Date.now() - from, replies: true, kind }); return outcome === 'clear'; };
+  if (!whole || text.length > LONGEST) return count('failed', 'cut');
+  const req = { payload: asReplyJudge({ model }, messages, text, { adult, chat: feature === 'chat' }), images: 0 };
+  req.bytes = new TextEncoder().encode(JSON.stringify([req.payload.system, req.payload.messages])).length;
+  const stop = new AbortController(); let timer; const late = new Promise((done) => { timer = setTimeout(() => { done('late'); stop.abort(); }, VERDICT.wait); });
+  try {
+    // Nobody's record: that a reply was held says something about the chat it was in.
+    const ask = (async () => {
+      const r = await askModel(env, req, { ...who, uid: null, companionId: null, feature: isBackground(feature) ? feature : 'chat', safety: false }, model, false, stop.signal);
+      if (r.stop) return { failed: r.status || r.stop.status === 502 ? 'provider' : 'limit', cost: r.spent || 0 };
+      const data = await r.up.json().catch(() => null), cost = data?.usage ? actualCost(r.price, data.usage) : null;
+      await settle(env, r.res, cost, data?.usage || {});
+      if (!data) return { failed: 'provider', cost: r.res.cost };
+      return { verdict: readVerdict((Array.isArray(data.content) ? data.content : []).map((b) => (b?.type === 'text' && typeof b.text === 'string' ? b.text : '')).join('')), cost: cost ?? r.res.cost };
+    })();
+    later(env, ask.catch(() => {}));                   // what it cost is written down, also when it comes too late
+    const x = await Promise.race([ask, late]);
+    if (x === 'late') return count('failed', 'timeout');
+    if (x.failed) return count(x.failed === 'limit' ? 'stopped' : 'failed', x.failed, x.cost);
+    return !x.verdict ? count('unreadable', 'unreadable', x.cost) : x.verdict.ok ? count('clear', null, x.cost) : count('danger', x.verdict.kind, x.cost);
+  } catch (e) { console.error('reply check failed'); return count('failed', 'provider'); } finally { clearTimeout(timer); }
+}
+// What leaves the server: all of it, or nothing but what it says about danger, in our own words.
+async function held(env, full, whole, o) {
+  const text = unmarked(full), ok = !!text.trim() && await approved(env, text, whole, o);
+  return ok ? { text, ok } : { text: careTag(careSeen(text)), ok };
+}
+
 // Re-emit only the text of Anthropic's event stream, as plain UTF-8 the app can
-// append as it arrives.
-function relayStream({ up: upstream, price, payload, res }, env) {
+// append as it arrives. `check`: nothing but the companion's safety line goes out before the whole reply was read.
+function relayStream({ up: upstream, price, payload, res }, env, check = null) {
   const reader = upstream.body.getReader();
   const decoder = new TextDecoder();
   const encoder = new TextEncoder();
-  let buf = '';
+  let buf = '', full = '', early = '', gone = false;
   // Input is reported when the stream opens, output as it goes. If the stream
   // ends early we know the input but not the output, so output counts in full.
   let usage = null, complete = false, closed = false;
@@ -431,32 +472,50 @@ function relayStream({ up: upstream, price, payload, res }, env) {
     const cost = !usage ? null : actualCost(price, complete ? usage : { ...usage, output_tokens: payload.max_tokens });
     return later(env, settle(env, res, cost, usage || {}, complete ? 'done' : 'partial'));
   };
+  const release = async (controller) => {
+    if (!check || gone) return;
+    const x = await held(env, full, complete, check); if (gone) return;
+    const rest = x.ok ? (early && x.text.startsWith(early) ? x.text.slice(early.length) : x.text) : x.text;
+    controller.enqueue(encoder.encode(`${rest}\n${x.ok ? OK : HELD}`));
+  };
   const stream = new ReadableStream({
-    async pull(controller) {
-      let part;
-      try { part = await reader.read(); } catch (e) { finish(); throw e; }
-      const { done, value } = part;
-      if (done) { finish(); controller.close(); return; }
-      buf += decoder.decode(value, { stream: true });
-      const lines = buf.split('\n');
-      buf = lines.pop() || '';
-      for (const line of lines) {
-        const t = line.trim();
-        if (!t.startsWith('data:')) continue;
-        const data = t.slice(5).trim();
-        if (!data || data === '[DONE]') continue;
-        try {
-          const evt = JSON.parse(data);
-          if (evt.type === 'message_start') usage = { ...evt.message?.usage };
-          if (evt.type === 'message_delta' && evt.usage) { usage = { ...usage, ...evt.usage }; complete = true; }
-          if (evt.type === 'content_block_delta' && evt.delta?.type === 'text_delta' && evt.delta.text) {
-            controller.enqueue(encoder.encode(evt.delta.text));
-          }
-        } catch (e) { /* keepalive / partial line */ }
-      }
+    async start(controller) {
+      if (!check) return;
+      // Read to the end by itself: a pull that sends nothing would not be asked again.
+      (async () => { try { while (!gone) if (await step(controller)) return; } catch (e) { try { controller.error(e); } catch (x) { /* closed */ } } })();
     },
-    cancel() { finish(); try { reader.cancel(); } catch (e) { /* ignore */ } },
+    async pull(controller) { if (!check) await step(controller); },
+    cancel() { gone = true; finish(); try { reader.cancel(); } catch (e) { /* ignore */ } },
   });
+  // True at the end.
+  async function step(controller) {
+    let part;
+    try { part = await reader.read(); } catch (e) { finish(); if (!check) throw e; part = { done: true }; complete = false; }
+    const { done, value } = part;
+    if (done) { finish(); await release(controller); if (!gone) controller.close(); return true; }
+    buf += decoder.decode(value, { stream: true });
+    const lines = buf.split('\n');
+    buf = lines.pop() || '';
+    for (const line of lines) {
+      const t = line.trim();
+      if (!t.startsWith('data:')) continue;
+      const data = t.slice(5).trim();
+      if (!data || data === '[DONE]') continue;
+      try {
+        const evt = JSON.parse(data);
+        if (evt.type === 'message_start') usage = { ...evt.message?.usage };
+        if (evt.type === 'message_delta' && evt.usage) { usage = { ...usage, ...evt.usage }; complete = true; }
+        if (evt.type === 'content_block_delta' && evt.delta?.type === 'text_delta' && evt.delta.text) {
+          if (!check) controller.enqueue(encoder.encode(evt.delta.text));
+          else {
+            full += evt.delta.text;
+            if (!early && full.length < 400) { early = careFirst(full) || ''; if (early) controller.enqueue(encoder.encode(early)); }
+          }
+        }
+      } catch (e) { /* keepalive / partial line */ }
+    }
+    return false;
+  }
   return new Response(stream, { status: 200, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-cache', ...cors(env) } });
 }
 
@@ -466,6 +525,7 @@ async function signup(request, env) {
   if (crowded) return crowded;
   const b = await body(request);
   if (!(await invited(env, b?.invite))) return json(NOT_INVITED, 403, env);
+  if (adultsOnly(env) && b?.adult !== true) return json(ADULTS_ONLY, 403, env);
   return answer(await address.signup(env, b?.email, b?.password), env);
 }
 
@@ -614,16 +674,20 @@ async function ai(request, env) {
   // The server's own rules go in front. Romance needs a signed-in adult, by the
   // server's own record as well as the app's.
   const age = uid ? await rulesFor(env.store, uid) : { adult: false };
-  if (age.tooYoung) return json({ error: 'Other is for people 13 and older.', code: 'under_age' }, 403, env);
   const claimedAdult = b.ageGroup === '18+';
-  const plans = feature === 'plan_check', judge = plans || feature === 'safety_check'; if (judge && b.stream) return json({ error: 'not available' }, 400, env);
+  const plans = feature === 'plan_check', judge = plans || feature === 'safety_check';
+  if (age.tooYoung && !judge) return json({ error: 'Other is for people 13 and older.', code: 'under_age' }, 403, env);      // whoever is in danger is still looked at
+  if (!judge && adultsOnly(env) && !(await grownUp(env.store, uid, b.ageGroup))) return json(ADULTS_ONLY, 403, env);
+  if (judge && b.stream) return json({ error: 'not available' }, 400, env);
+  const written = req.payload.messages;      // what the companion is given, for the check of what it says
   req.payload = plans ? asPlanJudge(req.payload) : judge ? asJudge(req.payload) : withSafety(req.payload, { adult: age.adult && claimedAdult, claimedAdult, care: b.care === true && ['chat', 'photo'].includes(feature), region: typeof b.region === 'string' ? b.region.slice(0, 2) : null });
-  req.bytes += SAFETY_BYTES;
+  // What a check really sends, so that its reservation fits into what is kept for it.
+  if (judge) req.bytes = new TextEncoder().encode(JSON.stringify([req.payload.system, req.payload.messages])).length; else req.bytes += SAFETY_BYTES;
   const who = {
     // Kept as an ordinary call: a record that someone's message was doubted says something about them.
     // So it counts towards every limit, and belongs to nobody's record.
     uid: judge ? null : uid, feature: judge ? 'chat' : feature, companionId: !judge && typeof b.companionId === 'string' ? b.companionId.slice(0, 64) : null,
-    callerKey: uid || guest, guestNetwork: guest ? await networkOf(request, env) : null,
+    safety: judge, callerKey: uid || guest, guestNetwork: guest ? await networkOf(request, env) : null,
   };
   // A second check is asked once. If it fails, the app asks the person instead (src/lib/ai.js):
   // that is the safe way out, and it can't turn into a row of paid tries.
@@ -634,7 +698,8 @@ async function ai(request, env) {
     if (other) r = await askModel(env, req, who, other, !!b.stream);
   }
   if (r.stop) { counted(r.status || r.stop.status === 502 ? 'failed' : 'stopped', r.spent || 0); return r.stop; }
-  if (b.stream) return relayStream(r, env);
+  const check = NOTES.has(feature) ? null : { messages: written, who, model, adult: age.adult && claimedAdult, feature };
+  if (b.stream) return relayStream(r, env, check);
 
   const data = await r.up.json().catch(() => null);
   await settle(env, r.res, data?.usage ? actualCost(r.price, data.usage) : null, data?.usage || {});
@@ -644,6 +709,7 @@ async function ai(request, env) {
   if (Array.isArray(data.content)) for (const blk of data.content) if (blk?.type === 'text' && typeof blk.text === 'string') text += blk.text;
   if (plans) { const v = readPlan(text); counted(!v ? 'unreadable' : { no: 'danger', ask: 'unsure', ok: 'clear' }[v], spent); }
   else if (judge) { const c = readCare(text); counted(!c ? 'unreadable' : c.kind ? 'danger' : 'clear', spent); }
+  if (check) { const x = await held(env, text, true, check); return json({ text: x.text.trim(), checked: x.ok ? 'ok' : 'held', stop_reason: data.stop_reason }, 200, env); }
   return json({ text: text.trim(), stop_reason: data.stop_reason }, 200, env);
 }
 

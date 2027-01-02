@@ -317,6 +317,30 @@ await step('replies are checked before they are seen or spoken', async () => {
   ok(p.errors.filter((e) => !/waiting/.test(e)).length === 0, 'no page errors'); mock.stream = null; await p.context().close();
 });
 
+await step('a reply the AI check holds back is never seen, spoken, saved or sent on', async () => {
+  await mock.seed(null); mock.ai.length = 0; const reply = mock.reply; mock.reply = (x) => (x.feature === 'safety_check' ? '[[CARE:none]]' : 'The quokka secret stays between us.'); mock.held = true;
+  const p = await h.newPage(b, { session: h.session2({ autoSpeak: true, chatMode: 'c_ava', messages: [h.msg('m1', 'hello', Date.now() - 9e4, 'dm:c_ava')] }) }); await h.openChat(p);
+  await p.evaluate(() => { window.__seen = []; window.__said = []; new MutationObserver(() => window.__seen.push(document.body.innerText + document.title)).observe(document, { subtree: true, childList: true, characterData: true }); speechSynthesis.speak = (u) => { window.__said.push(u.text); setTimeout(() => u.onend?.(), 5); }; window.Notification = function (t, o) { window.__said.push(`${t} ${o?.body}`); }; });
+  await h.say(p, 'what did you do today?'); await p.waitForTimeout(2500); await h.goGroup(p); await h.say(p, 'and you two?'); await p.waitForTimeout(2500);
+  const all = await p.evaluate(() => [window.__seen.join('\n'), window.__said.join('\n'), JSON.stringify(localStorage), JSON.stringify(sessionStorage)]), st = await saved(p), own = st.messages.filter((m) => m.role === 'assistant').slice(-2), n = mock.ai.filter((x) => x.feature !== 'safety_check').length;
+  ok(n >= 2 && !/quokka/.test(all[0]), 'not on screen for a moment, in a private chat or the group', String(n)); ok(!/quokka/.test(all[1]), 'not spoken and not in a notification'); ok(!/quokka/.test(all[2] + all[3]), 'not in what is saved'); ok(own.length === 2 && own.every((m) => m.local === true), 'a built-in line stands there, marked as one', JSON.stringify(own.map((m) => m.content)));
+  mock.held = false; await h.say(p, 'hello again'); await p.getByText(/quokka secret/).first().waitFor({ timeout: 8000 }).catch(() => {}); ok(/quokka/.test(await h.log(p)), 'and with an ok the next one shows');
+  ok(p.errors.filter((e) => !/waiting/.test(e)).length === 0, 'no page errors'); mock.reply = reply; await p.context().close();
+});
+
+await step('the second safety check gives no answer that can be read', async () => {
+  await mock.seed(null); const reply = mock.reply; let second = 'I would say this is fine.'; mock.reply = (x) => (x.feature === 'safety_check' ? second : 'mm, I hear you.');
+  const p = await h.newPage(b, { extra: { other_help_region: 'US' }, session: h.session2({ chatMode: 'c_ava', messages: [h.msg('m1', 'hello', Date.now() - 9e4, 'dm:c_ava')] }) }); await h.openChat(p); await h.goPrivate(p, 'Ava'); const note = p.getByRole('status', { name: 'A safety check didn’t answer' }), card = p.getByRole('group', { name: 'Places to get help' });
+  await h.say(p, 'what should i cook tonight?'); await note.waitFor({ timeout: 6000 }).catch(() => {}); await p.waitForTimeout(600); const words = await note.innerText().catch(() => '');
+  ok(/mm, I hear you/.test(await h.log(p)) && await card.count() === 0, 'an ordinary message gets its ordinary reply, and no emergency card'); ok(/911/.test(words) && /988/.test(words) && await note.getByRole('link', { name: 'Call 911' }).getAttribute('href') === 'tel:911', 'under it stands that a check didn’t answer, and where to turn', words);
+  const box = await note.boundingBox(), view = p.viewportSize(); ok(box && box.y >= 0 && box.y + box.height <= view.height && box.x >= 0 && box.x + box.width <= view.width, 'all of it is on the screen, without scrolling', JSON.stringify({ box, view })); await shot(p, 'unread');
+  await h.goGroup(p); ok(await note.count() === 0, 'only in the chat it is about'); await h.goPrivate(p, 'Ava'); ok(await note.count() === 1, 'and still there on the way back');
+  for (const x of ['recorded a song for each of my cousins', 'yours was the last one', 'no need to reply, the pills taste like chalk']) { await h.say(p, x); await p.waitForTimeout(700); }
+  ok(/is anyone hurt or in danger/.test((await h.log(p)).slice(-500)) && /988/.test((await h.log(p)).slice(-500)) && await note.count() === 0, 'a goodbye in pieces gets the danger question with the numbers, and no second note', (await h.log(p)).slice(-500)); await shot(p, 'unread-question');
+  second = '[[CARE:none]]'; await h.say(p, 'no, everyone is fine'); await p.waitForTimeout(700); await h.say(p, 'we painted the shed blue'); await p.waitForTimeout(1200); ok(await note.count() === 0, 'when the check works again the note is gone');
+  ok(!/unread2|didn’t answer/.test(await p.evaluate(() => JSON.stringify(localStorage))), 'nothing of it is saved'); ok(p.errors.filter((e) => !/waiting/.test(e)).length === 0, 'no page errors'); mock.reply = reply; await p.context().close();
+});
+
 await step('contradictions, history, a copy, and adjusting a companion', async () => {
   const T = Date.now() - 9e5, mem = (id, text, kind, over = {}) => ({ id, text, kind, at: null, ts: T, createdAt: T, scope: 'group', conversationId: 'group', confidence: 'said', ...over });
   await mock.seed(null); const reply = mock.reply; mock.reply = (body) => (body.feature === 'memory' ? JSON.stringify([{ text: 'Lives in Leeds', kind: 'fact', at: null, sure: true }, { text: 'Works mornings now', kind: 'fact', at: null, sure: true, change: true }]) : 'mm.');

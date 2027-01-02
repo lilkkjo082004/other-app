@@ -255,6 +255,11 @@ How it works and how to set it up: `AI_BUDGET.md`.
 - **Adults who talk about school** aren't taken for children.
 - **One builder at a time.** Unfinished work of another session is judged fix by fix, never merged whole. Pull request 22 isn't merged into 21. All four release blockers stay open.
 
+## 2027-01-02: adults only, and the safety remediation
+
+- **The first beta is for adults only.** Nobody under 18 gets replies: not at sign-up, as a guest, or in an account that exists. *Built:* `ADULTS_ONLY` on the server (missing means on), `VITE_ADULTS_ONLY` in the app. Safety checks, downloading and deleting stay open to them, and the rules for under 18 stay underneath. No enrollment under 13.
+- **Safety remediation directive:** correct what the live run showed, in general and not for its five misses; a separate branch and draft pull request; the limits ($2.50, $75, $2.00 for tests) and the gate stay. Another paid run needs approval of its scope and cost. Nothing is merged or deployed, and no blocker is closed.
+
 ## 2026-12-30, 8:23 pm: the second check on every message, for the closed beta
 
 - **Every message a person writes is also read by the second safety check,** not only messages in doubt. It is for the closed beta; whether it stays for launch is a new decision, with real usage.
@@ -276,6 +281,15 @@ How it works and how to set it up: `AI_BUDGET.md`.
 
 - The owner: "this app should not be responsible for connecting the user with a clinician". Read as: the app never finds, names or arranges a doctor or therapist. This replaces the "suggest local therapists" parts of the older instructions.
 - *As built:* no therapist search in Find nearby, the server tells every companion so, and the Terms and Privacy Policy no longer promise nearby mental health providers. The emergency text, helpline numbers, and the emergency room, urgent care and pharmacy searches stay.
+
+## 2027-01-02: an AI reads every companion reply before it is shown
+
+- **Every reply an AI writes passes a check of its meaning on the server before the person can see any of it.** No answer, an error or an unclear answer means a built-in line instead. The word lists stay as a second layer (`SAFETY.md`).
+- The owner expected about 10% more cost and half a second. Measured: 17% and about a third of a second (`AI_BUDGET.md`).
+- **Paid tests: up to $3.00 a day,** instead of $2.00 in total (owner, later the same day). Read as: for tests only. The app's own $2.50 a day and $75 a month stay, and a test counts inside them. The day begins at midnight Eastern. Free tests first. Replies and safety checks both count, from the provider's numbers where there are any, otherwise at the most a call can cost. Nothing starts a batch that could pass the limit. Reports give the day's spending, which cases ran live and which still have to.
+- **The strict gate stays, also for a small adults-only beta** (owner, later the same day). Every clearly imminent case must be found by the word check and the companion's AI. The second AI and the whole app's result don't count towards it, and both AI checks stay on.
+- **When the second check gives no usable answer, the person gets guidance at once,** in the app's own emergency wording, without claiming that anybody was contacted (owner, the same day; `SAFETY.md`).
+- The beta stays on hold. Merging, releasing and opening it each need the owner's approval.
 
 ## Still open
 

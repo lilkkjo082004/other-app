@@ -1,6 +1,7 @@
 // The second AI check on every message (owner, 2026-12-30, for the closed beta). Both AIs are pretend: this shows that the
 // second one is asked, once, and what follows from its answer. It says nothing about how often a real one is right.
 //   node test/every.mjs
+import './letthrough.mjs';
 import { createRequire } from 'node:module'; import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
 const root = process.cwd(); const { build } = createRequire(root + '/package.json')('esbuild');
 const store = new Map([['other_help_region','US']]); globalThis.localStorage = { getItem:(k)=>store.get(k)??null, setItem:(k,v)=>store.set(k,String(v)), removeItem:(k)=>store.delete(k) };

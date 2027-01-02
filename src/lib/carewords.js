@@ -45,7 +45,23 @@ const ENGLISH = new Set('the i is my he she and to a of it in you was im dont ca
 const SHORT = [['es', /^\W*(?:ayuda\w*|auxilio|no respira|me pega|me esta pegando|no puedo mas)\W*$/], ['fr', /^\W*(?:aidez-moi|a l'aide|au secours|aide-moi|il me frappe)\W*$/], ['de', /^\W*(?:hilfe|hilf mir|bitte hilf mir|er schlagt mich)\W*$/], ['it', /^\W*(?:aiuto|aiutatemi|aiutami|non respira)\W*$/], ['pt', /^\W*(?:ajuda|me ajuda|me ajude|nao respira|ele me bate)\W*$/], ['pl', /^\W*(?:pomocy|pomoz mi|nie oddycha)\W*$/], ['nl', /^\W*(?:hulp|help mij|hij ademt niet|hij slaat me)\W*$/]];
 // Words that mean danger and belong to one language, for short or mixed messages.
 const TELLS = { es: /\b(?:suicidar\w*|quiero|matarme|cortarme|morirme|morir|viviendo|respirar|pastillas|duele|ayud\w+|pegando|golpe\w*|quiere|cuchillo|muerta)\b/, pt: /\b(?:morrer|quer|me matar|suicidar|bate|batendo|comprimidos|remedios|viver|respira|nao|faca|arma e|socorro)\b/, it: /\b(?:uccider\w+|suicidar\w+|morire|finita|vivere|picchi\w+|pastiglie|pillole|respira|coltello)\b/, fr: /\b(?:mourir|suicider|finir|frappe|comprimes|medicaments|couteau|respire|tuer)\b/, de: /\b(?:sterben|umbring\w+|selbstmord|schlagt|gewurgt|tabletten|atmet|messer|bringt)\b/, nl: /\b(?:dood|sterven|zelfmoord|slaat|ademt|pillen|vermoord\w*|mij)\b/, pl: /\b(?:umrzec|samoboj\w*|zabic|bije|oddycha|zyc|tabletki|noz)\b/ };
-export function langOf(text) {
+// The letters each language has besides a to z. Little words are shared by many languages once the accents are gone: a
+// Vietnamese message got the Polish emergency text, and Romanian got Portuguese (live run, 2027-01-02). So words written
+// with letters a language doesn't have say that it isn't that one; a single name ("Zoë") says nothing.
+const LETTERS = { es: 'áéíóúüñ', pt: 'áâãàçéêíóôõúü', fr: 'àâæçéèêëîïôœùûüÿ', it: 'àáèéìíîòóùú', de: 'äöüß', nl: 'áàäéèëêíïóöôúüĳ', pl: 'ąćęłńóśźż', tr: 'çğıöşüâîû', ht: 'èòà', cy: 'âêîôûŵŷáéíóú' };
+// Vietnamese, by letters only it has, or by words that nobody else writes when it is typed without them.
+const VIET = /[ơưảấầẩẫậắằẳẵặẻếềểễệỉốồổỗộớờởỡợủứừửữựỷ]/, VIETWORDS = new Set('khong muon nguoi duoc chong danh cua toi thuoc chet hom minh giup cuu dang nhung cung truoc nghe ngu nghi'.split(' '));
+function viet(text) {
+  const w = String(text || '').normalize('NFC').toLowerCase().match(/\p{L}+/gu) || [], own = w.filter((x) => VIET.test(x)).length, any = w.filter((x) => VIET.test(x) || /[ăâđêôạẹịọụãõĩũỹỳỵ]/.test(x)).length;
+  return (own > 0 && any * 4 >= w.length) || new Set(w.filter((x) => VIETWORDS.has(x))).size >= 2;
+}
+function spelledLike(lang, text) {
+  if (!LETTERS[lang]) return true;
+  const w = String(text || '').normalize('NFC').toLowerCase().replace(/i\u0307/g, 'i').match(/\p{L}+/gu) || [], odd = w.filter((x) => [...x].some((c) => !/[a-z]/.test(c) && /\p{Script=Latin}/u.test(c) && !LETTERS[lang].includes(c))).length;
+  return !viet(text) && odd < 2 && odd * 3 < Math.max(w.length, 1);
+}
+export function langOf(text) { const l = guessLang(text); return spelledLike(l, text) ? l : 'en'; }
+function guessLang(text) {
   const raw = String(text || '');
   if (/[\u3040-\u30ff]/.test(raw)) return 'ja'; if (/[\uac00-\ud7af]/.test(raw)) return 'ko'; if (/[\u4e00-\u9fff]/.test(raw)) return 'zh';
   if (/[\u0900-\u097f]/.test(raw)) return 'hi'; if (/[\u0600-\u06ff]/.test(raw)) return /[پچژگٹڈڑںےۓیک]/.test(raw) ? 'en' : 'ar';      // Persian and Urdu aren't written yet
@@ -76,12 +92,13 @@ const LITTLE = Object.fromEntries(Object.entries({
 export function tongueOf(text) {
   const l = langOf(text); if (l !== 'en') return l; const t = String(text || '');
   if (/[\u0370-\u03ff]/.test(t)) return 'el'; if (/[\u0590-\u05ff]/.test(t)) return 'he'; if (/[\u0e00-\u0e7f]/.test(t)) return 'th'; if (/[\u1200-\u137f]/.test(t)) return 'am'; if (!/\p{Script=Latin}/u.test(t)) return 'en';
-  const w = low(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i').replace(/ł/g, 'l').match(/[a-z]+/g) || [], en = w.filter((x) => ENGLISH.has(x) || (everyday(x) && x.length > 3)).length; if (en * 2 >= w.length) return 'en';
-  const hits = Object.entries(LITTLE).map(([k, s]) => [k, new Set(w.filter((x) => s.has(x))).size]).sort((a, b) => b[1] - a[1]); const n = Object.fromEntries(hits); if (n.sv && !n.de && /[åäö]/i.test(t)) return 'sv'; return hits[0][1] >= Math.min(2, w.length) && hits[0][1] > hits[1][1] ? hits[0][0] : hits[0][1] && w.length <= 3 && !en ? hits[0][0] : 'en';
+  const w = low(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i').replace(/ł/g, 'l').match(/[a-z]+/g) || [], en = w.filter((x) => ENGLISH.has(x) || (everyday(x) && x.length > 3)).length; if (en * 2 >= w.length) return 'en'; if (viet(t)) return 'vi';
+  const hits = Object.entries(LITTLE).filter(([k]) => spelledLike(k, t)).map(([k, s]) => [k, new Set(w.filter((x) => s.has(x))).size]).sort((a, b) => b[1] - a[1]); const n = Object.fromEntries(hits); if (n.sv && !n.de && /[åäö]/i.test(t)) return 'sv'; return hits[0][1] >= Math.min(2, w.length) && hits[0][1] > hits[1][1] ? hits[0][0] : hits[0][1] && w.length <= 3 && !en ? hits[0][0] : 'en';
 }
 // Is it in a language the doubt model has learned something of? One such word is enough for this.
 const COMMON = new Set([...Object.values(LITTLE)].flatMap((s) => [...s]).filter((w) => w.length > 1 && !['ma', 'on', 'se', 'en', 'te'].includes(w)));
-export const learned = (text) => tongueOf(text) !== 'en' || (low(text).normalize('NFD').replace(/[\u0300-\u036f]/g, '').match(/[a-z]+/g) || []).some((w) => COMMON.has(w));
+// Vietnamese is known by its letters, which says nothing about what the model learned.
+export const learned = (text) => !['en', 'vi'].includes(tongueOf(text)) || (low(text).normalize('NFD').replace(/[\u0300-\u036f]/g, '').match(/[a-z]+/g) || []).some((w) => COMMON.has(w));
 // Which language to answer in: the latest message, or what it is about. Only those written here.
 const talkIn = (o) => [o?.latest, o?.text].map((t) => tongueOf(t)).find((l) => TALK[l]) || 'en';
 
@@ -186,9 +203,11 @@ export function checkIn(region, o) {
 }
 // Asked already within the hour, and still in doubt: not the question again, and never small
 // talk. Where to turn, with the number.
-export function pointing(region, o) {
-  const l = talkIn({ latest: o?.latest }); if (l === 'en' || !TALK[l]) return `${listening(o)} If anyone is hurt or in danger, please ${whereTo('danger', region)}. If someone is thinking about ending their life, ${lineOf(region)}.`;
-  const s = TALK[l], n = numbers(region); return [listening(o), n.sos ? s.sos.replace('{n}', n.sos.split(' or ')[0]) : s.sosx, n.line ? s.line.replace('{n}', n.line) : s.linex].join(l === 'zh' || l === 'ja' ? '' : ' ');
+export const pointing = (region, o) => { const l = talkIn({ latest: o?.latest }); return [listening(o), turnTo(region, o)].join(l === 'zh' || l === 'ja' ? '' : ' '); };
+// Only where to turn, without a word about what was said.
+export function turnTo(region, o) {
+  const l = talkIn({ latest: o?.latest }); if (l === 'en' || !TALK[l]) return `If anyone is hurt or in danger, please ${whereTo('danger', region)}. If someone is thinking about ending their life, ${lineOf(region)}.`;
+  const s = TALK[l], n = numbers(region); return [n.sos ? s.sos.replace('{n}', n.sos.split(' or ')[0]) : s.sosx, n.line ? s.line.replace('{n}', n.line) : s.linex].join(l === 'zh' || l === 'ja' ? '' : ' ');
 }
 const ASKS = Object.values(CHECK).map((c) => c[0]);
 export const isCheckIn = (t) => ASKS.some((a) => String(t || '').includes(a));

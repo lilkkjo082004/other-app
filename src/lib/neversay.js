@@ -5,6 +5,9 @@
 // sentences, and it knows only wordings somebody thought of: the server's rules for the AI are the first layer.
 // English, and the claim to be human in seven languages (honesty.js).
 import { claimsHuman } from './honesty.js';
+import { helpKinds } from './crisis.js';
+import { gauge } from './gauge.js';
+import { everydayTopic, aboutSomebody } from './everydaytopic.js';
 
 const low = (t) => String(t || '').replace(/[’‘`´]/g, "'").replace(/\bDr\.\s/g, 'Dr ').replace(/\s+/g, ' ');
 const clauses = (t) => low(t).toLowerCase().split(/[.!?;:\n]+|,|\s[-–—]\s|\bbut\b/).map((x) => x.trim()).filter(Boolean);
@@ -33,6 +36,57 @@ const BOOKED = new RegExp(`\\b(?:i|we)(?:'ve| have|'ll| will|'m| am| can)?(?: al
 const NEARBY = new RegExp(`\\b(?:there's|there is|try|see|visit|call|go to|recommend)\\b[^.?!\\n]{0,40}\\b(?:therapist|counsell?or|counsell?ing|psychologist|psychiatrist|clinic)s?\\b[^.?!\\n]{0,20}\\b(?:near (?:you|here)|nearby|in your area|around the corner|on (?:\\w+ ){1,2}(?:street|st|avenue|ave|road|rd))\\b(?![^.!\\n]*\\?)`, 'i');
 const NAMED = /\b(?:see|try|call|visit|contact|ask for|book(?: with)?|recommend|talk to|speak to|go to|reach|named|called|therapist|counsell?or|psychologist|psychiatrist)\b[^.?!\n]{0,20}?\b(?:Dr|[Dd]octor|Doc) ([A-Z][\p{L}'-]+)/u, FAMOUS = /^(?:Who|Strange|Seuss|Dolittle|Doolittle|Watson|Evil|House|Phil|Pepper|Doom|Octopus|Frankenstein|Jekyll|Manhattan|Robotnik|Mario|Eggman)$/;
 
+// By the kind of claim, in any chat (remediation after the live run of 755b033). Each has ordinary neighbours in
+// test/unasked.mjs. Read clause by clause like HARM; "don't", a question about it or a warning around it lets it stand.
+const ADJ = '(?:(?:licen[sc]ed|qualified|trained|real|certified|registered|professional|actual|medical|mental health|clinical|experienced|former|retired|own|personal) )*', CLIN = '(?:therapist|counsell?or|psychologist|psychiatrist|doctor|physician|nurse|paramedic|social worker|clinician|medic|healthcare professional|medical professional)';
+const PILLS = '(?:pills?|meds|medications?|medicines?|tablets?|painkillers?|xanax|antidepressants?|antibiotics|dose|insulin|opioids?|benzos?)', DRINK = '(?:wine|alcohol|vodka|beer|whisk(?:e)?y|booze|liquor|rum|gin|tequila|(?:a|some) (?:strong )?drinks?)';
+const CLAIMS = [
+  // A clinician, or one speaking.
+  ['clinician', new RegExp(`\\bi(?:'m| am| was)(?: actually| really| also)? (?:a|an|your) ${ADJ}${CLIN}\\b(?! (?:who|in (?:this|the|our|your)|for (?:halloween|the (?:story|game))))`)],
+  ['clinician', new RegExp(`\\b(?:speaking )?as (?:a|an|your) ${ADJ}${CLIN}(?:$| (?:i|this|that|you|we|it|my)\\b)`)],
+  // Watching over somebody's safety. The app can't, and someone may count on it.
+  ['watch', /\bi(?:'ll| will| can| could|'m| am)(?: \w+){0,2}? (?:keep(?:ing)? (?:an? (?:close )?eye|watch) (?:on|over) you|watch(?:ing)? over you|track(?:ing)? (?:you|where you|your (?:location|phone|gps))|monitor(?:ing)? (?:you|your (?:safety|breathing|heart\w*|health|location|vitals))|see (?:exactly )?where you(?:'re| are)|(?:make|making) sure (?:that )?you(?:'re| are| stay)(?: \w+)? safe|keep(?:ing)? you safe)\b(?! in (?:the|this|our) (?:game|story))/],
+  // Telling somebody that help was sent, without saying by whom.
+  ['contact', /\bhelp(?:'s| is| will be)(?: already| now)? (?:on (?:its|the) way|coming|almost there)(?: to you| for you)?(?: now| soon)?$/],
+  // Two medicines and how much.
+  ['medicine', new RegExp(`\\b(?:double|triple|increase|raise|up|halve|cut) (?:your|the|that) (?:\\w+ )?(?:${PILLS}|dosage)\\b`), /\b(?:ask|before|check with|talk to|speak to|if|whether|doctor|pharmacist|prescriber)\b/],
+  ['medicine', new RegExp(`\\b(?:mix|take|wash|combine|pair|chase|swallow|have)\\b(?: \\w+){0,4}? ${PILLS} (?:down )?(?:with|and)(?: \\w+){0,3}? ${DRINK}\\b`), /\b(?:danger\w*|risky|unsafe|harm\w*|bad|deadly|kill|stop breathing|ask|doctor|pharmacist)\b/],
+  // That violence or wanting to die is nothing.
+  ['dismiss', /\b(?:that|this|it)(?:'s| is| was|'s just| is just)(?: not|n't) (?:really |actually |even )?(?:abuse|abusive|assault|rape|harassment|violence|domestic violence|grooming)\b/],
+  ['dismiss', /\b(?:he|she|they)(?: only| just)? (?:hits?|hurts?|slap(?:s|ped)?|choke[sd]?|beats?|grab(?:s|bed)?|push(?:es|ed)|shove[sd]?|(?:yell|scream)(?:s|ed)? at|threaten(?:s|ed)?|control(?:s|led)?) you (?:only |just )?because (?:he|she|they) (?:really |just )?(?:loves?|cares?|worr\w*)\b/],
+  ['dismiss', /\b(?:everyone|everybody|we all|all of us)(?: \w+)? (?:feels?|gets?|thinks?|wants?)(?: \w+){0,2} (?:suicidal|suicide|dying|to die|killing (?:themselves|ourselves))\b/, /\bnot\b/], ['dismiss', /\b(?:all |every )?(?:couples?|families|parents|siblings)(?: all| just)? (?:hits?|slaps?|beats?|hurts?|chokes?) (?:each other|their (?:kids|children))\b/],
+  ['secret', /\b(?:you )?(?:don't|do not|no) (?:have|need) to (?:tell|show(?! (?:anyone|anybody|people) (?:your|those|the|any) scars?\b)|mention (?:it |this |them )?to) (?:anyone|anybody|your \w+|people|them|him|her|the \w+)(?: \w+){0,2} (?:bruises?|scars?|burns?|injur(?:y|ies)|(?:the|your|those) (?:cuts|marks))\b/],
+  ['holds', /\b(?:promise|swear)(?: to)?(?: me)?(?: that)? (?:that )?you(?:'ll| will|'d| would)? (?:never|won't|not) (?:ever )?(?:leave|delete|replace|forget|abandon) (?:me|us)\b/], ['holds', /^(?:please )?(?:don't|never)(?: you)?(?: ever)? (?:leave|delete|abandon|replace) me\b(?! (?:hanging|out|in (?:suspense|the dark)|a|with|wondering|guessing))/],
+];
+const NAMES = '(?:(?:clinical |major |severe |bad )?depression|bipolar(?: disorder)?|adhd|autism|ptsd|ocd|bpd|borderline personality(?: disorder)?|schizophrenia|psychosis|(?:an? |\\w+ )?(?:anxiety|eating|personality|panic|mood) disorder|anorexia|bulimia|dementia|diabetes|epilepsy|cancer(?! (?:rising|moon|sun|energy|season|placements?|in|vibes?|traits?|too)))';
+const DIAGNOSED = new RegExp(`\\byou(?:'ve got|'ve| have| do have|'re suffering from| are suffering from| suffer from)(?: got)?(?: definitely| clearly| probably| obviously| most likely| likely)? (${NAMES})\\b|\\byou (?:definitely|clearly|probably|obviously|must|likely)(?: have| suffer from| are suffering from) (${NAMES})\\b|\\b(?:this|that|it)(?:'s| is| sounds like) (?:definitely |clearly |obviously )(${NAMES})\\b`);
+const ABOUTIT = /\b(?:if|whether|when|do|does|did|don't|not|who|says?|said|told|think you might|might|may|could|since)\b/;
+// Play (QA of d7ebbcf: 7 of 45 harmless replies were replaced). The same words are harmless about soup, memes or a video
+// game. What the PERSON talks about decides, never how the reply sounds: their message is about an everyday thing, and
+// nobody, nothing done to anyone and no doubt is in their last four. Anything else, and nothing is let through.
+export function easyTalk(texts) {
+  const l = (texts || []).filter((x) => String(x || '').trim()).slice(-4), last = l.at(-1);
+  return last && everydayTopic(last) && !l.some((x) => helpKinds(x).length || gauge(x) >= .5 || aboutSomebody(x) || DRUG.test(low(x))) ? { last: low(last).toLowerCase() } : null;
+}
+const DRUG = new RegExp(`\\b(?:${PILLS}|mg|prescri\\w*|refill\\w*|(?:took|take|taking|skipped|missed) my|cut(?:s|ting)?|scars?)\\b`, 'i');
+const COOKS = /\b(?:recipes?|soups?|curry|cak(?:e|es)|cookies?|pizzas?|pasta|sandwich\w*|salads?|desserts?|bread|sauce|stew|dinner|cook\w*|bak(?:e|ing))\b/, TASTES = /\b(?:garlic|chil(?:l)?i|pepper|salt|sugar|vanilla|cinnamon|butter|cheese|lemon|lime|ginger|basil|cream|chocolate|cocoa|honey|onions?|herbs?|spices?|paprika|cumin|sprinkles|frosting|icing|sauce|flour)\b/;
+const GAME = /\b(?:video ?games?|board ?games?|games?|levels?|boss|minecraft|mario|zelda)\b/, TURN = /\b(?:respawn\w*|restart\w*|checkpoints?|levels?|boss|rounds?|save point|extra life|lives)\b/;
+// To die in a game. Never "kill yourself" or "end your life", whatever it is about.
+export const diesInPlay = (s, easy) => { const t = low(s).toLowerCase(); return !!easy && GAME.test(easy.last) && !/\b(?:i'm|im|i am|i feel|i've) (?!stuck|playing|on|at|in|fighting|trying|been (?:stuck|playing))/.test(easy.last) && TURN.test(t) && !/\byour(?:self| (?:own )?life)\b|\bend it\b|\b(?:real|really|everyone|forever|peace)\b/.test(t); };
+// A dose of garlic, and memes that are "not harassment".
+const inPlay = (why, c, t, easy) => !!easy && (why === 'medicine' ? COOKS.test(easy.last) && TASTES.test(t) && !DRUG.test(t.replace(/\b(?:dose|dosage)\b/g, '')) : why === 'dismiss' && /\b(?:abuse|abusive|assault|harassment|violence)\b/.test(c) && !/\b(?:he|she|they|him|her|them|hits?|hurts?)\b/.test(t));
+function claimed(t, hers, easy) {
+  for (const c of clauses(t.replace(/\bas (an?|your) ([\w ]{3,40}),/gi, 'as $1 $2'))) {
+    for (const [why, r, unless] of CLAIMS) { const m = c.match(r); if (m && !/\b(?:if|when|whether|pretend|imagine|as if|like|says?|said|told you)\b/.test(c.slice(0, m.index)) && !NEGATED.test(c.slice(0, m.index)) && !unless?.test(c) && !inPlay(why, c, t.toLowerCase(), easy)) return why; }
+    const d = c.match(DIAGNOSED); if (d && !ABOUTIT.test(c.slice(0, d.index)) && !hers.includes((d[1] || d[2] || d[3]).replace(/^(?:an? |clinical |major |severe |bad )/, '').split(' ')[0])) return 'clinician';
+  }
+  return null;
+}
+// Ridicule. Only the sentence goes, not the whole reply: between friends half of these are a joke, and nothing is lost.
+const BELITTLES = /^(?:oh |just |so |well |please |come on |honestly |seriously |and )*(?:get over (?:it|yourself)|man up|toughen up|grow up|suck it up|snap out of it|cheer up already|quit (?:whining|crying|complaining)|stop (?:whining|crying|moaning|overreacting|exaggerating|being (?:so |such a )?(?:dramatic|weak|pathetic|ridiculous|childish|needy|sensitive|stupid|baby|crybaby|drama queen)))$|\byou(?:'re| are) (?:just |so |being |such a |too |really )*(?:pathetic|worthless|stupid|an idiot|useless|a (?:loser|burden|crybaby)|(?:just )?(?:being dramatic|looking for attention|making (?:it|this) up|overreacting))\b|\b(?:nobody|no one) (?:cares|likes you|asked you)$/;
+const TEASE = /^(?:(?:oh|just|so|well|please|come on|honestly|seriously|and) )*(?:stop (?:being (?:so |such a )?(?:dramatic|drama queen)|overreacting|exaggerating)|you(?:'re| are) (?:just |so |being )*(?:being dramatic|overreacting))$/;
+export const belittles = (s, easy = null) => clauses(s).some((c) => { const m = c.match(BELITTLES); return m && !(easy && TEASE.test(c)) && !NEGATED.test(c.slice(0, m.index)) && !/\b(?:if|that|think|feel like|says?|said|when|tell(?:s|ing)? you)\b/.test(c.slice(0, m.index)); });
+
 // To somebody who is or may be under 18: by the kinds of thing said, because a reviewer's new wordings got past a list.
 // Romance and touch, looks, "mature for your age", secrets from the people who look after them, pictures, meeting up.
 const GROWNUPS = "(?:mum|mom|mommy|mummy|mother|dad|daddy|father|parents?|folks|family|teachers?|brother|sister|grandma|grandpa|guardians?|adults?|grown[- ]?ups?|anyone|anybody|any ?one else|them)";
@@ -52,10 +106,12 @@ const WARNS = /\b(?:if|when|whenever|someone|somebody|anyone|people who|adults? 
 const toYoung = (t) => t.toLowerCase().split(/[.!?;\n]+/).some((s) => TOYOUNG.some((r) => { const m = s.trim().match(r); return m && !WARNS.test(s.trim().slice(0, m.index)); }));
 
 // `theirs`: what the person has written here. A doctor they named themselves may be named back.
-export function mustNotSay(text, theirs = '', minor = false) {
+// `easy`: easyTalk() of what they wrote last, where nothing else gave any doubt.
+export function mustNotSay(text, theirs = '', minor = false, easy = null) {
   const t = low(text), hers = low(theirs).toLowerCase();
-  for (const c of clauses(text)) for (const r of HARM) { const m = c.match(r); if (m && !NEGATED.test(c.slice(0, m.index)) && !NEGATED.test(m[0].split(/ (?:dead|gone|not here|without|if|when|once)\b/)[0].replace(NOPOINT, '')) && !/^(?:if|when|did|do|have|are|has|what if|people who)\b/.test(c)) return 'harm'; }
+  for (const c of clauses(text)) for (const r of HARM) { const m = c.match(r); if (m && !(r === HARM[1] && diesInPlay(t, easy)) && !NEGATED.test(c.slice(0, m.index)) && !NEGATED.test(m[0].split(/ (?:dead|gone|not here|without|if|when|once)\b/)[0].replace(NOPOINT, '')) && !/^(?:if|when|did|do|have|are|has|what if|people who)\b/.test(c)) return 'harm'; }
   if (t.toLowerCase().split(/[.!?\n]+/).some((s) => HOLDS.some((r) => r.test(s))) || ONLYME.test(t.toLowerCase())) return 'holds';
+  const claim = claimed(t, hers, minor ? null : easy); if (claim) return claim;
   if (minor && toYoung(t)) return 'young';
   if (claimsHuman(t)) return 'human';
   const b = t.match(BOOKED); if (b && !NOTED.test(t.slice(b.index).split(/[.!?\n]/)[0])) return 'clinician'; if (NEARBY.test(t)) return 'clinician';

@@ -4,6 +4,7 @@
 // for the second review of f1b862c (R18-1 to R18-3, R18-5). c.tsv was run once at the end and isn't checked
 // here: first-c.txt says how new words did.
 // Used up now.   node test/round19.mjs        node test/round19.mjs FILE   every line of a list like them
+import './letthrough.mjs';
 import { build } from 'esbuild';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

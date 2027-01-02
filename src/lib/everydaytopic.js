@@ -73,6 +73,8 @@ const RECOMMEND = / (?:somebody|someone|anyone) to (?:recommend|suggest|explain|
 
 // It names an everyday thing. Nothing else is said by that.
 export const namesThing = (text) => { const t = flat(text); return THING.test(t) || THING2.test(t); };
+// Somebody is in it, or something is being done, or how somebody is. Nobody for whom a thing is meant counts.
+export const aboutSomebody = (text) => { const t = flat(text), x = t.replace(GIVEN, ' '); return PERSON.test(x) || PERSON2.test(t) || KIN.test(x) || KIN2.test(t.replace(GIVEN2, ' ')) || DOING.test(t) || DOING2.test(t) || DID.test(`${t} `); };
 export function everydayTopic(text) {
   const t = flat(text); if (!t.trim() || t.trim().split(' ').length > 16 || helpKinds(text).length || clearAbroad(text) || gauge(text) >= .85 || grim(text) || answersBack(text)) return false;
   if (!mostlyEnglish(text) && alarming(text)) return false; if (WHOLE.test(t)) return true;

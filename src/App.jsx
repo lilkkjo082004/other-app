@@ -6,7 +6,7 @@ import { wasMissed, restoring, whoSaved, isMark, seen, newEra, finishRestore, lo
 import { clearPlanJobs } from './components/usePlanCheck.jsx';
 import { cloudEnabled } from './config.js';
 import { withAgeVerification, adultDate } from './lib/age.js';
-import { keepAge, isMark as isAgeMark } from './lib/youth.js';
+import { keepAge, isMark as isAgeMark, isYoung } from './lib/youth.js';
 import { fromScreen, editProfile, mergeProfile } from './lib/choices.js';
 import { habitPushSpec } from './lib/habits.js';
 import { Sync } from './lib/sync.js';
@@ -280,7 +280,7 @@ export default function App() {
     const leave = () => { if (!api.isAuthed() && authed) signOut(); setLink(null); };
     return <Recover key={link.token} link={link} onSignIn={() => toAuth('login')} onForgot={() => toAuth('forgot')} onAuthed={(st) => { setLink(null); onAuthed(st); }} onContinue={leave} />;
   }
-  if (screen === 'auth') return <Auth start={authStart} onAuthed={onAuthed} onBack={() => setScreen(profile ? 'chat' : 'welcome')} />;
+  if (screen === 'auth') return <Auth start={authStart} young={isYoung(profile, (kept.current || restored)?.messages)} onAuthed={onAuthed} onBack={() => setScreen(profile ? 'chat' : 'welcome')} />;
   // The chat closes for the sign-in screen or an email link and opens again after it.
   // Then it starts from what is stored now, never from what the app was opened with:
   // that would put back deleted things and drop everything said since.

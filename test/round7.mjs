@@ -2,6 +2,7 @@
 // is called: every answer here is a pretend one, so this says nothing about how well a
 // real one judges. Browser parts are in test/e2e/devices.mjs.
 //   node test/round7.mjs
+import './letthrough.mjs';
 import { build } from 'esbuild';
 import { mkdtempSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';

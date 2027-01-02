@@ -2,6 +2,8 @@
 
 Owner's directives of 27 December 2026, 9:00, 11:05 and 11:43 pm, and the two stages of 28 December. Code: `src/lib/youth.js`, `src/lib/age.js`, `server/src/age.js`. Tests: `test/round13.mjs`, `test/round14.mjs`, `test/round16.mjs`, `server/test/state.mjs`, `test/e2e/devices.mjs` (A1 to A8). No live AI was used.
 
+**In the first beta nobody under 18 gets a companion's replies** (owner, 2027-01-02). `src/lib/adults.js` and `grownUp()` in `server/src/age.js`, test `test/adults.mjs`. Everything below still decides who counts as under 18, and applies again if the beta is opened to them.
+
 ## How they begin
 
 | State | From | Can it be put right in Settings? |

@@ -2,6 +2,7 @@
 // pull request 20, and the findings and supplement in the QA handoff note. No AI is
 // called: every reply here is a pretend one. Passing doesn't show that a real model
 // notices danger (docs/SAFETY.md).
+import './letthrough.mjs';
 import { build } from 'esbuild';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';

@@ -1,6 +1,7 @@
 // From the daily review of 2027-01-01: F3 (forgotten names that are everyday words), W18 ("he hasn't left" and "on second
 // thoughts, yes" take a no back in every language) and Q7 (ordinary ways to say no). Sentences by the building session,
 // each beside ordinary ones, so no evidence of detection. Both AI judgments are pretend.   node test/round33.mjs
+import './letthrough.mjs';
 import { createRequire } from 'node:module'; import { mkdtempSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
 import { namedIn } from '../src/lib/naming.js';
 const root = process.cwd(), { build } = createRequire(root + '/package.json')('esbuild');

@@ -4,6 +4,8 @@
 // user opts in, so it never weighs down the normal bundle. Falls back silently
 // to the proxy / placeholder voice wherever WebGPU isn't available.
 
+import { betaOnly } from '../config.js';
+
 // q4f16 3B is a good warmth/size tradeoff; ~2GB one-time download. Swap here to
 // trade quality for size (e.g. Llama-3.2-1B for low-RAM phones).
 export const ON_DEVICE_MODEL = 'Llama-3.2-3B-Instruct-q4f16_1-MLC';
@@ -11,7 +13,10 @@ export const ON_DEVICE_LABEL = 'Llama 3.2 3B (on device)';
 
 const KEY = 'other_ondevice';
 
+// Not in the closed beta: what a model on the device writes never passes the server, where every reply is read by an AI
+// before it is shown (replycheck.js, owner 2027-01-02).
 export function onDeviceSupported() {
+  if (betaOnly()) return false;
   try { return typeof navigator !== 'undefined' && !!navigator.gpu; } catch (e) { return false; }
 }
 export function onDeviceEnabled() {

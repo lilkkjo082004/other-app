@@ -3,6 +3,8 @@ import { C } from '../theme.js';
 import { Shell, Prog, Pills, Checks } from '../components/ui.jsx';
 import { STEPS, ACTIVITIES, CUISINES, DIETARY, VIBES, COMMUNICATION, RELATIONSHIP, LOVE_LANG, NEEDS, SOCIAL_ID, VALUES, RECHARGE, SUPPORT_STYLE } from '../data/onboarding.js';
 import { ageTier } from '../lib/age.js';
+import { adultsOnly } from '../config.js';
+import { confirmAdult } from '../lib/aifetch.js';
 
 const DRAFT_KEY = 'other_onboarding_v1';
 const loadDraft = () => { try { return JSON.parse(localStorage.getItem(DRAFT_KEY) || '{}'); } catch (e) { return {}; } };
@@ -66,11 +68,13 @@ export default function Onboarding({ onComplete }) {
 
   if (sid === 'ageGroup') {
     const tier = ageTier(d.dob);
+    // The first beta is for adults only (owner, 2027-01-02). Nothing has been sent anywhere yet.
+    if (adultsOnly() && (tier === 'under13' || tier === 'minor')) return W(<><Back /><Q icon="🔒" q="This beta is for adults" sub="For now, Other is only for people 18 and older. Nothing you entered has left this device. If you typed the wrong birthday, go back and fix it." /><button className="bp" onClick={() => { confirmAdult(false); try { localStorage.removeItem(DRAFT_KEY); } catch (e) { /* ignore */ } window.location.reload(); }} style={{ width: '100%', marginBottom: 10 }}>Erase what I entered</button><button className="bg2" onClick={back} style={{ width: '100%' }}>← Change my birthday</button></>);
     if (tier === 'under13') return W(<><Back /><Q icon="🔒" q="You need to be at least 13" sub="Other isn't available to anyone under 13. If you entered the wrong birthday, go back and fix it — otherwise, please come back when you're older." /><button className="bg2" onClick={back} style={{ width: '100%' }}>← Change my birthday</button></>);
     if (tier === 'minor') return W(<><Back /><Q icon="🛡️" q="You're in friendship mode" sub="Because you're under 18, your companions stay strictly platonic and age-appropriate, with extra safety on at all times. This can't be changed while you're a minor." /><button className="bp" onClick={() => save('under18')} style={{ width: '100%' }}>Got it — continue</button></>);
     if (tier === 'adult') return W(<><Back /><Q icon="🔞" q="Confirm you're 18 or older" sub="Your birthday says you're an adult. Confirming unlocks companions with romantic and mature themes. Misrepresenting your age is a violation of our Terms." /><button className="bp" onClick={() => save('18+')} style={{ width: '100%', marginBottom: 10 }}>I confirm I'm 18 or older</button><p style={{ fontSize: 11, color: C.textDim, textAlign: 'center' }}>Not 18 yet? <button onClick={back} style={{ background: 'none', border: 'none', color: C.link, cursor: 'pointer', fontSize: 11, fontFamily: "'DM Sans',sans-serif", padding: 0 }}>Go back</button></p></>);
     // No usable birth date — fall back to a self-declared check.
-    return W(<><Back /><Q icon="🔒" q="One quick check —" sub="Please confirm your age." /><Checks opts={[{ v: '18+', label: "I'm 18 or older", em: '✓' }, { v: 'under18', label: "I'm under 18", em: '✓' }]} sel={sel} onTog={(v) => save(v)} /></>);
+    return W(<><Back /><Q icon="🔒" q="One quick check —" sub="Please confirm your age." /><Checks opts={[{ v: '18+', label: "I'm 18 or older", em: '✓' }, ...(adultsOnly() ? [] : [{ v: 'under18', label: "I'm under 18", em: '✓' }])]} sel={sel} onTog={(v) => save(v)} /></>);
   }
 
   // Everything after the age gate is optional personalization — offer a quick
