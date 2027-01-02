@@ -5,6 +5,7 @@
 //
 // Bonds are a small map keyed by the sorted companion-id pair, persisted in the
 // session blob (so they survive reloads and sync across devices).
+import { quirkAs } from './companions.js';
 
 export function pairKey(a, b) {
   return [a, b].sort().join('|');
@@ -52,8 +53,8 @@ const TEMPLATES = {
   ],
   warming: [
     (a, b) => [
-      { from: a, text: `${b.name}, I've decided your defining trait is that you ${b.quirk}.` },
-      { from: b, text: `…fair. and you ${a.quirk}, so we're even.` },
+      { from: a, text: `${b.name}, I've decided your defining trait is that you ${quirkAs(b, 'you')}.` },
+      { from: b, text: `…fair. and you ${quirkAs(a, 'you')}, so we're even.` },
       { from: a, text: `a balanced household.` },
     ],
     (a, b) => [
@@ -63,7 +64,7 @@ const TEMPLATES = {
   ],
   friends: [
     (a, b) => [
-      { from: a, text: `${b.name} you ${b.quirk} again and I caught it this time.` },
+      { from: a, text: `${b.name}, you ${quirkAs(b, 'you')}. I'm starting to see it coming.` },
       { from: b, text: `you're learning. proud of you.` },
       { from: a, text: `don't make it weird.` },
     ],
@@ -76,7 +77,7 @@ const TEMPLATES = {
   close: [
     (a, b) => [
       { from: a, text: `${b.name} we've been over this.` },
-      { from: b, text: `and yet — you ${a.quirk}. every single time.` },
+      { from: b, text: `and yet — you ${quirkAs(a, 'you')}. every single time.` },
       { from: a, text: `you say that like it's a flaw and not my entire charm.` },
     ],
     (a, b) => [

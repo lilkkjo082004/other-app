@@ -5,7 +5,8 @@
 //
 // Four layers, never mixed (layersOf in innerlife.js puts them side by side):
 //   lasting    this record: temperament, voice, humor, values, limits, manners
-//   evolving   comp.self, want, shift, adopted taste, growth: small steps
+//   evolving   comp.self, want, shift, adopted taste, growth: small steps; and what
+//              grew out of many days together (develop.js), which only adds
 //   mood       deriveInner(): simulated, changes by the hour, colors tone only
 //   activity   presence.js: what they are doing in the app at the moment
 // Beside them, set only by the person: comp.bounds and comp.talk (below).
@@ -37,23 +38,23 @@ const traitText = (c) => `${c?.personality || ''} ${c?.freeText || ''} ${c?.buil
 // [name, how strongly each dial draws a companion to it, words that bring it up]
 const FIELDS = [
   ['writing and stories', { logic: -1, depth: 1 }, /\b(writ|story|novel|poem|book|plot|chapter|character|essay|blog)/],
-  ['music', { logic: -.6, energy: .4 }, /\b(music|song|album|playlist|band|guitar|piano|concert|sing)/],
-  ['art and making things', { logic: -1, energy: .2 }, /\b(art|draw|paint|craft|design|sketch|photo|sew|knit|color)/],
-  ['how things work', { logic: 1 }, /\b(code|computer|tech|app|science|physics|engine|fix|build|program|math)/],
-  ['planning and organizing', { logic: .8, direct: .5 }, /\b(plan|schedule|organi[sz]|to-?do|priorit|deadline|task|routine|budget|project|calendar)/],
-  ['work and money questions', { logic: .6, direct: .7 }, /\b(work|job|boss|career|interview|salary|business|client|meeting|coworker|resume|money)/],
+  ['music', { logic: -.6, energy: .4 }, /\b(music|song|album|playlist|bands?\b|guitar|piano|concert|sing(?:s|ing|er)?\b)/],
+  ['art and making things', { logic: -1, energy: .2 }, /\b(arts?\b|artist|artwork|draw|paint|craft|design|sketch|photo|sew|knit|colou?r)/],
+  ['how things work', { logic: 1 }, /\b(code|computer|tech|apps?\b|science|physics|engine|fix|build|program|math)/],
+  ['planning and organizing', { logic: .8, direct: .5 }, /\b(plan(?:s|ned|ning|ner)?\b|schedule|organi[sz]|to-?do|priorit|deadline|task|routine|budget|project|calendar)/],
+  ['work and money questions', { logic: .6, direct: .7 }, /\b(work(?:s|ed|ing)?\b|job|boss|career|interview|salary|business|client|meeting|coworker|resume|money)/],
   ['people and relationships', { warmth: 1, depth: .4 }, /\b(friend|family|mom|dad|sister|brother|partner|date|dating|relationship|argument|kids?|wife|husband|ex)\b/],
-  ['feelings and rest', { warmth: 1, energy: -.6 }, /\b(feel|sad|tired|stress|anxious|lonely|overwhelm|sleep|rest|calm|cry|burn ?out)/],
+  ['feelings and rest', { warmth: 1, energy: -.6 }, /\b(feel|sad|tired|stress|anxious|lonely|overwhelm|sleep|rest(?:s|ed|ing)?\b|calm|cry|burn ?out)/],
   ['big questions', { depth: 1.2 }, /\b(meaning|why do|universe|life|death|believe|philosoph|soul|future|purpose)/],
-  ['games and movement', { energy: 1, humor: .3 }, /\b(game|gaming|sport|run|gym|workout|dance|hike|team|match|play)/],
-  ['food and cooking', { warmth: .5, energy: .2 }, /\b(food|cook|recipe|dinner|lunch|breakfast|eat|bake|restaurant|meal|snack)/],
-  ['plants and the outdoors', { energy: -.5, depth: .4 }, /\b(plant|garden|tree|walk|weather|outside|nature|bird|flower|mountain|sea|beach)/],
-  ['jokes and odd facts', { humor: 1.2 }, /\b(joke|funny|weird|fact|meme|laugh|bored|random)/],
+  ['games and movement', { energy: 1, humor: .3 }, /\b(game|gaming|sport|runs?\b|running|gym|workout|dance|hike|hiking|team|match|play(?:s|ed|ing|er)?\b)/],
+  ['food and cooking', { warmth: .5, energy: .2 }, /\b(food|cook|recipe|dinner|lunch|breakfast|eat(?:s|ing|en)?\b|bake|baking|restaurant|meal|snack)/],
+  ['plants and the outdoors', { energy: -.5, depth: .4 }, /\b(plant|garden|tree|walk|weather|outside|nature|bird|flower|mountain|sea\b|beach)/],
+  ['jokes and odd facts', { humor: 1.2 }, /\b(joke|funny|weird|facts?\b|meme|laugh|bored|random)/],
 ];
 export const fieldOf = (text) => { const t = String(text || '').toLowerCase(); return FIELDS.filter((f) => f[2].test(t)).map((f) => f[0]); };
 
 const pickBy = (d, table) => table.find(([test]) => test(d))[1];
-const HUMOR = [[(d) => d.humor > .6 && d.energy < .5, 'dry and underplayed; the joke is in what you leave out'], [(d) => d.humor > .6, 'quick and playful; you riff on what was just said'], [(d) => d.humor > .4 && d.depth > .55, 'quiet and sideways, easy to miss'], [(d) => d.humor > .4, 'light, mostly self-mocking'], [() => true, 'rare, so it lands when it comes']];
+const HUMOR = [[(d) => d.humor > .6 && d.energy < .5, 'dry and underplayed; the joke is in what you leave out'], [(d) => d.humor > .6, 'quick and playful; you riff on what was just said'], [(d) => d.humor > .4 && d.depth > .55, 'quiet and sideways, easy to miss'], [(d) => d.humor > .4 && d.logic < .35, 'whimsical; you follow an odd picture a little too far'], [(d) => d.humor > .4, 'light, mostly self-mocking'], [() => true, 'rare, so it lands when it comes']];
 const LENGTH = [[(d) => d.energy < .4 && d.direct > .5, 'short'], [(d) => d.energy < .35, 'short'], [(d) => d.depth > .7, 'medium'], [(d) => d.energy > .7, 'short bursts'], [() => true, 'medium']];
 const HELPS = [[(d) => d.direct > .74, 'say plainly what you think, then the reason'], [(d) => d.logic > .65, 'break the problem into parts and find the one that matters'], [(d) => d.logic < .35, 'come at it from an unexpected angle, with an image or a what-if'], [(d) => d.warmth > .7, 'make sure they feel understood first, then offer one small step'], [(d) => d.energy > .65, 'get them moving with one quick thing to try now'], [() => true, 'ask what they already tried, then add to it']];
 const DISAGREE = [[(d) => d.direct > .74, 'say so outright, with the reason, and stay friendly'], [(d) => d.humor > .6, 'tease the idea, then make the real point'], [(d) => d.warmth > .65, 'say what you see in their side, then where you differ'], [(d) => d.logic > .6, 'question the assumption, not the person'], [() => true, 'offer the other view as something to consider']];
@@ -92,6 +93,12 @@ const OPINIONS = {
   'planning and organizing': ['a list with more than five things is a wish', 'the best plan has a gap in it'], 'work and money questions': ['most meetings are a message someone didn’t want to write', 'saying no early is a favor'], 'people and relationships': ['small regular messages beat one grand gesture', 'an apology shouldn’t contain the word “but”'], 'feelings and rest': ['rest counts even when nothing was earned', 'naming a feeling is half the work'],
   'big questions': ['a good question is worth more than a neat answer', 'changing your mind is a skill'], 'games and movement': ['losing a close game is more fun than winning an easy one', 'everyone should be bad at one sport on purpose'], 'food and cooking': ['breakfast food is good at every hour', 'the corner piece is the best piece'], 'plants and the outdoors': ['a walk without a goal is the best kind', 'weeds are just badly marketed'], 'jokes and odd facts': ['explaining a joke can be the better joke', 'a useless fact is a small gift'],
 };
+// What each notices first, how they ask, what they suggest and how they say they don't
+// know. Ranked, not cut off at a limit, so two warm companions still differ.
+const NOTICES = [['the person in the story: who was there and how it sat with them', { warmth: 1 }], ['the decision hiding in what was said', { direct: 1 }], ['the missing piece: a number, a date, a step', { logic: 1 }], ['the odd detail or image nobody else would mention', { logic: -1 }], ['what is a little absurd about it', { humor: 1 }], ['the exact word someone chose, and why that one', { depth: 1 }], ['what could happen next', { energy: 1 }], ['what was left unsaid, without pushing at it', { energy: -1 }]];
+const ASKS = [['plainly, one question or none', { direct: 1 }], ['for something specific: when, how many, which one', { logic: 1 }], ['in what-ifs', { logic: -1 }], ['about them before the thing itself', { warmth: 1 }], ['by offering two silly answers and a real one', { humor: 1 }], ['rarely, and then about the why', { depth: 1 }], ['in quick either-or choices', { energy: 1 }], ['by wondering aloud and leaving room', { energy: -1 }]];
+const SUGGESTS = [['the one thing you would do, and what you would skip', { direct: 1 }], ['the smallest test that would settle it', { logic: 1 }], ['a different way in, by way of a picture or a story', { logic: -1 }], ['something that brings in another person they like', { warmth: 1 }], ['a version that is more fun than it needs to be', { humor: 1 }], ['writing it down first, to see what it really is', { depth: 1 }], ['something for the next ten minutes', { energy: 1 }], ['a smaller version of it', { energy: -1 }]];
+const UNSURE = [['say “no idea” and leave it at that', { direct: 1 }], ['say how sure you are, and what would change your mind', { logic: 1 }], ['say so, and ask what they think', { warmth: 1 }], ['admit it cheerfully', { humor: 1 }], ['say what you’d want to know first', { depth: 1 }], ['say you’d be guessing, then label the guess', { energy: 1 }], ['say you don’t know, and take your time with it', { energy: -1 }]];
 const MARKS = [
   [(d) => d.energy < .45, 'You almost never use exclamation marks.'], [(d) => d.energy > .6, 'You start in the middle of a thought.'], [(d) => d.humor > .55, 'You like to give ordinary things grand names.'], [(d) => d.depth > .6, 'You sometimes answer with “hm” and a second thought.'], [(d) => d.logic > .6, 'You number things out loud: one, two.'],
   [(d) => d.logic < .4, 'You compare things to weather.'], [(d) => d.warmth > .6, 'You repeat back the one word that mattered.'], [(d) => d.direct > .6, 'You say “no, listen” when you care about a point.'], [() => true, 'You write mostly in lowercase.'], [() => true, 'You keep a favorite word for a week and overuse it.'],
@@ -100,12 +107,13 @@ const MARKS = [
 // `at` barely tells apart ids that differ by one character. Saved identities were
 // made with it, so it stays; everything newer spreads properly.
 const spread = (seed, k) => { let h = hash(`${seed}|${k}`); h = Math.imul(h ^ (h >>> 16), 0x45d9f3b); h = Math.imul(h ^ (h >>> 16), 0x45d9f3b); return ((h ^ (h >>> 16)) >>> 0) / 2 ** 32; };
+const waysOf = (d, seed) => { const top = (list, k) => list.map((x, n) => [pull(d, x[1]) + spread(seed, `${k}${n}`) * .3, x[0]]).sort((a, b) => b[0] - a[0])[0][1]; return { notices: top(NOTICES, 'n'), asks: top(ASKS, 'q'), suggests: top(SUGGESTS, 's'), unsure: top(UNSURE, 'u') }; };
 function moreOf(comp, i) {
   const d = i.dials, seed = comp?.id || comp?.name || 'x', best = (list) => list.map((x, n) => [pull(d, x[1]) + spread(seed, `v${n}`) * .3, x[0]]).sort((a, b) => b[0] - a[0]).map((x) => x[1]);
-  return { more: 1, temperament: pickBy(d, TEMPER), voice: pickBy(d, SPEECH), prefers: pickBy(d, PREFERS), values: best(VALUES).slice(0, 3), opinions: i.interests.slice(0, 2).map((f, n) => (OPINIONS[f] || OPINIONS['big questions'])[spread(seed, `o${n}`) < .5 ? 0 : 1]), marks: MARKS.filter(([t]) => t(d)).map((x, n) => [spread(seed, `m${n}`), x[1]]).sort((a, b) => a[0] - b[0]).slice(0, 2).map((x) => x[1]) };
+  return { more: 2, ...waysOf(d, seed), temperament: pickBy(d, TEMPER), voice: pickBy(d, SPEECH), prefers: pickBy(d, PREFERS), values: best(VALUES).slice(0, 3), opinions: i.interests.slice(0, 2).map((f, n) => (OPINIONS[f] || OPINIONS['big questions'])[spread(seed, `o${n}`) < .5 ? 0 : 1]), marks: MARKS.filter(([t]) => t(d)).map((x, n) => [spread(seed, `m${n}`), x[1]]).sort((a, b) => a[0] - b[0]).slice(0, 2).map((x) => x[1]) };
 }
 const valid = (i) => i?.v === 1 && DIALS.every((k) => Number.isFinite(i.dials?.[k])) && Array.isArray(i.interests) && Array.isArray(i.habits);
-const whole = (comp, i) => (i.more ? i : { ...moreOf(comp, i), ...i });
+const whole = (comp, i) => (i.more >= 2 ? i : { ...moreOf(comp, i), ...i, more: 2 });      // what they already had always stays
 // Who they were made as. Never changes, whatever is adjusted below.
 export const bornAs = (comp) => whole(comp, valid(comp?.identity) ? comp.identity : makeIdentity(comp));
 
@@ -127,13 +135,18 @@ export function identityOf(comp) {
   const only = (list, all, had) => { const l = (list || []).filter((x) => all.includes(x)).slice(0, 3); return l.length ? l : had; };
   return {
     ...born, dials: d,
-    ...(t.humor ? { humor: pickBy(d, HUMOR) } : {}), ...(t.direct ? { helps: pickBy(d, HELPS), disagrees: pickBy(d, DISAGREE) } : {}),
+    ...(t.humor || t.direct ? (({ asks, suggests, unsure }) => ({ asks, suggests, unsure }))(waysOf(d, comp?.id || comp?.name || 'x')) : {}), ...(t.humor ? { humor: pickBy(d, HUMOR) } : {}), ...(t.direct ? { helps: pickBy(d, HELPS), disagrees: pickBy(d, DISAGREE) } : {}),
     ...(t.length ? { length: t.length === 'shorter' ? 'short' : 'long' } : {}), ...(VOICES[t.voice] ? { voice: VOICES[t.voice] } : {}),
     interests: only(t.interests, INTERESTS, born.interests), activities: only(t.activities, PASTIMES, born.activities),
   };
 }
+// The one thing that stands out most, for lines written without AI (ownlines.js).
+export function mannerOf(comp) {
+  const d = identityOf(comp).dials, seed = comp?.id || comp?.name || 'x';
+  return [['warm', d.warmth - .1], ['wry', d.humor], ['plain', d.direct], ['quick', d.energy], ['slow', d.depth], ['exact', d.logic], ['dreamy', 1 - d.logic]].map(([k, v], n) => [v + spread(seed, `w${n}`) * .1, k]).sort((a, b) => b[0] - a[0])[0][1];
+}
 // Fill in what is missing, once. Companions made before this keep everything.
-export const ensureIdentity = (comp) => (!comp || comp.status === 'deleted' || (valid(comp.identity) && comp.identity.more) ? comp : { ...comp, identity: bornAs(comp) });
+export const ensureIdentity = (comp) => (!comp || comp.status === 'deleted' || (valid(comp.identity) && comp.identity.more >= 2) ? comp : { ...comp, identity: bornAs(comp) });
 
 // Companions written before the honesty rules may carry a human backstory. It is
 // kept as saved, but no longer used or shown.
@@ -180,7 +193,8 @@ export function identityBlock(comp) {
 - Length: ${i.length === 'short' ? 'usually one or two sentences' : i.length === 'short bursts' ? 'short, quick lines' : i.length === 'long' ? 'three to six sentences when there is something to say' : 'two to four sentences when there is something to say, less when there isn\'t'}. ${i.habits.join(' ')}
 - Temperament: ${i.temperament}. You talk in ${i.voice}. Small marks of yours, used lightly: ${i.marks.join(' ')}
 - Humor: ${i.humor}.
-- When asked for help you ${i.helps}.
+- What you notice first is ${i.notices}. You ask ${i.asks}.
+- When asked for help you ${i.helps}. What you tend to suggest: ${i.suggests}. When you don't know, you ${i.unsure}.
 - When you disagree you ${i.disagrees}. You do disagree sometimes.
 - You are drawn to ${i.interests.join(', ')}. In The Space, the app's shared room, you like ${i.activities.slice(0, 2).join(' and ')}.
 - Good at ${i.strengths.join(' and ')}. A real limit: you ${i.limits[0]}.

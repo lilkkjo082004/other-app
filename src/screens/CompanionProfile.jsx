@@ -13,6 +13,7 @@ import { splitMemories } from '../lib/memory.js';
 import SquishyBlob from '../components/SquishyBlob.jsx';
 import { NEW_VISUALS } from '../lib/visuals.js';
 import { KINDS, LIMITS, TALK, TUNES, INTERESTS, PASTIMES, boundsOf, bornAs, identityOf, isTuned, humanPast } from '../lib/identity.js';
+import { dropGrown, grownOf, hasGrown, learnsFrom, setGrowing, tookUp } from '../lib/develop.js';
 import { Toggle } from '../settings/ui.jsx';
 import { FORMS, MATERIALS, appearanceOf, wearsNew, switchLook } from '../lib/space/look.js';
 import { closenessStage, knownDuration, layersOf, vitality } from '../lib/innerlife.js';
@@ -35,6 +36,31 @@ function Adjust({ c, card, label, col, onCustomize }) {
         <p style={{ fontSize: 12, color: C.textDim, lineHeight: 1.5, margin: '12px 0 0' }}>This changes how {c.name} talks and what they lean toward. Memories, values and looks stay the same.</p>
         {isTuned(c) && <button onClick={() => onCustomize({ tune: {} })} style={{ ...chip(false), marginTop: 10 }}>Undo all changes</button>}
       </>}
+    </section>
+  );
+}
+
+// What has slowly developed between this companion and the person (lib/develop.js), with
+// the reason for each thing, a way to take one back, and a way to start over.
+function Growing({ c, card, label, remembers, hides, onCustomize, onReset }) {
+  const [sure, setSure] = React.useState(false), on = learnsFrom(c), g = grownOf(c), taste = tookUp(c);
+  const btn = { background: 'transparent', border: `1px solid ${C.border}`, borderRadius: 50, color: C.text, fontSize: 13, padding: '8px 13px', minHeight: 40, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" };
+  const rows = remembers ? [
+    ...g.picked.filter((x) => !hides(x.what, true)).map((x) => ({ key: x.key, title: `Has come to like ${x.what}`, why: `Came up on ${x.days.length}${x.days.length >= 8 ? ' or more' : ''} different days` })),
+    ...g.shared.filter((x) => !hides(x.what, true)).map((x) => ({ key: x.key, title: `You keep coming back to ${x.what}`, why: `On ${x.days.length}${x.days.length >= 8 ? ' or more' : ''} different days` })),
+    ...g.wishes.map((x) => ({ key: x.key, title: x.label, why: `You asked for this on ${x.days.length} different days` })),
+  ] : [];
+  return (
+    <section aria-label={`How ${c.name} is developing`} style={card}>
+      <div style={label}>How {c.name} is developing</div>
+      {!remembers ? <div style={{ fontSize: 13, color: C.textSoft, lineHeight: 1.5 }}>Remembering is off, so nothing here is used or added.</div> : on && !rows.length && <div style={{ fontSize: 13, color: C.textSoft, lineHeight: 1.5 }}>Nothing yet. It takes a few different days together, never a single chat.</div>}
+      {on && rows.map((r) => <div key={r.key} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 0' }}><div style={{ flex: 1, minWidth: 0 }}><div style={{ fontSize: 14, overflowWrap: 'anywhere' }}>{r.title}</div><div style={{ fontSize: 12, color: C.textSoft }}>{r.why}</div></div><button aria-label={`Take back: ${r.title}`} onClick={() => onCustomize(dropGrown(c, r.key))} style={btn}>Take back</button></div>)}
+      {on && remembers && taste && !hides(taste) && <div style={{ fontSize: 13, color: C.textSoft, lineHeight: 1.5, padding: '4px 0' }}>Likes {taste}, which they know from you.</div>}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '7px 0', fontSize: 14 }}><span>Let {c.name} develop</span><Toggle label={`Let ${c.name} develop`} on={on} onClick={() => onCustomize(setGrowing(c, !on))} /></div>
+      <div style={{ fontSize: 12, color: C.textDim, lineHeight: 1.5 }}>This only adds to who {c.name} is. What came up in your private chat stays out of the group.</div>
+      {(hasGrown(c) || sure) && (sure
+        ? <div role="group" aria-label={`Reset how ${c.name} developed`} style={{ marginTop: 10 }}><div style={{ fontSize: 13, lineHeight: 1.5, marginBottom: 8 }}>{c.name} goes back to how they were at the start. Your chats, memories, closeness and everything you set by hand stay.</div><div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}><button onClick={() => { onReset(); setSure(false); }} style={btn}>Reset development</button><button onClick={() => setSure(false)} style={btn}>Cancel</button></div></div>
+        : <button onClick={() => setSure(true)} style={{ ...btn, marginTop: 10 }}>Start over…</button>)}
     </section>
   );
 }
@@ -62,7 +88,7 @@ function Between({ c, under18, group, card, label, col, onCustomize }) {
   );
 }
 
-export default function CompanionProfile({ companion: c, under18, trialStart, history, comps, bonds, memories, onForgetMemory, onShareMemory, onMemories, onCustomize, onPrivate, onSleepToggle, onDelete, onUnlock, onBack }) {
+export default function CompanionProfile({ companion: c, under18, trialStart, history, comps, bonds, memories, onForgetMemory, onShareMemory, onMemories, onCustomize, onResetGrown, remembers = true, hides = () => false, onPrivate, onSleepToggle, onDelete, onUnlock, onBack }) {
   const col = c.color.primary;
   const z = ZODIAC[c.zodiac];
   const sleeping = c.status === 'sleeping';
@@ -124,8 +150,9 @@ export default function CompanionProfile({ companion: c, under18, trialStart, hi
 
         <div style={card}><div style={label}>Astrology</div><div style={{ fontSize: 14 }}>{z.sym} {cap(c.zodiac)}</div><div style={{ fontSize: 12, color: C.textSoft }}>{z.el} · {z.trait}</div></div>
         {c.status !== 'deleted' && <div style={card}><div style={label}>Right now</div><div style={{ fontSize: 14, fontStyle: 'italic' }}>{c.name} is {layers.activity.doing}.</div>{!sleeping && <div style={{ fontSize: 13, lineHeight: 1.5, color: C.textSoft, marginTop: 6 }}>Working on: {layers.activity.project.name} ({layers.activity.project.stage}). Mood: {layers.mood.mood}.</div>}<div style={{ fontSize: 11.5, color: C.textDim, marginTop: 6 }}>A simulation the app runs for {c.name}. It passes, and doesn’t change who they are.</div></div>}
-        {(() => { const i = layers.lasting, cut = (t) => t.split(';')[0], row = (t, v) => <div style={{ fontSize: 13, lineHeight: 1.5, marginBottom: 4 }}><span style={{ color: C.textSoft }}>{t}</span> {v}</div>; return <div style={card}><div style={label}>How {c.name} is</div>{row('Temperament:', cut(i.temperament))}{row('Drawn to:', i.interests.join(', '))}{row('Good at:', i.strengths.join(', '))}{row('Sense of humor:', cut(i.humor))}{row('Enjoys:', i.prefers)}{row('Cares about:', i.values.join(', '))}{!c.self && row('Will argue:', layers.evolving.opinions[0])}{row('Known to:', i.limits[0].replace('your', 'their').replace('you mean', 'they mean'))}</div>; })()}
+        {(() => { const i = layers.lasting, cut = (t) => t.split(';')[0], row = (t, v) => <div style={{ fontSize: 13, lineHeight: 1.5, marginBottom: 4 }}><span style={{ color: C.textSoft }}>{t}</span> {v}</div>; return <div style={card}><div style={label}>How {c.name} is</div>{row('Temperament:', cut(i.temperament))}{row('Drawn to:', i.interests.join(', '))}{row('Notices:', i.notices)}{row('Good at:', i.strengths.join(', '))}{row('Sense of humor:', cut(i.humor))}{row('Enjoys:', i.prefers)}{row('Cares about:', i.values.join(', '))}{!c.self && row('Will argue:', layers.evolving.opinions[0])}{row('Known to:', i.limits[0].replace('your', 'their').replace('you mean', 'they mean'))}</div>; })()}
         {canEdit && <Adjust c={c} card={card} label={label} col={col} onCustomize={onCustomize} />}
+        {canEdit && onResetGrown && <Growing c={c} card={card} label={label} remembers={remembers} hides={hides} onCustomize={onCustomize} onReset={onResetGrown} />}
         {canEdit && <Between c={c} under18={under18} group={(comps || []).filter((x) => x.status !== 'deleted').length > 1} card={card} label={label} col={col} onCustomize={onCustomize} />}
         {c.dream?.text && <div style={card}><div style={label}>{sleeping ? 'Dreaming' : 'Last dream'}</div><div style={{ fontSize: 13.5, fontStyle: 'italic', lineHeight: 1.5, color: C.textSoft }}>💤 {c.dream.text}</div></div>}
         {c.self && (

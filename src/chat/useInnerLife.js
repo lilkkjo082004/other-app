@@ -6,6 +6,7 @@ import { journalDue, addJournal, dreamDue, makeDream, wantDue, makeStamped, shif
 import { learnable, mayUseWriting } from '../lib/memoryrules.js';
 import { withRules } from '../lib/context.js';
 import { mayStart } from '../lib/identity.js';
+import { learnsFrom } from '../lib/develop.js';
 import { voiceNoteDue, markVoiceNote } from '../lib/voicenote.js';
 import { calmEnabled } from '../lib/comfort.js';
 import { speakAs } from '../lib/voice.js';
@@ -61,7 +62,7 @@ export function useInnerLife({ freshen = async () => {}, may = () => true, comps
         if (alive && w) setComps((p) => p.map((x) => (x.id === c.id ? { ...x, want: makeStamped(w) } : x)));
       }
       for (const c of living) { // 5) opinion shifts
-        if (!c.self || (c.journal?.length || 0) < 1 || !shiftDue(c) || !budget()) continue;
+        if (!c.self || !learnsFrom(c) || (c.journal?.length || 0) < 1 || !shiftDue(c) || !budget()) continue;
         const mine = own(c);
         gens++; const s = await generateShift(c, profile, mine);
         if (fine(c, s, 'private')) setComps((p) => p.map((x) => (x.id === c.id ? { ...x, shift: makeStamped(s, scopeOf(mine.slice(-10))) } : x)));
@@ -117,9 +118,9 @@ export function useInnerLife({ freshen = async () => {}, may = () => true, comps
         }
       }
       for (const c of living) { // 8) long-term growth
-        if (!growthDue(c) || !budget()) continue;
+        if (!learnsFrom(c) || !growthDue(c) || !budget()) continue;
         gens++; const g = await generateGrowth(seen(c, 'group'), profile, knownDuration(c), closenessStage(c).label);
-        if (alive && g?.self) setComps((p) => p.map((x) => (x.id === c.id ? { ...x, self: g.self, grownAt: Date.now(), growth: addGrowth(x, g.note || 'I’ve changed a little since we met.') } : x)));
+        if (alive && g?.self) setComps((p) => p.map((x) => (x.id === c.id ? { ...x, selfWas: x.selfWas || x.self, self: g.self, grownAt: Date.now(), growth: addGrowth(x, g.note || 'I’ve changed a little since we met.') } : x)));
       }
     })();
     return () => { alive = false; };

@@ -3,6 +3,7 @@
 // nothing and can be tested. The model only ever writes the words.
 import { identityOf, fieldOf } from './identity.js';
 import { crisisKind } from './crisis.js';
+import { addressed } from './address.js';
 
 const low = (t) => String(t || '').toLowerCase().replace(/[’]/g, "'");
 const words = (t) => low(t).split(/\s+/).filter(Boolean).length;
@@ -53,7 +54,6 @@ export function readTurn(text) {
 }
 
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const named = (text, c) => new RegExp(`(?:^|[^\\p{L}])@?${esc(low(c.name))}(?:'s)?(?![\\p{L}])`, 'u').test(low(text));
 const ALL = /\b(?:all of you|you (?:all|guys|three|two|both)|everyone|everybody|y'all|yall|both of you|each of you|what do you all|the whole room)\b/;
 // What each kind of moment calls for, in dials.
 const CALLS = { plan: { logic: .5, direct: .5 }, mixed: { warmth: .7, direct: .3, logic: .3 }, both: { warmth: 1 }, vague: { warmth: .3 }, make: { energy: .4, direct: .2 }, listen: { warmth: 1, energy: -.4, direct: -.4 }, heavy: { warmth: 1, depth: .3, energy: -.4, direct: -.4 }, crisis: { warmth: 1 }, advice: { direct: .6, logic: .6 }, celebrate: { energy: .8, warmth: .4 }, play: { humor: 1, energy: .4 }, ask: { depth: .2, logic: .3 } };
@@ -62,11 +62,13 @@ const MOST = { plan: 1, mixed: 1, both: 1, vague: 1, close: 1, make: 2, crisis: 
 
 // Who answers in the group. `awake` companions only; `history` is group messages
 // before this one. Returns [{ id, why }], best first, never empty if someone is awake.
-export function chooseSpeakers({ text, awake, history = [], directTo = null }) {
+// `liking`: subjects a companion has picked up over time (develop.js), a lighter reason than their own.
+export function chooseSpeakers({ text, awake, history = [], directTo = null, liking = () => [] }) {
   if (!awake.length) return [];
-  const turn = readTurn(text), asked = awake.filter((c) => named(text, c));
+  const turn = readTurn(text), call = addressed(text, awake);
   if (turn.kind !== 'crisis') {
-    if (asked.length) return asked.map((c) => ({ id: c.id, why: 'named' }));
+    if (call.to.length) return call.to.map((id) => ({ id, why: 'named' }));
+    if (call.about.length && !ALL.test(low(text))) return call.about.slice(0, 2).map((id) => ({ id, why: 'named' }));
     const to = awake.find((c) => c.id === directTo); if (to) return [{ id: to.id, why: 'chosen' }];
     if (turn.kind !== 'close' && ALL.test(low(text))) return awake.map((c) => ({ id: c.id, why: 'everyone' }));
   }
@@ -77,8 +79,8 @@ export function chooseSpeakers({ text, awake, history = [], directTo = null }) {
   const follow = turn.words <= 8 && /^(?:why|how so|really|what do you mean|like what|such as|and\??|same|true|fair|ok|okay|no way|tell me more|go on|yes|yeah|no|nope|exactly)\b/.test(low(text));
   const scored = quiet.map((c, i) => {
     const id = identityOf(c), d = id.dials; let score = 0, why = 'turn';
-    const gentle = turn.kind === 'listen' || turn.kind === 'heavy', fit = gentle ? 0 : turn.fields.filter((f) => id.interests.includes(f)).length; if (fit) { score += .5 + fit * .2; why = 'interest'; }
-    const call = Object.entries(CALLS[turn.kind] || {}).reduce((n, [k, w]) => n + (d[k] - .5) * w, 0) * 1.6; score += call; if (call > .35 && !fit) why = 'manner';
+    const gentle = turn.kind === 'listen' || turn.kind === 'heavy', fit = gentle ? 0 : turn.fields.filter((f) => id.interests.includes(f)).length; if (fit) { score += .5 + fit * .2; why = 'interest'; } else if (!gentle && liking(c).some((f) => turn.fields.includes(f))) { score += .3; why = 'picked up'; }
+    const suits = Object.entries(CALLS[turn.kind] || {}).reduce((n, [k, w]) => n + (d[k] - .5) * w, 0) * 1.6; score += suits; if (suits > .35 && !fit) why = 'manner';
     if (follow && c.id === last) { score += 1.5; why = 'follow-up'; }
     if (!follow) score -= recent.filter((x) => x === c.id).length * .16;          // let others in
     if (turn.kind !== 'crisis') score += c.talk === 'more' ? .45 : c.talk === 'less' ? -.45 : 0;
@@ -184,6 +186,12 @@ export function fitToSay(text, bad = (s) => unfit(s).length > 0, alone = 'Good t
 // How much two replies say the same thing, 0 to 1.
 export function overlap(a, b) { const w = (x) => new Set(low(x).match(/[\p{L}']{4,}/gu) || []), p = w(a), q = w(b), n = [...p].filter((x) => q.has(x)).length; return n / Math.max(4, Math.min(p.size, q.size)); }
 
+// Has this very thing been said already, in this turn, by someone else? Only the same words
+// count: two replies that look alike can mean the opposite ("take it", "don't take it").
+export function saidAlready(text, turn) {
+  const key = (x) => low(x).replace(/[^\p{L}\p{N} ]/gu, '').replace(/\s+/g, ' ').trim(), mine = sentencesOf(text).map(key).filter(Boolean), theirs = new Set((turn || []).flatMap((t) => sentencesOf(t).map(key)));
+  return mine.length > 0 && mine.every((s) => theirs.has(s));
+}
 // Checks a finished reply without another AI call: speaks only as themselves,
 // no leftover labels, nothing said twice.
 export function checkReply(text, { comp, others = [], recent = [], partial = false, alone } = {}) {

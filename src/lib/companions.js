@@ -44,7 +44,9 @@ export function genComp(sign, ci, used, opts = {}) {
   const pool = NP[el] || NP.fire;
   const available = pool.filter((n) => !used.includes(n));
   const name = available[Math.floor(Math.random() * available.length)] || pool[0];
-  const seed = PSEED[Math.floor(Math.random() * PSEED.length)];
+  // Nobody in one group starts from the same description.
+  const free = PSEED.filter((x) => !(opts.taken || []).includes(x.p)), seeds = free.length ? free : PSEED;
+  const seed = seeds[Math.floor(Math.random() * seeds.length)];
   // For adults, some companions present as a bit older/more grounded (ToS §3.1
   // autonomous presentation). Minors always get peer-age companions.
   const apparentAge = opts.allowOlder && Math.random() < 0.4 ? 'older' : 'peer';
@@ -66,4 +68,12 @@ export function genComp(sign, ci, used, opts = {}) {
   };
   // New companions get the personality-based look; it is theirs from birth.
   return NEW_VISUALS ? { ...comp, look: makeLook(comp) } : comp;
+}
+
+// "collects weird facts and drops them…" as they would say it ("I collect…") or as it is
+// said to them ("you collect…").
+export function quirkAs(comp, who = 'I') {
+  const own = who === 'I' ? 'my' : 'your';
+  return String(comp?.quirk || '').replace(/\bconvinced\b/, who === 'I' ? 'am convinced' : 'are convinced').replace(/\bhas\b/g, 'have').replace(/\bis their\b/g, `is ${own}`).replace(/\btheir\b/g, own)
+    .replace(/\b(collect|drop|rate|start|insist|pretend|remember|narrate|rank|talk|defend|hum)s\b/g, '$1');
 }

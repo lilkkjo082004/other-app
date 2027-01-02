@@ -9,7 +9,7 @@ import { calmEnabled } from '../lib/comfort.js';
 import { speakAs, stopSpeaking } from '../lib/voice.js';
 
 // Sending, asking the whole room, stopping, and trying a reply again.
-export function useReplies({ loading, active, setAtBottom, msgs, setMsgs, setLoading, post, bumpCloseness, stopRef, streamingRef, profile, abortRef, streamReply, autoSpeak, setTyping, inputRef, armIdle, maybeExtractMemories, chatMode, priv, directTo, comps, setRemoved, undoAct, careRef, hasChat = () => true, onAstray = () => {} }) {
+export function useReplies({ loading, active, setAtBottom, msgs, setMsgs, setLoading, post, bumpCloseness, stopRef, streamingRef, profile, abortRef, streamReply, autoSpeak, setTyping, inputRef, armIdle, maybeExtractMemories, chatMode, priv, directTo, comps, setRemoved, undoAct, careRef, liking, onTalk = () => {}, hasChat = () => true, onAstray = () => {} }) {
   // Danger now, or just before: one voice, not a chorus.
   const serious = (list, conv) => ['now', 'near'].includes(concernIn(messagesIn(list, conv))?.level);
   // Ask the room: pose a question and have EVERY awake companion weigh in with
@@ -29,13 +29,16 @@ export function useReplies({ loading, active, setAtBottom, msgs, setMsgs, setLoa
     streamingRef.current = true;
     // Ephemeral framing (used for generation, not persisted) nudging distinct takes.
     let run = [...nm, { role: 'user', ephemeral: true, content: `(${profile?.name || 'They'} is asking the whole room. As each of you, give your own honest take in 1-2 sentences — it's good to build on or disagree with what the others just said, in your own voice.)` }];
+    const answered = [];
     for (const c of room) {
       if (stopRef.current) break;
       const controller = new AbortController();
       abortRef.current = controller;
       let finalText;
-      try { finalText = await streamReply(c, run, GROUP, controller.signal); }
+      try { finalText = await streamReply(c, run, GROUP, controller.signal, { after: nm.length }); }
       catch (e) { break; }
+      if (!finalText) continue;                          // word for word what someone just said: not said twice
+      answered.push(c.id);
       run = [...run, stamp({ role: 'assistant', companion: c, content: finalText }, GROUP)];
       if (autoSpeak && !calmEnabled() && !over()) speakAs(finalText, c);
       if (over() || stopRef.current || careRef.current.now || isCheckIn(finalText)) break;   // danger seen, or a question about it asked: no chorus
@@ -47,6 +50,7 @@ export function useReplies({ loading, active, setAtBottom, msgs, setMsgs, setLoa
     setLoading(false);
     inputRef.current?.focus();
     armIdle();
+    if (!serious(run, GROUP) && !careRef.current.now) onTalk(answered, u, GROUP);
     maybeExtractMemories(run, GROUP);
   }
 
@@ -73,7 +77,7 @@ export function useReplies({ loading, active, setAtBottom, msgs, setMsgs, setLoa
     if (priv) {
       act = [priv];
     } else {
-      act = chooseSpeakers({ text: u, awake: active, history: messagesIn(msgs, GROUP), directTo }).map((x) => active.find((c) => c.id === x.id));
+      act = chooseSpeakers({ text: u, awake: active, history: messagesIn(msgs, GROUP), directTo, liking }).map((x) => active.find((c) => c.id === x.id));
     }
     if (act.length > 1 && serious(nm, conv)) act = act.slice(0, 1);
     // Reply in turn so each companion can see and react to what the others just
@@ -81,15 +85,17 @@ export function useReplies({ loading, active, setAtBottom, msgs, setMsgs, setLoa
     if (act.length) bumpCloseness(act.map((c) => c.id), 'message');
     stopRef.current = false; careRef.current.now = false;
     streamingRef.current = true;
-    let run = [...nm];
+    let run = [...nm]; const answered = [];
     for (const c of act) {
       if (stopRef.current) break;
       const controller = new AbortController();
       abortRef.current = controller;
       let finalText;
       try {
-        finalText = await streamReply(c, run, conv, controller.signal);
+        finalText = await streamReply(c, run, conv, controller.signal, { after: nm.length });
       } catch (e) { break; } // generation stopped
+      if (!finalText) continue;                          // word for word what someone just said: not said twice
+      answered.push(c.id);
       run = [...run, stamp({ role: 'assistant', companion: c, content: finalText }, conv)];
       if (autoSpeak && !calmEnabled() && !over()) speakAs(finalText, c);
       if (over() || stopRef.current || careRef.current.now || isCheckIn(finalText)) break;   // danger seen, or a question about it asked: no chorus
@@ -101,6 +107,7 @@ export function useReplies({ loading, active, setAtBottom, msgs, setMsgs, setLoa
     setLoading(false);
     inputRef.current?.focus();
     armIdle();
+    if (!serious(run, conv) && !careRef.current.now) onTalk(answered, u, conv);      // how they slowly develop (lib/develop.js)
     maybeExtractMemories(run, conv);
   }
 
@@ -118,7 +125,7 @@ export function useReplies({ loading, active, setAtBottom, msgs, setMsgs, setLoa
     const conv = convOfMode(chatMode), idx = msgs.findLastIndex((m) => (m.role === 'assistant' || (m.role === 'user' && !m.ephemeral)) && m.conversationId === conv);
     if (idx < 0) return;
     const old = msgs[idx].role === 'assistant' ? msgs[idx] : null;
-    const comp = old ? comps.find((x) => x.id === old.companion?.id) || old.companion : priv || active.find((c) => c.id === chooseSpeakers({ text: msgs[idx].content, awake: active, history: messagesIn(msgs.slice(0, idx), GROUP), directTo })[0]?.id);
+    const comp = old ? comps.find((x) => x.id === old.companion?.id) || old.companion : priv || active.find((c) => c.id === chooseSpeakers({ text: msgs[idx].content, awake: active, history: messagesIn(msgs.slice(0, idx), GROUP), directTo, liking })[0]?.id);
     if (!comp) return;
     if (old) {
       if (old.did) undoAct?.(old);      // what the old reply did goes with it

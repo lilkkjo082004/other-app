@@ -100,6 +100,30 @@ Several signs are weighed. "My phone died" isn't a hard moment. "I'm overwhelmed
 
 `layersOf()` in `innerlife.js` returns all four. Mood and activity are described as simulated on the profile and in the prompt.
 
+### How they develop
+
+`src/lib/develop.js`. Local rules, no AI calls. Growth is added next to the lasting identity and never rewrites it.
+
+| What | Needs | At most |
+|---|---|---|
+| A liking for a subject that isn't one of their own | It came up on 3 different days | 2 |
+| Something the two of you keep coming back to (own subject, or focus sessions, calls, working side by side) | 3 different days | 1 of each |
+| A way of talking the person asked for ("shorter replies") | Asked on 2 different days. Asked the other way since: neither counts | 1 per dimension |
+| A taste taken from the person's favorites | 3 days of talking | 1 |
+
+- **Stored:** `comp.dev` holds the subject and the days (at most 8), never any words. `comp.grow` holds the person's choices.
+- **Doesn't count:** hard, sensitive or unclear moments, a subject that comes up with a loss, a hurt or a dislike ("the tree where we buried the dog", "I hate gardening"), messages marked "don't remember", and everything while memory is off.
+- **Forgetting takes the liking too:** "never remember gardening" also hides the broad subject it belongs to (`mayShow`), and what was picked up from messages about something forgotten starts again after them (`forgetGrown`), on every device. Messages about it no longer count.
+- **Private stays private:** what came up only in a private chat isn't used in the group, nor shown to other companions.
+- **On the profile:** each item with its reason and "Take back", a switch, and "Start over". A reset keeps chats, memories, closeness, identity and everything set by hand, and an older copy on another device can't undo it. Growth written by the AI before this version has no saved starting point, so its log goes but those values stay.
+- **Two devices:** days are put together in any order; the later reset wins.
+
+Companions also differ in what they notice first, how they ask, what they tend to suggest, and how they say they don't know. Existing companions keep everything and gain these. Without AI, the small talk comes in seven manners (`ownlines.js`).
+
+In the group, `address.js` tells who is spoken to ("Nova, do you agree with Sage?" is for Nova) from who is only mentioned, and "it might rain" isn't for Rain. A reply that only repeats, word for word, what someone else said in the same turn isn't shown.
+
+Tests: `test/personality.mjs` (`--show` prints the dialogues) and `test/e2e/personality.mjs`.
+
 ### What the person decides
 
 On each profile, **Between you and…**: friend, like a sibling, mentor or creative partner; nothing romantic, no teasing, no pet names, no advice unless asked, fewer questions, don't message me first; how much they speak in the group; and a short note. These limit behavior. They never rewrite identity or loosen a safety rule. Under 18, "nothing romantic" is always on. In a crisis a companion answers even if set to speak only when named.
