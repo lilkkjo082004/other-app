@@ -35,7 +35,7 @@ export default function MoodInsights({ checkins, onBack }) {
           <>
             <div style={{ display: 'flex', gap: 10, marginBottom: 18 }}>
               <div style={{ flex: 1, background: C.surface, border: `1px solid ${C.border}`, borderRadius: 14, padding: '13px', textAlign: 'center' }}>
-                <div style={{ fontSize: 26, fontWeight: 700, color: C.glow1 }}>{ci.streak || 0}</div>
+                <div style={{ fontSize: 26, fontWeight: 700, color: C.link }}>{ci.streak || 0}</div>
                 <div style={{ fontSize: 11, color: C.textDim }}>day streak</div>
               </div>
               <div style={{ flex: 1, background: C.surface, border: `1px solid ${C.border}`, borderRadius: 14, padding: '13px', textAlign: 'center' }}>
@@ -48,7 +48,7 @@ export default function MoodInsights({ checkins, onBack }) {
               </div>
             </div>
 
-            <div style={{ fontSize: 10, color: C.textDim, letterSpacing: 2, textTransform: 'uppercase', marginBottom: 10 }}>Last {chrono.length} days</div>
+            <div style={{ fontSize: 11.5, color: C.textDim, letterSpacing: 2, textTransform: 'uppercase', marginBottom: 10 }}>Last {chrono.length} days</div>
             <div style={{ display: 'flex', gap: 3, alignItems: 'flex-end', height: 90, marginBottom: 20 }}>
               {chrono.map((h, i) => (
                 <div key={i} title={`${h.d} · ${h.mood}`} style={{ flex: 1, height: `${(SCORE[h.mood] / 5) * 100}%`, minHeight: 4, borderRadius: 3, background: moodColor(h.mood) }} />
@@ -61,7 +61,7 @@ export default function MoodInsights({ checkins, onBack }) {
               </div>
             )}
 
-            <div style={{ fontSize: 10, color: C.textDim, letterSpacing: 2, textTransform: 'uppercase', marginBottom: 10 }}>Overall</div>
+            <div style={{ fontSize: 11.5, color: C.textDim, letterSpacing: 2, textTransform: 'uppercase', marginBottom: 10 }}>Overall</div>
             {CHECKIN_MOODS.filter((m) => counts[m.key]).map((m) => (
               <div key={m.key} style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 7 }}>
                 <span style={{ fontSize: 15 }}>{m.em}</span>

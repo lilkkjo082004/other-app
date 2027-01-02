@@ -1,0 +1,4 @@
+names-d hide: 11 of 19.
+names-d keep: 14 of 15.
+age-d young: 1 of 20.
+age-d adult: 15 of 15

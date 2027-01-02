@@ -31,7 +31,7 @@ const BREAK_TIPS = ['stretch your shoulders', 'sip some water', 'look out a wind
 const fmt = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
-export default function Cowork({ comps, profile, onFocus, onEndFocus, onSay, onBack }) {
+export default function Cowork({ comps, profile, onFocus, onEndFocus, onTogether, onSay, onBack }) {
   const awake = (comps || []).filter((c) => c.status === 'awake');
   const [selected, setSelected] = useState(() => new Set(awake.map((c) => c.id)));
   const [mode, setMode] = useState('single');     // 'single' | 'pomo'
@@ -63,7 +63,7 @@ export default function Cowork({ comps, profile, onFocus, onEndFocus, onSay, onB
 
   function begin() {
     if (!party.length) return;
-    sessRef.current = { mode, dur, work: pomo.work, brk: pomo.brk, seg: 'focus', round: 1 };
+    sessRef.current = { mode, dur, work: pomo.work, brk: pomo.brk, seg: 'focus', round: 1, began: Date.now() };
     setPhase('working'); setSeg('focus'); setRound(1); setElapsed(0); setEncIdx(0);
     const firstMin = mode === 'pomo' ? pomo.work : dur;
     leftRef.current = firstMin > 0 ? firstMin * 60 : 0;
@@ -98,6 +98,7 @@ export default function Cowork({ comps, profile, onFocus, onEndFocus, onSay, onB
 
   function finish() {
     if (tick.current) { clearInterval(tick.current); tick.current = null; }
+    if (sessRef.current && Date.now() - sessRef.current.began >= 5 * 60000) onTogether?.(party.map((c) => c.id));   // long enough to have really happened
     sessRef.current = null;
     setPhase('done');
     stopAmbiance();
@@ -156,7 +157,7 @@ export default function Cowork({ comps, profile, onFocus, onEndFocus, onSay, onB
                   style={{ background: 'none', border: 'none', cursor: phase === 'setup' ? 'pointer' : 'default', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5, opacity: dim ? 0.4 : 1, animation: phase === 'working' ? `${['floatA', 'floatB', 'floatC'][i % 3]} ${7 + i}s ease-in-out infinite` : 'none' }}>
                   <SquishyBlob comp={c} size={72} glow vitality={onBreak ? 0.6 : 0.9} />
                   <span style={{ fontSize: 12, color: C.textSoft, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 4 }}>
-                    {phase === 'setup' && <span style={{ width: 13, height: 13, borderRadius: 4, border: `1px solid ${on ? C.glow1 : C.border}`, background: on ? C.glow1 : 'transparent', color: '#0b0a12', fontSize: 10, lineHeight: '12px', textAlign: 'center' }}>{on ? '✓' : ''}</span>}
+                    {phase === 'setup' && <span style={{ width: 13, height: 13, borderRadius: 4, border: `1px solid ${on ? C.glow1 : C.border}`, background: on ? C.glow1 : 'transparent', color: '#0b0a12', fontSize: 11.5, lineHeight: '12px', textAlign: 'center' }}>{on ? '✓' : ''}</span>}
                     {c.name}
                   </span>
                 </button>
@@ -185,7 +186,7 @@ export default function Cowork({ comps, profile, onFocus, onEndFocus, onSay, onB
                 </>
               )}
 
-              <div style={{ fontSize: 10, color: C.textDim, letterSpacing: 2, textTransform: 'uppercase', marginBottom: 10 }}>Background vibes</div>
+              <div style={{ fontSize: 11.5, color: C.textDim, letterSpacing: 2, textTransform: 'uppercase', marginBottom: 10 }}>Background vibes</div>
               {ambChips}
               {volRow}
               <button onClick={begin} disabled={!party.length} className="bp" style={{ marginTop: 24, minWidth: 200, opacity: party.length ? 1 : 0.5 }}>Start coworking</button>
@@ -203,7 +204,7 @@ export default function Cowork({ comps, profile, onFocus, onEndFocus, onSay, onB
                 <span style={{ color: onBreak ? (C.glow3 || C.glow1) : party[0]?.color?.primary, fontStyle: 'normal', fontWeight: 600 }}>{onBreak ? 'Rest' : (party.length > 1 ? 'We’re' : `${party[0]?.name} is`)}{onBreak ? '' : ' here'}</span> — {onBreak ? `${pick(BREAK_TIPS)}.` : ENCOURAGE[encIdx % ENCOURAGE.length]}
               </div>
               <div style={{ marginTop: 'auto', paddingTop: 26 }}>
-                <div style={{ fontSize: 10, color: C.textDim, letterSpacing: 2, textTransform: 'uppercase', marginBottom: 10 }}>Background vibes</div>
+                <div style={{ fontSize: 11.5, color: C.textDim, letterSpacing: 2, textTransform: 'uppercase', marginBottom: 10 }}>Background vibes</div>
                 {ambChips}
                 {volRow}
                 <button onClick={stop} className="bg2" style={{ marginTop: 22 }}>End session</button>

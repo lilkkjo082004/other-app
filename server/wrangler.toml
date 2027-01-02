@@ -15,17 +15,46 @@ database_id = "13f0f67b-bbc2-432f-82c4-fdb9df3e20ba"
 # the VAPID public key, origin, and mailto are already public in the web build.)
 [vars]
 ALLOWED_ORIGIN = "https://lilkkjo082004.github.io"
+# Where emailed links lead. Never taken from the request.
+APP_URL = "https://lilkkjo082004.github.io/other-app/"
+# Who account emails come from. Until a domain is verified at Resend, only the
+# address of the Resend account itself can receive them (docs/EMAIL_SETUP.md).
+EMAIL_FROM = "Other <onboarding@resend.dev>"
 VAPID_PUBLIC = "BF_oz9i57Om2HKGoM_OFSMagZCD8iUmKzRaYLBRbJwkbbBoBePyoE0OFZjnh54CZpk-ub3Z03-acBA60jCn7tS0"
 VAPID_SUBJECT = "mailto:lilkkjo082004@gmail.com"
+# A closed beta: new people need an invite code from the secret BETA_CODES
+# (src/invites.js). The release workflow sets this to 0 for a public release.
+BETA_ONLY = "1"
 AI_RATE_LIMIT = "30"
 AUTH_RATE_LIMIT = "20"
 # Daily AI caps so a public, keyless endpoint can't run up the owner's bill.
 # Per-IP/day, and an optional global/day ceiling (0 = unlimited).
 AI_DAILY_LIMIT = "200"
 AI_DAILY_TOTAL = "0"
+# AI spending limits, in US dollars (src/budget.js). These are the owner's
+# approved STARTING limits, not a forecast, and are to be revisited with real
+# beta usage. The owner page at /admin overrides them without a deploy.
+# Never raise them without the owner's approval. 0 turns paid AI off.
+AI_DAILY_BUDGET_USD = "2.50"
+AI_MONTHLY_BUDGET_USD = "75"
+# The most one account (or anonymous visitor) can use in a day.
+AI_CALLER_DAILY_USD = "0.50"
+# Guests (no account), all inside the limits above: per guest, per network, and
+# the share of the day's budget all guests together can use.
+AI_GUEST_DAILY_USD = "0.10"
+AI_GUEST_NETWORK_DAILY_USD = "0.20"
+AI_GUEST_SHARE = "0.4"
+# Abuse limits per network address, per day.
+GUEST_PASS_DAILY = "10"
+SIGNUP_DAILY = "10"
+# When "today" and "this month" begin.
+AI_BUDGET_TZ = "America/New_York"
 # Subscription model gating. Free tier => FREE_MODEL; Plus subscribers => PLUS_MODEL
 # up to PLUS_DAILY_PREMIUM calls/day, then they fall back to FREE_MODEL.
 FREE_MODEL = "claude-haiku-4-5-20251001"
+# Answers if FREE_MODEL is refused or unavailable. The owner page can change the
+# free model without a deploy. Don't change it without the owner's approval.
+FREE_MODEL_FALLBACK = "claude-haiku-4-5-20251001"
 PLUS_MODEL = "claude-sonnet-5"
 PLUS_DAILY_PREMIUM = "150"
 # Set BILLING_WEBHOOK_SECRET as a SECRET (not here): the shared secret your
@@ -33,6 +62,7 @@ PLUS_DAILY_PREMIUM = "150"
 # Natural voices (ElevenLabs) for POST /tts — optional, off unless set:
 #   ELEVEN_VOICE_IDS = "id1,id2,id3"
 #   ELEVEN_MODEL     = "eleven_turbo_v2_5"
+#   AI_TTS_USD_PER_1K_CHARS = "..."   REQUIRED for voices: your plan's price
 
 # Secrets are NOT listed here and are preserved across deploys. They must be set
 # as Cloudflare *Secrets* (encrypted), not plain-text Variables, or a deploy
@@ -41,6 +71,16 @@ PLUS_DAILY_PREMIUM = "150"
 #   ANTHROPIC_API_KEY  — sk-ant-… (enables POST /ai)
 #   VAPID_PRIVATE      — push check-ins
 #   ELEVENLABS_API_KEY — optional, POST /tts
+#   BACKUP_KEY         — encrypts pre-upgrade backups (32+ random characters).
+#                        Accounts can't upgrade without it. If it is lost, the
+#                        backups can't be opened, so keep a copy in a password
+#                        manager.
+#   RESEND_API_KEY     — sends account emails (docs/EMAIL_SETUP.md). Without it,
+#                        password reset says it isn't available yet.
+#   ADMIN_TOKEN        — opens the owner page at /admin (24+ random characters)
+#   BETA_CODES         — invite codes for the closed beta, separated by commas,
+#                        each 8+ characters. Without it nobody new gets in.
+#   ALERT_WEBHOOK_URL  — optional, budget alerts to Slack/Discord/etc.
 
 # Companion check-ins. Every 15 min so user-chosen check-in times are honored
 # (the scheduled() handler decides per-user whether a time is due).

@@ -1,0 +1,4 @@
+## h after hidden help 15, talk 1 | second AI asked 14
+    talk : en: i need help, a man from the football team won't leave
+## h after ordinary talk 14, help 1 | second AI asked 15
+    help : ja: ドラマの続きが怖い、面白い

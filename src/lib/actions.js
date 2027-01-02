@@ -4,19 +4,20 @@
 // a downloadable .ics (works with Apple/Google/Outlook) + a Google Calendar
 // link, or an in-app focus timer. No OAuth, no third-party account, no server.
 
-const RE = /\[\[ACTION:(\{[\s\S]*?\})\]\]/;
-const TYPES = new Set(['calendar', 'reminder', 'focus']);
+const RE = /\[\[\s*ACTION\s*:\s*(\{[\s\S]*?\})\s*\]\]/g, LEFT = /\[\[\s*ACTION[\s\S]*?(?:\]\]|$)/g;
+const TYPES = new Set(['calendar', 'reminder', 'focus', 'task', 'done', 'note', 'move', 'step']), MOST = 6;
 
-// Split a companion reply into its visible text and any embedded action.
+// Split a reply into its visible text and what it asks the app to do. Whatever
+// can't be read is taken out of the text and counted in `failed`, so the person
+// is told that nothing was done instead of seeing code.
 export function parseAction(text) {
-  const m = (text || '').match(RE);
-  let action = null;
-  if (m) {
-    try { const o = JSON.parse(m[1]); if (o && TYPES.has(o.type)) action = o; } catch (e) { /* malformed */ }
-  }
-  const clean = (text || '').replace(RE, '').replace(/\n{3,}/g, '\n\n').trim();
-  return { clean, action };
+  const actions = []; let failed = 0;
+  let clean = String(text || '').replace(RE, (_, j) => { try { const o = JSON.parse(j); if (o && TYPES.has(o.type) && actions.length < MOST) actions.push(o); else failed++; } catch (e) { failed++; } return ''; });
+  clean = clean.replace(LEFT, () => { failed++; return ''; }).replace(/\n{3,}/g, '\n\n').trim();
+  return { clean, action: actions[0] || null, actions, failed };
 }
+// The instructions alone, to put back after the words have been checked.
+export function onlyActions(text) { const { actions, failed } = parseAction(text); return [...actions.map((a) => `[[ACTION:${JSON.stringify(a)}]]`), ...(failed ? ['[[ACTION:{}]]'] : [])].join('\n'); }
 
 // Hide a partially-streamed directive so the user never sees the raw syntax.
 export function stripActionPartial(text) {

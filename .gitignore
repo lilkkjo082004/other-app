@@ -5,3 +5,10 @@ public/models/
 .DS_Store
 .env
 .env.local
+.e2e-dist/
+.e2e-dist-new/
+dist-bench/
+# What the real AI wrote in a live test, with the review session's unseen cases.
+server/evals/results/
+scripts/space-assets/__pycache__/
+.e2e-dist-beta/

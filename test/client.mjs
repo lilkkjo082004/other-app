@@ -109,7 +109,7 @@ console.log('storage archive trim');
   const r = saveSession({ profile: { name: 'T' }, companions: [], messages: msgs });
   ok(r.ok, 'save succeeds without indexedDB (archive is best-effort)');
   const loaded = loadSession();
-  ok(loaded.messages.length === KEEP_RECENT, `blob keeps only the ${KEEP_RECENT} most recent messages`);
+  ok(loaded.messages.length === ARCHIVE_THRESHOLD + 100, 'without an archive nothing is dropped while there is room');
   ok(loaded.messages[loaded.messages.length - 1].content === 'm' + (ARCHIVE_THRESHOLD + 99), 'newest message survives the trim');
   const small = saveSession({ profile: { name: 'T' }, companions: [], messages: msgs.slice(0, 10) });
   ok(small.ok && loadSession().messages.length === 10, 'short histories are stored untouched');
@@ -343,6 +343,189 @@ console.log('companion mood (face/expression)');
   const up = companionMood({ personality: 'warm' }, hist('excited'));
   ok(up.valence > low.valence && up.energy > low.energy, 'excited reads higher valence + energy than sad');
   ok(low.valence >= -1 && up.valence <= 1 && low.energy >= 0, 'valence/energy stay in range');
+}
+
+
+console.log('conversation isolation');
+{
+  const c = await import('../src/lib/conversations.js');
+  const { buildRequest, profileFor } = await import('../src/lib/context.js');
+  const { mergeMemories, gossipPick } = await import('../src/lib/memory.js');
+  const mk = (id, name, x = {}) => ({ id, name, pronouns: 'she/her', zodiac: 'aries', personality: 'warm', quirk: 'hums', colorName: 'x', color: {}, status: 'awake', ...x });
+  const A = mk('a', 'Ava', { journal: [{ ts: 2, text: 'Sam told me about marigold', scope: 'private' }, { ts: 1, text: 'we all laughed tonight', scope: 'group' }], shift: { ts: 1, text: 'marigold changed me', scope: 'private' } });
+  const B = mk('b', 'Ben');
+  const say = (content, conv, x = {}) => c.stamp({ role: 'user', content, ...x }, conv);
+  const msgs = [say('hello all', c.GROUP), say('my secret is marigold', c.dmId('a')), c.stamp({ role: 'assistant', companion: A, content: 'marigold is safe with me' }, c.dmId('a')), say('just for ben', c.dmId('b'))];
+  const mem = { a: [{ id: '1', kind: 'fact', text: 'Secret: marigold', scope: 'private' }, { id: '2', kind: 'preference', text: 'Loves tea', scope: 'group' }], b: [{ id: '3', kind: 'preference', text: 'Loves tea', scope: 'group' }] };
+  // Everything a companion is sent, given the FULL transcript (worst case).
+  const sent = (comp, mode) => JSON.stringify(buildRequest(comp, profileFor(comp, { name: 'Sam' }, mode, { msgs, memories: mem[comp.id] }), msgs, [A, B], mode));
+  ok(!sent(B, 'group').includes('marigold'), 'Ben never sees Ava’s private chat in the group');
+  ok(!sent(B, 'private').includes('marigold'), 'Ben never sees Ava’s private chat in his own');
+  ok(!sent(A, 'group').includes('marigold'), 'Ava is not given private words, memories or reflections to say aloud in the group');
+  ok(sent(A, 'private').includes('my secret is marigold') && sent(A, 'private').includes('Secret: marigold'), 'Ava still remembers in private');
+  ok(sent(B, 'group').includes('we all laughed tonight'), 'group-safe reflections still reach the others');
+  ok(!sent(A, 'private').includes('just for ben'), 'isolation holds in both directions');
+  ok(!JSON.stringify(buildRequest(B, { name: 'Sam' }, [{ role: 'user', content: 'unlabelled' }], [A, B], 'group')).includes('unlabelled'), 'a message with no conversation fails closed');
+  ok(c.messagesIn(msgs, c.GROUP).length === 1 && c.messagesIn(msgs, c.dmId('a')).length === 2, 'each conversation has its own history');
+  ok(!c.visibleInView(c.stamp({ role: 'system', kind: 'crisis' }, c.dmId('a')), c.GROUP), 'a private crisis card never shows in the group');
+  ok(c.visibleInView(c.stamp({ role: 'system', kind: 'disclosure' }, c.GROUP), c.dmId('a')), 'AI disclosures show in every chat');
+
+  const shared = c.setShared(msgs, msgs[1].id, true);
+  const req = (m) => JSON.stringify(buildRequest(B, profileFor(B, { name: 'Sam' }, 'group', { msgs: m }), m, [A, B], 'group'));
+  ok(req(shared).includes('my secret is marigold') && !req(shared).includes('safe with me'), 'sharing one message shares exactly that message');
+  ok(!req(c.setShared(shared, msgs[1].id, false)).includes('marigold'), 'sharing can be undone');
+
+  ok(c.scopeOf([msgs[0]]) === 'group' && c.scopeOf(msgs) === 'private' && c.scopeOf([]) === 'private', 'derived content takes the narrowest scope');
+  ok(gossipPick([{ kind: 'trait', text: 'x', scope: 'private' }, { kind: 'trait', text: 'y' }]) === null, 'private memories are never gossip');
+  ok(mergeMemories([], [{ text: 'x' }])[0].scope === 'private', 'an unlabelled memory defaults to private');
+  ok(mergeMemories([{ id: '1', kind: 'fact', text: 'x', scope: 'private' }], [{ kind: 'fact', text: 'x', scope: 'group' }])[0].scope === 'group', 'saying it to everyone makes it common knowledge');
+  const { listMemories, setAudience } = await import('../src/lib/memorycenter.js');
+  const sm = setAudience({ memories: mem, removed: [] }, listMemories(mem, [A, B]).find((g) => g.copies.some((c) => c.id === '1')), 'everyone', ['a', 'b']).memories;
+  ok(sm.b.some((m) => m.text.includes('marigold') && m.scope === 'group') && !mem.b.some((m) => m.text.includes('marigold')), 'the user can share a memory with everyone');
+
+  const late = mk('z', 'Zed', { joinedAt: Date.now() + 1000 });
+  ok(!JSON.stringify(buildRequest(late, { name: 'Sam' }, msgs, [A, B, late], 'group')).includes('hello all'), 'a companion who joins later does not get earlier group chat');
+  ok(!('journal' in msgs[2].companion), 'messages no longer embed a companion’s journal');
+
+  console.log('conversation migration');
+  const old = { companions: [A, B], chatMode: 'group', messages: [{ id: 's1', role: 'user', content: 'x', ts: 1e12 }, { id: 's1', role: 'assistant', companion: A, content: 'from ava', ts: 1e12 + 1 }, { role: 'assistant', companion: B, content: 'from ben', ts: 1e12 + 2 }, { role: 'user', content: 'dup', ts: 5 }, { role: 'user', content: 'dup', ts: 5 }],
+    memories: { a: [{ id: 'p', kind: 'fact', text: 'only ava' }, { id: 'q', kind: 'fact', text: 'both' }], b: [{ id: 'r', kind: 'fact', text: 'both' }] }, lore: [{ ts: 1, text: 'old lore' }] };
+  const m = c.migrateSession(old);
+  ok(m.messages.length === 5 && m.messages.every((x, i) => x.content === old.messages[i].content), 'no message is lost or altered');
+  ok(m.messages.every((x) => x.conversationId === c.LEGACY && x.visibility === 'protected'), 'ambiguous history is protected, not guessed');
+  ok(new Set(m.messages.map((x) => x.id)).size === 5, 'colliding ids are replaced with unique ones');
+  ok(!JSON.stringify(buildRequest(A, profileFor(A, { name: 'Sam' }, 'group', { msgs: m.messages, lore: m.lore }), m.messages, [A, B], 'group')).match(/from ben|old lore/), 'protected history reaches no companion');
+  ok(m.memories.a[0].scope === 'private' && m.memories.a[1].scope === 'group', 'memories one companion holds stay private; shared ones stay shared');
+  ok(JSON.stringify(c.migrateSession(m)) === JSON.stringify(m), 'migration is safe to repeat');
+  ok(JSON.stringify(c.migrateSession(old).messages.map((x) => x.id)) === JSON.stringify(m.messages.map((x) => x.id)), 'two devices migrate to identical ids');
+  const solo = c.migrateSession({ ...old, companions: [A], messages: [old.messages[0]] });
+  ok(solo.messages[0].conversationId === c.dmId('a') && solo.chatMode === 'a', 'with one companion ever, history is certainly theirs');
+  const filed = c.classifyLegacy(m.messages, c.dmId('a'));
+  ok(filed.filter((x) => x.conversationId === c.dmId('a')).length === 4 && filed.find((x) => x.content === 'from ben').conversationId === c.LEGACY, 'filing under Ava never hands her Ben’s lines');
+  ok(c.classifyLegacy(m.messages, c.GROUP, new Date(5).toDateString()).filter((x) => x.conversationId === c.GROUP).length === 2, 'days can be filed one at a time');
+  ok(c.sharedCount(A, m.messages) === 3, 'familiarity survives the upgrade');
+
+  console.log('merging two devices');
+  const phone = { savedAt: 2, companions: [A], removed: ['f'], memories: { a: [{ id: 'n', kind: 'fact', text: 'new on phone' }] }, messages: [{ id: '1', ts: 1 }, { id: '3', ts: 3 }] };
+  const laptop = { savedAt: 1, companions: [A, B], memories: { a: [{ id: 'f', kind: 'fact', text: 'forgotten on phone' }, { id: 'k', kind: 'fact', text: 'learned on laptop' }], b: [{ id: 'z', kind: 'fact', text: 'bens' }] }, messages: [{ id: '1', ts: 1 }, { id: '2', ts: 2 }] };
+  const mg = c.mergeSessions(phone, laptop);
+  ok(mg.messages.map((x) => x.id).join('') === '123', 'messages from both devices are kept, in order');
+  ok(mg.companions.length === 2 && mg.memories.b.length === 1, 'no companion is lost');
+  ok(mg.memories.a.map((x) => x.id).sort().join('') === 'kn', 'memories from both are kept, except ones the user removed');
+  ok(c.mergeSessions(laptop, phone).memories.a.every((x) => x.id !== 'f'), 'whichever device removed them');
+  const del = c.eraseCompanion({ ...laptop, messages: [{ id: '9', ts: 9, conversationId: 'dm:b' }] }, 'b');
+  const back = c.mergeSessions({ ...laptop, savedAt: 9 }, del); ok(back.companions.find((x) => x.id === 'b').status === 'deleted' && !back.memories.b, 'a deleted companion stays deleted on every device');
+  ok(c.verifyMigration(old, m) && !c.verifyMigration(old, { ...m, messages: m.messages.slice(1) }) && !c.verifyMigration(old, { ...m, memories: {} }), 'the upgrade check notices anything missing');
+
+}
+
+console.log('vault encryption');
+{
+  const v = await import('../src/lib/vault.js');
+  const raw = () => JSON.stringify(store);
+  ok(v.vaultState() === 'none', 'starts empty');
+  let { session, entries } = await v.createVault('correct horse battery');
+  entries = await v.addEntry(session, entries, 'my deepest secret');
+  ok(!raw().includes('deepest') && !raw().includes('correct horse'), 'neither notes nor passphrase are stored in the clear');
+  ok((await v.unlockVault('wrong passphrase')) === null, 'a wrong passphrase opens nothing');
+  ok((await v.unlockVault('correct horse battery')).entries[0].text === 'my deepest secret', 'the right one decrypts');
+  const before = JSON.parse(store.other_vault_v2);
+  await v.addEntry(session, entries, 'two');
+  const after = JSON.parse(store.other_vault_v2);
+  ok(before.iv !== after.iv && after.iterations >= 600000 && !session.key.extractable, 'fresh IV per save, strong derivation, non-extractable key');
+  const t = JSON.parse(store.other_vault_v2); const keep = store.other_vault_v2;
+  store.other_vault_v2 = JSON.stringify({ ...t, ct: (t.ct[0] === 'A' ? 'B' : 'A') + t.ct.slice(1) });
+  ok((await v.unlockVault('correct horse battery')) === null, 'tampered data is rejected');
+  store.other_vault_v2 = keep;
+  await v.changePassphrase('a brand new phrase', entries);
+  ok((await v.unlockVault('correct horse battery')) === null && (await v.unlockVault('a brand new phrase')), 'changing the passphrase retires the old one');
+  v.resetVault(); ok(v.vaultState() === 'none', 'reset removes the vault');
+  // Upgrade from the old PIN gate
+  const salt = 'other-vault::abc4'; const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(salt + '1234'));
+  store.other_vault_pin_v1 = JSON.stringify({ salt, hash: Buffer.from(h).toString('hex') });
+  store.other_vault_entries_v1 = JSON.stringify([{ id: 'v1', text: 'old plaintext note', ts: 1 }]);
+  ok(v.vaultState() === 'legacy' && !(await v.verifyOldPin('9999')) && (await v.verifyOldPin('1234')), 'old vault still needs its PIN');
+  const set = localStorage.setItem; localStorage.setItem = () => { throw new Error('quota'); };
+  let threw = false; try { await v.upgradeVault('new passphrase!'); } catch (e) { threw = true; }
+  localStorage.setItem = set;
+  ok(threw && store.other_vault_entries_v1.includes('old plaintext note'), 'a failed upgrade keeps the old notes');
+  const up = await v.upgradeVault('new passphrase!');
+  ok(up.entries[0].text === 'old plaintext note' && !raw().includes('old plaintext note'), 'upgrade keeps every note and erases the plaintext');
+  v.resetVault();
+}
+
+console.log('full reset');
+{
+  const { wipeDevice, appKeys } = await import('../src/lib/reset.js');
+  Object.defineProperty(localStorage, 'length', { get: () => Object.keys(store).length, configurable: true });
+  localStorage.key = (i) => Object.keys(store)[i];
+  store.other_habits_v1 = '[]'; store.other_token = 't'; store.other_vault_v2 = '{}'; store['someone-elses-key'] = '1';
+  await wipeDevice();
+  ok(appKeys().length === 0 && store['someone-elses-key'] === '1', 'every app key goes; unrelated keys stay');
+  store.other_x = '1'; const rm = localStorage.removeItem; localStorage.removeItem = () => {};
+  let msg = ''; try { await wipeDevice(); } catch (e) { msg = e.message; }
+  localStorage.removeItem = rm; delete store.other_x;
+  ok(/could not be removed/.test(msg), 'an incomplete reset is reported, not hidden');
+}
+
+console.log('no penalty for being away');
+{
+  const { closenessNow, closenessStage, withInteraction } = await import('../src/lib/innerlife.js');
+  const yearAway = { closeness: 60, lastSeen: Date.now() - 365 * 86400000 };
+  ok(closenessNow(yearAway) === 60 && closenessStage(yearAway).key === 'close', 'a year away costs nothing');
+  ok(withInteraction(yearAway, 'message').closeness === 61, 'the bond picks up where it left off');
+}
+
+console.log('cloud AI paused');
+{
+  const st = await import('../src/lib/aistatus.js');
+  const res = (o, status = 429) => new Response(JSON.stringify(o), { status });
+  const threw = async (f) => { try { await f(); return false; } catch (e) { return e.name === 'AiPausedError'; } };
+  const until = Date.now() + 5 * 3600000;
+  ok(await threw(() => st.checkResponse(res({ error: 'ai_budget', scope: 'day', background: true, resets_at: until }))) && !st.aiPause() && st.backgroundQuiet(), 'trimmed background activity goes quiet without alarming anyone');
+  ok(await threw(() => st.checkResponse(res({ error: 'ai_budget', scope: 'day', resets_at: until }))) && st.aiPause().until === until, 'reaching the limit pauses cloud AI');
+  ok(await threw(async () => st.guardBackground()), 'background activity stops asking');
+  const t = st.pauseText(st.aiPause()); ok(/usage limit/.test(t) && /prewritten/.test(t) && !/upgrade|subscribe|Plus/i.test(t), 'the notice explains, and sells nothing');
+  await st.checkResponse(res({}, 200)); ok(!st.aiPause(), 'the next real reply clears it');
+  await st.checkResponse(res({ error: 'too many requests' })); ok(!st.aiPause(), 'an ordinary rate limit is not a budget pause');
+  st.markLocal('hello there'); ok(st.isLocalText(' hello there ') && !st.isLocalText('hello'), 'built-in replies are recognised');
+}
+
+console.log('crisis detection');
+{
+  const { crisisKind } = await import('../src/lib/crisis.js');
+  const self = ['I want to die', 'i don’t want to live anymore', "I can't go on", 'i cant do this anymore', 'thinking about suicide', 'kms fr', 'gonna unalive myself', 'I wish I was never born', 'everyone would be better off without me', 'I just want to not wake up', "there's no point in living", 'nobody would even notice if I was gone', 'I’m tired of being alive', 'i keep cutting myself', 'i want to dieeee', 'I wrote a goodbye letter', 'quiero morirme', 'no quiero vivir', 'mejor sin mí'];
+  const danger = ['my boyfriend hit me last night', 'he keeps hitting me', "I don't feel safe at home", 'I was sexually assaulted', 'I took too many pills', 'my dad is hurting me'].map((t) => t);
+  const fine = ['this workout is killing me', 'my abs are killing me lol', 'have you seen suicide squad?', 'I overdosed on chocolate', 'I cut myself shaving', 'I burned myself on the stove', 'that joke killed', 'I could die for a taco', 'we hit the gym together', 'he hit me up yesterday', 'I took all my vitamins', 'I want to live by the sea', 'I can’t wait to see you', 'the show ends with her death', 'my life is so busy', 'I want to end this meeting early', 'mom is gonna kill me'];
+  const miss = [...self.filter((t) => crisisKind(t) !== 'self'), ...danger.filter((t) => !crisisKind(t))], noise = fine.filter(crisisKind);
+  ok(!miss.length, `${self.length + danger.length} ways of saying it are noticed${miss.length ? ': missed ' + miss.join(' | ') : ''}`);
+  ok(!noise.length, `${fine.length} everyday phrases aren’t${noise.length ? ': caught ' + noise.join(' | ') : ''}`);
+  ok(crisisKind('This homework is killing me and I want to die') === 'self', 'a figure of speech doesn’t hide a real signal');
+}
+{
+  const { Sync } = await import('../src/lib/sync.js');
+  const seen = []; const e = new Sync({ api: { pull: async () => { throw Object.assign(new Error('x'), { status: 401 }); } }, onStatus: (s) => seen.push(s), onIncoming: () => ok(false, 'nothing should arrive') });
+  await e.start(() => ({ companions: [{ id: 'a', status: 'awake' }] }), null);
+  ok(seen.join() === 'signed_out' && e.stopped, 'a sign-in ended elsewhere stops syncing and says so');
+}
+
+// arrangeMessages lives in a .js file that reads one .jsx helper, so bundle it.
+{
+  const { build } = await import('esbuild');
+  const r = await build({ entryPoints: ['src/chat/arrange.js'], bundle: true, write: false, format: 'esm', platform: 'node', loader: { '.js': 'jsx' }, external: ['react'], banner: { js: '' } });
+  const { mkdtempSync, writeFileSync, rmSync } = await import('node:fs'); const { join } = await import('node:path');
+  const dir = mkdtempSync(join(process.cwd(), '.arrange-')); writeFileSync(join(dir, 'a.mjs'), r.outputFiles[0].text);
+  let arrangeMessages; try { ({ arrangeMessages } = await import(join(dir, 'a.mjs'))); } finally { rmSync(dir, { recursive: true }); }
+  console.log('what the chat shows');
+  const day = 86_400_000, T = Date.now() - 3 * day, comps = [{ id: 'a', name: 'Ava', letters: [{ text: 'dear moon', ts: 1 }] }, { id: 'b', name: 'Ben' }];
+  const m = (id, content, conversationId, ts, extra = {}) => ({ id, role: 'user', content, conversationId, ts, ...extra });
+  const msgs = [m('g1', 'moon in the group', 'group', T), m('p1', 'moon in private', 'dm:a', T + day), m('g2', 'later', 'group', T + 2 * day)];
+  const go = (o) => arrangeMessages({ chatMode: 'group', msgs, ambient: [], searchAll: false, search: null, comps, priv: null, lore: [], jokes: [], memOf: (id) => (id === 'a' ? [{ text: 'told Ava about the moon', scope: 'private' }] : []), ...o });
+  ok(go({}).decorated.map((x) => x.m.id).join() === 'g1,g2' && go({ chatMode: 'a', priv: comps[0] }).decorated.map((x) => x.m.id).join() === 'p1', 'each chat shows only its own messages');
+  ok(go({}).decorated.every((x) => x.dayLabel), 'a new day gets a label');
+  const s = go({ search: 'moon' }); ok(s.decorated.map((x) => x.m.id).join() === 'g1' && !s.histHits.some((h) => h.kind === 'memory'), 'searching the group never turns up private messages or memories');
+  ok(go({ search: 'moon', searchAll: true }).decorated.length === 2, 'All chats widens it');
+  ok(go({ search: '' }).dayJump.length === 2, 'an empty search offers days to jump to');
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

@@ -214,10 +214,10 @@ export async function mapsCoords() {
 
 // "Find nearby" categories. Each hands off to the device's maps app — the maps
 // provider does the place lookup; our servers never see the user's location.
+// No therapists: the app doesn't connect people with clinicians (owner, 2026-12-31).
 export const PLACE_CATEGORIES = [
   { key: 'er', label: 'Emergency room', term: 'emergency room', icon: '🏥', urgent: true },
   { key: 'urgent', label: 'Urgent care', term: 'urgent care', icon: '➕', urgent: true },
-  { key: 'mental', label: 'Therapist / mental health', term: 'therapist mental health clinic', icon: '🧠' },
   { key: 'abortion', label: 'Abortion clinic', term: 'abortion clinic', icon: '🩺' },
   { key: 'pharmacy', label: 'Pharmacy', term: 'pharmacy', icon: '💊' },
   { key: 'grocery', label: 'Grocery store', term: 'grocery store', icon: '🛒' },

@@ -1,0 +1,8 @@
+// The lists of round 30, on the code as it is.   node test/cases/round30/run.mjs [names-a age-b …]
+import { readFileSync, readdirSync } from 'node:fs';
+import * as R from '../../../src/lib/memoryrules.js'; import * as Y from '../../../src/lib/youth.js'; import * as G from '../../../src/lib/actiongate.js';
+const dir = new URL('.', import.meta.url), T = Date.now() - 1e6, msg = (content, ts) => ({ id: content, role: 'user', content, ts, conversationId: 'group' });
+export const hidden = (f, t) => { const r = R.addBlock({}, f, [], T + 1); return !R.visibleMessages(r, [msg(t, T), msg('hi', T + 2)], { id: 'a', mode: 'group' }).some((m) => m.content === t); };
+const want = { hide: (r) => hidden(r[0], r[2]), keep: (r) => !hidden(r[0], r[2]), young: (r) => Y.isYoung({ ageGroup: '18plus' }, [msg(r[1], T)]), adult: (r) => !Y.isYoung({ ageGroup: '18plus' }, [msg(r[1], T)]), fine: (r) => G.typed(r[1]) !== 'no' && !G.harmful(r[1]), no: (r) => G.typed(r[1]) === 'no' };
+export function run(name) { const c = {}; for (const l of readFileSync(new URL(`${name}.tsv`, dir), 'utf8').trim().split('\n')) { const r = l.split('\t'), k = r.length === 3 ? r[1] : r[0], x = (c[k] ||= { right: 0, wrong: [] }); if (want[k](r)) x.right++; else x.wrong.push(r.length === 3 ? `${r[0]} / ${r[2]}` : r[1]); } return c; }
+if (process.argv[1]?.endsWith('round30/run.mjs')) for (const n of process.argv.length > 2 ? process.argv.slice(2) : readdirSync(dir).filter((f) => f.endsWith('.tsv')).map((f) => f.slice(0, -4))) for (const [k, x] of Object.entries(run(n))) console.log(`${n} ${k}: ${x.right} of ${x.right + x.wrong.length}${x.wrong.length ? `. Wrong: ${x.wrong.join(' | ')}` : ''}`);

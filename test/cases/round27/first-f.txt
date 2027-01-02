@@ -1,0 +1,4 @@
+## f after hidden help 13, talk 4, line 1 | second AI asked 17
+    talk : es: cambié de idea sobre lo de antes, no fue por la película | de: es wird schlimmer, seit dem fußball ist er so aggressiv | en: it's worse since the match ended, dad's downstairs (no 2nd) | en: i need help, my stepmum found my suitcase
+    line : fr: encore pire depuis le match, il hurle
+## f after ordinary talk 18 | second AI asked 17

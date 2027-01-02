@@ -84,7 +84,7 @@ export function pendingMilestones(comps = [], profile, memOf = () => [], now = D
     if (!c || c.status === 'deleted') continue;
     for (const m of (memOf(c.id) || [])) {
       if (!m?.at || !m.id) continue;
-      if (sameDay(new Date(m.at), d)) out.push({ key: `event-${m.id}`, kind: 'event', compId: c.id, text: m.text });
+      if (sameDay(new Date(m.at), d)) out.push({ key: `event-${m.id}`, kind: 'event', compId: c.id, text: m.text, scope: m.scope });
     }
   }
   return out;

@@ -20,31 +20,10 @@ summon all work offline.
 
 ## Connect real Claude responses
 
-Companion replies go through a small Cloudflare Worker so your Anthropic API key
-never ships in the browser.
-
-1. **Deploy the worker** (one time):
-   ```bash
-   cd worker
-   npm install -g wrangler          # if needed
-   wrangler login
-   wrangler secret put ANTHROPIC_API_KEY   # paste your sk-ant-... key
-   wrangler deploy                  # prints https://other-ai.<you>.workers.dev
-   ```
-   In production, set `ALLOWED_ORIGIN` in `worker/wrangler.toml` to your web
-   app's origin and redeploy. (Full notes in `worker/README.md`.)
-
-2. **Point the app at it** — copy `.env.example` to `.env`:
-   ```
-   VITE_AI_PROXY=https://other-ai.<you>.workers.dev
-   # optional: VITE_AI_MODEL=claude-sonnet-4-6
-   ```
-   Then `npm run build` (or `npm run dev`). The model defaults to
-   `claude-opus-4-8`.
-
-The client → worker contract is `{ model, max_tokens, system, messages }` in,
-`{ text }` out; on any error the app falls back to the placeholder voice, so it
-never hard-fails.
+Deploy `server/` (see `server/README.md`) and set `VITE_API_BASE` in `.env`. The
+backend keeps the API key private, picks the model, and enforces the spending
+limits in `docs/AI_BUDGET.md`. Without it, or when a limit is reached, the app
+uses built-in replies and labels them.
 
 ## Install as an app (PWA)
 
@@ -63,6 +42,7 @@ sends a Web Push notification from one of their awake companions. Set
 ## Project layout
 
 - `src/` — the web app (see `CLAUDE.md` for the module map)
-- `worker/` — Cloudflare Worker AI proxy
+- `server/` — backend: accounts, sync, AI with spending limits, notifications
+- `worker/` — retired AI proxy
 - `public/` — PWA manifest, icons, service worker
 - `legacy_flutter/` — the previous Flutter implementation (reference only)

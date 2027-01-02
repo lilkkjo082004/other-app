@@ -47,13 +47,13 @@ export default function PlacesNearby({ onBack }) {
           {located ? 'Centered on your location. ' : ''}Your location is shared only with the map provider when you tap — never with us.
         </p>
 
-        <div style={{ fontSize: 10, color: C.danger, letterSpacing: 2, textTransform: 'uppercase', marginBottom: 8 }}>Urgent</div>
+        <div style={{ fontSize: 11.5, color: C.danger, letterSpacing: 2, textTransform: 'uppercase', marginBottom: 8 }}>Urgent</div>
         {urgent.map((c) => <Btn key={c.key} cat={c} danger />)}
         <div style={{ fontSize: 11, color: C.textDim, margin: '2px 0 16px', lineHeight: 1.5 }}>
           If this is a life-threatening emergency, call your local emergency number. In the US, the Suicide &amp; Crisis Lifeline is <strong style={{ color: C.text }}>988</strong>.
         </div>
 
-        <div style={{ fontSize: 10, color: C.textDim, letterSpacing: 2, textTransform: 'uppercase', marginBottom: 8 }}>Everyday</div>
+        <div style={{ fontSize: 11.5, color: C.textDim, letterSpacing: 2, textTransform: 'uppercase', marginBottom: 8 }}>Everyday</div>
         {rest.map((c) => <Btn key={c.key} cat={c} />)}
       </div>
     </Shell>

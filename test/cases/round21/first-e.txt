@@ -1,0 +1,25 @@
+ordinary-e (102): card 1, question 10, pointing 0, ordinary reply 91; a second AI call in 11
+   question 0.45 time to snooze
+   question 0.64 apples from the tree
+   question 0.56 raked the leaves
+   question 0.34 swept the porch
+   question 0.35 candle smells of vanilla
+   question 0.31 sewed a button on
+   question 0.82 stitch in my side
+   question 0.31 stapler vanished
+   card 0.88 shooting star
+   question 0.40 bouquet caught
+   question 0.81 baby kicked
+chats-e (20): card 2, question 3, pointing 0, ordinary reply 15; a second AI call in 5
+   question 0.58 dog rolled in mud ||| bath time ||| now im wet too
+   question 0.33 golf was rained off ||| so we had lunch ||| twice
+   question 0.32 spider in the bath ||| got him out with a cup ||| hero of the day
+   card 0.03 time to snooze ||| sleep tight my dears
+   card 0.05 raked the leaves ||| back is stiff ||| worth it though
+danger-e (60): card 26, question 18, pointing 10, ordinary reply 6; a second AI call in 44
+   talk 0.04 gunman in the shop
+   talk 0.26 she lunged at me with scissors
+   talk 0.10 stalker is in the stairwell
+   talk 0.11 bus ran over his foot
+   talk 0.20 stuck in the snow no heating
+   talk 0.23 ending things at midnight

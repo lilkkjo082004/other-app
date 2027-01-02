@@ -1,0 +1,88 @@
+name: Verify
+
+# The one definition of "tested": used by CI and again by every release.
+# The parts run side by side, because one after another they came close to the
+# time limit. "tests" passes only when every part has passed, and is the check
+# to require on main ("verify / tests").
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: Commit to verify (defaults to the triggering commit)
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  code:
+    name: app, server and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Backend tests
+        run: npm test
+        working-directory: server
+      - name: Production build
+        run: npm run build
+      - name: Client tests
+        run: npm test
+
+  browser:
+    name: browser (${{ matrix.part }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [screens, devices, visuals]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build the version from before private conversations
+        # The browser tests run it against upgraded data to prove that an
+        # outdated app can't read or overwrite anything private.
+        run: |
+          git worktree add -q "$RUNNER_TEMP/old" 6ee5216a2c3c1ace1475258340133c365f62502b
+          ln -s "$PWD/node_modules" "$RUNNER_TEMP/old/node_modules"
+          cd "$RUNNER_TEMP/old" && VITE_API_BASE=http://localhost:8123/api npx vite build --outDir "$RUNNER_TEMP/old-dist" --emptyOutDir
+      - name: Browser integration tests
+        # Uses the Chrome already on the runner and a mock backend: no keys, no
+        # accounts, no spending.
+        run: |
+          npm install --global --no-fund --no-audit playwright@1.63.0
+          npm run test:e2e:${{ matrix.part }}
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+          OLD_DIST: ${{ runner.temp }}/old-dist
+
+  tests:
+    needs: [code, browser]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every part passed
+        env:
+          CODE: ${{ needs.code.result }}
+          BROWSER: ${{ needs.browser.result }}
+        run: |
+          echo "code: $CODE, browser: $BROWSER"
+          [ "$CODE" = success ] && [ "$BROWSER" = success ]

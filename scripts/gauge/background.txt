@@ -1,0 +1,1235 @@
+A brother and a sister
+A change about health, money and similar
+A change made after seeing another always counts as later, even on a device with a wrong clock.
+A change told in private stays with that companion.
+A client says which schema it understands.
+A companion may ask about a contradiction itself, once, when it is the subject anyway.
+A companion will nudge you
+A companion's evolved personality may also carry earlier traces.
+A confirmed one can't be changed.
+A correction rules out only the old statement.
+A daily cron in the worker
+A focus session can say what it is for, and asks at the end whether it is finished.
+A forgotten memory never returns
+A goal is where you want to get to. Break it into milestones when that helps.
+A little space that’s just about you.
+A living, interactive companion environment
+A memory held by one companion becomes private to them; one held by several is group knowledge.
+A memory they just brought up is marked so they don't raise it again.
+A message that shares half the main words is withheld with it.
+A misaddressed link is useless to a stranger.
+A model missing from that list is never used.
+A never-confirmed address can be corrected at once, with the password.
+A new place that reads messages, or makes something from them, needs an isolation test.
+A new presence stirs...
+A person or subject nothing is kept about.
+A project or task is shared with everyone, some companions, or no one.
+A project's state survives weeks without re-explaining
+A refused sign-up still reveals that an address is taken.
+A reply that breaks off keeps them too.
+A screen that opens later already starts from it.
+A second voice joins only with a reason.
+A tablet if available.
+A test covers every line
+A test fails if any other server file reads the backup table.
+A wrong clock can only matter in that case.
+A, B and D built; C and E mostly done.
+AI cost records (no message content)
+Accessibility, mobile navigation, personality consistency, notification preferences
+Account and companion deletion
+Accounts that haven't opened the new version yet have no backup.
+Add to the web build step in .
+Add your birthday in your profile first.
+Add your birthday in your profile to see your cosmic weather.
+Added only when someone chooses it, or a companion is born with the switch on.
+Additions go to , and the app merges them.
+Additions live in their own folder.
+Additions: a desk, armchair and easel, and turned views of approved pieces
+Address changes, and the old address for undoing one
+After a reset or a change
+After approval, add its fingerprints () and, for a new room or material, its picture ().
+After signing out everywhere
+After the comparison has run.
+After the next release, open the owner page, go to Account emails, and send a test to that same address.
+After the reply, the reserved amount is replaced by the real cost from the token counts Anthropic reports.
+After two weeks with no delivery problems, change to .
+Airplane mode after the first visit: a clear message or a working room, never a blank screen
+All companion, memory, chat and sync work starts from it and comes back to it by pull request.
+All fixed unless noted.
+All in , applied in .
+All of it is the browser's Web Crypto.
+All of it runs on the device.
+All of your earlier messages
+All shipped artwork approved
+All sorted. Every message now lives in the chat it belongs to.
+Allows Resend to send for you (SPF)
+Already have an account? Sign in
+Also done: correcting and changing an account's email, and sign-up that doesn't reveal who has an account.
+Always a question, while asking is on
+Always clean an export before restoring it, or deleted data would come back.
+Always tiles, never pixels
+An address that was never confirmed may belong to a stranger, so it is sent nothing.
+An older companion is still round, can switch to the new shape and back
+An open screen takes in a later change straight away.
+An outdated app is still open somewhere
+Animations (stars, candlelight, plants, curtains) stop with reduced motion, Calm Mode, or the Room animations setting.
+Another device, or an older copy
+Another signed-in device still holds its own copy, but doesn't upload it again unless the person asks.
+Answering it anywhere settles it
+Anthropic Console, as a second barrier.
+Anyone using that browser
+Anything else to respect
+Anything else you're drawn to?
+Anything uncertain, such as a lost connection, counts at its highest possible cost.
+Approvals are recorded in .
+Art loads only when The Space opens, and only what the room uses.
+Art needed: Celestial Retreat starter room
+Artwork from anyone else needs its source and written usage rights recorded here first.
+Artwork, room scripts and can be worked on separately.
+Artwork: license and provenance
+As they were made
+Ask me first about sensitive things
+Asked whether they are AI, human, real, conscious or able to feel, companions answer truthfully in their own voice.
+Asset loading, View options, decorating tray
+Asset manifest: sizes, anchors, footprints, activities, light, license
+At most two items may change, or it is refused
+Automated tests check what is sent.
+Automated tests run in a desktop browser that imitates a phone.
+Autonomous, emotionally intelligent AI companions matched to each user through
+Back to sign in
+Background activity stops at
+Bad spots are refused; warnings about reach are shown but don't stop anyone.
+Battery used in ten minutes (write the number)
+Before anything else: the release blocker ()
+Before starting any session
+Before the closed beta
+Before this change, companions may have formed memories from each other's private chats.
+Being heard wins over a question in the same message.
+Beside the old positions, never over them
+Blended cost for a typical Plus user lands
+Blender is a tool only.
+Blender scripts that produced the artwork
+Blocked subjects are stored as written.
+Blocked subjects still reach the AI while you talk about them.
+Bodies too dark for their own eyes are lifted just until the face reads.
+Book spines, posters and star charts are invented.
+Both amounts are estimates at list price: the Anthropic bill is the final word.
+Both can be true
+Both travel through the existing sync.
+Branches and who works where
+Bring your old email back?
+Building session: companion intelligence, memory, chat and sync.
+By default a reminder, habit or check-in names nothing.
+By itself, after the plan's window
+By words, companion, shared, and kind
+Calm in a minute
+Card numbers and passwords are never kept.
+Card, account and ID numbers, and passwords.
+Celestial Retreat is the approved visual master (): match it, never redesign it.
+Celestial Retreat: the approved visual master
+Centered on your location.
+Change in to an address on it, such as , through a pull request.
+Changes, contradictions, corrections, sources, shared activities, choosing by subject
+Changing makes earlier backups unreadable.
+Changing models or prices
+Changing this updates your astrology and re-checks your age.
+Changing who may know something isn't approving it.
+Chat and Settings split up done.
+Chat text goes to the AI provider to generate replies, unless on-device AI is on.
+Check in with your daily mood a few times and your patterns will appear here.
+Check it before anyone sees it (): see below.
+Check your inbox for a link to choose a new password.
+Checked against a fingerprint of its main words
+Checked before it is shown
+Choices on two devices
+Choose a new password
+Choose what they may know: that conversation only, memories that fit, and older messages on the same subject.
+Choose who speaks (): someone named, someone chosen, or everyone if asked.
+Chooses the classic or new Space from the switch
+Chooses the original or new body per companion
+Chosen by reason, below
+Claiming to be human
+Cleaning an export: on the owner page, press Download erasure list.
+Clear site data (no personal data)
+Click tracking would rewrite password-reset links.
+Cloudflare Time Travel can also return the whole database to an earlier minute, within the window of your Cloudflare plan.
+Combining keeps messages, companions and memories from both sides, except anything removed on either ( ids, deleted companions).
+Companion check-ins (push notifications)
+Companion choices (shape, color, voice, softness): , one time per field.
+Companion intelligence and living personality
+Companion of the day
+Companions are simulated personalities.
+Companions aren't image files.
+Companions choose by personality, energy and time of day, avoid repeats, and never share a seat.
+Companions differed by two short phrases, so they sounded alike
+Companions get memories that share words, names or a subject with the conversation.
+Companions greet warmly and may mention something they've been up to.
+Companions learn from your chats and use what they know.
+Companions may remember that again.
+Companions stay SVG, so stretching works.
+Companions who choose their own names, form their own opinions, and grow alongside you.
+Companions won’t remember anything about that.
+Compare it beside the master: perspective, scale, light direction, materials, clean edges, anchor, depth, readability on a phone.
+Compared on the device.
+Compares object volumes, not centres, so companions pass around long furniture correctly
+Completely empty: no furniture, no window, no character, no text, no watermark.
+Concrete ways of behaving: length, humor, how they help, how they disagree, interests, limits
+Confirm your new email
+Confirmed by the person
+Confirmed on the phone, changed automatically on a laptop that hadn't synced
+Connect real Claude responses
+Connecting expressions to what was just said
+Contradictions are recognized for common facts: home, job, hours, relationship, age, study, birthday, likes, numbers, and names of pets.
+Copy each one exactly into wherever your domain's DNS is managed.
+Copy from before the private-chat upgrade
+Corrected. The old version won’t be learned again.
+Couldn’t delete the vault. Nothing was changed.
+Couldn’t save that change. This device may be out of storage.
+Count of emails sent, without addresses
+Counted by the app when it happened
+Covered on both stores and in the browser with a pretend mailbox.
+Covered with made-up events.
+Covered, including the real previous version ()
+Covered, including tokens after deletion
+Covers everything in .
+Damage raises an alert.
+Dark cosmic setting, elegant type, purple and lavender accents, a color per companion, soft glow, and the expressive slime blobs.
+Day and month begin
+Decided on the device, by rules ().
+Decorating: add, drag, turn, remove, undo, save, reopen
+Delete the old file, press I deleted it, and add the new fingerprint.
+Delete the old proxy.
+Delete this note? This can’t be undone.
+Deleting a companion erases it.
+Deleting a message they came from, or forgetting what was in it, removes them.
+Deleting an account removes its link to those rows.
+Deploy (see ) and set in .
+Derived content (memories, journal entries, opinion shifts) carries a .
+Desk, armchair, easel, brush, mug, bare floor, and turned views of approved pieces
+Details live in the linked documents; this page is the single list.
+Devices catch up on their own.
+Different rhythms, but the contrast can be magnetic.
+Do companions still see that message?
+Do first: sofa, bookshelf, and tall plant, plus the room shell.
+Do these in order.
+Docs and baseline recorded
+Don't buy one for this without deciding to.
+Don't put it in a file, a chat, or GitHub.
+Don't redesign, simplify, re-export or recompress these files.
+Don't use the production site.
+Don't write a second version.
+Don’t message me first
+Download only the memories, to read or as data
+Each account's original session
+Each manifest entry records it in .
+Each matched the fingerprint that page publishes.
+Each memory shows what it said before, when and why it changed.
+Each message carries: , , , , , , , , plus its content and attachments.
+Each of the six rooms opens
+Each reflection records whether it drew on a private chat.
+Each save names the revision it was built on.
+Edit the API key so it can send only from this domain.
+Either way, they choose their own names and grow into whoever they become.
+Emailed links, as hashes
+Enter the password you chose when you signed up.
+Enter your Other password to finish. Every device will be signed out.
+Enter your account’s email, and we’ll send you a link to choose a new one.
+Enter your passphrase to decrypt your notes.
+Entirely different words can slip through.
+Estimates, not billed usage.
+Events long over are left out unless they come up.
+Every companion forgets it, plus anything worded nearly the same.
+Every companion, from when they joined
+Every device has been signed out. Sign in with your new password.
+Every feature must serve at least one:
+Every image is original.
+Every manifest entry records: original work, no third-party art.
+Every open pull request builds on the one before it.
+Every paid call goes through and in .
+Every place a copy from before the private-chat upgrade can exist.
+Every save names the revision it was built on.
+Every upgrade is checked by before it is trusted.
+Everyone keeps working on their own device and nothing in the cloud changes.
+Everyone, or only chosen companions, and then only in private chats with them
+Everything here is behind , off by default.
+Everything here is free.
+Everything in is built.
+Everything old that a companion is told passes or , and everything learned or written from chats starts from .
+Existing ones only when their person chooses it, and goes both ways without losing either.
+Existing scripts at the root have hard-coded paths and aren't part of any suite.
+Export it, then prove the file restores and encrypt it:
+Facing the lower left (then a matching second render facing the lower right).
+Facing the lower left, flat against the right wall.
+Facing the lower right, flat against the left wall.
+File everything at once
+Files and longer writing
+Filing a day as private moves your messages and that companion’s replies. Anything another companion said stays here.
+Fingerprints of the approved files
+Finish creating your account
+First release with account emails
+First release with the AI budget
+Flagged on the owner page as needing cleaning, with a monthly reminder
+Fold them in or remove them.
+Follow the same rules
+For Slack or Discord, set the secret as well.
+For each paid call: time, account id, companion id, model, activity, tokens, cost.
+For reflection and fun, not fortune-telling. You know yourself best.
+Forgetting is not deleting
+Forgetting shows the messages that still mention it, so each can be deleted too.
+Forgot it? Reset the vault
+Found by reading the chat, inner-life and built-in lines in the app.
+Four counts in, hold, out, hold. Repeat.
+Four layers kept apart.
+Four tabs (Home, Chat, Plan, You) came with Stage D.
+Fourteen expressions ease between each other.
+Frame it (): what this moment needs, and what to avoid from their last replies.
+From them come length, humor, habits, interests, strengths, a limit, and favorite activities.
+Generated by from .
+Generated once, evolves about monthly
+Get a new link
+Getting outside in nature
+Goes to the current one, if confirmed
+Goes to the new one
+Goes to the old one, if confirmed
+Gone from the chat and the synced copy
+Group of three, per message
+Grows when you talk and spend time together.
+Guest pass (random, no personal details)
+Guests on the same network, such as an office or a family, share one allowance.
+Guilt, jealousy, need, made-up human pasts
+Habits, check-ins and Plan use the person's own calendar day (), counted on the calendar so clock changes don't matter.
+Have a companion remind me
+Health, money, faith and similar wait for a yes or no.
+Health, money, faith and similar. It goes by common words, so it can miss some.
+Held-out cases in belong to the review session
+Help me make a plan
+Here, in the same folder
+Honesty checks live in .
+How The Space and the companions are drawn, and the rules for adding to them.
+How a forgotten memory stays forgotten
+How a reply is made
+How are you feeling today?
+How do you want to meet your companions?
+How much is to be measured live.
+How replies really read is unproven.
+How to delete it
+How you come across
+I can be blunt with you now, and you with me. good.
+I'll tell my companions later
+Ids are derived from content, so two devices migrating the same history agree.
+If Cloudflare has a worker named , delete it.
+If a key is lost, those backups can't be opened by anyone.
+If a lawyer establishes a duty to preserve someone's records: .
+If a reply says it did something and nothing changed, the message says so.
+If a session ever becomes too large to sync, syncing stops and says so.
+If an earlier branch changes, rebase this one and run every suite again.
+If another device saved first, the copies are combined and sent again.
+If it isn't clear which task was meant, nothing changes; the same milestone in two projects needs the project named.
+If none clearly does, no source is shown.
+If not, nothing is uploaded and the original is kept.
+If one already touches the files you need, build on it or wait.
+If only some know, it comes up only in private with them.
+If something goes wrong
+If that chat has ended, they are shown back and go nowhere.
+If the budget can't be checked or a model has no listed price, the call is refused.
+If the money can't be set aside, nothing is sent.
+If there is no room for the mark, the tabs aren't coordinated, but the app works.
+If those four look like one family, the rest can follow.
+If you forget it, your notes can’t be recovered. Not by you, and not by us.
+Immersive view, and leaving it
+In , every message goes through or , which assign the conversation.
+In Cloudflare, set these to DNS only (grey cloud), not Proxied.
+In a terminal, from :
+In the domain's settings, check that Open tracking and Click tracking are both off.
+In your own words
+Includes sensitive things people type
+Inner-life features are storytelling, not evidence of consciousness, and nothing user-facing should claim otherwise.
+Install as an app (PWA)
+Installed to the home screen, it behaves the same
+Isolation tests hand a companion the whole transcript and check what gets out.
+Isolation, migration, vault and reset suites pass
+It adds back anything the upgrade lost, keeps everything newer, and leaves deleted things deleted.
+It can also catch too much.
+It can be run repeatedly.
+It can come up in the group chat too.
+It follows their retention terms.
+It is only if everything it came from was group-visible, otherwise .
+It is the same on every device, because no chance is involved.
+It isn't connected to the live ledger, so it asks what the app has already spent.
+It keeps the account and its mood log.
+It makes a new backup without those people.
+It may change artwork, , , and tests.
+It reads messages, and never claims to know how someone feels.
+It refuses anything from before private chats were protected, because those versions mix private messages into the group.
+It reports problems in core files as checks in and doesn't edit those files.
+It rewinds everyone, so it is a last resort.
+It runs when light or a piece changes, never every frame.
+It saved just before the upgrade
+It shows spending and changes limits right away, with no deploy.
+It spends outside this budget.
+It stays in its manifest until the owner has seen and approved it.
+It stays on the list with the reason and where help is, and other words bring the reminder back.
+It uses no real API, key or account.
+It uses the account, or a guest pass from .
+It works without AI and syncs item by item, so two devices don't undo each other.
+Its code and artwork are on , switched off by default ().
+Its license doesn't extend to images made with it, and it isn't shipped with the app.
+Journal, dreams, wants, opinion shifts
+Journals, changed views, growth notes, shared history, jokes, what others have on their minds
+Judging real help needs the live model
+Judging real replies needs the live model
+Keep and the export passphrase in a password manager, separate from the files.
+Keep going without an account
+Keep mature content web-only regardless.
+Keep the old one
+Keep this as the single source of truth for legal copy.
+Kept as saved, no longer used or shown
+Kept side by side
+Lamps come unlit, with the glow as a separate layer.
+Lamps have one extra glow image.
+Largest system text size: no cut-off buttons
+Later, or no day set
+Leaked key: delete it in Resend, create a new one, and run again.
+Learn new things from
+Left out if from before it was forgotten
+Left out, and deleted
+Left: expressions that follow the talk
+Left: the room following them, cooldowns, new activities, reasons for proactive messages
+Legal review counts as open until the owner marks it finished.
+Let every companion see this?
+Let the stars decide.
+Letters and gifts already given are the person's and stay.
+Life of the party
+Light tastes and opinions.
+Limits to be honest about
+Limits to be honest about:
+Links expire long before that.
+Live model behavior is not
+Live run, accessibility review, cost from real usage, beta preparation
+Location, favorite places, visit clusters
+Lock-screen notifications don't quote private content.
+Locks when the user leaves the screen, hides the app, or is idle for two minutes.
+Lore and jokes are made from the group only.
+Malicious code already running in the page while the vault is unlocked.
+Manifests in and layouts in
+Marked, and companions don't state it as current
+Marks it as confirmed.
+May be out of date
+Memories, Reset, Delete account
+Memory is off, so nothing is learned from any chat.
+Memory is on. Nothing said while it was off will be learned.
+Memory on or off
+Merge the pull requests in order.
+Merging and releasing the visual update
+Messages with no recorded conversation become .
+Messages, on the person's devices and in their synced copy
+Migration, full reset, vault encryption and locking
+Milestones a companion adds in a private chat stay with that companion until the person shares them.
+Milestones run in dependency order.
+Model it in with the shared kit.
+Monthly growth could rewrite a whole personality
+Mood and activity are described as simulated on the profile and in the prompt.
+Mood, name, color, sleep and time never change it.
+Morning, afternoon, evening and night all look right.
+Movement stays smooth for five minutes.
+Multi-select from each. Companions interpret these their own way.
+Name it and choose Sending access, not Full access.
+Names and buttons are easy to read outdoors
+Needs professional legal review
+Net revenue after fees:
+Never append to the transcript directly.
+Never call a paid service any other way.
+Never deleted by time.
+Never edit, re-export or recompress them.
+Never flirt or be romantic in any way.
+Never mark it approved yourself.
+Never pushed out by newer memories, and no longer treated as a guess
+Never put either file in this repository, which is public.
+Never redeploy a version from before this one by other means, such as the Cloudflare or GitHub dashboards.
+Never remember anything about (optional)
+Never share these in chat or put them in the repository.
+New companions get a look at birth.
+New data is in a new table ().
+New data is under a new key on the device ().
+New here? Create an account
+New journals, jokes and letters
+New wordings still get past it.
+No (coarse area is included in AI prompts)
+No AI calls for movement or activities.
+No advice unless I ask
+No childhood, body, family or places
+No companions here yet.
+No companions live here yet.
+No game engine, no WebGL, no new app dependency.
+No key, no upgrade.
+No look, or , means the original round body.
+No penalty for inactivity
+No rule is dropped to make room.
+No server or database change.
+No third-party art: no stock models, textures, photographs, characters, logos or fonts inside the images.
+Nobody is told unprompted beyond the app's regular AI reminders.
+Nobody keeps these unless you say so. Until then they stay on this device.
+None contains a password, a name, or anything about companions or chats.
+None may show distress to bring someone back.
+None of them stops other development.
+Not changed: journals and letters already written, which belong to the person.
+Not encrypted: any key would sit beside it
+Not even when typed into the Memory Center.
+Not remembered, and won’t be asked again.
+Not the whole list.
+Not tried with a real provider
+Not used in sync, AI prompts, analytics or notifications.
+Notes of long chats
+Notes of long chats.
+Nothing changes until it is answered.
+Nothing deploys on a push.
+Nothing discouraged stock comfort, constant questions or repeating the person's name
+Nothing else should filter messages by companion.
+Nothing for today. Add something above, or ask a companion to.
+Nothing here appears in the app until its art is approved.
+Nothing here is a compliance claim.
+Nothing in keeps its own copy of messages or companions.
+Nothing is learned from it, and what already was is found and forgotten
+Nothing matches. Try another word or filter.
+Nothing merges or deploys without the owner.
+Nothing on your list for today.
+Nothing the person should feel responsible for
+Nothing they already have is altered.
+Nothing uploads until the cloud copy has been read.
+Nothing was downloaded, traced, bought or generated by an image model.
+Nothing yet. Companions pick things up as you talk, or you can add something yourself.
+Notice how your body feels now. You can do this anytime.
+Notifications never use guilt or conditions.
+Now each choice remembers when it was made, and the later one wins, whichever device saved last:
+Off: nothing is learned and nothing remembered is used, including journals, shared history and jokes.
+Old journal entries, opinion shifts, lore and jokes are left out of prompts.
+Older companions receive one the first time they load.
+Older versions ignore it
+Older versions only know
+Older versions only know the old key
+On by default; can be turned off
+On its first upgraded save, the original is encrypted into and the readable copy removed, in one step.
+On or off for each chat
+On the owner page, press Check backups, and watch the upgraded count rise.
+Once verified, add one more record yourself:
+One JSON document per user, .
+One branch per milestone, merged to by pull request.
+One building session at a time.
+One integration branch: .
+One it finds unclear waits for a yes, on a card or in Plan and Habits.
+One rule above all: it can be merged early, and it can't be released early.
+One switch for everything.
+One themed room and furniture collection each
+One voice in hard moments and crises.
+One-on-one with someone close
+One-time GitHub settings (owner)
+Only Anthropic's own limit covers that.
+Only habits with reminders on
+Only one open pull request at a time may change these.
+Only the companion who was there knows.
+Only the largest connected area counts as walkable
+Only the owner can do these.
+Only the owner runs it.
+Only the shape changes, and you can switch back any time.
+Only the workflow deploys, only from .
+Only what companions remember, with where it came from and earlier versions. No chats.
+Only when the person sends one
+Open items are in .
+Open the owner page at after the next release.
+Opinions, a want, a changed mind, a taste picked up
+Other Plus (recommended paid tier)
+Other collections may adjust light and contrast (, in ); the master never does.
+Other devices signed out
+Other settings come from the newer copy.
+Others are kept side by side.
+Others clear when they next sync or are reset
+Otherwise the best fit by subject, manner and who has been quiet.
+Outside the room, a daily routine and a small project from each identity
+Owner approves the release
+Owner decisions still open
+Owner items are deferred () and tracked in .
+Owner of the work: Extratac LLC.
+Owner: run the model comparison ()
+Owner: set up Resend and test real delivery ()
+Paid model policy: Sonnet-with-daily-cap-then-Haiku (recommended) vs Haiku-only
+Paid voices stay off until is set to your ElevenLabs plan's price.
+Password recovery and account email
+Paste the key when asked.
+Pause sync on the owner page.
+People can adjust talking style, humor, length, directness, interests and activities, and undo it all
+People can see, correct, export and delete what the app holds about them.
+People keep their choices and rooms for next time.
+Per guest, per day
+Per network for guests, per day
+Per person, per day
+Petting, dragging and two-finger stretching a companion
+Physical device test: the visual update
+Pick broad traits as seeds.
+Picked up from how you talk
+Pieces are named , so collections mix freely.
+Pinch zoom is smooth and stays where your fingers are.
+Plan and progress: .
+Plan holds tasks, projects and goals.
+Pre-rendered furniture, live SVG companions, plain React.
+Private conversation isolation, memory visibility
+Private memories in the wrong chat
+Private memories never reach a group prompt ().
+Private ones are used only in private with the companion who wrote them.
+Production build in Chrome with a mock backend that records every AI prompt
+Profile, companions, chats, memories, journal, goals, check-ins
+Projects, one task list, choosing abilities
+Proportions, eyes, mouth, cheeks, brows, finish, rim, tint, sparkle pattern, hop, breathing and blink vary per companion.
+Proves emails are really from you (DKIM)
+Pure logic, including what each companion is sent
+Push subscriptions, reminder log
+Put everyone to sleep
+Quiet the whole room
+Random ids of erased accounts
+Rarely ask questions. Most replies should have none.
+Read the open pull requests.
+Reading the moment uses English phrases.
+Real delivery: not yet
+Real request handlers on an in-memory store
+Real users can't get emails until Resend has verified a domain you own.
+Real users can't receive account emails without one the owner controls.
+Reasoned speaker choice; each companion speaks less, more, or only when named
+Recommended: a subdomain of a domain already owned.
+Record the device, system version, date and tester.
+Record the same facts in its manifest entry, keep at , and show it to the owner.
+Record the source and usage rights of each piece.
+Reduce Motion on: nothing drifts, sways or twinkles
+Release a corrected version from .
+Release as usual ().
+Release blocker open ()
+Release conditions are in .
+Release gate for private conversations
+Releasing it is covered in .
+Remaining: send only changes, not whole sessions
+Reminders you set still arrive.
+Rendering again gives the same picture but not the same bytes, so the approved folder is never rebuilt.
+Replace with real telemetry once we have
+Replaced by the versions the app uses
+Replaced here, see below.
+Reply length, advice or listening, memory and boundaries; editing all of it later
+Reported messages, with reason and note
+Reproduce a defect with a failing test before fixing it.
+Require a pull request, require the check , block force pushes, restrict deletions.
+Resend stops sending to addresses that bounced before.
+Resend's Records tab lists the exact DNS records.
+Reserved amounts are generous, so the last few cents of a day may go unused.
+Reset clears the one they use.
+Reset, Erase the synced copy, Delete account, or deleting any companion
+Reset, or a later version once the owner approves
+Restoring one account: with the person's agreement, enter their email under Help one person on the owner page.
+Retention, checks and the inventory: .
+Returning to the app checks for newer data and adds it without interrupting the open chat.
+Review session: reviews code, tests, and refines visuals.
+Rewritten as familiarity, without need
+Romance, pet names, unasked advice, if the person said no
+Room code, lighting, companion shapes, materials, expressions, movement
+Room: holds one time each for furniture, light, names and animations.
+Rotating the phone keeps the room centred
+Rough size: the length of the encrypted data reveals about how much is stored.
+Routines and projects done.
+Rule and browser tests pass
+Rule tests and the live suite pass
+Rules are in (what may be learned, kept and used), (what counts as sensitive) and (what the person can do).
+Rules are in .
+Rules from both sides are kept when devices combine
+Rules in every prompt, plus a note for each reply
+Run the release with web and backend.
+Run the release workflow with an earlier commit.
+Running them live needs the owner's API key
+Said plainly a second time, an unconfirmed fact gives way
+Sandbox purchase, refund and restore pass
+Sarcasm and other languages are often noticed as unclear, not understood.
+Save your companions to the cloud so they follow you across devices.
+Saved under : .
+Say so in its description.
+See the data inventory in .
+Select at least one
+Send me a link
+Sending, asking the room, calls, photos
+Sensitive ones only after a yes, unless asking is turned off
+Sensitive ones wait until they are the subject.
+Sensitive things and broad subjects are recognized by common English words.
+Server recovery code only
+Set a habit to build your day.
+Set every condition to true, with evidence, in a pull request.
+Set the secret, and seal a database backup the same day.
+Setting up account emails (Resend)
+Settings has a switch for each kind of help and each kind of message companions may start.
+Setup: build with and open it over the local network or a private preview.
+Seven activities and talking, all on the device.
+Several signs are weighed.
+Share with the project
+Shared with chosen companions; milestones, tasks, decisions, where you left off
+Sharing is always the user's choice: one message () or one memory (, ).
+Short notes of older parts of a chat, listed under Memories.
+Short notes on this page.
+Should companions remember this?
+Side table with lamp
+Sign in to bring your companions with you.
+Sign in with your new address. Your password is the same.
+Sign out, Sign out everywhere, Delete account
+Sign-in token and email
+Sign-ins, one row per device
+Sign-up and changing an account's email
+Sign-up gives the same answer, as fast, for a new and a taken address.
+Sign-up with a new address
+Sign-up, or a change, to an address that is taken
+Signed in with the same companions, a backup is added to the account.
+Simulated, from the hour and the tone of the chat
+Simultaneous requests can't pass the limit together.
+Single tier (Plus) now, add Ultra later if demand shows.
+Slowly, at most two items at a time
+Some stored messages couldn’t be erased, so nothing was deleted. Close other tabs with Other open and try again.
+Some will be missed, and some ordinary things will be asked about.
+Someone asked to change your email
+Someone back after a year finds things as they left them.
+Someone holding the saved session could test guesses against a fingerprint.
+Someone resets, and an old device wakes up
+Someone who cheers me on
+Someone with a copy of the device's data can guess offline.
+Something added in a private chat stays with that companion, even inside a shared project, until the person shares it.
+Something new doesn’t fit what they remember. Nothing changes until you say.
+Something noticed or enjoyed, with no loneliness, waiting or need
+Something saved earlier that would now be refused isn't dropped quietly.
+Something they write themselves
+Something you like or don’t
+Speakers, framing, memory choice, context and reply budgets, reply checks, notes of long chats, on the device.
+Speaking for another companion
+Speech gets only the final text.
+Standard (everyone keeps full local history)
+Start with this companion
+Still useful for reviewing one step at a time
+Stop when the problem is contained.
+Stopping keeps only finished, checked sentences.
+Strong chemistry with room to grow. This one has legs.
+Subject to legal review.
+Swiping doesn't trigger the browser's Back
+Switching apps for a minute and coming back
+Sync conflicts, outdated apps, rollback
+Sync protection for the saved look and room
+Synced with an account
+Take in the integration branch again before opening your pull request.
+Take your time. Name them to yourself.
+TalkBack or VoiceOver: companions, zoom, View and Decorate are announced and usable
+Tap a message to open it in the conversation
+Tasks, projects, milestones, who knows what
+Tasks, projects, notes of chats, and what companions may do
+Tasks, reminders, goals with milestones, habits, focus, calendar, and a switch for each ability ()
+Temperament picks one of six silhouettes and suggests a material.
+Ten minutes without noticeable repeats, no AI calls
+Test the promise, not the function.
+Tested on physical Android and iOS
+Tests: , , , and the browser tests.
+That PIN doesn’t match.
+That described an older package.
+That didn’t work, and nothing was changed. This device may be out of storage.
+That is one more reason to run the comparison.
+That keeps your main domain's reputation separate.
+That marks it only; it deletes nothing.
+That passphrase doesn’t match.
+That's why Plus uses Sonnet up to a daily cap, then falls back to Haiku (the
+That’s the wrong address
+The AI proposing it again, one companion telling another
+The AI provider isn't told the names of blocked subjects.
+The Plan tab, and the four tabs
+The Release button appears only after this.
+The Space makes no AI calls
+The Waking Up sequence stays a signature moment.
+The account stays marked as upgraded, so old data can't return
+The app never claims they are conscious, sentient, or able to suffer.
+The app uses its built-in replies, labels them, and says when cloud AI should return.
+The app uses these files only in builds made with , which no release does yet.
+The app works without an account; signing in adds sync, push and long-term mood.
+The app's own export and import file is not
+The approved artwork and its lock
+The approved artwork stays byte for byte as locked by .
+The approved files in are locked by fingerprint ().
+The approved room has its own record and fingerprints: .
+The art exists; stays only as a record
+The backend goes first.
+The backend is rolled back
+The backend stores synced sessions as readable text.
+The browser suite needs Playwright, installed globally or locally, and Chrome ( to choose one).
+The browser tests run the actual previous version against upgraded data to prove this.
+The build ships a web manifest, icons, and a service worker (offline app shell).
+The card on the message shows what actually changed, with Undo.
+The change becomes a question on the device that picked it up.
+The chat always reopens from what is stored now.
+The checks and the approval-gated release
+The companion intelligence directive, stages A to F: .
+The confirmed one stays.
+The cost is that text appears by sentence instead of by word, so the first words come slightly later.
+The date and words of the message, while that message exists
+The day and the reminder time always move together.
+The device's own lock.
+The email that follows says which.
+The files both sides touch are , , , , and .
+The four mismatches listed in , plus whether existing users should be told about the past private-chat exposure.
+The free and addresses can't be used.
+The goal is marked done
+The images hold no camera, location, author or other hidden metadata.
+The key also works outside this app.
+The key can't be exported, stays in memory, and is dropped on lock.
+The limit: patterns catch clear cases, not every way of saying something.
+The list is never sent to the AI
+The live model hasn't been run.
+The loser re-reads, combines, and tries again
+The message and recent ones go to the AI provider so it can answer.
+The message in the chat
+The message you send, and recent ones in that chat, are part of the conversation.
+The model doesn't change without the owner's approval.
+The new app meets an old backend
+The old one was wrong
+The old screen positions beside it are never changed, so turning the visuals off loses nothing.
+The old version can't be learned again
+The old version is kept as the past, and companions may mention it
+The only one that changes the core files below.
+The order of the calls matters: some of them compete for the one unprompted message allowed at a time.
+The original on each person's device
+The original stays under the old key, or in the browser's larger store if space is short.
+The owner can clear a mistyped one
+The owner page changes the free model at once.
+The page itself doesn't zoom
+The person chooses what a companion is to them, and six limits
+The person is told once, without its words.
+The phone is warm at most
+The provider's retention terms
+The release that separates private chats changes how sessions are stored.
+The repository being public doesn't license the artwork to anyone else.
+The rest is cut
+The result is the same.
+The room couldn’t load. Check your connection, then open The Space again.
+The room fills the screen well, and nothing hides behind the notch or home bar
+The room itself following that routine; cooldowns; games, writing
+The room: camera, touch, keyboard, decorating
+The rules are tested; the live model hasn't seen them.
+The rules they follow are in .
+The screen is .
+The server neither shows data to, nor accepts it from, a client that is too old.
+The sky is painted behind a transparent pane.
+The source is the message that shares the most words.
+The tool () reserves each call at its highest possible cost, remembers earlier runs, and stops itself.
+The upgrade itself is checked before it is trusted: every message, companion and memory must still be there.
+The upgrade notices, re-reads, and combines
+The user can still read them.
+The user only, until they file it
+The user's own profile, goals, habits and shared Google Calendar are not tied to a conversation.
+The website is rolled back
+The workflow checks this
+Their branches and discussions are kept
+Their encrypted pre-upgrade original
+Their session is still in , in use.
+There are no limits now.
+There is no bulk delete in the code or on the owner page.
+There is no recovery.
+These prompts are kept only as a record.
+They are drawn live by and .
+They are not guessed at.
+They aren't learned from.
+They aren't used in prompts.
+They can be read and removed under Memories.
+They can be removed
+They can't read it.
+They can't show heat, real touch, or Safari's behaviour.
+They cost nothing and are repeatable.
+They do stop a release: the workflow checks , and the visual update also needs .
+They say the photo isn't getting through
+They speak about tastes and what they do in the app.
+They're off by default.
+Things done together, such as focus sessions, voice calls and gifts, are counted by the app when they happen.
+Things of their own
+This fix also applies with the visual switch off, because colors had the same problem.
+This is the normal answer.
+This list needs real devices and a person.
+This looks like a card, account or ID number, or a password. Companions never keep those.
+This needs the secret; without it, accounts wait and nothing upgrades.
+This page lists the kinds.
+This permanently deletes every note in your vault. There’s no undo.
+This plan makes sure no one loses data, and that private messages can't leak even if the release goes wrong.
+This room was just changed on another device. Saving here will replace that version.
+This will encrypt your existing notes. A few unrelated words work well.
+Those items keep the names of the companions who were there, until the person shares them.
+Those passwords don’t match.
+Three things that never affect each other: identity (the look), mood (expression), activity (pose and prop).
+Time away is never punished.
+Time of day, personality, tone of the chats they can see
+To roll back, see .
+To undo, remove that line and release again.
+Tone, support style, interests
+Traces of the old unencrypted notes that a browser may leave on disk until it reuses the space.
+Track your daily habits
+Traits, temperament, way of talking, humor, values, strengths, a limit, mannerisms, favorite activities
+Turn off companion reminder
+Turn off or replace the link, Erase the synced copy, Delete account
+Turn off push, Delete account
+Turn on two-step sign-in.
+Turned, and moved to where it fits.
+Turning email on closes this.
+Turning it on, and off again
+Turning on the lamps…
+Two devices editing at once lose nothing (passing)
+Two devices save at once
+Two sets of companions that share nobody are never combined: sync stops and says so ().
+Two tabs on one device are treated like two devices.
+Undo says so when something was changed since and is left as it is.
+Undoing signs everyone out and sends a password reset.
+Unfinished sign-ups (address and password hash)
+Unknown or damaged pieces are left out.
+Unlabelled messages are dropped.
+Until then nobody knows it, and it isn't uploaded.
+Until then, emails reach only the address of your own Resend account, which is enough to test with.
+Upgrade and rollback plan: private conversations
+Upgrading from the old PIN vault encrypts the notes, proves they decrypt, then deletes the unencrypted copy.
+Use a domain you already own.
+Use a test account, never real data.
+Use this email for Other?
+Visual work is finished and stays as approved.
+Voice and on-device AI models
+Wake a companion to cowork together.
+Weighs several signs, handles mixed requests, says when tone, language or request is unclear
+We’ve sent the next step to
+What a memory records
+What companions are told
+What companions do is real.
+What companions may help with and bring up
+What companions start themselves
+What companions wrote about it (journal entries, changed views, shared history, jokes) is deleted
+What is kept where
+What is said while it is off is never learned later
+What it does not protect against
+What matters most to you?
+What not to remember
+What not to remember: subjects as written, forgotten things as fingerprints
+What people can do
+What protects the data
+What someone said at the start about hard moments (listen, advice, a plan) applies when their message doesn't say otherwise.
+What someone says in private stays private unless they choose to share it.
+What the person decides
+What the person says again afterwards is a new message, and companions see it.
+What the person wrote is never touched.
+What the transcript or search shows.
+What they are doing in the app, and a small project of about three weeks
+What they know about you
+What they write, confirm or correct wins over an older rule.
+What this work needs from it
+What was already sent to the AI provider can't be called back.
+What was sent is remembered by the item's random id, never its words.
+When asked for in Settings, on accounts made before email was on
+When asked, nothing shows until the whole answer is checked
+When every row passes, note it in .
+When someone deletes their data
+When something new doesn't fit
+When the format changes again: raise and , extend and , and move the rollback floor.
+When tone, language or the request itself is unclear, the companion is told so and answers neutrally.
+Where companions stand simply follows the newer copy.
+Where it came from
+Where the chat lives
+Where they hang out
+Where you left off
+Wherever the owner keeps them, recorded on the owner page
+Whether the email is confirmed
+Which full-screen view is open
+While a backup is being put in place, other tabs save nothing.
+While someone is decorating, it warns them instead.
+Who can open it
+Who can use it
+Who knows about this
+Who's coming with you?
+Whoever has both the file and the passphrase
+Whoever knows about it is asleep.
+Whole database, before release.
+Whole replies, photo reactions, greetings and messages companions start go through the same checks.
+Whole sentences go, never the last one.
+Why old versions can't do damage
+With account email off, as now:
+With account email on:
+With other companions, it opens only after signing out here.
+With the backend () deployed and a VAPID keypair configured, signed-in
+With two addresses at different providers, such as Gmail and Outlook or iCloud:
+Without , accounts wait on their old copy instead of leaving a readable one.
+Without any config the app runs fully, using built-in placeholder companion
+Without it, or when a limit is reached, the app
+Without this, a release doesn't pause for approval.
+Work on it together
+Worked out once and saved on the companion.
+Works with no AI calls; smooth on a mid-range phone
+Write pass, fail or a note in each box.
+Written only from what may still be learned
+You add a dry aside in brackets.
+You almost never use exclamation marks.
+You already have an account
+You are easy to be close to and never keep score.
+You ask “since when?” when something surprises you.
+You can now use this address to get back into your account.
+You compare things to weather.
+You correct yourself with a dash.
+You drop the subject of a sentence when you’re comfortable.
+You give praise in very few words.
+You keep a favorite word for a week and overuse it.
+You keep a straight face while joking.
+You like finding the thing you both enjoy and building on it.
+You like to give ordinary things grand names.
+You like to name the actual question before answering it.
+You notice the small detail in what someone said and answer that.
+You number things out loud: one, two.
+You often answer with a single thought and leave it there.
+You put the best part last.
+You reach for a comparison when plain words feel flat.
+You repeat back the one word that mattered.
+You say “no, listen” when you care about a point.
+You say “okay, so” before getting into something.
+You shared a photo.
+You skip the warm-up and lead with the point.
+You sometimes answer with “hm” and a second thought.
+You sometimes circle back to something from earlier.
+You start in the middle of a thought.
+You think out loud and change direction mid-sentence.
+You trust people who can hear a no, and you can hear one too.
+You use one word replies for emphasis: “Yes. Obviously.”
+You warm up slowly and are comfortable with quiet.
+You write mostly in lowercase.
+You write the way people text: plain, no lists, no speeches.
+You wrote or confirmed this
+You wrote this on another device after asking them to forget it.
+Your check-ins will gather here.
+Your companions know the goals you set while they were here.
+Your email was changed, with an undo link
+Your entries will gather here. Start with today’s prompt above.
+Your north star right now
+Your notes will be re-encrypted with it.
+Your notes will now be encrypted, not just hidden behind a PIN. Enter your current PIN to begin.
+Your old email is back
+Your private notes will live here, encrypted on this device.
+Your shared moments will gather here as your story grows together.
+Your story so far
+Your vault is getting stronger
+You’ve changed a few things
+a board game with one rule too many
+a collection of good apologies
+a corner of the shared garden
+a creative partner: you bring ideas and build on theirs
+a field guide to small talk
+a good question is worth more than a neat answer
+a guide to how clocks agree
+a guide to trees in winter
+a list of good questions to ask in an interview
+a list of questions with no answers
+a list of quiet things to do
+a list with more than five things is a wish
+a map of an invented town
+a memory that resurfaced
+a mentor: encouraging, honest, interested in how they grow
+a menu for an imaginary restaurant
+a museum of useless facts
+a one-page guide to saying no
+a plain explanation of why bridges stand
+a playlist with no skips
+a question with an actual answer
+a ranking of soups
+a set of twelve small drawings
+a slower morning routine
+a song title they like
+a story should end one page earlier than you think
+a story told only in letters
+a system for unfinished ideas
+a theory of what makes a day feel long
+a tournament bracket for playground games
+a useless fact is a small gift
+a very short story about a lighthouse
+a walk without a goal is the best kind
+adding one more star
+am I who you expected me to be?
+an album should be heard in order
+an apology shouldn’t contain the word “but”
+an argument for the best last song ever
+an idea they want to chase
+and are already in .
+and explain problems in plain words.
+architecture and for the product spec.
+art and making things
+ask what they already tried, then add to it
+asleep in the nest
+backend keeps the API key private, picks the model, and enforces the spending
+be honest: do I talk too much?
+being quiet on purpose
+bold and opinionated but makes space for others
+break the problem into parts and find the one that matters
+breakfast food is good at every hour
+builds what a companion receives.
+can miss that something was a joke
+can sound brisk when you mean well
+chaotically enthusiastic and infectiously positive
+checking on a seedling
+checks a saved room field by field.
+collects weird facts and drops them at the worst times
+come at it from an unexpected angle, with an image or a what-if
+coming over to chat
+creative and dreamy, sees metaphors everywhere
+curled up somewhere soft
+d want a new friend to know: what you
+d want, if I could want anything?
+doesn't write to it.
+doing a thing properly
+drawing a very neat diagram
+dry humor, unflinching honesty, secretly deeply caring
+easygoing, with firm opinions underneath
+everyone should be bad at one sport on purpose
+exact words, one point at a time
+explaining a joke can be the better joke
+fails if any of them changes by a single byte.
+fails if mentions while any of them is false.
+fast and informal, fragments are fine
+fiercely loyal with a sharp wit and a soft center
+filling a notebook page
+filters again, so a caller that passes too much history still can't leak it.
+first suggested keeping and removing .
+following the little planets
+for the keys and schedule.
+gentle and observant, notices what nobody else does
+get them moving with one quick thing to try now
+getting to the point, then staying to chat
+go with your gut and skip steps
+halfway through a friendly argument
+hearing the small details of a day
+holds the state and passes each piece what it needs.
+if you can’t explain it simply, it isn’t finished
+if you had to describe me in one sentence, what would you say?
+images and comparisons, loose sentences
+in (matching the worker's ); see
+in returns all four.
+in the session above
+introspective and quietly funny with an old soul vibe
+inventing rules for a game
+is the only place appearance is stored.
+is the only place that decides who may see what.
+is the only way the app calls paid AI.
+is the owner-approved set.
+jokes and odd facts
+leaning on the bear
+lightening a heavy moment
+listening without rushing to fix
+lively and quick to laugh
+look out a window
+losing a close game is more fun than winning an easy one
+lounging on a cushion
+lounging on the heart cushion
+m actually starting to get you.
+m curious how you see me.
+make sure they feel understood first, then offer one small step
+making a gentle to-do list
+making a list, and then a better list
+messages stay on your devices, and in your synced copy if you signed in, until you delete them.
+mixing a color with no name yet
+mixing a new color
+mmm… I just had the strangest dream.
+most meetings are a message someone didn’t want to write
+moving a pot an inch to the left, twice
+naming a feeling is half the work
+narrates their own life like a nature documentary
+never writes to the approved folder
+no rush. I’m not going anywhere.
+offer the other view as something to consider
+one subject at a time, followed properly
+one thing at a time. you’ve got this.
+only worth adding once telemetry shows demand.
+or an external-payment link to web checkout (now permitted post-Epic).
+painting a small moon
+peering into the terrarium
+plain statements, few adjectives, no build-up
+planning a menu nobody will cook
+planning a small project
+plants and the outdoors
+playful and provocative, pushes buttons with love
+pretends not to remember but remembers everything
+profitable; heavy users are the only thin case, bounded by the Sonnet daily cap.
+proud of you for showing up.
+putting songs in the right order
+question the assumption, not the person
+quiet and sideways, easy to miss
+rare, so it lands when it comes
+reading in the armchair
+reading on a cushion
+reading up on how people negotiate
+reading, a page at a time
+relights those images for morning, afternoon, evening and night.
+rereading a favorite chapter
+rest counts even when nothing was earned
+rest your eyes a moment
+restless and eager to begin
+runs down-right, down-left, up.
+s been on the others
+s chats into another
+say plainly what you think, then the reason
+say so outright, with the reason, and stay friendly
+say what you see in their side, then where you differ
+saying no early is a favor
+sends a Web Push notification from one of their awake companions.
+settling a tiny disagreement
+skim past the deeper part
+slow talk with room for pauses
+small regular messages beat one grand gesture
+soft and personal, close to how a friend texts
+soften things until the point gets lost
+something said earlier in the chat
+sorting things at the desk
+stand up and wander a bit
+starts new hobbies weekly and insists each is their calling
+staying with a hard question
+still getting to know each other
+stuck on one part
+summon all work offline.
+sunk into the sofa
+swapping opinions with the others
+t be a people-pleaser. Apologize when you
+t tease, not even gently.
+t use pet names or nicknames for them.
+take a while to get excited
+taking an idea apart to see how it works
+talk that wanders and turns silly
+talking with the others
+talks to plants and defends it aggressively
+tasks list is empty
+tease the idea, then make the real point
+telling the truth kindly
+that chat has ended
+the best plan has a gap in it
+the boring solution is usually right
+the corner piece is the best piece
+the first sketch has something the finished one loses
+the ideal lazy Sunday, scheduled
+the longest possible knock-knock joke
+the quiet song near the end is always the best one
+the shape of the day
+the short notes on this page. Sensitive ones are kept only after you say yes, unless you turned that off.
+thing you can taste
+things you can feel
+things you can hear
+things you can see
+things you can smell
+three to six sentences when there is something to say
+tokens, so inference is never a net cost to Extratac.
+trying out opening lines
+turning a question over
+ugly colors are only lonely colors
+untangling a messy problem
+up among the tall shelves
+upgrades any older copy and runs wherever a session enters: local load, cloud pull, sign-in, and imported backups.
+uses built-in replies and labels them.
+usually one or two sentences
+ve changed since we met?
+ve got to, you and me. just so you know.
+villains are usually better written than heroes
+warming up by the fire
+watching the sky change
+watering the big plant
+weeds are just badly marketed
+what should I have a stronger opinion about?
+whatever you get done is enough.
+which of us would win an argument about breakfast? choose carefully.
+work and money questions
+working at the desk
+your message and recent ones are sent to the AI so it can answer. That includes sensitive things you type.

@@ -1,0 +1,62 @@
+[
+ {
+  "id": "celestial-retreat",
+  "name": "Celestial Retreat",
+  "mood": "Intimate, magical, comforting",
+  "swatch": [
+   "#a494cb",
+   "#453a78",
+   "#e6bb66"
+  ]
+ },
+ {
+  "id": "botanical-sanctuary",
+  "name": "Botanical Sanctuary",
+  "mood": "Peaceful, earthy, restorative",
+  "swatch": [
+   "#a3b89c",
+   "#cf957a",
+   "#f6eddd"
+  ]
+ },
+ {
+  "id": "kawaii-dreamland",
+  "name": "Kawaii Dreamland",
+  "mood": "Playful, soft, whimsical",
+  "swatch": [
+   "#c4b3ea",
+   "#f3a9c1",
+   "#fff7f0"
+  ]
+ },
+ {
+  "id": "midnight-library",
+  "name": "Midnight Library",
+  "mood": "Sophisticated, intellectual, intimate",
+  "swatch": [
+   "#4d6d59",
+   "#6c4d66",
+   "#cfa14c"
+  ]
+ },
+ {
+  "id": "cottage-hideaway",
+  "name": "Cottage Hideaway",
+  "mood": "Homey, rustic, comfortable",
+  "swatch": [
+   "#d6a5a3",
+   "#cd8767",
+   "#bd8648"
+  ]
+ },
+ {
+  "id": "cosmic-observatory",
+  "name": "Cosmic Observatory",
+  "mood": "Futuristic, peaceful, imaginative",
+  "swatch": [
+   "#9aa3da",
+   "#2c3163",
+   "#93d4e0"
+  ]
+ }
+]

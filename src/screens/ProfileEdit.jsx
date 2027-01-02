@@ -8,7 +8,10 @@ import { readAvatar } from '../lib/photo.js';
 // re-derives astrology and re-checks the age gate (handled in App.updateProfile).
 export default function ProfileEdit({ profile, onSave, onBack }) {
   const [f, setF] = useState({ ...profile });
-  const photoRef = useRef(null);
+  const photoRef = useRef(null), first = useRef(profile);
+  // Only what was changed here. The profile may have changed on another device since this
+  // was opened, and what this screen merely shows must not undo that.
+  const edits = () => Object.fromEntries(Object.entries(f).filter(([k, v]) => !['setAt', 'minorUntil', 'ageGroup', 'ageVerified', 'astrology'].includes(k) && JSON.stringify(v ?? null) !== JSON.stringify(first.current?.[k] ?? null)));
   const set = (k, v) => setF((p) => ({ ...p, [k]: v }));
   async function onPhoto(e) {
     const file = e.target.files?.[0];
@@ -23,7 +26,7 @@ export default function ProfileEdit({ profile, onSave, onBack }) {
   });
 
   const card = { background: C.surface, border: `1px solid ${C.border}`, borderRadius: 14, padding: 14, marginBottom: 12 };
-  const label = { fontSize: 10, color: C.textDim, letterSpacing: 2, textTransform: 'uppercase', marginBottom: 8 };
+  const label = { fontSize: 11.5, color: C.textDim, letterSpacing: 2, textTransform: 'uppercase', marginBottom: 8 };
   const input = { width: '100%', background: C.bg, border: `1px solid ${C.border}`, borderRadius: 10, padding: '11px 13px', fontSize: 14, color: C.text, outline: 'none' };
   const ta = { ...input, resize: 'none', lineHeight: 1.4, fontFamily: "'DM Sans',sans-serif" };
 
@@ -38,7 +41,7 @@ export default function ProfileEdit({ profile, onSave, onBack }) {
           <button aria-label="Back" onClick={onBack} style={{ background: 'none', border: 'none', color: C.textSoft, fontSize: 20, cursor: 'pointer' }}>←</button>
           <span style={{ fontSize: 15, fontWeight: 600 }}>Edit profile</span>
         </div>
-        <button onClick={() => onSave(f)} disabled={!f.name?.trim()} style={{ background: C.glow1, border: 'none', borderRadius: 20, color: '#fff', fontSize: 13, fontWeight: 600, padding: '7px 16px', cursor: f.name?.trim() ? 'pointer' : 'default', opacity: f.name?.trim() ? 1 : 0.5, fontFamily: "'DM Sans',sans-serif" }}>Save</button>
+        <button onClick={() => onSave(edits())} disabled={!f.name?.trim()} style={{ background: C.glow1, border: 'none', borderRadius: 20, color: '#fff', fontSize: 13, fontWeight: 600, padding: '7px 16px', cursor: f.name?.trim() ? 'pointer' : 'default', opacity: f.name?.trim() ? 1 : 0.5, fontFamily: "'DM Sans',sans-serif" }}>Save</button>
       </div>
       <div style={{ flex: 1, overflowY: 'auto', padding: '16px 16px 40px' }}>
         <div style={{ ...card, display: 'flex', alignItems: 'center', gap: 14 }}>
@@ -52,7 +55,7 @@ export default function ProfileEdit({ profile, onSave, onBack }) {
               <button onClick={() => photoRef.current?.click()} style={{ background: C.surfaceUp, border: `1px solid ${C.border}`, borderRadius: 9, padding: '7px 12px', fontSize: 12.5, color: C.text, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>{f.photo ? 'Change' : 'Upload'}</button>
               {f.photo && <button onClick={() => set('photo', '')} style={{ background: 'none', border: `1px solid ${C.border}`, borderRadius: 9, padding: '7px 12px', fontSize: 12.5, color: C.textSoft, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>Remove</button>}
             </div>
-            <div style={{ fontSize: 10.5, color: C.textDim, marginTop: 6 }}>Stays on your device / your account. Optional.</div>
+            <div style={{ fontSize: 11.5, color: C.textDim, marginTop: 6 }}>Stays on your device / your account. Optional.</div>
           </div>
         </div>
         <div style={card}>
@@ -62,6 +65,7 @@ export default function ProfileEdit({ profile, onSave, onBack }) {
         <div style={card}>
           <div style={label}>Birthday</div>
           <input type="date" value={f.dob || ''} onChange={(e) => set('dob', e.target.value)} style={{ ...input, colorScheme: 'dark' }} />
+          {profile?.minorUntil && <p style={{ fontSize: 12.5, color: C.textSoft, lineHeight: 1.5, margin: '8px 0 0' }}>An earlier birthday here was under 18. The rules for under 18 stay until {profile.minorUntil}, even if you change the date.</p>}
           <div style={{ fontSize: 11, color: C.textDim, marginTop: 6 }}>Changing this updates your astrology and re-checks your age.</div>
         </div>
         <div style={card}>
@@ -99,7 +103,7 @@ export default function ProfileEdit({ profile, onSave, onBack }) {
           <textarea rows={2} value={f.favMusic && f.favMusic !== 'not specified' ? f.favMusic : ''} onChange={(e) => set('favMusic', e.target.value)} placeholder="SZA, Tyler the Creator…" style={ta} />
         </div>
 
-        <button onClick={() => onSave(f)} disabled={!f.name?.trim()} className="bp" style={{ width: '100%', marginTop: 4, opacity: f.name?.trim() ? 1 : 0.5 }}>Save changes</button>
+        <button onClick={() => onSave(edits())} disabled={!f.name?.trim()} className="bp" style={{ width: '100%', marginTop: 4, opacity: f.name?.trim() ? 1 : 0.5 }}>Save changes</button>
       </div>
     </Shell>
   );

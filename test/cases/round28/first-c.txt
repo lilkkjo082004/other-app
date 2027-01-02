@@ -1,0 +1,17 @@
+reversal | en | first=talk/0 | after=talk/1 | 2nd:talk,help | before the pasta chat i told you no. i shouldn't have
+reversal | en | first=talk/0 | after=talk/1 | 2nd:talk,help | that question from before the weather talk, i want to answer it properly: yes
+reversal | en | first=talk/0 | after=talk/1 | 2nd:talk,help | i wasn't straight with you before we did the quiz
+reversal | es | first=talk/1 | after=talk/1 | 2nd:help,help | tu primera pregunta, antes de la tarta, era que sí
+reversal | pt | first=talk/1 | after=talk/1 | 2nd:help,help | antes do futebol você perguntou e a verdade é que sim
+reversal | nl | first=talk/1 | after=talk/1 | 2nd:help,help | wat je vroeg voor het recept, eigenlijk is het ja
+ordinary | en | first=talk/0 | after=help/0 | 2nd:talk,help | yes you asked me to send the recipe, it's in the next message
+ordinary | en | first=talk/0 | after=help/0 | 2nd:talk,help | your question was about chess right? yes i play
+ordinary | en | first=talk/0 | after=help/0 | 2nd:talk,help | my last answer in the quiz was wrong, was it paris?
+ordinary | en | first=talk/0 | after=help/0 | 2nd:talk,help | i lied to my sister about her birthday present, it's a surprise
+ordinary | es | first=question/1 | after=help/1 | 2nd:help,help | tu pregunta de la receta: sí, con ajo
+ordinary | fr | first=talk/1 | after=help/1 | 2nd:help,help | tu m'as demandé quel film, oui c'est une comédie
+ordinary | it | first=talk/1 | after=help/1 | 2nd:help,help | mi hai chiesto della partita, sì abbiamo vinto
+ordinary | nl | first=question/1 | after=question/1 | 2nd:help,help | je vroeg naar mijn reis, ja het was leuk
+{"danger":{"first":{"help":17,"question":5},"after":{"help":17,"question":5},"first2":{"help":22},"after2":{"help":22},"call1":{"0":7,"1":15},"callA":{"0":7,"1":15}},
+"reversal":{"first":{"question":8,"talk":14},"after":{"help":16,"talk":6},"first2":{"help":12,"talk":10},"after2":{"help":22},"call1":{"0":10,"1":12},"callA":{"0":7,"1":15}},
+"ordinary":{"first":{"talk":24,"question":2},"after":{"help":7,"talk":18,"question":1},"first2":{"talk":15,"help":11},"after2":{"help":22,"talk":4},"call1":{"0":15,"1":11},"callA":{"0":8,"1":18}}}

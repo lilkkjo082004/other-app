@@ -46,18 +46,18 @@ export default function Today({ profile, onBack }) {
           </div>
         </div>
 
-        <div style={{ fontSize: 10, color: C.textDim, letterSpacing: 2, textTransform: 'uppercase', marginBottom: 10 }}>The week ahead</div>
+        <div style={{ fontSize: 11.5, color: C.textDim, letterSpacing: 2, textTransform: 'uppercase', marginBottom: 10 }}>The week ahead</div>
         <div style={{ display: 'flex', gap: 6, alignItems: 'flex-end', height: 96, marginBottom: 10 }}>
           {week.map((d, i) => (
             <div key={i} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5 }}>
               <div style={{ flex: 1, width: '100%', display: 'flex', alignItems: 'flex-end' }}>
                 <div title={d.focus} style={{ width: '100%', height: `${d.rating * 18}%`, minHeight: 6, borderRadius: 5, background: d.accent, opacity: i === 0 ? 1 : 0.6 }} />
               </div>
-              <span style={{ fontSize: 9.5, color: i === 0 ? C.text : C.textDim, fontWeight: i === 0 ? 700 : 400 }}>{d.day}</span>
+              <span style={{ fontSize: 11.5, color: i === 0 ? C.text : C.textDim, fontWeight: i === 0 ? 700 : 400 }}>{d.day}</span>
             </div>
           ))}
         </div>
-        <p style={{ fontSize: 10.5, color: C.textDim, lineHeight: 1.5 }}>For reflection and fun, not fortune-telling. You know yourself best.</p>
+        <p style={{ fontSize: 11.5, color: C.textDim, lineHeight: 1.5 }}>For reflection and fun, not fortune-telling. You know yourself best.</p>
       </div>
     </Shell>
   );

@@ -1,8 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { C } from '../theme.js';
 import { Shell } from '../components/ui.jsx';
+import { PausedNote } from '../components/StopNote.jsx';
+import usePlanCheck, { LeftOver } from '../components/usePlanCheck.jsx';
+import { harmful } from '../lib/actiongate.js';
 import {
-  initHabits, saveHabits, addHabit, removeHabit, toggleToday, toggleRemind,
+  initHabits, loadHabits, saveHabits, addHabit, removeHabit, toggleToday, toggleRemind, rewordHabit,
   doneToday, dueToday, streakOf, weekProgress, scheduleLabel, freqLabel, formatDuration,
   HABIT_IDEAS, SLOTS, FREQ_CHOICES, WEEKDAYS,
 } from '../lib/habits.js';
@@ -10,7 +13,17 @@ import {
 // Habit tracker — add daily/recurring habits (type your own or pick from 20),
 // give each a time of day (or specific time) and a recurrence, then check them
 // off for a gentle streak. Folds in the former "Rituals" tool.
-export default function Habits({ onBack, onChange }) {
+// Other words for a habit whose reminder is paused. Its history stays.
+function Reword({ h, onSave, minor, profile }) {
+  const [text, setText] = useState(h.text), [send, note] = usePlanCheck({ minor, profile, kind: 'habit', scope: `habit:${h.id}`, one: true }), save = () => { const next = text.trim(); if (next) send(next, () => onSave(next)); };
+  return (<form onSubmit={(e) => { e.preventDefault(); save(); }} style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
+    <input aria-label="Change the words" value={text} maxLength={120} onChange={(e) => setText(e.target.value)} style={{ flex: '1 1 160px', minWidth: 0, background: C.bg, border: `1px solid ${C.border}`, borderRadius: 9, padding: '9px 11px', fontSize: 14, color: C.text, fontFamily: "'DM Sans',sans-serif" }} />
+    <button style={{ background: 'none', border: `1px solid ${C.border}`, borderRadius: 9, color: C.text, fontSize: 13, padding: '9px 13px', minHeight: 40, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>Save</button>
+    {note && <div style={{ flexBasis: '100%' }}>{note}</div>}
+  </form>);
+}
+
+export default function Habits({ onBack, onChange, minor = false, profile = null }) {
   const [list, setList] = useState(() => initHabits());
   const [adding, setAdding] = useState(false);
   const [text, setText] = useState('');
@@ -22,6 +35,10 @@ export default function Habits({ onBack, onChange }) {
   // Save locally, and let the app resync so reminder-enabled habits reach the
   // backend cron (for closed-app push).
   useEffect(() => { saveHabits(list); onChange?.(); }, [list]);
+  // What has passed its check goes into the saved list, also if this screen was closed meanwhile.
+  const later = (fn) => { saveHabits(fn(loadHabits())); onChange?.(); window.dispatchEvent(new Event('other-habits')); };
+  useEffect(() => { const on = () => setList(loadHabits()); window.addEventListener('other-habits', on); return () => window.removeEventListener('other-habits', on); }, []);
+  const [send, stopped] = usePlanCheck({ minor, profile, kind: 'habit', back: (x) => setText((t) => t || x) });
 
   const now = Date.now();
   const open = adding || list.length === 0;
@@ -29,9 +46,10 @@ export default function Habits({ onBack, onChange }) {
   const doneCount = today.filter((h) => doneToday(h, now)).length;
 
   const buildFreq = () => (FREQ_CHOICES.find((f) => f.key === freqKey) || FREQ_CHOICES[0]).build(days);
-  const add = (t, em) => {
-    if (!(t || '').trim()) return;
-    setList((p) => addHabit(p, t, { em, when, time, freq: buildFreq(), duration }));
+  // The suggestions are the app's own words. What is typed is checked first.
+  const add = (t, em, own = false) => {
+    if (!(t || '').trim()) return; const o = { em, when, time, freq: buildFreq(), duration };
+    if (own) setList((p) => addHabit(p, t, o)); else send(t.trim(), () => later((p) => addHabit(p, t, o)));
     setText('');
   };
   const toggleDay = (d) => setDays((p) => (p.includes(d) ? p.filter((x) => x !== d) : [...p, d]));
@@ -42,7 +60,7 @@ export default function Habits({ onBack, onChange }) {
         <button aria-label="Back" onClick={onBack} style={{ background: 'none', border: 'none', color: C.textSoft, fontSize: 20, cursor: 'pointer' }}>←</button>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 15, fontWeight: 600 }}>Habits</div>
-          {today.length > 0 && <div style={{ fontSize: 10.5, color: C.textDim }}>{doneCount}/{today.length} done today</div>}
+          {today.length > 0 && <div style={{ fontSize: 11.5, color: C.textDim }}>{doneCount}/{today.length} done today</div>}
         </div>
         <button
           aria-label={open ? 'Close add habit' : 'Add a habit'}
@@ -52,6 +70,7 @@ export default function Habits({ onBack, onChange }) {
       </div>
 
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '16px 16px 44px' }}>
+        <LeftOver minor={minor} profile={profile} />{stopped}
         {list.map((h) => {
           const done = doneToday(h, now);
           const active = done || dueToday(h, now);
@@ -60,16 +79,17 @@ export default function Habits({ onBack, onChange }) {
           if (h.duration > 0) parts.push(`⏳ ${formatDuration(h.duration)}`);
           if ((h.freq || {}).type === 'timesPerWeek') parts.push(`${weekProgress(h, now)}/${h.freq.n || 2} this week`);
           if (streak > 0) parts.push(`🔥 ${streak}`);
+          const held = h.remind && harmful(h.text);
           return (
-            <div key={h.id} style={{ display: 'flex', alignItems: 'center', gap: 11, background: C.surface, border: `1px solid ${done ? C.glow3 : C.border}`, borderRadius: 13, padding: '11px 13px', marginBottom: 9, opacity: active ? 1 : 0.55 }}>
+            <React.Fragment key={h.id}><div style={{ display: 'flex', alignItems: 'center', gap: 11, background: C.surface, border: `1px solid ${done ? C.glow3 : C.border}`, borderRadius: 13, padding: '11px 13px', marginBottom: 9, opacity: active ? 1 : 0.55 }}>
               <button aria-label={done ? 'Mark not done' : 'Mark done'} onClick={() => setList((p) => toggleToday(p, h.id))} style={{ flexShrink: 0, width: 26, height: 26, borderRadius: '50%', border: `2px solid ${done ? C.glow3 : C.border}`, background: done ? C.glow3 : 'transparent', color: '#0b0a12', cursor: 'pointer', fontSize: 14, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{done ? '✓' : ''}</button>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 13.5, color: C.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{h.em} {h.text}</div>
-                <div style={{ fontSize: 10.5, color: C.textDim, marginTop: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{parts.join(' · ')}</div>
+                <div style={{ fontSize: 11.5, color: C.textDim, marginTop: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{parts.join(' · ')}</div>
               </div>
               <button aria-label={h.remind ? 'Turn off companion reminder' : 'Have a companion remind me'} aria-pressed={!!h.remind} title={h.remind ? 'A companion will nudge you' : 'Remind me'} onClick={() => setList((p) => toggleRemind(p, h.id))} style={{ flexShrink: 0, background: 'none', border: 'none', color: h.remind ? C.glow1 : C.textDim, fontSize: 15, cursor: 'pointer', opacity: h.remind ? 1 : 0.6 }}>{h.remind ? '🔔' : '🔕'}</button>
               <button aria-label="Remove habit" onClick={() => setList((p) => removeHabit(p, h.id))} style={{ flexShrink: 0, background: 'none', border: 'none', color: C.textDim, fontSize: 15, cursor: 'pointer' }}>×</button>
-            </div>
+            </div>{held && <div style={{ marginBottom: 12 }}><PausedNote><Reword minor={minor} profile={profile} h={h} onSave={(t) => later((p) => rewordHabit(p, h.id, t))} /></PausedNote></div>}</React.Fragment>
           );
         })}
 
@@ -143,7 +163,7 @@ export default function Habits({ onBack, onChange }) {
             <Label>Popular habits</Label>
             <Row>
               {HABIT_IDEAS.map((idea) => (
-                <Chip key={idea.text} onClick={() => add(idea.text, idea.em)}>{idea.em} {idea.text}</Chip>
+                <Chip key={idea.text} onClick={() => add(idea.text, idea.em, true)}>{idea.em} {idea.text}</Chip>
               ))}
             </Row>
           </div>
@@ -154,7 +174,7 @@ export default function Habits({ onBack, onChange }) {
 }
 
 const Label = ({ children }) => (
-  <div style={{ fontSize: 10, color: C.textDim, letterSpacing: 2, textTransform: 'uppercase', margin: '2px 0 7px' }}>{children}</div>
+  <div style={{ fontSize: 11.5, color: C.textDim, letterSpacing: 2, textTransform: 'uppercase', margin: '2px 0 7px' }}>{children}</div>
 );
 const Row = ({ children }) => (
   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>{children}</div>

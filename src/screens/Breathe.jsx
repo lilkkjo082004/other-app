@@ -65,7 +65,7 @@ function Grounding() {
       ) : (
         <>
           <div style={{ fontSize: 46, marginBottom: 8 }}>{GROUND[i].em}</div>
-          <div style={{ fontSize: 54, fontWeight: 800, color: C.glow1, lineHeight: 1 }}>{GROUND[i].n}</div>
+          <div style={{ fontSize: 54, fontWeight: 800, color: C.link, lineHeight: 1 }}>{GROUND[i].n}</div>
           <div style={{ fontFamily: "'Cormorant Garamond',serif", fontSize: 22, fontWeight: 700, marginTop: 6 }}>{GROUND[i].sense}</div>
           <p style={{ fontSize: 12.5, color: C.textDim, margin: '10px 0 20px' }}>Take your time. Name them to yourself.</p>
           <button onClick={() => setI(i + 1)} className="bp" style={{ minWidth: 160 }}>{i === GROUND.length - 1 ? 'Finish' : 'Next'}</button>

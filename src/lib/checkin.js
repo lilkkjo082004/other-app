@@ -1,7 +1,15 @@
 // Daily check-in: a warm once-a-day "how are you?" that records a mood and
 // builds a (no-pressure) streak + a little mood history. Lives in the session.
-const DAY = 86400000;
-export const dayStr = (ts = Date.now()) => new Date(ts).toISOString().slice(0, 10);
+// Once a day means the person's own day, not the one in Greenwich.
+import { dayOf } from './work.js';
+export const dayStr = (ts = Date.now()) => dayOf(ts);
+const before = (day) => { const [y, m, d] = day.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d - 1)).toISOString().slice(0, 10); };
+// Days used to be counted in UTC, so an evening check-in could be saved under tomorrow.
+// One that lies ahead can only be that, and was made today. The rest stay as they are.
+export function ownDays(ci, now = Date.now()) {
+  const today = dayStr(now); if (!ci || !((ci.last || '') > today || (ci.history || []).some((h) => h.d > today))) return ci;
+  const seen = new Set(), history = (ci.history || []).map((h) => (h.d > today ? { ...h, d: today } : h)).filter((h) => !seen.has(h.d) && seen.add(h.d)); return { ...ci, last: ci.last > today ? today : ci.last, history };
+}
 
 // The mood options offered in the check-in card.
 export const CHECKIN_MOODS = [
@@ -17,7 +25,7 @@ export function checkinDue(ci) { return (ci?.last || '') !== dayStr(); }
 
 export function recordCheckin(ci, mood, note = '', now = Date.now()) {
   const today = dayStr(now);
-  const yesterday = dayStr(now - DAY);
+  const yesterday = before(today);
   const prev = ci?.last || '';
   // Re-checking the same day updates today's entry without inflating the streak.
   const streak = prev === today ? (ci?.streak || 1) : prev === yesterday ? (ci?.streak || 0) + 1 : 1;

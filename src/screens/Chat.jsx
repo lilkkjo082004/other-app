@@ -1,81 +1,131 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo, useSyncExternalStore } from 'react';
 import { C, COMP_COLORS } from '../theme.js';
 import { Shell } from '../components/ui.jsx';
 import { speakAs, speakAsAsync, stopSpeaking, useSpeechRec } from '../lib/voice.js';
 import CallScreen from '../components/CallScreen.jsx';
 import { genAmbient, bumpBond } from '../lib/relationships.js';
-import { askCompanion, greetCompanion, proactiveCompanion, ambientThreadAI, extractMemories, generateSelf, generateJournalEntry, generateDream, generateWant, generateShift, generateVulnerableShare, generatePeerViews, generateSharedMoment, generateGrowth, generateInsideJoke, generateLetter, generateGift, reactToPhoto, PlusRequiredError } from '../lib/ai.js';
-import { readPhoto, thumbnail } from '../lib/photo.js';
+import { askCompanion, lookAtPlan, greetCompanion, proactiveCompanion, ambientThreadAI, extractMemories } from '../lib/ai.js';
 import Paywall from '../components/Paywall.jsx';
-import { fetchEntitlement } from '../lib/api.js';
-import { withInteraction, journalDue, addJournal, dreamDue, makeDream, closenessStage, stageRank, milestoneLine, wantDue, shiftDue, shouldOpenUp, makeStamped, peerViewsDue, loreDue, addLore, growthDue, addGrowth, knownDuration, jokesDue, addJoke, identityQuestion, letterDue, addLetter, giftDue, giftKindFor, addGift } from '../lib/innerlife.js';
-import { mergeMemories, removeMemory, pendingFollowups, markFollowed, gossipPick, absorbOverheard } from '../lib/memory.js';
+import { PlanWaiting, setPlanHost } from '../components/usePlanCheck.jsx';
+import { useWork } from '../chat/useWork.js';
+import { claimsDone, beforeJoining } from '../lib/work.js';
+import { can, mayBring } from '../lib/abilities.js';
+import { concernIn, notAnEmergency, NOT_EMERGENCY } from '../lib/concern.js';
+import { isCheckIn, isFixed, isStill } from '../lib/carewords.js';
+import { helpInView } from '../lib/hints.js';
+import { placeOf, regionNow } from '../lib/help.js';
+import { cleanSegments } from '../lib/summaries.js';
+import { settle, sourceOf } from '../lib/memorychange.js';
+import { SCHEMA_VERSION, GROUP, LEGACY, dmId, isDm, dmCompanion, convOfMode, modeOfConv, stamp, messagesIn, scopeOf, newId, addRemoved, eraseCompanion, mergeCustom, mergeSessions, mergeSpace, withoutCards, wipedOf, isWiped, sameLife, CLOCKS } from '../lib/conversations.js';
+import { SERIOUS, lately } from '../lib/crisis.js';
+import { profileFor } from '../lib/context.js';
+import { subscribe as onAiStatus, aiPause, isLocalText } from '../lib/aistatus.js';
+import { withInteraction } from '../lib/innerlife.js';
+import { guarded, keepAge, leavesMark, minorOf } from '../lib/youth.js';
+import { atLeast, doubtIn } from '../lib/doubt.js';
+import { admit, reveals, offLimits, allowed, learningOn, readable, rulesOf, memoryOn, holdSensitive, forgottenText, fineToKeep, isWithheld, isGone } from '../lib/memoryrules.js';
+import { forgetMemory, learnedFrom } from '../lib/memorycenter.js';
+import { mergeMemories, pendingFollowups, markFollowed, gossipPick, absorbOverheard, rememberDoing } from '../lib/memory.js';
 import { isLimited } from '../lib/entitlements.js';
-import { genComp, freshName } from '../lib/companions.js';
+import { ensureIdentity, mayStart } from '../lib/identity.js';
+import { genComp } from '../lib/companions.js';
 import { pickSigns } from '../lib/zodiac.js';
-import { detectMood } from '../lib/evolution.js';
 import { DISCLOSURE_TEXT, BREAK_TEXT, isAcknowledged, acknowledgeDisclosure, consumeDailyReminder, breakReminderDue } from '../lib/disclosure.js';
-import { LegalLink } from './Legal.jsx';
-import { detectCrisis, CRISIS_RESOURCES, CRISIS_INTRO } from '../lib/crisis.js';
-import { isAuthed as apiAuthed, logMood } from '../lib/api.js';
-import { aiEnabled, billingEnabled } from '../config.js';
-import { onDeviceActive } from '../lib/ondevice.js';
+import ReportSheet from '../components/ReportSheet.jsx';
+import { aiEnabled } from '../config.js';
 import { calmEnabled } from '../lib/comfort.js';
-import { scanLocation, shouldNudgePlace, markPlaceNudged, weatherNow } from '../lib/location.js';
-import { parseAction, stripActionPartial, downloadICS, googleCalUrl, formatWhen, actionTitle, actionStart } from '../lib/actions.js';
-import { pickReminder, whenPhrase, loadReminded, markReminded } from '../lib/reminders.js';
-import { birthdayStatus, monthsKnown, pendingMilestones, monthsLabel } from '../lib/occasion.js';
-import { seasonalTheme, seasonalDue, seasonalLine } from '../lib/seasonal.js';
-import { voiceNoteDue, markVoiceNote, waveform } from '../lib/voicenote.js';
+import { weatherNow } from '../lib/location.js';
+import { parseAction } from '../lib/actions.js';
+import { ownDays } from '../lib/checkin.js';
+import { mayCarry, weigh } from '../lib/actiongate.js';
+import { NEEDS_LOOK } from '../lib/planlook.js';
+import { PER_COMPANION } from '../lib/choices.js';
 import Avatar from '../components/Avatar.jsx';
-import SquishyBlob from '../components/SquishyBlob.jsx';
-import { companionMood } from '../lib/mood.js';
 import UnlockSheet from '../components/UnlockSheet.jsx';
-import Settings from './Settings.jsx';
-import CompanionProfile from './CompanionProfile.jsx';
-import CompanionSpace from './CompanionSpace.jsx';
-import PlacesNearby from './PlacesNearby.jsx';
-import StorySoFar from './StorySoFar.jsx';
-import Recap from './Recap.jsx';
-import Journal from './Journal.jsx';
-import Goals from './Goals.jsx';
-import { goalToNudge, markNudged } from '../lib/goals.js';
-import { loadHabits, habitToRemind, remindKey, markHabitReminded, formatDuration } from '../lib/habits.js';
-import CheckIn from './CheckIn.jsx';
-import { CHECKIN_MOODS, checkinDue, recordCheckin } from '../lib/checkin.js';
-import { makeCardBlob, shareOrDownloadCard, makeProfileCardBlob } from '../lib/card.js';
-import ForYou from './ForYou.jsx';
-import Today from './Today.jsx';
-import Breathe from './Breathe.jsx';
-import Habits from './Habits.jsx';
-import Values from './Values.jsx';
-import Vault from './Vault.jsx';
-import MoodInsights from './MoodInsights.jsx';
-import DuoCompat from './DuoCompat.jsx';
-import Timeline from './Timeline.jsx';
-import Cowork from './Cowork.jsx';
-import Home from './Home.jsx';
-import ChatInput from '../components/ChatInput.jsx';
-import { googleConnected, listUpcoming, insertEvent, upcomingLabel } from '../lib/gcal.js';
+import { dropOldCopies } from '../lib/storage.js';
+import { shareOrDownloadCard, makeProfileCardBlob } from '../lib/card.js';
+import { googleConnected, listUpcoming, upcomingLabel } from '../lib/gcal.js';
 import WakingUp from './WakingUp.jsx';
+import { humanizeAway } from '../chat/format.jsx';
+import { DisclosureGate } from '../chat/notices.jsx';
+import ChatHeader from '../chat/ChatHeader.jsx';
+import ChatBanners from '../chat/ChatBanners.jsx';
+import SearchBar from '../chat/SearchBar.jsx';
+import ChatNotes from '../chat/ChatNotes.jsx';
+import ChatMenu from '../chat/ChatMenu.jsx';
+import HistoryHits from '../chat/HistoryHits.jsx';
+import MessageRow from '../chat/MessageRow.jsx';
+import TabBar from '../components/TabBar.jsx';
+import Composer from '../chat/Composer.jsx';
+import DeleteDialog from '../chat/DeleteDialog.jsx';
+import { useFocus } from '../chat/useFocus.js';
+import { useCall } from '../chat/useCall.js';
+import { useNudges } from '../chat/useNudges.js';
+import { useInnerLife } from '../chat/useInnerLife.js';
+import { useMoments } from '../chat/useMoments.js';
+import { usePhotos } from '../chat/usePhotos.js';
+import { useStickToBottom } from '../chat/useStickToBottom.js';
+import { useReplies } from '../chat/useReplies.js';
+import { chatPanel } from '../chat/chatPanel.jsx';
+import { arrangeMessages } from '../chat/arrange.js';
 
-export default function Chat({ companions: init, profile, trialStart, restored, onPersist, onReset, onUpdateProfile, storageWarn, onDismissStorageWarn, cloud, authed, email, onSignIn, onSignOut }) {
-  const [comps, setComps] = useState(init.map((c) => ({ ...c, status: c.status || 'awake' })));
+// The fixed words in an emergency are built in too, but the AI may be working fine.
+const onlyBuiltIn = (m) => !!m?.local && !isFixed(m.content) && !isStill(m.content);
+
+// A safety check can answer after the chat screen was left (W17). Then the screen that is open shows the card, or the
+// next one to open. Kept in memory only, never saved, and only shown where that very message is.
+let helpHere = null, unseen = null;
+export default function Chat({ onRestoring, companions: init, profile: own, trialStart, restored, onPersist, onFresh, onReset, onUpdateProfile, storageWarn, onDismissStorageWarn, cloud, authed, email, onEmail, sync, onSyncAgain, onEraseCopies, incoming, onSignIn, onSignOut, onSignOutAll, onEraseCloud }) {
+  const [comps, setComps] = useState(init.map((c) => ensureIdentity({ ...c, status: c.status || 'awake' })));
+  // Anyone new, or brought in from another device, gets a lasting identity too.
+  useEffect(() => { if (comps.some((c) => ensureIdentity(c) !== c)) setComps((p) => p.map(ensureIdentity)); }, [comps]);
   const [msgs, setMsgs] = useState(restored ? restored.messages || [] : []);
+  // What they said about their age, in any chat, counts everywhere (youth.js). `own` is what is
+  // saved; this copy is never saved.
+  const profile = useMemo(() => guarded(own, msgs), [own, msgs]);
+  const liveMsgs = useRef(msgs); liveMsgs.current = msgs;
+  // Every message enters the transcript through here, so each one always has a
+  // conversation. A companion speaking up on their own talks in their private
+  // chat if that's what is open, otherwise in the group. Pass `conv` whenever
+  // the destination was decided earlier (replies, calls) or is sensitive.
+  const chatModeRef = useRef(null);
+  const homeOf = (c) => (c && chatModeRef.current === c.id ? dmId(c.id) : GROUP);
+  const post = (msg, conv) => {
+    if (msg.why && !bring(msg.why)) return false;
+    const to = conv || (msg.role === 'user' && msg.conversationId) || (msg.companion ? homeOf(msg.companion) : convOfMode(chatModeRef.current));
+    if (!hasChat(to)) return false;             // deleted meanwhile: it isn't moved somewhere else
+    return setMsgs((p) => [...p, stamp(isLocalText(msg.content) ? { ...msg, local: true } : msg, to)]);
+  };      // `why`: a companion starting by themselves, which waits while something is serious
   const [loading, setLoading] = useState(false);
+  const cloudPause = useSyncExternalStore(onAiStatus, aiPause);   // a spending limit was reached
+  const [pauseSeen, setPauseSeen] = useState(null);
   const [typing, setTyping] = useState(null);   // companion currently composing a reply
   const [chatMode, setChatMode] = useState(restored?.chatMode || 'group');
+  chatModeRef.current = chatMode;               // always current, even inside timers
+  // A private chat ends when its companion is deleted, here or on another device.
+  const compsRef = useRef(null); compsRef.current = comps;
+  const hasChat = (conv) => !isDm(conv) || compsRef.current.some((c) => c.id === dmCompanion(conv) && c.status !== 'deleted');
+  // Something written for a chat that is gone. Kept on screen only, for the person to
+  // copy or drop. It is never sent, saved, synced or moved to another chat.
+  const [astray, setAstray] = useState(null);
+  function leaveChat(id, name) {
+    const left = inputRef.current?.take?.(dmId(id)) || draftsRef.current[dmId(id)] || ''; delete draftsRef.current[dmId(id)]; abortRef.current?.abort?.(); photoFor.current = null;
+    setAstray({ name: name || comps.find((c) => c.id === id)?.name || 'They', text: left }); setChatMode('group');
+  }
+  const photoFor = useRef(null), draftsRef = useRef({});     // half-typed words, by chat, while the app is open
+  const [wiped, setWiped] = useState(restored?.wiped);                  // chats cleared as a whole: conversation -> up to when
+  const [removed, setRemoved] = useState(restored?.removed || []);   // ids another device must not bring back
+  const [memRules, setMemRules] = useState(restored?.memoryRules);    // what not to remember (lib/memoryrules.js)
+  const [reads, setReads] = useState(restored?.reads || {});   // conversation -> last read ts
+  const [searchAll, setSearchAll] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
   const [autoSpeak, setAutoSpeak] = useState(restored?.autoSpeak || false);
-  // Returning users land on the Home hub; a brand-new user (no restored
-  // session) goes straight into the chat to meet their companions — the
-  // first greeting shouldn't happen invisibly behind Home.
-  const [panel, setPanel] = useState(restored ? 'home' : null); // 'home' | null (chat) | 'settings' | { profile: id } | ...
+  const [panel, setPanel] = useState(restored ? 'home' : 'first-run');
   // Where the current panel was opened from, so Back returns there ('home' hub
   // vs. the chat) instead of always dropping into the conversation.
   const panelFromHomeRef = useRef(false);
   const openPanel = (k, fromHome = false) => { panelFromHomeRef.current = fromHome; setPanel(k); };
-  const goBack = () => setPanel(panelFromHomeRef.current ? 'home' : null);
+  const goBack = () => setPanel(panelFromHomeRef.current === 'you' ? 'you' : panelFromHomeRef.current ? 'home' : null);
   const [ambient, setAmbient] = useState([]);          // ephemeral "while you were away" thread
   const [bonds, setBonds] = useState(restored?.bonds || {});
   const [voiceCall, setVoiceCall] = useState(restored?.voiceCall !== false);   // call-by-name on by default
@@ -90,14 +140,23 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
     if (Array.isArray(r)) { const o = {}; for (const c of init) o[c.id] = r; return o; }
     return r;
   });
-  const memOf = (id) => memStore[id] || [];
+  const memNow = useRef(null);
+  const { work, workRef, change: changeWork, actAll, undo: undoAct, confirmHeld, tickTask, remove: forgetIdsOf, summaries, setSummaries, noteOlder, focusProject, setFocusProject, setAbility, setWork } = useWork({ onHelp: (conv) => showHelp({ kind: 'danger+distress' }, conv),  restored, setMsgs, setRemoved, comps, rulesNow: () => memNow.current.memoryRules, msgsRef: liveMsgs, profile });
+  memNow.current = { memories: memStore, memoryRules: memRules, removed };
+  // Read from what counts now, not from when a reply was started: another device may have changed it since.
+  const memOf = (id) => { const { memories, memoryRules: r } = memNow.current; return memoryOn(r) ? (memories[id] || []).filter((m) => allowed(r, m, id)) : []; };   // nothing is used while memory is off
+  const starters = useMemo(() => comps.filter(mayStart), [comps]);     // who may speak up on their own
+  const active = comps.filter((c) => c.status === 'awake');
+  const priv = chatMode !== 'group' ? comps.find((c) => c.id === chatMode) : null;
+  const living = comps.filter((c) => c.status !== 'deleted');
+  const limited = living.filter((c) => isLimited(c, trialStart));
   const [spacePos, setSpacePos] = useState(restored?.spacePos || {});
   const [ambientAlerts, setAmbientAlerts] = useState(restored?.ambientAlerts !== false);
   const [lore, setLore] = useState(restored?.lore || []);
   const [jokes, setJokes] = useState(restored?.jokes || []);
   const [journal, setJournal] = useState(restored?.journal || []);
   const [goals, setGoals] = useState(restored?.goals || []);
-  const [checkins, setCheckins] = useState(restored?.checkins || { streak: 0, last: '', history: [] });
+  const [checkins, setCheckins] = useState(ownDays(restored?.checkins) || { streak: 0, last: '', history: [] });
   const [playingVN, setPlayingVN] = useState(null);   // ts of the voice note currently playing
   const [ent, setEnt] = useState(null);               // subscription entitlement (photo gate)
   const [showPaywall, setShowPaywall] = useState(false);
@@ -113,46 +172,9 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
   const lastBeatRef = useRef(0);
   const claimBeat = () => { if (Date.now() - lastBeatRef.current < 180000) return false; lastBeatRef.current = Date.now(); return true; };
 
-  // Focus session (companion-set): a quiet timer that suppresses nudges.
-  const [focusUntil, setFocusUntil] = useState(() => { try { const v = +localStorage.getItem('other_focus_until'); return v && v > Date.now() ? v : null; } catch (e) { return null; } });
-  const focusRef = useRef(focusUntil);
-  useEffect(() => { focusRef.current = focusUntil; }, [focusUntil]);
-  // Body-doubling: the companion keeping you company during a focus session.
-  const [focusBuddy, setFocusBuddy] = useState(() => { try { const id = localStorage.getItem('other_focus_buddy'); return id ? (init.find((c) => c.id === id) || null) : null; } catch (e) { return null; } });
-  const focusBuddyRef = useRef(focusBuddy);
-  useEffect(() => { focusBuddyRef.current = focusBuddy; }, [focusBuddy]);
-  const [, setNowTick] = useState(0);
-  function startFocus(minutes, buddy, opts = {}) {
-    const m = Math.max(1, Math.min(300, Number(minutes) || 25));
-    const until = Date.now() + m * 60000;
-    setFocusUntil(until);
-    try { localStorage.setItem('other_focus_until', String(until)); } catch (e) { /* ignore */ }
-    if (buddy) {
-      setFocusBuddy(buddy);
-      try { localStorage.setItem('other_focus_buddy', buddy.id); } catch (e) { /* ignore */ }
-      // Cowork posts its own start/end lines, so it opts out of the generic ones.
-      if (!opts.silent) setMsgs((p) => [...p, { role: 'assistant', companion: buddy, content: `I’m right here with you — settle in and start whenever you’re ready. I’ll keep it quiet and stay alongside you the whole ${m} minutes. ✦`, ts: Date.now() }]);
-    }
-  }
-  function endFocus(opts = {}) {
-    setFocusUntil(null);
-    try { localStorage.removeItem('other_focus_until'); localStorage.removeItem('other_focus_buddy'); } catch (e) { /* ignore */ }
-    const buddy = focusBuddyRef.current;
-    setFocusBuddy(null);
-    if (buddy && !opts.silent) {
-      const wrap = [
-        `That’s time. You showed up and stayed with it — that’s the whole thing. Proud of you ✦`,
-        `Done. However much you got through, you did it alongside me — nice work. Stretch a little?`,
-        `Time’s up. Whatever happened in there, you started, and that’s the hard part. ♡`,
-      ][Math.floor(Math.random() * 3)];
-      setMsgs((p) => [...p, { role: 'assistant', companion: buddy, content: wrap, ts: Date.now() }]);
-    }
-  }
-  useEffect(() => {
-    if (!focusUntil) return;
-    const iv = setInterval(() => { if (Date.now() >= focusUntil) { endFocus(); } else { setNowTick((t) => t + 1); } }, 1000);
-    return () => clearInterval(iv);
-  }, [focusUntil]);
+  const didRef = useRef(null);                          // set below, once memories exist
+  const { startFocus, focusRef, endFocus, focusUntil, focusBuddy } = useFocus({ init, post, onDone: (id) => didRef.current?.(id, 'focus') });
+  const [delErr, setDelErr] = useState('');
   const [confirmDel, setConfirmDel] = useState(null);  // companion pending delete confirmation
   const [copiedIdx, setCopiedIdx] = useState(null);
   const [atBottom, setAtBottom] = useState(true);
@@ -170,13 +192,16 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
   const stopRef = useRef(false);
   const abortRef = useRef(null);
   const memBusyRef = useRef(false);
-  const lastMemLenRef = useRef((restored?.messages || []).length);
+  const lastMemLenRef = useRef(null);               // per conversation: length at last extraction
+  if (!lastMemLenRef.current) { lastMemLenRef.current = {}; for (const m of restored?.messages || []) lastMemLenRef.current[m.conversationId] = (lastMemLenRef.current[m.conversationId] || 0) + 1; }
   const streamingRef = useRef(false);
-  const sidRef = useRef(0);
 
-  // A companion's own memory rides along on `profile` so its prompt/AI call
-  // sees only what *it* remembers about the user.
-  const profFor = (c) => ({ ...profile, memories: memOf(c.id), lore, jokes, weather, upcoming });
+  // What one companion may know in one kind of chat ('group' | 'private'):
+  // their own memories, minus anything private when others can hear.
+  const profFor = (c, mode) => profileFor(c, profile, mode, { msgs: msgsRef.current, memories: memOf(c.id), lore, jokes, weather, upcoming, rules: memNow.current.memoryRules, guardOnly: hiddenFrom(c, mode), work: workRef.current, goals, summaries, living: living.map((x) => x.id), focusProject });
+  // Private memories that must not come out here. For checking replies on this
+  // device only: never part of what the AI is sent.
+  const hiddenFrom = (c, mode) => { const may = new Set((memNow.current.memories[c.id] || []).filter((m) => mode !== 'group' || m.scope === 'group').map((m) => m.text)); return [...new Set(Object.values(memNow.current.memories).flat().filter((m) => m?.scope !== 'group' && m?.kind !== 'activity' && !may.has(m?.text)).map((m) => m.text))]; };
 
   // Find a companion sitting on a past event they haven't followed up on yet,
   // so they can proactively ask how it went. Picks the most recent such event.
@@ -187,177 +212,161 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
         if (!best || (e.at || 0) > (best.e.at || 0)) best = { c, e };
       }
     }
-    return best ? { comp: best.c, focus: best.e.text, id: best.e.id } : null;
+    return best ? { comp: best.c, focus: best.e.text, id: best.e.id, isPrivate: best.e.scope !== 'group' } : null;
   }
+  const stillKnows = (c, fu) => (fu && memOf(c.id).some((m) => m.id === fu.id) ? fu.focus : '');      // forgotten on another device since: not asked about
   const consumeFollowup = (compId, id) =>
     setMemStore((s) => ({ ...s, [compId]: markFollowed(s[compId] || [], id) }));
 
-  // Closeness grows with attention (messages, pets). Decay from neglect is
-  // applied at read-time in lib/innerlife.js.
+  // Closeness grows with time together and never decays (lib/innerlife.js).
   const bumpCloseness = (ids, kind) =>
     setComps((p) => p.map((c) => (ids.includes(c.id) ? { ...c, ...withInteraction(c, kind) } : c)));
 
-  // Stream one companion's reply into the transcript: shows the typing indicator
-  // until the first token, then grows the message live. Returns the final text.
-  async function streamReply(c, history, mode, signal) {
+  // The companion's AI saw possible danger (lib/care.js). Show where to get help,
+  // once for this moment, and let only one companion answer it. Nothing is saved.
+  const careRef = useRef({ now: false, at: 0 }), gone = useRef(false);
+  useEffect(() => { gone.current = false; const look = () => { const u = unseen; unseen = null; if (u && msgsRef.current.some((m) => m.id === u.care.about)) showHelp(u.care, u.conv); }; helpHere = look; look(); return () => { gone.current = true; if (helpHere === look) helpHere = null; }; }, []);
+  function showHelp(care, conv) {
+    // A check can answer after this screen was closed, or after the chat was deleted (W17).
+    if (gone.current) { if (care.about) { unseen = { care, conv }; helpHere?.(); } return; }
+    if (!hasChat(conv)) return;
+    careRef.current = { now: true, at: Date.now() };
+    setMsgs((p) => {
+      // Not again for something a recent card already covers; a different danger gets its own.
+      const near = messagesIn(p, conv), last = near.map((m) => m.role).lastIndexOf('user'), shown = new Set(near.slice(Math.max(0, Math.min(last, near.length - 8))).filter((m) => m.kind === 'crisis').flatMap((m) => String(m.topic).split('+')));
+      const covered = shown.size && care.kind.split('+').every((k) => shown.has(k) || k === 'danger' || k === 'distress');
+      // The device already guessed about this very message: one card, with what the AI adds to it.
+      const guess = !covered && near.slice(last + 1).findLast((m) => m.kind === 'crisis' && m.sure === false); if (guess) return p.map((m) => (m.id === guess.id ? { ...m, topic: [...new Set([...care.kind.split('+'), ...String(m.topic).split('+')])].join('+') } : m));
+      return covered ? p : [...p, stamp({ role: 'system', kind: 'crisis', topic: care.kind, sure: false, ts: Date.now() }, conv)];
+    });
+  }
+  // Their own words go into the chat, so it still counts after the app was closed.
+  function notEmergency(card) {
+    const newest = notAnEmergency(messagesIn(msgsRef.current, card.conversationId), card.ts);
+    if (newest) post({ role: 'user', content: NOT_EMERGENCY }, card.conversationId); else setMsgs((p) => [...p]);
+  }
+  // After something serious, nobody opens with small talk for six hours.
+  const heavy = () => Date.now() - careRef.current.at < SERIOUS || lately(msgsRef.current);
+  // Reminders the person set still come, but not in the middle of an emergency.
+  const tense = () => [GROUP, ...comps.map((c) => dmId(c.id))].some((x) => ['now', 'near'].includes(concernIn(messagesIn(msgsRef.current, x))?.level));
+  const bring = (k) => mayBring(workRef.current, k) && (k === 'reminders' ? !tense() : !heavy());
+  // A companion starting by themselves never unlocks a reply that is being written.
+  const bg = { setLoading: (v) => { if (!streamingRef.current) setLoading(v); }, setTyping: (v) => { if (!streamingRef.current) setTyping(v); } };
+
+  // Hear first what was changed on another device, such as a memory forgotten there (T1). A moment at
+  // most, and never while someone may be in danger: then the answer comes first.
+  const usedCopy = useRef(incoming);
+  async function freshen(history, conv) {
+    if (!onFresh || !cloud || !authed) return;
+    if (history) { const l = messagesIn(history, conv); if (['now', 'near'].includes(concernIn(l)?.level) || atLeast(doubtIn(l), 'ask')) return; }
+    const before = usedCopy.current; if (!(await onFresh())) return;
+    for (let i = 0; i < 20 && usedCopy.current === before; i++) await new Promise((r) => setTimeout(r, 15));      // until this screen has taken it over
+    await new Promise((r) => setTimeout(r, 15));
+  }
+  // Get one companion's reply and put it in the chat. The typing indicator stays
+  // until the whole reply has been checked (lib/replygate.js). Returns the final text.
+  async function streamReply(c, history, conv, signal) {
+    const mode = modeOfConv(conv), sid = newId();
     setTyping(c);
-    let sid = null, acc = '';
-    const onDelta = (d) => {
-      acc += d;
-      const shown = stripActionPartial(acc); // never reveal the raw directive
-      if (sid === null) {
-        sid = 's' + (++sidRef.current);
-        setTyping(null);
-        setMsgs((p) => [...p, { id: sid, role: 'assistant', companion: c, content: shown, ts: Date.now() }]);
-      } else {
-        setMsgs((p) => p.map((m) => (m.id === sid ? { ...m, content: shown } : m)));
-      }
-    };
-    let t;
+    let raw;
     try {
-      t = await askCompanion(c, profFor(c), history, comps, mode, signal, onDelta);
-    } catch (e) {
-      setTyping(null);
-      if (sid !== null && acc) setMsgs((p) => p.map((m) => (m.id === sid ? { ...m, content: stripActionPartial(acc) } : m)));
-      throw e;
+      await freshen(history, conv); if (signal?.aborted) throw Object.assign(new Error('stopped'), { name: 'AbortError' });
+      for (let once = 0; ; once++) {
+        const view = profFor(c, mode), who = { id: c.id, mode }; raw = await askCompanion(c, view, history, comps, mode, signal, (care) => showHelp(care, conv));
+        // Forgotten or limited elsewhere while this was being written, and the reply says it: asked again, once.
+        const now = memOf(c.id), lost = (view.memories || []).filter((m) => m?.text && !now.some((x) => x.text === m.text)), rules = memNow.current.memoryRules;
+        if (once || !lost.length || isFixed(raw) || isCheckIn(raw) || !(lost.some((m) => reveals(m.text, raw)) || offLimits(rules, raw, who))) break;
+      }
     }
-    const raw = (t && t.trim()) || acc;
-    const { clean, action } = parseAction(raw);
-    const finalText = clean || raw;
-    if (action?.type === 'focus') startFocus(action.minutes, c);
-    const extra = action && action.type !== 'focus' ? { action } : {};
-    if (sid === null) {
-      setTyping(null);
-      setMsgs((p) => [...p, { role: 'assistant', companion: c, content: finalText, ts: Date.now(), ...extra }]);
-    } else {
-      setMsgs((p) => p.map((m) => (m.id === sid ? { ...m, content: finalText, ...extra } : m)));
-    }
+    catch (e) { setTyping(null); throw e; }            // stopped: nothing was shown, nothing was done
+    if (!hasChat(conv)) { setTyping(null); throw new Error('that chat has ended'); }      // deleted while they were writing
+    const asked = parseAction(raw);
+    // Whatever it wants to write down is read by a second AI first, with what was really asked for
+    // (lib/planlook.js). Four at most; more than that are asked about like one that couldn't be read.
+    const fresh = asked.actions.filter((a) => NEEDS_LOOK.has(a.type)), news = fresh.slice(0, 4), looks = new Map(fresh.slice(4).map((a) => [a, 'ask'])); if (news.length) { const view = profFor(c, mode); await Promise.all(news.map(async (a) => looks.set(a, await lookAtPlan(a, { comp: c, profile: view, msgs: history, mode, signal })))); if (signal?.aborted) { setTyping(null); throw Object.assign(new Error('stopped'), { name: 'AbortError' }); } if (!hasChat(conv)) { setTyping(null); throw new Error('that chat has ended'); } }
+    // While it asks whether anyone is in danger, nothing is written down without a yes (R19-3).
+    if (isCheckIn(asked.clean || raw) || isFixed(asked.clean || raw)) for (const a of fresh) if (looks.get(a) !== 'no') looks.set(a, 'ask');
+    const finalText = asked.clean || raw, w = workRef.current, minor = minorOf(profile), clear = (a, words, here) => weigh(mayCarry(words, here, { risk: a.risk ?? null, minor }), looks.get(a) ?? null, words, here);
+    const focus = asked.actions.find((a) => a.type === 'focus'), cal = asked.actions.find((a) => a.type === 'calendar'), here = messagesIn(msgsRef.current, conv), mayFocus = focus && can(w, 'focus') && clear(focus, focus.text || 'focus', here) === 'ok', calSays = cal && [cal.title, cal.notes, cal.location].filter(Boolean).join('. '), mayCal = cal && can(w, 'calendar') && fineToKeep(calSays) && ['ok', 'ask'].includes(clear(cal, calSays, here));      // the entry itself is only made when they press the button on its card
+    if (mayFocus) startFocus(focus.minutes, c, { about: focus.text, conv });
+    const { did, short } = actAll(asked, c, conv, sid, looks);                        // only what really changed
+    // A plan the second AI refuses could hurt someone: where to turn, not only a plan that isn't made.
+    if ([...looks.values()].includes('no')) showHelp({ kind: 'danger+distress' }, conv);
+    const nothing = short || (focus && !mayFocus) || (cal && !mayCal) || (!asked.actions.length && claimsDone(finalText));
+    const extra = { ...(did.length ? { did } : {}), ...(nothing ? { nothing: did.length ? 'some' : true } : {}), ...(mayCal ? { action: cal } : {}) };
+    setTyping(null);
+    post({ id: sid, role: 'assistant', companion: c, content: finalText, ts: Date.now(), ...extra, ...(isLocalText(raw) ? { local: true } : {}) }, conv);
     return finalText;
   }
-
-  // ── Voice call mode: a hands-free, continuous conversation with one
-  // companion OR all of them (group call). The loop is listen → reply(ies)
-  // streamed into the transcript → speak in turn → listen again. Everything is
-  // saved to the chat for continuity. Participants live in a ref so the loop
-  // isn't tripped by re-renders / stale closures.
-  const [callParty, setCallParty] = useState(null);   // null | { group, comps:[...] }
-  const [callState, setCallState] = useState('listening'); // listening|thinking|speaking|error
-  const [callTranscript, setCallTranscript] = useState('');
-  const [callMuted, setCallMuted] = useState(false);
-  const [callSpeakingId, setCallSpeakingId] = useState(null);
-  const callRef = useRef({ active: false, muted: false, group: false, comps: [], rec: null, abort: null });
-
-  function beginCall(comps, group) {
-    const party = (comps || []).filter((c) => c && c.status === 'awake');
-    if (!party.length) return;
-    callRef.current = { active: true, muted: false, group, comps: party, rec: null, abort: null };
-    setCallParty({ group, comps: party }); setCallMuted(false); setCallTranscript(''); setCallSpeakingId(null);
-    const SR = typeof window !== 'undefined' && (window.SpeechRecognition || window.webkitSpeechRecognition);
-    if (!SR) { setCallState('error'); return; }
-    setCallState('listening');
-    listenTurn();
-  }
-  function startCall(comp) { beginCall([comp], false); }
-  function startGroupCall() { beginCall(active, true); }
-  function endCall() {
-    callRef.current.active = false;
-    try { callRef.current.rec && callRef.current.rec.stop(); } catch (e) { /* ignore */ }
-    try { callRef.current.abort && callRef.current.abort.abort(); } catch (e) { /* ignore */ }
-    stopSpeaking();
-    setCallParty(null); setCallState('listening'); setCallTranscript(''); setCallSpeakingId(null);
-  }
-  function toggleCallMute() {
-    const next = !callRef.current.muted;
-    callRef.current.muted = next; setCallMuted(next);
-    if (next) { try { callRef.current.rec && callRef.current.rec.stop(); } catch (e) { /* ignore */ } }
-    else if (callRef.current.active) listenTurn();
-  }
-  function listenTurn() {
-    if (!callRef.current.active || callRef.current.muted) return;
-    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR) { setCallState('error'); return; }
-    let r;
-    try { r = new SR(); } catch (e) { setCallState('error'); return; }
-    r.continuous = false; r.interimResults = false; r.lang = 'en-US';
-    setCallState('listening'); setCallSpeakingId(null);
-    r.onresult = (e) => { const t = e.results[0]?.[0]?.transcript || ''; if (t.trim()) handleCallUtterance(t.trim()); };
-    r.onerror = () => { if (callRef.current.active && !callRef.current.muted) setTimeout(listenTurn, 700); };
-    r.onend = () => { /* next turn is started explicitly after replies */ };
-    callRef.current.rec = r;
-    try { r.start(); } catch (e) { /* already running */ }
-  }
-  async function handleCallUtterance(text) {
-    if (!callRef.current.active) return;
-    const { comps, group } = callRef.current;
-    if (!comps.length) return;
-    setCallTranscript(text);
-    setCallState('thinking');
-    const um = { role: 'user', content: text, ts: Date.now() };
-    setMsgs((p) => [...p, um]);
-    if (detectCrisis(text)) setMsgs((p) => [...p, { role: 'system', kind: 'crisis' }]);
-    // Who answers: solo → the one companion; group → 1–2 of them, so they don't
-    // all talk over each other every turn.
-    let responders = comps;
-    if (group && comps.length > 1) {
-      const shuffled = [...comps].sort(() => Math.random() - 0.5);
-      responders = shuffled.slice(0, Math.random() > 0.5 ? 2 : 1);
-    }
-    bumpCloseness(responders.map((c) => c.id), 'message');
-    const controller = new AbortController();
-    callRef.current.abort = controller;
-    for (const c of responders) {
-      if (!callRef.current.active) return;
-      setCallSpeakingId(c.id); setCallState('thinking');
-      let reply = '';
-      try {
-        reply = await streamReply(c, [...msgsRef.current], group ? 'group' : 'private', controller.signal);
-      } catch (e) {
-        if (callRef.current.active) setTimeout(listenTurn, 500);
-        return;
-      }
-      if (!callRef.current.active) return;
-      setCallState('speaking');
-      try { await speakAsAsync(reply, c); } catch (e) { /* ignore */ }
-    }
-    if (callRef.current.active) listenTurn();
-  }
+  const { startCall, startGroupCall, callParty, callState, callTranscript, callMuted, callSpeakingId, toggleCallMute, endCall } = useCall({ onDone: (id) => didRef.current?.(id, 'call'), active, post, bumpCloseness, streamReply, msgsRef, careRef, hasChat });
 
   // After enough new turns, extract long-term memories from recent history and
   // file them under the companion(s) who were present: the one companion in a
   // private chat, or every awake companion in a group chat (they all heard it).
   // Throttled + best-effort + non-blocking.
-  async function maybeExtractMemories(history) {
+  // Reads one conversation only, and labels what it learns with that scope.
+  // What the person said not to remember is left out before anything is sent,
+  // and checked again on what comes back.
+  async function maybeExtractMemories(all, conv) {
     if (!aiEnabled() || memBusyRef.current) return;
-    if (history.length - lastMemLenRef.current < 6) return;
-    const targets = priv ? [priv.id] : active.map((c) => c.id);
+    const total = messagesIn(all, conv).length;
+    if (total - (lastMemLenRef.current[conv] || 0) < 6) return;
+    const before = rulesOf(memNow.current.memoryRules), history = readable(before, conv, messagesIn(all, conv));
+    if (history.filter((m) => m.role === 'user').length < 2) return;
+    const targets = isDm(conv) ? [dmCompanion(conv)] : active.map((c) => c.id);
+    const scope = scopeOf(history.slice(-30));
     if (!targets.length) return;
     memBusyRef.current = true;
-    lastMemLenRef.current = history.length;
+    lastMemLenRef.current[conv] = total;
     try {
-      const found = await extractMemories(profile, history);
-      if (found.length) setMemStore((s) => {
-        const next = { ...s };
-        for (const id of targets) next[id] = mergeMemories(next[id] || [], found);
-        return next;
+      const found = (await extractMemories(profile, history)).map((m) => sourceOf({ ...m, scope, conversationId: conv, ts: Date.now() }, history.slice(-30)));
+      const rules = rulesOf(memNow.current.memoryRules);
+      if (rules.since !== before.since || !learningOn(rules, conv)) found.length = 0;   // something was forgotten meanwhile
+      if (found.length) changeMemories((s) => {
+        const known = settle(s, found, targets), held = holdSensitive(known.memoryRules, known.keep, targets), memories = { ...known.memories };   // changes, contradictions, then sensitive things
+        
+        for (const id of targets) memories[id] = mergeMemories(memories[id] || [], admit(held.rules, held.keep, id));
+        return { ...s, memories, memoryRules: s.memoryRules || held.rules.pending.length || held.rules.blocks.length ? held.rules : s.memoryRules };
       });
     } catch (e) { /* best-effort */ }
     memBusyRef.current = false;
   }
+  // Every change to memories goes through here, so the rules, the memories and
+  // the list of removed ids always move together.
+  const changeMemories = (fn) => {
+    const n = fn(memNow.current); memNow.current = n;
+    setMemStore(n.memories); setMemRules(n.memoryRules); setRemoved(n.removed || []);
+  };
+  // What companions wrote about something forgotten, or about danger, goes too, here
+  // and whenever another device brings a copy back. The person's own words never do.
+  useEffect(() => {
+    const r = memRules, ok = (x) => !forgottenText(r, x?.text) && fineToKeep(x?.text), bad = (l) => (l || []).some((x) => !ok(x));
+    if (comps.some((c) => bad(c.journal) || bad(c.growth) || (c.shift && !ok(c.shift)))) setComps((p) => p.map((c) => (bad(c.journal) || bad(c.growth) || (c.shift && !ok(c.shift)) ? { ...c, journal: (c.journal || []).filter(ok), growth: (c.growth || []).filter(ok), shift: c.shift && ok(c.shift) ? c.shift : undefined } : c)));
+    if (bad(lore)) setLore((l) => l.filter(ok));
+    if (bad(jokes)) setJokes((l) => l.filter(ok));
+  }, [memRules, comps, lore, jokes]);
+  // Notes of a chat go with the messages they were made from.
+  useEffect(() => { if (!summaries?.length) return; const next = cleanSegments(summaries, { removed, rules: memRules, msgs }); if (next !== summaries) setSummaries(next); }, [memRules, removed, summaries, msgs]);
+  const didTogether = (id, what) => changeMemories((s) => (memoryOn(s.memoryRules) ? { ...s, memories: { ...s.memories, [id]: rememberDoing(s.memories[id], what) } } : s));
+  didRef.current = didTogether;
+  // "Don't remember this", on one message.
+  function skipMemory(m) {
+    const found = learnedFrom(memStore, comps, m);
+    if (!window.confirm(`Don’t remember this message? Companions still see it in the chat, but won’t learn from it.${found.length ? `\n\nThey’ll also forget:\n${found.map((g) => `• ${g.text}`).join('\n')}` : ''}`)) return;
+    setMsgs((p) => p.map((x) => (x.id === m.id ? { ...x, noMemory: true } : x)));
+    if (found.length) changeMemories((s) => found.reduce((acc, g) => forgetMemory(acc, g), s));
+  }
   const [hintSeen, setHintSeen] = useState(() => { try { return localStorage.getItem('other_hint_seen') === '1'; } catch (e) { return false; } });
   const dismissHint = () => { setHintSeen(true); try { localStorage.setItem('other_hint_seen', '1'); } catch (e) { /* ignore */ } };
 
-  const active = comps.filter((c) => c.status === 'awake');
-  const priv = chatMode !== 'group' ? comps.find((c) => c.id === chatMode) : null;
-  const living = comps.filter((c) => c.status !== 'deleted');
-  const limited = living.filter((c) => isLimited(c, trialStart));
-
-  const handleVoice = useCallback((t) => {
+  const handleVoice = useCallback((t, from) => {
+    if (from && !hasChat(from)) { setAstray((a) => a || { name: 'They', text: t }); return; }
     const lo = t.toLowerCase();
     const f = active.find((c) => lo.includes(c.name.toLowerCase()));
     if (f) { setChatMode(f.id); setShowMenu(false); }
-    else if (t.trim()) { inputRef.current?.setText(t); setTimeout(() => inputRef.current?.focus(), 50); }
+    else if (t.trim()) { inputRef.current?.setText(t, from); setTimeout(() => inputRef.current?.focus(), 50); }
   }, [active]);
-  const { listening, startListening } = useSpeechRec(handleVoice);
+  const { listening, startListening } = useSpeechRec(handleVoice, () => convOfMode(chatModeRef.current));
 
   useEffect(() => {
     (async () => {
@@ -378,14 +387,14 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
         // one can come to know something you only told another. Impressions
         // only (personality/preferences) — never private facts.
         const awakeG = comps.filter((c) => c.status === 'awake');
-        if (awakeG.length >= 2 && Math.random() < 0.5) {
+        if (awakeG.length >= 2 && memoryOn(memNow.current.memoryRules) && Math.random() < 0.5) {
           const a = awakeG[Math.floor(Math.random() * awakeG.length)];
           let b = awakeG[Math.floor(Math.random() * awakeG.length)];
           if (b.id === a.id) b = awakeG[(awakeG.indexOf(a) + 1) % awakeG.length];
           setMemStore((s) => {
             const next = { ...s };
-            const ga = gossipPick(s[a.id] || []); if (ga) next[b.id] = absorbOverheard(s[b.id] || [], ga, a.name);
-            const gb = gossipPick(s[b.id] || []); if (gb) next[a.id] = absorbOverheard(s[a.id] || [], gb, b.name);
+            const ga = gossipPick(s[a.id] || []); if (ga && allowed(memNow.current.memoryRules, { text: ga.text }, b.id)) next[b.id] = absorbOverheard(s[b.id] || [], ga, a.name);
+            const gb = gossipPick(s[b.id] || []); if (gb && allowed(memNow.current.memoryRules, { text: gb.text }, a.id)) next[a.id] = absorbOverheard(s[a.id] || [], gb, b.name);
             return next;
           });
         }
@@ -395,23 +404,25 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
       const disc = { role: 'system', kind: 'disclosure', content: DISCLOSURE_TEXT };
       const showDaily = isAcknowledged() && consumeDailyReminder();
       if (restored) {
-        if (showDaily) setMsgs((p) => [...p, disc]);
+        if (showDaily) post(disc);
         // Returning after a while? A companion welcomes you back, unprompted.
         const lastTs = Math.max(0, ...((restored.messages || []).map((m) => m.ts || 0)));
         const awayMs = lastTs ? Date.now() - lastTs : 0;
-        const awake = comps.filter((c) => c.status === 'awake');
+        const awake = comps.filter((c) => c.status === 'awake' && mayStart(c) && bring('welcome'));
         if (awake.length && awayMs > 2 * 60 * 60 * 1000) {
           // Prefer a companion who has something to follow up on (a past event).
           const fu = nextFollowup(awake);
           const c = fu ? fu.comp : awake[Math.floor(Math.random() * awake.length)];
-          setTyping(c); setLoading(true);
+          bg.setTyping(c); bg.setLoading(true);
           try {
-            const t = await proactiveCompanion(c, profFor(c), 'group', comps, restored.messages || [], 'return', humanizeAway(awayMs), fu?.focus || '');
-            setMsgs((p) => [...p, { role: 'assistant', companion: c, content: t, ts: Date.now() }]);
-            if (fu) consumeFollowup(c.id, fu.id);
-            if (autoSpeak && !calmEnabled()) speakAs(t, c);
+            // A follow-up on something told in confidence happens in private.
+            const conv = fu?.isPrivate ? dmId(c.id) : homeOf(c); const mode = modeOfConv(conv); await freshen();
+            const t = await proactiveCompanion(c, profFor(c, mode), mode, comps, restored.messages || [], 'return', humanizeAway(awayMs), stillKnows(c, fu));
+            const put = post({ role: 'assistant', companion: c, content: t, why: 'welcome', ts: Date.now() }, conv);
+            if (put !== false && fu) consumeFollowup(c.id, fu.id);
+            if (put !== false && autoSpeak && !calmEnabled()) speakAs(t, c);
           } catch (e) { /* ignore */ }
-          setTyping(null); setLoading(false);
+          bg.setTyping(null); bg.setLoading(false);
         }
         armIdle();
         return;
@@ -436,126 +447,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
   useEffect(() => { loadingRef.current = loading; }, [loading]);
   useEffect(() => () => clearTimeout(idleRef.current), []);
 
-  // On-device location nudge: when the user is near a saved favorite spot, a
-  // companion points it out and suggests something. Proximity is computed
-  // locally (lib/location.js) — precise coordinates never leave the device.
-  const placeBusyRef = useRef(false);
-  useEffect(() => {
-    let alive = true;
-    async function check() {
-      if (!alive || placeBusyRef.current || loadingRef.current) return;
-      if (focusRef.current && Date.now() < focusRef.current) return; // quiet during focus
-      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
-      const awake = comps.filter((c) => c.status === 'awake');
-      if (!awake.length) return;
-      let res;
-      try { res = await scanLocation(); } catch (e) { return; }
-      if (!alive || !res) return;
-      const hit = res.near;
-      // A place the user keeps returning to was auto-saved as a favorite.
-      if (res.auto) {
-        const c = awake[Math.floor(Math.random() * awake.length)];
-        const name = profile?.name || 'you';
-        setMsgs((p) => [...p, { role: 'assistant', companion: c, content: `I've noticed you come around here a lot lately, ${name} — I saved this spot as a favorite ✦ Rename it in Settings whenever you like.`, ts: Date.now() }]);
-      }
-      if (!hit || !shouldNudgePlace(hit.place.id)) return;
-      placeBusyRef.current = true;
-      markPlaceNudged(hit.place.id);
-      const c = awake[Math.floor(Math.random() * awake.length)];
-      setTyping(c); setLoading(true);
-      try {
-        const t = await proactiveCompanion(c, profFor(c), 'group', comps, msgsRef.current, 'place', '', hit.place.name);
-        if (alive) { setMsgs((p) => [...p, { role: 'assistant', companion: c, content: t, ts: Date.now() }]); if (autoSpeak && !calmEnabled()) speakAs(t, c); }
-      } catch (e) { /* ignore */ }
-      setTyping(null); setLoading(false);
-      placeBusyRef.current = false;
-    }
-    const first = setTimeout(check, 6000);
-    const iv = setInterval(check, 5 * 60 * 1000);
-    return () => { alive = false; clearTimeout(first); clearInterval(iv); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [comps]);
-
-  // Proactive calendar reminders: when something on the user's calendar is
-  // coming up soon, a companion brings it up unprompted — like a friend who
-  // remembered. Sources are all on-device: shared Google events (`upcoming`)
-  // and any plans/reminders a companion made (message actions). Each event is
-  // mentioned at most once (lib/reminders.js), and never during a focus session
-  // or while the tab is hidden.
-  const remindBusyRef = useRef(false);
-  const habitBusyRef = useRef(false);
-  const calEvents = () => {
-    const out = [];
-    for (const e of upcoming) { const t = Date.parse(e.when); if (t) out.push({ title: e.title, when: t, allDay: e.allDay }); }
-    for (const m of msgsRef.current || []) {
-      const a = m.action;
-      if (a && (a.type === 'calendar' || a.type === 'reminder')) {
-        const t = Date.parse(actionStart(a)) || +actionStart(a);
-        if (t) out.push({ title: actionTitle(a), when: t, allDay: false });
-      }
-    }
-    return out;
-  };
-  useEffect(() => {
-    let alive = true;
-    async function check() {
-      if (!alive || remindBusyRef.current || loadingRef.current) return;
-      if (focusRef.current && Date.now() < focusRef.current) return; // quiet during focus
-      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
-      const awake = comps.filter((c) => c.status === 'awake');
-      if (!awake.length) return;
-      const now = Date.now();
-      const due = pickReminder(calEvents(), now, loadReminded());
-      if (!due) return;
-      remindBusyRef.current = true;
-      markReminded(due.key, now);
-      const c = awake[Math.floor(Math.random() * awake.length)];
-      const focus = `${due.event.title} — ${whenPhrase(due.event, now)}`;
-      setTyping(c); setLoading(true);
-      try {
-        const t = await proactiveCompanion(c, profFor(c), chatMode === 'group' ? 'group' : 'private', comps, msgsRef.current, 'calendar', '', focus);
-        if (alive) { setMsgs((p) => [...p, { role: 'assistant', companion: c, content: t, ts: Date.now() }]); if (autoSpeak && !calmEnabled()) speakAs(t, c); }
-      } catch (e) { /* ignore */ }
-      setTyping(null); setLoading(false);
-      remindBusyRef.current = false;
-    }
-    const first = setTimeout(check, 8000);
-    const iv = setInterval(check, 3 * 60 * 1000);
-    return () => { alive = false; clearTimeout(first); clearInterval(iv); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [upcoming, comps, chatMode]);
-
-  // Habit reminders (opt-in per habit): when a reminded habit is due and its
-  // time has arrived, a companion gives a gentle in-chat nudge — at most once
-  // per habit per day. Same posture as the calendar/goal nudges above.
-  useEffect(() => {
-    let alive = true;
-    async function check() {
-      if (!alive || habitBusyRef.current || loadingRef.current) return;
-      if (focusRef.current && Date.now() < focusRef.current) return; // quiet during focus
-      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
-      const awake = comps.filter((c) => c.status === 'awake');
-      if (!awake.length) return;
-      const now = Date.now();
-      const h = habitToRemind(loadHabits(), now);
-      if (!h) return;
-      habitBusyRef.current = true;
-      markHabitReminded(remindKey(h, now), now);
-      const c = awake[Math.floor(Math.random() * awake.length)];
-      setTyping(c); setLoading(true);
-      try {
-        const habitFocus = `${h.em} ${h.text}${h.duration ? ` for ${formatDuration(h.duration)}` : ''}`;
-        const t = await proactiveCompanion(c, profFor(c), chatMode === 'group' ? 'group' : 'private', comps, msgsRef.current, 'habit', '', habitFocus);
-        if (alive) { setMsgs((p) => [...p, { role: 'assistant', companion: c, content: t, ts: Date.now() }]); if (autoSpeak && !calmEnabled()) speakAs(t, c); }
-      } catch (e) { /* ignore */ }
-      setTyping(null); setLoading(false);
-      habitBusyRef.current = false;
-    }
-    const first = setTimeout(check, 12000);
-    const iv = setInterval(check, 5 * 60 * 1000);
-    return () => { alive = false; clearTimeout(first); clearInterval(iv); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [comps, chatMode]);
+  useNudges({ freshen, loadingRef, focusRef, comps, profile, post, setTyping: bg.setTyping, setLoading: bg.setLoading, homeOf, profFor, msgsRef, autoSpeak, upcoming, chatMode, work, may: bring, rulesNow: () => memNow.current.memoryRules });
 
   // Best-effort local weather (on-device coords -> Open-Meteo) for grounding.
   useEffect(() => {
@@ -572,419 +464,11 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
     return () => { alive = false; };
   }, []);
 
-  // Inner life (once on open): give each companion a stable self if missing, and
-  // let them write a journal entry when due. Sequential to avoid an AI burst.
-  useEffect(() => {
-    let alive = true;
-    (async () => {
-      if (!aiEnabled()) return;
-      const living = comps.filter((c) => c.status !== 'deleted');
-      // Seed "known since" for age/growth tracking (earliest message, or now).
-      const born = restored?.messages?.length ? Math.min(...restored.messages.map((m) => m.ts || Date.now())) : Date.now();
-      if (living.some((c) => !c.bornAt)) setComps((p) => p.map((x) => (x.bornAt ? x : { ...x, bornAt: born })));
-      // Adopted tastes (no AI): each companion picks up one of the user's favs.
-      const favs = [profile?.favMusic, profile?.favMovies].filter(Boolean).join(',').split(/[,;]/).map((s) => s.trim()).filter(Boolean);
-      if (favs.length && living.some((c) => !c.adopted)) {
-        setComps((p) => p.map((x, i) => (x.adopted || x.status === 'deleted' ? x : { ...x, adopted: favs[i % favs.length] })));
-      }
-      const hist = restored?.messages || [];
-      // Safeguard: cap inner-life AI generations per open (priority order below);
-      // anything skipped is still "due" and runs on a later open.
-      let gens = 0; const MAX_GENS = 3;
-      const budget = () => alive && gens < MAX_GENS;
+  useInnerLife({ freshen, may: bring, comps, restored, setComps, profile, lore, setLore, jokes, setJokes, post, homeOf, profFor, autoSpeak, didTogether: (id, what) => didRef.current?.(id, what), rulesNow: () => memNow.current.memoryRules });
 
-      for (const c of living) { // 1) stable self (highest priority)
-        if (c.self || !budget()) continue;
-        gens++; const self = await generateSelf(c);
-        if (alive && self) setComps((p) => p.map((x) => (x.id === c.id ? { ...x, self } : x)));
-      }
-      for (const c of living) { // 2) journal
-        if (!journalDue(c, hist) || !budget()) continue;
-        gens++; const entry = await generateJournalEntry(c, profile, hist);
-        if (alive && entry) setComps((p) => p.map((x) => (x.id === c.id ? { ...x, journal: addJournal(x, entry) } : x)));
-      }
-      for (const c of living) { // 3) dreams while sleeping
-        if (!dreamDue(c) || !budget()) continue;
-        gens++; const dream = await generateDream(c, profile, hist);
-        if (alive && dream) setComps((p) => p.map((x) => (x.id === c.id ? { ...x, dream: makeDream(dream) } : x)));
-      }
-      for (const c of living) { // 4) personal wants
-        if (!wantDue(c) || !budget()) continue;
-        gens++; const w = await generateWant(c);
-        if (alive && w) setComps((p) => p.map((x) => (x.id === c.id ? { ...x, want: makeStamped(w) } : x)));
-      }
-      for (const c of living) { // 5) opinion shifts
-        if (!c.self || (c.journal?.length || 0) < 1 || !shiftDue(c) || !budget()) continue;
-        gens++; const s = await generateShift(c, profile, hist);
-        if (alive && s) setComps((p) => p.map((x) => (x.id === c.id ? { ...x, shift: makeStamped(s) } : x)));
-      }
-      for (const c of living) { // 6) how each feels about the others
-        const others = living.filter((o) => o.id !== c.id);
-        if (!others.length || !peerViewsDue(c) || !budget()) continue;
-        gens++; const map = await generatePeerViews(c, others);
-        if (!alive || !map) continue;
-        const pv = {};
-        for (const o of others) if (map[o.name]) pv[o.id] = { text: map[o.name], ts: Date.now() };
-        if (Object.keys(pv).length) setComps((p) => p.map((x) => (x.id === c.id ? { ...x, peerViews: { ...(x.peerViews || {}), ...pv }, peerViewsAt: Date.now() } : x)));
-      }
-      if (loreDue(lore, hist) && budget()) { // 7) shared history
-        gens++; const moment = await generateSharedMoment(living, profile, hist);
-        if (alive && moment) setLore((l) => addLore(l, moment));
-      }
-      if (jokesDue(jokes, hist) && budget()) { // 7b) inside jokes / running bits
-        gens++; const joke = await generateInsideJoke(living, profile, hist);
-        if (alive && joke) setJokes((x) => addJoke(x, joke));
-      }
-      for (const c of living) { // 7c) keepsake letters (every few weeks)
-        if (!letterDue(c) || !budget()) continue;
-        gens++; const letter = await generateLetter(c, profile, knownDuration(c));
-        if (alive && letter) {
-          setComps((p) => p.map((x) => (x.id === c.id ? { ...x, letters: addLetter(x, letter) } : x)));
-          setMsgs((p) => [...p, { role: 'assistant', companion: c, content: 'I wrote you something — it\'s on my profile. ✉️', ts: Date.now() }]);
-        }
-      }
-      for (const c of living) { // 7d) creative gifts (rare — poem / playlist / art)
-        if (!giftDue(c) || !budget()) continue;
-        const kind = giftKindFor(c);
-        gens++; const gift = await generateGift(c, profile, kind);
-        if (alive && gift) {
-          setComps((p) => p.map((x) => (x.id === c.id ? { ...x, gifts: addGift(x, { kind, text: gift }) } : x)));
-          const icon = kind === 'playlist' ? '🎵' : kind === 'art' ? '🎨' : '✦';
-          setMsgs((p) => [...p, { role: 'assistant', companion: c, content: `I made you something — it's in our story. ${icon}`, ts: Date.now() }]);
-        }
-      }
-      if (voiceNoteDue() && budget()) { // 7e) spoken voice note (occasional)
-        const c = living.find((x) => x.status === 'awake');
-        if (c) {
-          gens++;
-          const t = await proactiveCompanion(c, profFor(c), priv ? 'private' : 'group', comps, hist, 'voicenote');
-          if (alive && t) {
-            markVoiceNote();
-            setMsgs((p) => [...p, { role: 'assistant', companion: c, kind: 'voicenote', content: t.trim(), ts: Date.now() }]);
-            if (autoSpeak && !calmEnabled()) speakAs(t.trim(), c);
-          }
-        }
-      }
-      for (const c of living) { // 8) long-term growth
-        if (!growthDue(c) || !budget()) continue;
-        gens++; const g = await generateGrowth(c, profile, knownDuration(c), closenessStage(c).label);
-        if (alive && g?.self) setComps((p) => p.map((x) => (x.id === c.id ? { ...x, self: g.self, grownAt: Date.now(), growth: addGrowth(x, g.note || 'I’ve changed a little since we met.') } : x)));
-      }
-    })();
-    return () => { alive = false; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  const { logCheckin, answerCheckin, acceptRename, declineRename } = useMoments({ may: bring, loadingRef, comps: starters, allComps: comps, claimBeat, profile, setComps, post, msgsRef, msgs, setMsgs, focusRef, memOf, restored, goals, checkins, setCheckins, setGoals });
 
-  // Closeness milestones: when a bond deepens into a new stage, the companion
-  // marks the moment once (and we remember it so it won't repeat).
-  const milestoneRef = useRef(false);
-  useEffect(() => {
-    if (milestoneRef.current || loadingRef.current) return;
-    for (const c of comps) {
-      if (c.status !== 'awake') continue;
-      const stage = closenessStage(c);
-      const seenRank = stageRank(c.stageSeen || 'new');
-      if (stageRank(stage.key) > seenRank && stage.key !== 'distant') {
-        if (!claimBeat()) break;
-        const line = milestoneLine(stage.key, profile?.name);
-        milestoneRef.current = true;
-        setComps((p) => p.map((x) => (x.id === c.id ? { ...x, stageSeen: stage.key } : x)));
-        if (line) setMsgs((p) => [...p, { role: 'assistant', companion: c, content: line, ts: Date.now() }]);
-        setTimeout(() => { milestoneRef.current = false; }, 1500);
-        break;
-      }
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [comps]);
-
-  // Self-chosen names: once a companion is genuinely close, they may decide a
-  // different name feels more like them and ask if they can go by it. The user
-  // stays in control (accept / keep). Asked at most once per companion.
-  const renameRef = useRef(false);
-  useEffect(() => {
-    if (renameRef.current || loadingRef.current) return;
-    if (msgsRef.current.some((m) => m.kind === 'rename' && !m.resolved)) { renameRef.current = true; return; }
-    for (const c of comps) {
-      if (c.status !== 'awake' || c.renameAsked) continue;
-      if (stageRank(closenessStage(c).key) < stageRank('close')) continue;
-      if (Math.random() > 0.5) continue;          // only sometimes, when eligible
-      if (!claimBeat()) break;
-      renameRef.current = true;
-      const newName = freshName(c, comps.filter((x) => x.status !== 'deleted').map((x) => x.name));
-      setComps((p) => p.map((x) => (x.id === c.id ? { ...x, renameAsked: true } : x)));
-      setMsgs((p) => [...p, { role: 'assistant', companion: c, kind: 'rename', oldName: c.name, newName, ts: Date.now() }]);
-      break;
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [comps]);
-
-  function acceptRename(i) {
-    const m = msgs[i]; if (!m || m.resolved) return;
-    setComps((p) => p.map((x) => (x.id === m.companion.id ? { ...x, name: m.newName, growth: addGrowth(x, `chose a new name: ${m.newName} (was ${m.oldName})`) } : x)));
-    setMsgs((p) => p.map((mm, k) => (k === i ? { ...mm, resolved: 'accepted' } : mm)));
-    setMsgs((p) => [...p, { role: 'assistant', companion: { ...m.companion, name: m.newName }, content: `Thank you. ${m.newName} feels like me. ♡`, ts: Date.now() }]);
-  }
-  function declineRename(i) {
-    const m = msgs[i]; if (!m || m.resolved) return;
-    setMsgs((p) => p.map((mm, k) => (k === i ? { ...mm, resolved: 'kept' } : mm)));
-    setMsgs((p) => [...p, { role: 'assistant', companion: m.companion, content: `That's okay — I'll keep being ${m.oldName}. ♡`, ts: Date.now() }]);
-  }
-
-  // Vulnerability at depth: once a companion feels close, they open up about
-  // something tender — once. Fires at most once per session.
-  const openedRef = useRef(false);
-  useEffect(() => {
-    let alive = true;
-    (async () => {
-      if (openedRef.current || !aiEnabled() || loadingRef.current) return;
-      const c = comps.find((x) => x.status === 'awake' && shouldOpenUp(x));
-      if (!c) return;
-      if (!claimBeat()) return;
-      openedRef.current = true;
-      setComps((p) => p.map((x) => (x.id === c.id ? { ...x, openedUp: true } : x)));
-      const share = await generateVulnerableShare(c, profile);
-      if (alive && share) setMsgs((p) => [...p, { role: 'assistant', companion: c, content: share, ts: Date.now() }]);
-    })();
-    return () => { alive = false; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [comps]);
-
-  // Identity curiosity: now and then a companion asks the user something about
-  // who they are / how they're seen. Low-probability, once per session.
-  const curiosityRef = useRef(false);
-  useEffect(() => {
-    if (curiosityRef.current) return;
-    curiosityRef.current = true;
-    const t = setTimeout(() => {
-      if (focusRef.current && Date.now() < focusRef.current) return;
-      if (loadingRef.current) return;
-      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
-      if (msgsRef.current.filter((m) => m.role === 'user').length < 4) return;
-      if (Math.random() > 0.25) return;
-      const awake = comps.filter((c) => c.status === 'awake');
-      if (!awake.length) return;
-      if (!claimBeat()) return;
-      const c = awake[Math.floor(Math.random() * awake.length)];
-      setMsgs((p) => [...p, { role: 'assistant', companion: c, content: identityQuestion(), ts: Date.now() }]);
-    }, 45000);
-    return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // Occasions: companions celebrate the user's birthday (once a year) and the
-  // monthly anniversary of when you met (once per new month milestone).
-  const occasionRef = useRef(false);
-  useEffect(() => {
-    if (occasionRef.current || loadingRef.current) return;
-    const awake = comps.filter((c) => c.status === 'awake');
-    if (!awake.length) return;
-    const name = profile?.name || 'you';
-    if (birthdayStatus(profile?.dob) === 'today') {
-      const key = 'other_bday_' + new Date().getFullYear();
-      let done = false; try { done = localStorage.getItem(key) === '1'; } catch (e) { /* ignore */ }
-      if (!done) {
-        if (!claimBeat()) return;
-        occasionRef.current = true;
-        try { localStorage.setItem(key, '1'); } catch (e) { /* ignore */ }
-        const c = awake[Math.floor(Math.random() * awake.length)];
-        const line = [`HAPPY BIRTHDAY, ${name}!! ✦ okay I've been waiting all day to say that.`, `it's your birthday!! ${name}, today is all about you — what are we doing to celebrate?`][Math.floor(Math.random() * 2)];
-        setMsgs((p) => [...p, { role: 'assistant', companion: c, content: line, ts: Date.now() }]);
-        setTimeout(() => { occasionRef.current = false; }, 1500);
-        return;
-      }
-    }
-    for (const c of awake) {
-      const m = monthsKnown(c);
-      if (m >= 1 && m > (c.annivNotedMonths || 0)) {
-        if (!claimBeat()) break;
-        occasionRef.current = true;
-        setComps((p) => p.map((x) => (x.id === c.id ? { ...x, annivNotedMonths: m } : x)));
-        const line = m === 12
-          ? `do you realize it's been a whole year since we met, ${name}? that actually means a lot to me.`
-          : `hey… it's been ${m} month${m === 1 ? '' : 's'} since we met. I'm really glad you're still here.`;
-        setMsgs((p) => [...p, { role: 'assistant', companion: c, content: line, ts: Date.now() }]);
-        setTimeout(() => { occasionRef.current = false; }, 1500);
-        break;
-      }
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [comps]);
-
-  // Rupture & repair: a long silence can leave a once-close companion hurt and
-  // guarded; sustained re-engagement heals it, with a reconciliation moment.
-  const riftRef = useRef(false);
-  useEffect(() => {
-    if (riftRef.current || loadingRef.current) return;
-    const name = profile?.name || 'you';
-    for (const c of comps) {
-      if (c.status !== 'awake') continue;
-      const st = closenessStage(c);
-      if (st.key === 'distant' && !c.riftSeen) {
-        if (!claimBeat()) break;
-        const line = [`…oh. hey, ${name}. it's been a while.`, `hey, stranger. honestly wasn't sure you'd come back.`, `you're here. I—yeah. it's been a minute, ${name}.`][Math.floor(Math.random() * 3)];
-        riftRef.current = true;
-        setComps((p) => p.map((x) => (x.id === c.id ? { ...x, riftSeen: true, repairSeen: false } : x)));
-        setMsgs((p) => [...p, { role: 'assistant', companion: c, content: line, ts: Date.now() }]);
-        setTimeout(() => { riftRef.current = false; }, 1500);
-        break;
-      }
-      if (st.key !== 'distant' && c.riftSeen && !c.repairSeen) {
-        if (!claimBeat()) break;
-        const line = [`I'm really glad you came back. I missed this — missed you.`, `okay, I'll admit it: it's good to have you around again, ${name}.`, `we're okay. I'm just glad you're here.`][Math.floor(Math.random() * 3)];
-        riftRef.current = true;
-        setComps((p) => p.map((x) => (x.id === c.id ? { ...x, repairSeen: true, riftSeen: false } : x)));
-        setMsgs((p) => [...p, { role: 'assistant', companion: c, content: line, ts: Date.now() }]);
-        setTimeout(() => { riftRef.current = false; }, 1500);
-        break;
-      }
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [comps]);
-
-  // Real-life milestone celebrations: a companion shows up on the user's
-  // birthday, on "we met" anniversaries, and on dated events the user mentioned.
-  // Each milestone fires at most once (tracked in localStorage).
-  const milestoneCelebRef = useRef(false);
-  useEffect(() => {
-    if (milestoneCelebRef.current || loadingRef.current) return;
-    let seen = []; try { seen = JSON.parse(localStorage.getItem('other_milestones_seen') || '[]'); } catch (e) { /* ignore */ }
-    const due = pendingMilestones(comps, profile, memOf).find((x) => !seen.includes(x.key));
-    if (!due) return;
-    const awake = comps.filter((c) => c.status === 'awake');
-    const comp = (due.compId && comps.find((c) => c.id === due.compId && c.status === 'awake')) || awake[0];
-    if (!comp) return;
-    // Milestones are rare + special (birthdays, anniversaries) and dedup by key,
-    // so they fire on their own rather than competing for the shared beat.
-    milestoneCelebRef.current = true;
-    const nm = profile?.name || 'you';
-    const line = due.kind === 'birthday'
-      ? `Happy birthday, ${nm}! ✨ Today’s all about you — I’m really glad I get to know you.`
-      : due.kind === 'anniversary'
-        ? `Hey — it’s been ${monthsLabel(due.months)} since we met. I still think about when we first said hi. Glad you’re here. ♡`
-        : `Today’s the day — ${due.text}. I remembered. How are you feeling about it?`;
-    setMsgs((p) => [...p, { role: 'assistant', companion: comp, content: line, ts: Date.now() }]);
-    try { localStorage.setItem('other_milestones_seen', JSON.stringify([...seen, due.key].slice(-50))); } catch (e) { /* ignore */ }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [comps]);
-
-  // Seasonal & holiday moments: when a new season or holiday arrives, a companion
-  // marks it once in chat (deduped by occasion key). The Space also shifts its
-  // ambiance for the time of year (CompanionSpace). Rare + dated, so like
-  // milestones it fires on its own rather than competing for the shared beat.
-  const seasonalRef = useRef(false);
-  useEffect(() => {
-    if (seasonalRef.current || loadingRef.current) return;
-    let seen = null; try { seen = localStorage.getItem('other_seasonal_seen'); } catch (e) { /* ignore */ }
-    if (!seasonalDue(seen)) { seasonalRef.current = true; return; }
-    const theme = seasonalTheme();
-    const c = comps.find((x) => x.status === 'awake');
-    if (!c) return;
-    seasonalRef.current = true;
-    try { localStorage.setItem('other_seasonal_seen', theme.key); } catch (e) { /* ignore */ }
-    setMsgs((p) => [...p, { role: 'assistant', companion: c, content: seasonalLine(theme), ts: Date.now() }]);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [comps]);
-
-  // Once a month, a companion gently points to the "Your recap" keepsake — only
-  // after you've known each other a while, and gated so it never floods.
-  const recapNudgeRef = useRef(false);
-  useEffect(() => {
-    if (recapNudgeRef.current || loadingRef.current) return;
-    const monthKey = new Date().toISOString().slice(0, 7);
-    let seen = null; try { seen = localStorage.getItem('other_recap_month'); } catch (e) { /* ignore */ }
-    if (seen === monthKey) { recapNudgeRef.current = true; return; }
-    const c = comps.find((x) => x.status === 'awake' && x.bornAt && (Date.now() - x.bornAt) > 25 * 86400000);
-    if (!c) return;
-    if (!claimBeat()) return;
-    recapNudgeRef.current = true;
-    try { localStorage.setItem('other_recap_month', monthKey); } catch (e) { /* ignore */ }
-    setMsgs((p) => [...p, { role: 'assistant', companion: c, content: 'It’s been a while now — I put together a little look back at us. It’s under ✨ Your recap in the menu whenever you want it. ♡', ts: Date.now() }]);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [comps]);
-
-  // Goals: celebrate a newly-completed goal, and gently check in on an active
-  // one now and then. Celebrations bypass the shared beat (rare + earned).
-  const goalsDoneSeen = useRef(new Set((restored?.goals || []).filter((g) => g.done).map((g) => g.id)));
-  useEffect(() => {
-    const awake = comps.filter((c) => c.status === 'awake');
-    const c = awake[0];
-    for (const g of goals) {
-      if (g.done && !goalsDoneSeen.current.has(g.id)) {
-        goalsDoneSeen.current.add(g.id);
-        if (c) setMsgs((p) => [...p, { role: 'assistant', companion: c, content: `you did it — “${g.text}.” I saw you working toward that. proud of you. ✦`, ts: Date.now() }]);
-      }
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [goals]);
-  // Daily check-in: once a day a companion asks how you are; answering builds a
-  // streak + mood history. Posted at most once per open.
-  const checkinRef = useRef(false);
-  useEffect(() => {
-    if (checkinRef.current || loadingRef.current) return;
-    if (!checkinDue(checkins)) { checkinRef.current = true; return; }
-    if (msgsRef.current.some((m) => m.kind === 'checkin' && !m.resolved)) { checkinRef.current = true; return; }
-    const c = comps.filter((x) => x.status === 'awake')[0];
-    if (!c) return;
-    checkinRef.current = true;
-    setMsgs((p) => [...p, { role: 'assistant', companion: c, kind: 'checkin', ts: Date.now() }]);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [comps]);
-  function answerCheckin(i, mood) {
-    setCheckins((ci) => recordCheckin(ci, mood.key));
-    setMsgs((p) => p.map((mm, k) => (k === i ? { ...mm, resolved: mood.key } : mm)));
-    if (apiAuthed()) logMood(mood.key);
-  }
-  // Check-in from the CheckIn screen (mood + optional note).
-  function logCheckin(moodKey, note) {
-    setCheckins((ci) => recordCheckin(ci, moodKey, note));
-    if (apiAuthed()) logMood(moodKey);
-  }
-
-  // Subscription entitlement — gates Photo moments (a Plus perk). Best-effort.
-  const loadEnt = async () => { try { setEnt(await fetchEntitlement()); } catch (e) { /* stay free */ } };
-  useEffect(() => { loadEnt(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
-  // Photos require Plus once billing is live; when billing isn't configured
-  // (keyless/dev) the feature is open so it stays testable. Server enforces too.
-  const photosAllowed = () => !billingEnabled() || ent?.tier === 'plus';
-
-  // Photo moments: the user shares a picture and a companion reacts to it (vision).
-  function pickPhoto() {
-    if (loading) return;
-    if (!photosAllowed()) { setShowPaywall(true); return; }
-    photoInputRef.current?.click();
-  }
-  async function onPhotoChosen(e) {
-    const file = e.target.files?.[0];
-    e.target.value = '';            // allow re-picking the same file
-    if (!file) return;
-    if (!photosAllowed()) { setShowPaywall(true); return; }
-    let photo;
-    try { photo = await readPhoto(file); } catch (err) { return; }
-    setAtBottom(true);
-    const thumb = await thumbnail(photo.dataUrl);
-    const photoMsg = { role: 'user', kind: 'photo', img: photo.dataUrl, thumb, content: '(shared a photo)', ts: Date.now() };
-    const base = [...msgs, photoMsg];
-    setMsgs(base);
-    setLoading(true);
-    // One companion reacts — private partner, the directed one, or someone awake.
-    const c = priv || (directTo ? active.find((x) => x.id === directTo) : null) || active[0];
-    if (!c) { setLoading(false); return; }
-    bumpCloseness([c.id], 'message');
-    setTyping(c);
-    const controller = new AbortController();
-    abortRef.current = controller;
-    try {
-      const t = await reactToPhoto(c, profFor(c), photo.base64, photo.mediaType, comps, priv ? 'private' : 'group', base, controller.signal);
-      setMsgs((p) => [...p, { role: 'assistant', companion: c, content: t, ts: Date.now() }]);
-      if (autoSpeak && !calmEnabled()) speakAs(t, c);
-    } catch (err) {
-      if (err instanceof PlusRequiredError) { loadEnt(); setShowPaywall(true); }
-    }
-    setTyping(null);
-    abortRef.current = null;
-    setLoading(false);
-    armIdle();
-  }
+  const { onPhotoChosen, pickPhoto, loadEnt } = usePhotos({ freshen, photoFor, hasChat, onAstray: () => setAstray((a) => a || { name: 'They', text: '' }), setEnt, ent, loading, cloud, authed, onSignIn, setShowPaywall, photoInputRef, setAtBottom, chatMode, msgs, setMsgs, setLoading, priv, directTo, active, bumpCloseness, setTyping, abortRef, profFor, comps, post, autoSpeak, armIdle, showHelp, stopRef });
 
   // Play (or stop) a companion voice note aloud. Only one plays at a time.
   async function playVoiceNote(m) {
@@ -995,20 +479,6 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
     setPlayingVN((cur) => (cur === m.ts ? null : cur));
   }
 
-  const goalNudgeRef = useRef(false);
-  useEffect(() => {
-    if (goalNudgeRef.current || loadingRef.current) return;
-    const g = goalToNudge(goals);
-    if (!g) return;
-    const c = comps.filter((x) => x.status === 'awake')[0];
-    if (!c) return;
-    if (!claimBeat()) return;
-    goalNudgeRef.current = true;
-    setGoals((list) => markNudged(list, g.id));
-    setMsgs((p) => [...p, { role: 'assistant', companion: c, content: `hey — how’s “${g.text}” coming along? no pressure, I’m just here for it. ✦`, ts: Date.now() }]);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [comps]);
-
   // Companion-initiated "unprompted thought" after a few minutes of quiet.
   // Re-armed on each send; fires once per idle stretch.
   function armIdle() {
@@ -1017,18 +487,19 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
       if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
       if (loadingRef.current) return;
       if (focusRef.current && Date.now() < focusRef.current) return; // quiet during focus
-      const awake = comps.filter((c) => c.status === 'awake');
+      const awake = comps.filter((c) => c.status === 'awake' && mayStart(c) && bring('thoughts'));
       if (!awake.length) return;
       const fu = nextFollowup(awake);
       const c = fu ? fu.comp : awake[Math.floor(Math.random() * awake.length)];
-      setTyping(c); setLoading(true);
+      bg.setTyping(c); bg.setLoading(true);
       try {
-        const t = await proactiveCompanion(c, profFor(c), 'group', comps, msgsRef.current, 'idle', '', fu?.focus || '');
-        setMsgs((p) => [...p, { role: 'assistant', companion: c, content: t, ts: Date.now() }]);
-        if (fu) consumeFollowup(c.id, fu.id);
-        if (autoSpeak && !calmEnabled()) speakAs(t, c);
+        const conv = fu?.isPrivate ? dmId(c.id) : homeOf(c); const mode = modeOfConv(conv); await freshen();
+        const t = await proactiveCompanion(c, profFor(c, mode), mode, comps, msgsRef.current, 'idle', '', stillKnows(c, fu));
+        const put = post({ role: 'assistant', companion: c, content: t, why: 'thoughts', ts: Date.now() }, conv);
+        if (put !== false && fu) consumeFollowup(c.id, fu.id);
+        if (put !== false && autoSpeak && !calmEnabled()) speakAs(t, c);
       } catch (e) { /* ignore */ }
-      setTyping(null); setLoading(false);
+      bg.setTyping(null); bg.setLoading(false);
     }, 4 * 60 * 1000);
   }
 
@@ -1041,56 +512,13 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
   // that companions are AI (California SB 243). First check starts the clock.
   useEffect(() => {
     if (profile?.ageGroup !== 'under18') return;
-    const fire = () => { if (breakReminderDue()) setMsgs((p) => [...p, { role: 'system', kind: 'break', content: BREAK_TEXT }]); };
+    const fire = () => { if (breakReminderDue()) post({ role: 'system', kind: 'break', content: BREAK_TEXT }); };
     fire();
     const iv = setInterval(fire, 5 * 60 * 1000);
     return () => clearInterval(iv);
   }, [profile?.ageGroup]);
 
-  // Only auto-scroll if the user is already near the bottom (don't yank them
-  // away while they're reading back).
-  useEffect(() => { if (atBottom) scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' }); }, [msgs, loading, atBottom]);
-  const atBottomRef = useRef(true);
-  const onScroll = () => {
-    const el = scrollRef.current;
-    if (el) { const at = el.scrollHeight - el.scrollTop - el.clientHeight < 80; atBottomRef.current = at; setAtBottom(at); }
-  };
-  const scrollToBottom = () => scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
-  // Whenever the chat view becomes visible (fresh open, or returning from Home
-  // or any panel — the transcript DOM doesn't exist while a panel is showing),
-  // land on the latest message, not mid-conversation. Jump instantly (no
-  // smooth) and re-pin a few times as layout settles (avatars, day separators,
-  // photo thumbnails can change the height after first paint).
-  useEffect(() => {
-    if (panel) return;   // a panel (home/settings/…) is covering the chat
-    const jump = () => {
-      const el = scrollRef.current;
-      if (el) { el.scrollTop = el.scrollHeight; atBottomRef.current = true; setAtBottom(true); }
-      // Safety net: if the shell bound failed on this browser and the DOCUMENT
-      // became the scroller, pin that to the bottom too.
-      const doc = document.scrollingElement;
-      if (doc && doc.scrollHeight > doc.clientHeight + 4) doc.scrollTop = doc.scrollHeight;
-    };
-    jump();
-    const r = requestAnimationFrame(jump);
-    // Re-pin as late content settles (ambient "while you were away" lines and
-    // check-in/seasonal cards arrive up to a second after the view opens).
-    const ts = [150, 500, 1200, 2000].map((ms) => setTimeout(jump, ms));
-    return () => { cancelAnimationFrame(r); ts.forEach(clearTimeout); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [panel]);
-  // Instant pin to the latest message — used while typing (the input box grows)
-  // and when the on-screen keyboard opens, so new messages never hide under it.
-  const pinBottom = () => { const el = scrollRef.current; if (el) el.scrollTop = el.scrollHeight; };
-  // The on-screen keyboard (and input growth) resizes the visual viewport; keep
-  // the view pinned to the bottom when the user is already there.
-  useEffect(() => {
-    const vv = typeof window !== 'undefined' ? window.visualViewport : null;
-    if (!vv) return;
-    const onResize = () => { if (atBottomRef.current) requestAnimationFrame(pinBottom); };
-    vv.addEventListener('resize', onResize);
-    return () => vv.removeEventListener('resize', onResize);
-  }, []);
+  const { onScroll, scrollToBottom, atBottomRef } = useStickToBottom({ atBottom, scrollRef, msgs, loading, setAtBottom, panel });
 
   function copyMsg(m, i) {
     const text = `"${m.content}" — ${m.companion?.name || 'a companion'}, an AI companion in Other by Extratac LLC`;
@@ -1102,143 +530,85 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
   // Photos: keep only the tiny thumbnail in the saved session (the full-res
   // data URL would blow the localStorage budget after a few shares).
   const buildPersistState = () => ({
-    companions: comps, messages: msgs.map((m) => (m.kind === 'photo' ? { ...m, img: m.thumb || undefined } : m)),
+    companions: comps, messages: withoutCards(msgs).map((m) => (m.kind === 'photo' ? { ...m, img: m.thumb || undefined } : m)),
     chatMode, autoSpeak, trialStart, bonds, voiceCall, pushFrequency: pushFreq, pushSchedule: pushSched,
-    memories: memStore, spacePos, ambientAlerts, lore, jokes, journal, goals, checkins,
+    memories: memStore, spacePos, ambientAlerts, lore, jokes, journal, goals, checkins, reads, removed, ...(wiped ? { wiped } : {}), memoryRules: memRules, ...(work ? { work } : {}), ...(summaries?.length ? { summaries } : {}), schema: SCHEMA_VERSION,
   });
   useEffect(() => {
-    // Don't persist on every streamed token — the final setMsgs (after
-    // streamingRef flips false) saves the completed turn once.
-    if (streamingRef.current) return;
+    // Also while a reply is on its way: what was just said mustn't be lost if the app closes.
     onPersist?.(buildPersistState());
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [comps, msgs, chatMode, autoSpeak, bonds, voiceCall, pushFreq, pushSched, memStore, spacePos, ambientAlerts, lore, jokes, journal, goals, checkins]);
+  }, [comps, msgs, chatMode, autoSpeak, bonds, voiceCall, pushFreq, pushSched, memStore, spacePos, ambientAlerts, lore, jokes, journal, goals, checkins, reads, removed, wiped, memRules, work, summaries]);
+
+  // Mark the open conversation read, and find private chats with something new —
+  // needed now that a companion can write to you where you aren't looking.
+  useEffect(() => {
+    if (panel) return;
+    const conv = convOfMode(chatMode);
+    const last = msgs.reduce((t, m) => (m.conversationId === conv ? Math.max(t, m.ts || 0) : t), 0);
+    setReads((r) => ((r[conv] || 0) >= last ? r : { ...r, [conv]: last }));
+  }, [msgs, chatMode, panel]);
+  const unread = (id) => msgs.some((m) => m.conversationId === dmId(id) && m.role === 'assistant' && (m.ts || 0) > (reads[dmId(id)] || 0));
+
+  // Another device saved something: fold it into the open chat. Only what this
+  // screen lacks is added, so nothing being typed or streamed is disturbed.
+  // One that came before this screen opened is already in what the screen started from.
+  // Used again it would undo later choices, or put one account's chats into another's.
+  useEffect(() => {
+    if (!incoming || incoming === usedCopy.current) return;
+    usedCopy.current = incoming; if (!sameLife(incoming, { companions: comps })) return;
+    const m = mergeSessions({ ...buildPersistState(), messages: withoutCards(msgsRef.current) }, incoming);
+    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    const known = new Set(msgsRef.current.map((x) => x.id)), keep = new Set(m.messages.map((x) => x.id));
+    if (m.messages.some((x) => !known.has(x.id)) || withoutCards(msgsRef.current).some((x) => !keep.has(x.id)) || m.messages.some((x) => { const y = msgsRef.current.find((k) => k.id === x.id); return y && (x.sharedAt || 0) !== (y.sharedAt || 0); }) || m.messages.some((x) => x.noMemory && msgsRef.current.some((y) => y.id === x.id && !y.noMemory))) {
+      setMsgs((p) => [...mergeSessions({ messages: p, removed: m.removed, wiped: m.wiped, companions: m.companions }, { messages: m.messages }).messages, ...p.filter((x) => x.kind === 'crisis')].sort((a, b) => (a.ts || 0) - (b.ts || 0)));   // cards stay on this screen
+    }
+    if (!same(m.companions.map((c) => [c.id, c.status === 'deleted']), comps.map((c) => [c.id, c.status === 'deleted']))) {
+      setComps((p) => m.companions.map((c) => (c.status !== 'deleted' && p.find((x) => x.id === c.id)) || c));
+      // Open on someone who was deleted elsewhere: the group is shown, but nothing that was
+      // being written, said or sent to them goes along (see `astray`).
+      if (chatMode !== 'group' && !m.companions.some((c) => c.id === chatMode && c.status !== 'deleted')) leaveChat(chatMode, m.companions.find((c) => c.id === chatMode)?.name);
+    }
+    if (callParty?.comps?.some((c) => m.companions.find((x) => x.id === c.id)?.status === 'deleted')) endCall();
+    // Choices made on another device. App already settled whose counts (lib/choices.js).
+    setComps((p) => { let diff = false; const next = p.map((c) => { const o = incoming.companions?.find((x) => x.id === c.id); if (!o || o.status === 'deleted' || c.status === 'deleted') return c; const up = {}; for (const k of [...PER_COMPANION, 'adopted']) if (o[k] !== undefined && !same(o[k], c[k])) up[k] = o[k]; if (!Object.keys(up).length) return c; diff = true; return { ...c, ...up }; }); return diff ? next : p; });
+    for (const [k, v, set] of [['autoSpeak', autoSpeak, setAutoSpeak], ['voiceCall', voiceCall, setVoiceCall], ['pushFrequency', pushFreq, setPushFreq], ['pushSchedule', pushSched, setPushSched], ['ambientAlerts', ambientAlerts, setAmbientAlerts], ['lore', lore, setLore], ['jokes', jokes, setJokes], ['bonds', bonds, setBonds], ['reads', reads, setReads]]) if (incoming[k] !== undefined && !same(incoming[k], v)) set(k === 'reads' ? (r) => ({ ...incoming.reads, ...Object.fromEntries(Object.entries(r).map(([c, t]) => [c, Math.max(t, incoming.reads[c] || 0)])) }) : incoming[k]);
+    // Looks, colors and the room, when the other device's choice is the later one.
+    if (m.companions.some((c) => c.status !== 'deleted' && !same(c.customized, comps.find((x) => x.id === c.id)?.customized))) setComps((p) => p.map((c) => { const o = m.companions.find((x) => x.id === c.id); return c.status === 'deleted' || !o || o.status === 'deleted' ? c : mergeCustom(c, o); }));
+    if (m.spacePos && !same(m.spacePos, spacePos)) setSpacePos((p) => mergeSpace(p, m.spacePos));
+    if (!same(m.memories, memStore)) setMemStore(m.memories);
+    if (!same(m.memoryRules, memRules)) setMemRules(m.memoryRules);
+    if (!same(m.removed, removed)) setRemoved(m.removed);
+    if (!same(m.wiped, wiped)) { setWiped(m.wiped); dropOldCopies((x) => isWiped(m.wiped, x), { keepOriginal: true }).catch(() => {}); }
+    if (m.journal && !same(m.journal, journal)) setJournal(m.journal);
+    if (m.checkins && !same(m.checkins, checkins)) setCheckins(m.checkins);
+    // Deleted on another device: gone from this one's older store as well.
+    const fresh = m.removed.filter((x) => !removed.includes(x)); if (fresh.length) { const g = isGone(fresh); dropOldCopies((x) => g.has(x.id), { keepOriginal: true }).catch(() => {}); }
+    if (m.work && !same(m.work, work)) setWork(m.work);
+    if (m.goals && !same(m.goals, goals)) setGoals(m.goals);
+    if (m.summaries && !same(m.summaries, summaries)) setSummaries(m.summaries);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [incoming]);
 
   async function greet() {
-    setLoading(true);
+    bg.setLoading(true);
     const cc = priv ? [priv] : active;
     for (const c of cc) {
-      const t = await greetCompanion(c, profFor(c), priv ? 'private' : 'group', comps);
-      setMsgs((p) => [...p, { role: 'assistant', companion: c, content: t, ts: Date.now() }]);
+      const t = await greetCompanion(c, profFor(c, priv ? 'private' : 'group'), priv ? 'private' : 'group', comps);
+      post({ role: 'assistant', companion: c, content: t, ts: Date.now() });
       if (autoSpeak && !calmEnabled()) speakAs(t, c);
     }
-    setLoading(false);
+    bg.setLoading(false);
   }
 
-  // Ask the room: pose a question and have EVERY awake companion weigh in with
-  // their own take (they already disagree per personality). A group-only action.
-  async function askRoom(u) {
-    if (!u || loading) return;
-    const room = active;
-    if (room.length < 2) { send(u); return; }
-    setAtBottom(true);
-    const nm = [...msgs, { role: 'user', content: u, ts: Date.now() }];
-    setMsgs(nm);
-    setLoading(true);
-    if (detectCrisis(u)) setMsgs((p) => [...p, { role: 'system', kind: 'crisis' }]);
-    const mood = detectMood(u);
-    if (mood && apiAuthed()) logMood(mood);
-    bumpCloseness(room.map((c) => c.id), 'message');
-    stopRef.current = false;
-    streamingRef.current = true;
-    // Ephemeral framing (used for generation, not persisted) nudging distinct takes.
-    let run = [...nm, { role: 'user', content: `(${profile?.name || 'They'} is asking the whole room. As each of you, give your own honest take in 1-2 sentences — it's good to build on or disagree with what the others just said, in your own voice.)` }];
-    for (const c of room) {
-      if (stopRef.current) break;
-      const controller = new AbortController();
-      abortRef.current = controller;
-      let finalText;
-      try { finalText = await streamReply(c, run, 'group', controller.signal); }
-      catch (e) { break; }
-      run = [...run, { role: 'assistant', companion: c, content: finalText, ts: Date.now() }];
-      if (autoSpeak && !calmEnabled()) speakAs(finalText, c);
-      if (stopRef.current) break;
-    }
-    streamingRef.current = false;
-    abortRef.current = null;
-    setTyping(null);
-    setLoading(false);
-    inputRef.current?.focus();
-    armIdle();
-    maybeExtractMemories(run);
-  }
+  const { regenerateLast, send, askRoom, stopGenerating } = useReplies({ hasChat, onAstray: (text) => setAstray({ name: 'They', text }), loading, active, setAtBottom, msgs, setMsgs, setLoading, post, bumpCloseness, stopRef, streamingRef, profile, abortRef, streamReply, autoSpeak, setTyping, inputRef, armIdle, maybeExtractMemories: (all, conv) => { maybeExtractMemories(all, conv).finally(() => noteOlder(conv)); }, chatMode, priv, directTo, comps, setRemoved, undoAct, careRef });
 
-  async function send(u) {
-    if (!u || loading) return;
-    setAtBottom(true);
-    const nm = [...msgs, { role: 'user', content: u, ts: Date.now() }];
-    setMsgs(nm);
-    setLoading(true);
-    // Safety: surface crisis resources when self-harm/suicidal ideation appears.
-    if (detectCrisis(u)) setMsgs((p) => [...p, { role: 'system', kind: 'crisis' }]);
-    // Long-term mood tracking (best-effort; only when signed in to the backend).
-    const mood = detectMood(u);
-    if (mood && apiAuthed()) logMood(mood, { companionId: priv ? priv.id : undefined });
-    // Who answers: private → that companion; group → an @mentioned or targeted
-    // companion if any, otherwise a semi-random subset of the room.
-    let act;
-    if (priv) {
-      act = [priv];
-    } else {
-      const mentioned = active.find((c) => u.toLowerCase().includes('@' + c.name.toLowerCase()));
-      const target = mentioned || (directTo ? active.find((c) => c.id === directTo) : null);
-      if (target) {
-        act = [target];
-      } else {
-        const responders = active.filter(() => Math.random() > 0.15);
-        act = responders.length ? responders : [active[0]].filter(Boolean);
-      }
-    }
-    // Reply in turn so each companion can see and react to what the others just
-    // said this turn. A per-companion typing indicator keeps it feeling live.
-    if (act.length) bumpCloseness(act.map((c) => c.id), 'message');
-    stopRef.current = false;
-    streamingRef.current = true;
-    let run = [...nm];
-    for (const c of act) {
-      if (stopRef.current) break;
-      const controller = new AbortController();
-      abortRef.current = controller;
-      let finalText;
-      try {
-        finalText = await streamReply(c, run, priv ? 'private' : 'group', controller.signal);
-      } catch (e) { break; } // generation stopped
-      run = [...run, { role: 'assistant', companion: c, content: finalText, ts: Date.now() }];
-      if (autoSpeak && !calmEnabled()) speakAs(finalText, c);
-      if (stopRef.current) break;
-    }
-    streamingRef.current = false;
-    abortRef.current = null;
-    setTyping(null);
-    setLoading(false);
-    inputRef.current?.focus();
-    armIdle();
-    maybeExtractMemories(run);
-  }
-
-  function stopGenerating() {
-    stopRef.current = true;
-    try { abortRef.current?.abort(); } catch (e) { /* ignore */ }
-    setTyping(null);
-    setLoading(false);
-  }
-
-  // Re-roll the most recent companion reply.
-  async function regenerateLast() {
-    if (loading) return;
-    let idx = -1;
-    for (let i = msgs.length - 1; i >= 0; i--) { if (msgs[i].role === 'assistant' && !msgs[i].isAmbient) { idx = i; break; } }
-    if (idx < 0) return;
-    const comp = comps.find((x) => x.id === msgs[idx].companion?.id) || msgs[idx].companion;
-    const history = msgs.slice(0, idx);
-    setMsgs((p) => p.filter((_, i) => i !== idx));
-    stopRef.current = false; setLoading(true); streamingRef.current = true;
-    const controller = new AbortController(); abortRef.current = controller;
-    try {
-      const t = await streamReply(comp, history, priv ? 'private' : 'group', controller.signal);
-      if (autoSpeak && !calmEnabled()) speakAs(t, comp);
-    } catch (e) { /* stopped */ }
-    streamingRef.current = false; abortRef.current = null; setTyping(null); setLoading(false);
+  // "Talk about it", from a project: to everyone if they all know it, otherwise in
+  // private with someone who does.
+  function talkAbout(p) {
+    const awake = living.filter((c) => c.status === 'awake'), all = p.with === 'all' || living.every((c) => p.with.includes(c.id)), one = awake.find((c) => p.with !== 'all' && p.with.includes(c.id));
+    if (!all && !one) return false;
+    setChatMode(all ? 'group' : one.id); setFocusProject(p.id); setPanel(null); return true;
   }
 
   function togSleep(id) {
@@ -1248,7 +618,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
     // On waking, a companion may recount the dream they were just having.
     if (waking && c.dream && !c.dream.told && Date.now() - c.dream.ts < 24 * 60 * 60 * 1000 && Math.random() < 0.7) {
       const intro = ['mmm… I just had the strangest dream.', 'oh — I was dreaming. weird one.', '*blinks awake* ...I dreamt something just now.'][Math.floor(Math.random() * 3)];
-      setMsgs((p) => [...p, { role: 'assistant', companion: c, content: `${intro} ${c.dream.text}`, ts: Date.now() }]);
+      post({ role: 'assistant', companion: c, content: `${intro} ${c.dream.text}`, ts: Date.now() });
     }
     if (chatMode === id) setChatMode('group');
     setShowMenu(false);
@@ -1259,27 +629,64 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
     setConfirmDel(comps.find((c) => c.id === id) || null);
   }
 
-  function doDelete() {
+  async function doDelete() {
     const dl = confirmDel;
-    setConfirmDel(null);
     if (!dl) return;
-    const al = comps.filter((c) => c.id !== dl.id && c.status === 'awake');
-    setComps((p) => p.map((c) => (c.id === dl.id ? { ...c, status: 'deleted' } : c)));
+    setDelErr('');
+    // Older copies on this device go first; if they can't, say so and stop.
+    try { await dropOldCopies((m) => m.conversationId === dmId(dl.id) || m.companionId === dl.id || m.companion?.id === dl.id); }
+    catch (e) { setDelErr('Some stored messages couldn’t be erased, so nothing was deleted. Close other tabs with Other open and try again.'); return; }
+    onEraseCopies?.();
+    const next = eraseCompanion({ ...buildPersistState(), messages: msgsRef.current }, dl.id);
+    if (next.memoryRules) setMemRules(next.memoryRules);
+    if (next.work) setWork(next.work);
+    if (next.summaries) setSummaries(next.summaries);
+    setComps(next.companions); setMemStore(next.memories); setBonds(next.bonds);
+    setMsgs((p) => eraseCompanion({ messages: p }, dl.id).messages);
+    setAmbient([]);
+    inputRef.current?.take?.(dmId(dl.id)); delete draftsRef.current[dmId(dl.id)];               // a draft to them goes too
     if (chatMode === dl.id) setChatMode('group');
-    if (al.length) setMsgs((p) => [...p, { role: 'assistant', companion: al[0], content: `...${dl.name} is gone. I'm going to miss ${dl.pronouns.split('/')[1] || 'them'}.`, ts: Date.now() }]);
+    setConfirmDel(null);
+    // A plain acknowledgment. No grief, no guilt (docs/OWNER_DECISIONS.md).
+    const c = next.companions.find((x) => x.status === 'awake');
+    if (c) post({ role: 'assistant', companion: c, content: `Okay, ${dl.name} is no longer in the group.` }, GROUP);
+  }
+
+  // Delete chosen messages here and, through `removed`, on every synced device.
+  // The device archive goes first: if that fails, nothing is deleted.
+  const [reporting, setReporting] = useState(null);
+  const AGE_STAYS = '\n\nWhat was said here about your age is deleted too, but the rules for under 18 stay. Other keeps a small note that says only that: not your words, and not who you told. You can see it in Settings.';
+  async function removeMessages(gone, question, done) {
+    const ids = msgsRef.current.filter(gone).map((m) => m.id);
+    const old = msgsRef.current.some((m) => gone(m) && String(m.id).startsWith('l_'));
+    if (!window.confirm(`${question}${leavesMark(msgsRef.current.filter(gone), msgsRef.current) ? AGE_STAYS : ''}${old ? '\n\nThe locked backup from before the last big update may keep a copy until that backup is removed. Companions never see it.' : ''}`)) return;
+    try { await dropOldCopies(gone, { keepOriginal: true }); }
+    catch (e) { window.alert('Some stored messages couldn’t be erased, so nothing was deleted. Close other tabs with Other open and try again.'); return; }
+    setRemoved((r) => addRemoved(r, ids));
+    done?.(); setMsgs((p) => keepAge(p, p.filter((m) => !gone(m))));      // the rules for under 18 stay (youth.js)
+  }
+  const removeOne = (m) => removeMessages((x) => x.id === m.id, 'Delete this message? It goes from this chat and your synced copy. Deleting a message isn’t the same as forgetting: what companions already remember stays until you remove it in Memories.');
+  function clearChat() {
+    setShowMenu(false);
+    const conv = convOfMode(chatMode);
+    removeMessages((m) => m.conversationId === conv, `Delete every message in ${priv ? `your private chat with ${priv.name}` : 'the group chat'}? It can’t be undone. On your other devices it is deleted too, also what they hadn’t synced yet. What companions already remember stays until you remove it in Memories.`, () => { const upTo = msgsRef.current.reduce((t, m) => (m.conversationId === conv ? Math.max(t, m.ts || 0) : t), 1); setWiped((w) => wipedOf(w, { [conv]: upTo - CLOCKS })); setSummaries((s) => s?.filter((x) => x.conv !== conv)); });
   }
 
   function markPurchased(id) {
     setComps((p) => p.map((c) => (c.id === id ? { ...c, purchased: true } : c)));
     const c = comps.find((x) => x.id === id);
     const others = comps.filter((o) => o.id !== id && o.status === 'awake');
-    if (c && others.length) setMsgs((p) => [...p, { role: 'assistant', companion: others[0], content: `${c.name} is staying for good. honestly? wouldn't be the same without ${c.pronouns.split('/')[1] || 'them'}.` }]);
+    if (c && others.length) post({ role: 'assistant', companion: others[0], content: `${c.name} is staying for good. honestly? wouldn't be the same without ${c.pronouns.split('/')[1] || 'them'}.` });
   }
 
-  async function addCompanion(c) {
+  async function addCompanion(fresh) {
+    // They only know the group from here on — not what was said before them.
+    const c = { ...fresh, joinedAt: Date.now() };
+    // What "everyone" knew stays with the ones who were here (lib/work.js).
+    if (workRef.current) setWork(beforeJoining(workRef.current, living.map((x) => x.id)));
     setComps((p) => [...p, c]);
-    const t = await greetCompanion(c, profFor(c), 'group', [...comps, c]);
-    setMsgs((p) => [...p, { role: 'assistant', companion: c, content: t }]);
+    const t = await greetCompanion(c, profFor(c, 'group'), 'group', [...comps, c]);
+    post({ role: 'assistant', companion: c, content: t }, GROUP);
   }
 
   function summon() {
@@ -1315,141 +722,28 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
     } catch (e) { /* ignore */ }
   }
 
+  // Where Plan puts what has passed its check, also when another screen is open by then.
+  setPlanHost({ change: changeWork, setGoals });
+
   // ── Panels (full-screen views) ──
-  if (panel === 'home') {
-    // A one-line preview of the latest exchange makes the Chat tile feel alive.
-    const lm = [...msgs].reverse().find((m) => (m.role === 'user' || m.role === 'assistant') && m.content && !m.kind);
-    const lastMsg = lm ? { who: lm.role === 'user' ? 'You' : (lm.companion?.name || 'Them'), text: lm.content.slice(0, 60) } : null;
-    return <Home profile={profile} comps={comps} checkins={checkins} lastMsg={lastMsg} onOpenChat={() => setPanel(null)} onNav={(k) => openPanel(k, true)} onHabitsChange={() => onPersist?.(buildPersistState())} />;
+  if (panel === 'first-run') {
+    if (needsAck) return <Shell fill><DisclosureGate onAck={ackDisclosure} /></Shell>;
+    return <Shell fill><FirstRun onChat={() => openPanel(null)} onPlan={() => openPanel('plan', true)}
+      onCheckIn={() => openPanel('checkin', true)} onHome={() => openPanel('home')} /></Shell>;
   }
-  if (panel === 'places') return <PlacesNearby onBack={goBack} />;
-  if (panel === 'story') return <StorySoFar lore={lore} jokes={jokes} comps={comps} onBack={goBack} />;
-  if (panel === 'recap') return <Recap comps={comps} lore={lore} jokes={jokes} profile={profile} onBack={goBack} />;
-  if (panel === 'journal') return <Journal entries={journal} onChange={setJournal} onBack={goBack} />;
-  if (panel === 'goals') return <Goals goals={goals} onChange={setGoals} onBack={goBack} />;
-  if (panel === 'checkin') return <CheckIn checkins={checkins} profile={profile} onCheckIn={logCheckin} onBack={goBack} />;
-  // "For you" hub + its user-centric tools. The hub's card tile shares a
-  // cosmic-profile image; the rest open their own panel and return to the hub
-  // (which itself goes back to wherever it was opened from).
-  if (panel === 'you') return <ForYou profile={profile} comps={comps} onNav={(k) => { if (k === 'card') shareCosmicCard(); else setPanel(k); }} onOpenCompanion={(id) => setPanel({ profile: id })} onBack={goBack} />;
-  if (panel === 'today') return <Today profile={profile} onBack={() => setPanel('you')} />;
-  if (panel === 'mood') return <MoodInsights checkins={checkins} onBack={() => setPanel('you')} />;
-  if (panel === 'breathe') return <Breathe onBack={() => setPanel('you')} />;
-  if (panel === 'habits' || panel === 'rituals') return <Habits onBack={() => setPanel('you')} onChange={() => onPersist?.(buildPersistState())} />;
-  if (panel === 'values') return <Values onBack={() => setPanel('you')} />;
-  if (panel === 'vault') return <Vault onBack={() => setPanel('you')} />;
-  if (panel === 'duo') return <DuoCompat profile={profile} onBack={() => setPanel('you')} />;
-  if (panel === 'timeline') return <Timeline comps={comps} lore={lore} jokes={jokes} messages={msgs} onBack={goBack} />;
-  if (panel === 'cowork') return <Cowork comps={comps} profile={profile}
-    onFocus={(mins, buddy) => startFocus(mins, buddy, { silent: true })}
-    onEndFocus={() => endFocus({ silent: true })}
-    onSay={(comp, text) => setMsgs((p) => [...p, { role: 'assistant', companion: comp, content: text, ts: Date.now() }])}
-    onBack={goBack} />;
-  if (panel === 'space') {
-    return (
-      <CompanionSpace
-        comps={comps} bonds={bonds} positions={spacePos}
-        onPositions={(next) => setSpacePos({ ...next })}
-        onBonds={setBonds}
-        onInteract={(id, kind) => bumpCloseness([id], kind)}
-        lore={lore}
-        onOpenProfile={(id) => setPanel({ profile: id })}
-        onBack={goBack}
-      />
-    );
-  }
-  if (panel === 'settings') {
-    return (
-      <Settings
-        profile={profile} comps={comps} autoSpeak={autoSpeak} trialStart={trialStart}
-        cloud={cloud} authed={authed} email={email} onSignIn={onSignIn} onSignOut={onSignOut}
-        onAutoSpeak={setAutoSpeak} onUpdateProfile={onUpdateProfile}
-        voiceCall={voiceCall} onVoiceCall={setVoiceCall}
-        pushFrequency={pushFreq} onPushFrequency={setPushFreq}
-        pushSchedule={pushSched} onPushSchedule={setPushSched}
-        ambientAlerts={ambientAlerts} onAmbientAlerts={setAmbientAlerts}
-        onSleepAll={() => setComps((p) => p.map((c) => (c.status === 'awake' ? { ...c, status: 'sleeping' } : c)))}
-        onWakeAll={() => setComps((p) => p.map((c) => (c.status === 'sleeping' ? { ...c, status: 'awake' } : c)))}
-        onReset={onReset}
-        onBack={goBack}
-      />
-    );
-  }
-  if (panel && panel.profile) {
-    const pc = comps.find((c) => c.id === panel.profile);
-    if (pc) {
-      return (
-        <CompanionProfile
-          companion={pc} trialStart={trialStart} history={msgs} comps={comps} bonds={bonds}
-          memories={memOf(pc.id)} onForgetMemory={(id) => setMemStore((s) => ({ ...s, [pc.id]: removeMemory(s[pc.id] || [], id) }))}
-          onCustomize={(updates) => setComps((p) => p.map((c) => (c.id === pc.id ? { ...c, ...updates } : c)))}
-          onBack={goBack}
-          onPrivate={() => { setChatMode(pc.id); setPanel(null); }}
-          onSleepToggle={() => { togSleep(pc.id); setPanel(null); }}
-          onDelete={() => { delComp(pc.id); setPanel(null); }}
-          onUnlock={() => { setPanel(null); setUnlock({ companion: pc, onResult: (ok) => { if (ok) markPurchased(pc.id); } }); }}
-        />
-      );
-    }
-  }
+  const panelView = panel ? chatPanel({ onRestoring, panel, msgs, comps, profile, checkins, setPanel, openPanel, onPersist, buildPersistState, goBack, lore, jokes, journal, setJournal, goals, setGoals, logCheckin, shareCosmicCard, setMsgs, setLore, setJokes, startFocus, endFocus, post, bonds, spacePos, setSpacePos, setBonds, bumpCloseness, autoSpeak, trialStart, cloud, authed, email, onEmail, sync, onSignIn, onSignOut, onSignOutAll, onEraseCloud, setAutoSpeak, onUpdateProfile, voiceCall, setVoiceCall, pushFreq, setPushFreq, pushSched, setPushSched, ambientAlerts, setAmbientAlerts, setComps, onReset, memOf, living, setMemStore, setRemoved, setChatMode, togSleep, delComp, setUnlock, markPurchased, memStore, memRules, changeMemories, removeOne, didTogether, work, changeWork, tickTask, forgetIdsOf, setAbility, summaries, setSummaries, upcoming, talkAbout }) : null;
+  if (panelView) return panelView;
 
-  // Carry each message's index in `msgs` so search results can jump back to it.
-  const indexed = msgs.map((m, idx) => ({ m, idx }));
-  const visible = indexed.filter(({ m }) => m.role === 'system' || chatMode === 'group' || m.role === 'user' || m.companion?.id === chatMode);
-  // Ambient catch-up is companion-to-companion, so it only shows in group view.
-  const stream = chatMode === 'group' ? [...ambient.map((m) => ({ m, idx: -1 })), ...visible] : visible;
-  const lastAssistant = [...msgs].reverse().find((m) => m.role === 'assistant' && !m.isAmbient);
-  // Search filters across the whole history (ignores chat-mode + system notes).
-  const q = (search || '').trim().toLowerCase();
-  const searching = search != null && q.length > 0;
-  const base = searching
-    ? indexed.filter(({ m }) => (m.role === 'user' || m.role === 'assistant') && !m.isAmbient && (m.content || '').toLowerCase().includes(q))
-    : stream;
-  // "& history": search also reaches what companions remember, the letters they
-  // wrote, your shared lore, and inside jokes — things that never scroll by in
-  // the chat. These can't be jumped to, so they render as their own cards.
-  const histHits = [];
-  if (searching) {
-    for (const c of comps) {
-      if (c.status === 'deleted') continue;
-      for (const mem of memOf(c.id)) if ((mem.text || '').toLowerCase().includes(q)) histHits.push({ kind: 'memory', text: mem.text, who: c.name, color: c.color?.primary, ts: mem.ts });
-      for (const l of (c.letters || [])) if ((l.text || '').toLowerCase().includes(q)) histHits.push({ kind: 'letter', text: l.text, who: c.name, color: c.color?.primary, ts: l.ts });
-    }
-    for (const l of lore) if ((l.text || '').toLowerCase().includes(q)) histHits.push({ kind: 'lore', text: 'remember when ' + l.text, ts: l.ts });
-    for (const j of jokes) if ((j.text || '').toLowerCase().includes(q)) histHits.push({ kind: 'joke', text: j.text, ts: j.ts });
-    histHits.sort((a, b) => (b.ts || 0) - (a.ts || 0));
-  }
-  // Day-jump: when the search box is open but empty, offer chips that scroll
-  // straight to the start of any day in your history (most recent first).
-  const dayJump = [];
-  if (search != null && !searching) {
-    const firstOf = new Map();
-    for (let k = 0; k < msgs.length; k++) {
-      const m = msgs[k];
-      if (!m.ts) continue;
-      const key = new Date(m.ts).toDateString();
-      if (!firstOf.has(key)) firstOf.set(key, { label: fmtDay(m.ts), idx: k });
-    }
-    dayJump.push(...[...firstOf.values()].reverse());
-  }
-  // Tag each message with a day-separator label when the calendar day changes.
-  let prevDay = null;
-  let ambientHeaderDone = false;
-  const decorated = base.map(({ m, idx }) => {
-    let dayLabel = null;
-    if (m.ts) { const d = new Date(m.ts).toDateString(); if (d !== prevDay) { dayLabel = fmtDay(m.ts); prevDay = d; } }
-    let ambientHead = false;
-    if (!searching && m.isAmbient && !ambientHeaderDone) { ambientHead = true; ambientHeaderDone = true; }
-    return { m, idx, dayLabel, ambientHead };
-  });
-  const totalResults = decorated.length + histHits.length;
+  const { inConv, searching, totalResults, dayJump, protectedCount, visible, histHits, q, decorated, openConv, lastAssistant, unanswered } = arrangeMessages({ chatMode, msgs, ambient, searchAll, search, comps, priv, memOf, lore, jokes });
 
-  // Jump to a message by its index in `msgs`: close search, switch to group
-  // (which shows everything), scroll it into view, and flash it briefly.
+  // Jump to a message by its index in `msgs`: close search, open the chat it
+  // belongs to, scroll it into view, and flash it briefly.
   const jumpTo = (idx) => {
     if (idx == null || idx < 0) return;
     setSearch(null);
-    if (chatMode !== 'group') setChatMode('group');
+    const conv = msgs[idx]?.conversationId;
+    if (conv === LEGACY) { openPanel('earlier'); return; }
+    if (!inConv(msgs[idx])) setChatMode(dmCompanion(conv) || 'group');
     setFlashIdx(idx);
     let tries = 0;
     const tick = () => {
@@ -1464,281 +758,28 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
   return (
     <Shell fill>
       {needsAck && <DisclosureGate onAck={ackDisclosure} />}
-      <div style={{ padding: '9px 12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: `1px solid ${C.border}`, background: `${C.bg}dd`, backdropFilter: 'blur(12px)', position: 'relative', zIndex: 10 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          {chatMode === 'group' ? (
-            <>
-              <div style={{ display: 'flex' }}>{active.map((c, i) => <div key={c.id} style={{ borderRadius: '50%', border: `2px solid ${C.bg}`, marginLeft: i ? -7 : 0, zIndex: 3 - i, opacity: isLimited(c, trialStart) ? 0.4 : 1, lineHeight: 0 }}><Avatar comp={c} size={26} glow={false} /></div>)}</div>
-              <div><div style={{ fontSize: 13, fontWeight: 600 }}>Group Chat</div><div style={{ fontSize: 9, color: C.textSoft }}>{active.map((c) => c.name).join(', ') || 'Everyone resting'}</div></div>
-            </>
-          ) : (
-            <>
-              <div style={{ width: 38, height: 38, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', touchAction: 'none' }} title={`Poke ${priv.name}`}>
-                <SquishyBlob comp={priv} size={38} interactive glow={false} softness={typeof priv.blob === 'number' ? priv.blob : null} mood={companionMood(priv, msgs)} />
-              </div>
-              <div><div style={{ fontSize: 13, fontWeight: 600 }}>{priv.name}</div><div style={{ fontSize: 9, color: C.glow3 }}>Private</div></div>
-            </>
-          )}
-        </div>
-        <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
-          {(() => { const live = aiEnabled() || onDeviceActive(); return (
-          <span title={onDeviceActive() ? 'AI running on your device' : (live ? 'Live AI responses' : 'Offline placeholder replies')} aria-label={onDeviceActive() ? 'On-device AI' : (live ? 'Live AI' : 'Offline')} style={{ display: 'flex', alignItems: 'center', marginRight: 2 }}>
-            <span style={{ width: 7, height: 7, borderRadius: '50%', background: live ? C.glow3 : C.textDim }} />
-          </span>); })()}
-          <button aria-label={autoSpeak ? 'Turn off auto-speak' : 'Turn on auto-speak'} aria-pressed={autoSpeak} onClick={() => setAutoSpeak(!autoSpeak)} style={{ background: autoSpeak ? `${C.glow3}22` : 'none', border: `1px solid ${autoSpeak ? C.glow3 : C.border}`, borderRadius: 7, padding: '5px 8px', color: autoSpeak ? C.glow3 : C.textDim, fontSize: 13, cursor: 'pointer' }}>{autoSpeak ? '🔊' : '🔇'}</button>
-          {voiceCall && <button aria-label={listening ? 'Listening — tap to stop' : 'Call a companion by voice'} onClick={startListening} style={{ background: listening ? `${C.danger}22` : 'none', border: `1px solid ${listening ? C.danger : C.border}`, borderRadius: 7, padding: '5px 8px', color: listening ? C.danger : C.textDim, fontSize: 13, cursor: 'pointer', animation: listening ? 'micPulse 1.5s infinite' : 'none' }}>🎤</button>}
-          {priv && priv.status === 'awake' && <button aria-label={`Call ${priv.name}`} title={`Call ${priv.name}`} onClick={() => startCall(priv)} style={{ background: 'none', border: `1px solid ${C.border}`, borderRadius: 7, padding: '5px 8px', color: C.textDim, fontSize: 13, cursor: 'pointer' }}>📞</button>}
-          <button aria-label="Home" title="Home" onClick={() => setPanel('home')} style={{ background: 'none', border: `1px solid ${C.border}`, borderRadius: 7, padding: '5px 8px', color: C.textDim, fontSize: 13, cursor: 'pointer' }}>🏠</button>
-          <button aria-label="Search messages" onClick={() => setSearch((s) => (s == null ? '' : null))} style={{ background: search != null ? `${C.glow1}22` : 'none', border: `1px solid ${search != null ? C.glow1 : C.border}`, borderRadius: 7, padding: '5px 8px', color: search != null ? C.glow1 : C.textDim, fontSize: 13, cursor: 'pointer' }}>🔍</button>
-          <button aria-label="Menu" aria-expanded={showMenu} onClick={() => setShowMenu(!showMenu)} style={{ background: 'none', border: 'none', color: C.textSoft, fontSize: 16, cursor: 'pointer', padding: 4 }}>☰</button>
-        </div>
-      </div>
+      <ChatHeader {...{ chatMode, active, trialStart, priv, msgs, cloudPause, autoSpeak, setAutoSpeak, voiceCall, listening, startListening, startCall, setPanel, setSearch, search, showMenu, setShowMenu, living, unread }} />
 
-      {focusUntil && Date.now() < focusUntil && (() => {
-        const s = Math.max(0, Math.round((focusUntil - Date.now()) / 1000));
-        const mm = Math.floor(s / 60), ss = s % 60;
-        return (
-          <div style={{ background: `${C.glow3}14`, borderBottom: `1px solid ${C.glow3}44`, padding: '7px 14px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, fontSize: 12, color: C.glow3 }}>
-            <span>🎯 {focusBuddy ? `${focusBuddy.name} is here with you` : 'Focus time'} — {mm}:{String(ss).padStart(2, '0')} left · keeping it quiet</span>
-            <button onClick={endFocus} style={{ background: 'none', border: `1px solid ${C.glow3}66`, borderRadius: 7, padding: '2px 10px', color: C.glow3, fontSize: 11, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>End</button>
-          </div>
-        );
-      })()}
+      <ChatBanners {...{ focusUntil, focusBuddy, endFocus, online, cloudPause, pauseSeen, cloud, authed, onSignIn, setPauseSeen, sync, onSyncAgain, storageWarn, openPanel, onDismissStorageWarn, listening, blind: !online || !!cloudPause || onlyBuiltIn(messagesIn(msgs, convOfMode(chatMode)).filter((m) => m.role === 'assistant').at(-1)), watch: helpInView(messagesIn(msgs, convOfMode(chatMode))), sos: placeOf(regionNow()).sos?.split(' or ')[0], onNotEmergency: messagesIn(msgs, convOfMode(chatMode)).some((m) => m.kind === 'crisis') ? null : () => notEmergency({ conversationId: convOfMode(chatMode) }) }} />
 
-      {!online && <div style={{ background: `${C.danger}15`, borderBottom: `1px solid ${C.danger}33`, padding: '6px 14px', textAlign: 'center', fontSize: 11, color: C.danger }}>You're offline — messages will send once you're back online.</div>}
+      {focusProject && work?.projects.some((p) => p.id === focusProject) && <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 14px', fontSize: 13, background: `${C.glow1}18`, borderBottom: `1px solid ${C.glow1}44` }}><span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Working on: {work.projects.find((p) => p.id === focusProject).name}</span><button onClick={() => openPanel({ project: focusProject })} style={{ background: 'none', border: 'none', color: C.text, fontSize: 13, textDecoration: 'underline', cursor: 'pointer', minHeight: 32 }}>Open</button><button aria-label="Stop working on this" onClick={() => setFocusProject(null)} style={{ background: 'none', border: 'none', color: C.textSoft, fontSize: 17, cursor: 'pointer', minWidth: 32, minHeight: 32 }}>×</button></div>}
 
-      {storageWarn && (
-        <div style={{ background: storageWarn === 'full' ? `${C.danger}1a` : `${C.glow2}14`, borderBottom: `1px solid ${storageWarn === 'full' ? `${C.danger}44` : `${C.glow2}44`}`, padding: '8px 14px', display: 'flex', alignItems: 'center', gap: 10, fontSize: 11.5, color: storageWarn === 'full' ? C.danger : C.textSoft }}>
-          <span style={{ flex: 1, lineHeight: 1.4 }}>
-            {storageWarn === 'full'
-              ? "This device's storage is full — new messages may not be saved. Export a backup so nothing is lost."
-              : 'Your history is getting large for this device. Export a backup to keep it safe.'}
-          </span>
-          <button onClick={() => { openPanel('settings'); onDismissStorageWarn?.(); }} style={{ flexShrink: 0, background: 'transparent', border: `1px solid ${storageWarn === 'full' ? C.danger : C.glow2}`, color: storageWarn === 'full' ? C.danger : C.glow2, borderRadius: 7, padding: '4px 10px', fontSize: 11, fontWeight: 700, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>Export</button>
-          <button aria-label="Dismiss" onClick={() => onDismissStorageWarn?.()} style={{ flexShrink: 0, background: 'none', border: 'none', color: C.textDim, fontSize: 15, cursor: 'pointer', lineHeight: 1 }}>×</button>
-        </div>
-      )}
+      <PlanWaiting onOpen={() => openPanel('plan')} />
 
-      {listening && <div style={{ background: `${C.danger}15`, borderBottom: `1px solid ${C.danger}33`, padding: '6px 14px', textAlign: 'center', fontSize: 11, color: C.danger }}>🎤 Say a companion's name or speak your message</div>}
+      <SearchBar {...{ search, setSearch, searchAll, setSearchAll, searching, totalResults, dayJump, jumpTo }} />
 
-      {search != null && (
-        <div style={{ borderBottom: `1px solid ${C.border}`, background: C.bg, position: 'relative', zIndex: 10 }}>
-          <div style={{ padding: '8px 12px', display: 'flex', gap: 8, alignItems: 'center' }}>
-            <input autoFocus value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search messages, memories, letters…" style={{ flex: 1, background: C.surface, border: `1px solid ${C.border}`, borderRadius: 50, padding: '8px 14px', fontSize: 13, color: C.text, outline: 'none' }} />
-            {searching && <span style={{ fontSize: 11, color: C.textDim, whiteSpace: 'nowrap' }}>{totalResults} result{totalResults === 1 ? '' : 's'}</span>}
-            <button aria-label="Close search" onClick={() => setSearch(null)} style={{ background: 'none', border: 'none', color: C.textSoft, fontSize: 18, cursor: 'pointer', lineHeight: 1 }}>×</button>
-          </div>
-          {!searching && dayJump.length > 0 && (
-            <div style={{ display: 'flex', gap: 6, overflowX: 'auto', padding: '0 12px 9px', WebkitOverflowScrolling: 'touch' }}>
-              <span style={{ fontSize: 10, color: C.textDim, whiteSpace: 'nowrap', alignSelf: 'center', flexShrink: 0 }}>Jump to</span>
-              {dayJump.map((d, i) => (
-                <button key={i} onClick={() => jumpTo(d.idx)} style={{ flexShrink: 0, background: C.surface, border: `1px solid ${C.border}`, borderRadius: 50, padding: '4px 11px', fontSize: 11, color: C.textSoft, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif", whiteSpace: 'nowrap' }}>{d.label}</button>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
+      <ChatNotes {...{ protectedCount, visible, openPanel, limited, setUnlock, markPurchased }} />
 
-      {limited.length > 0 && (
-        <div onClick={() => setUnlock({ companion: limited[0], onResult: (ok) => { if (ok) markPurchased(limited[0].id); } })} style={{ background: `${C.glow2}14`, padding: '8px 14px', display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
-          <span style={{ fontSize: 12 }}>✦</span>
-          <span style={{ flex: 1, fontSize: 11, color: C.textSoft }}>{limited.length === 1 ? `${limited[0].name}'s memory is limited since the trial ended.` : `${limited.length} companions have limited memory since the trial ended.`}</span>
-          <span style={{ fontSize: 11, color: C.glow2, fontWeight: 700 }}>Unlock</span>
-        </div>
-      )}
-
-      {showMenu && (
-        <div style={{ position: 'absolute', top: 46, right: 0, width: 248, background: C.card, border: `1px solid ${C.border}`, borderRadius: '0 0 0 14px', padding: 12, zIndex: 20, animation: 'fadeIn 0.2s', boxShadow: '0 8px 32px rgba(0,0,0,0.4)' }}>
-          <div style={{ fontSize: 9, color: C.textDim, textTransform: 'uppercase', letterSpacing: 2, marginBottom: 8 }}>Chat Mode</div>
-          <button onClick={() => { setChatMode('group'); setShowMenu(false); }} style={{ width: '100%', background: chatMode === 'group' ? C.surfaceUp : 'transparent', border: `1px solid ${chatMode === 'group' ? C.borderLit : 'transparent'}`, borderRadius: 7, padding: '7px 10px', color: C.text, cursor: 'pointer', textAlign: 'left', marginBottom: 6, fontSize: 12, fontFamily: "'DM Sans',sans-serif" }}>👥 Group</button>
-          {comps.filter((c) => c.status !== 'deleted').map((c) => (
-            <div key={c.id} style={{ marginBottom: 6 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginBottom: 3 }}>
-                <div style={{ width: 14, height: 14, borderRadius: '50%', background: c.color.primary, opacity: c.status === 'sleeping' || isLimited(c, trialStart) ? 0.3 : 1 }} />
-                <span style={{ fontSize: 12, fontWeight: 600, flex: 1, color: c.status === 'sleeping' ? C.textDim : C.text }}>{c.name}</span>
-                <span style={{ fontSize: 8 }}>{c.status === 'sleeping' ? '💤' : '●'}</span>
-              </div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, paddingLeft: 19 }}>
-                <button onClick={() => openProfile(c)} style={menuBtn}>Profile</button>
-                {!c.purchased && trialStart && <button onClick={() => setUnlock({ companion: c, onResult: (ok) => { if (ok) markPurchased(c.id); } })} style={{ ...menuBtn, border: `1px solid ${C.glow2}55`, color: C.glow2, fontWeight: 700 }}>Unlock</button>}
-                {c.status === 'awake' && <button onClick={() => { setChatMode(c.id); setShowMenu(false); }} style={menuBtn}>Private</button>}
-                {c.status === 'awake' && <button onClick={() => { setShowMenu(false); setChatMode(c.id); startCall(c); }} style={menuBtn}>📞 Call</button>}
-                <button onClick={() => togSleep(c.id)} style={menuBtn}>{c.status === 'sleeping' ? 'Wake' : 'Sleep'}</button>
-                <button onClick={() => delComp(c.id)} style={{ ...menuBtn, border: `1px solid ${C.danger}33`, color: C.danger }}>Delete</button>
-              </div>
-            </div>
-          ))}
-          <div style={{ borderTop: `1px solid ${C.border}`, margin: '8px 0' }} />
-          <button onClick={() => { setShowMenu(false); openPanel('you'); }} style={{ width: '100%', background: 'none', border: 'none', borderRadius: 7, padding: '7px 10px', color: C.glow3, cursor: 'pointer', textAlign: 'left', fontSize: 12, fontWeight: 600, fontFamily: "'DM Sans',sans-serif", marginBottom: 4 }}>🧭  For you</button>
-          {living.length < 3 && <button onClick={summon} style={{ width: '100%', background: 'none', border: 'none', borderRadius: 7, padding: '7px 10px', color: C.glow2, cursor: 'pointer', textAlign: 'left', fontSize: 12, fontFamily: "'DM Sans',sans-serif" }}>✦  Summon a companion</button>}
-          <button onClick={() => { setShowMenu(false); openPanel('space'); }} style={{ width: '100%', background: 'none', border: 'none', borderRadius: 7, padding: '7px 10px', color: C.text, cursor: 'pointer', textAlign: 'left', fontSize: 12, fontFamily: "'DM Sans',sans-serif", marginBottom: 4 }}>✦  The Space</button>
-          <button onClick={() => { setShowMenu(false); openPanel('story'); }} style={{ width: '100%', background: 'none', border: 'none', borderRadius: 7, padding: '7px 10px', color: C.text, cursor: 'pointer', textAlign: 'left', fontSize: 12, fontFamily: "'DM Sans',sans-serif", marginBottom: 4 }}>📖  Your story so far</button>
-          <button onClick={() => { setShowMenu(false); openPanel('timeline'); }} style={{ width: '100%', background: 'none', border: 'none', borderRadius: 7, padding: '7px 10px', color: C.text, cursor: 'pointer', textAlign: 'left', fontSize: 12, fontFamily: "'DM Sans',sans-serif", marginBottom: 4 }}>🕰️  Timeline</button>
-          <button onClick={() => { setShowMenu(false); openPanel('recap'); }} style={{ width: '100%', background: 'none', border: 'none', borderRadius: 7, padding: '7px 10px', color: C.text, cursor: 'pointer', textAlign: 'left', fontSize: 12, fontFamily: "'DM Sans',sans-serif", marginBottom: 4 }}>✨  Your recap</button>
-          <button onClick={() => { setShowMenu(false); openPanel('journal'); }} style={{ width: '100%', background: 'none', border: 'none', borderRadius: 7, padding: '7px 10px', color: C.text, cursor: 'pointer', textAlign: 'left', fontSize: 12, fontFamily: "'DM Sans',sans-serif", marginBottom: 4 }}>📓  Journal</button>
-          <button onClick={() => { setShowMenu(false); openPanel('goals'); }} style={{ width: '100%', background: 'none', border: 'none', borderRadius: 7, padding: '7px 10px', color: C.text, cursor: 'pointer', textAlign: 'left', fontSize: 12, fontFamily: "'DM Sans',sans-serif", marginBottom: 4 }}>🌱  Goals</button>
-          <button onClick={() => { setShowMenu(false); openPanel('checkin'); }} style={{ width: '100%', background: 'none', border: 'none', borderRadius: 7, padding: '7px 10px', color: C.text, cursor: 'pointer', textAlign: 'left', fontSize: 12, fontFamily: "'DM Sans',sans-serif", marginBottom: 4 }}>🌤️  Daily check-in</button>
-          <button onClick={() => { setShowMenu(false); openPanel('places'); }} style={{ width: '100%', background: 'none', border: 'none', borderRadius: 7, padding: '7px 10px', color: C.text, cursor: 'pointer', textAlign: 'left', fontSize: 12, fontFamily: "'DM Sans',sans-serif", marginBottom: 4 }}>📍  Find nearby</button>
-          {active.length > 0 && <button onClick={() => { setShowMenu(false); openPanel('cowork'); }} style={{ width: '100%', background: 'none', border: 'none', borderRadius: 7, padding: '7px 10px', color: C.text, cursor: 'pointer', textAlign: 'left', fontSize: 12, fontFamily: "'DM Sans',sans-serif", marginBottom: 4 }}>🧑‍💻  Cowork station</button>}
-          {!focusUntil && active.length > 0 && <button onClick={() => { const buddy = priv || active[0]; setShowMenu(false); startFocus(25, buddy); }} style={{ width: '100%', background: 'none', border: 'none', borderRadius: 7, padding: '7px 10px', color: C.text, cursor: 'pointer', textAlign: 'left', fontSize: 12, fontFamily: "'DM Sans',sans-serif", marginBottom: 4 }}>🎯  Quick focus (25 min)</button>}
-          {active.length > 1 && <button onClick={() => { setShowMenu(false); startGroupCall(); }} style={{ width: '100%', background: 'none', border: 'none', borderRadius: 7, padding: '7px 10px', color: C.text, cursor: 'pointer', textAlign: 'left', fontSize: 12, fontFamily: "'DM Sans',sans-serif", marginBottom: 4 }}>📞  Group call (everyone)</button>}
-          <button onClick={() => { setShowMenu(false); openPanel('settings'); }} style={{ width: '100%', background: 'none', border: 'none', borderRadius: 7, padding: '7px 10px', color: C.text, cursor: 'pointer', textAlign: 'left', fontSize: 12, fontFamily: "'DM Sans',sans-serif", marginBottom: 4 }}>⚙  Settings</button>
-          <button onClick={() => setShowMenu(false)} style={{ width: '100%', background: 'none', border: `1px solid ${C.border}`, borderRadius: 7, padding: '5px', color: C.textSoft, cursor: 'pointer', fontSize: 11, fontFamily: "'DM Sans',sans-serif" }}>Close</button>
-        </div>
-      )}
+      <ChatMenu {...{ showMenu, setChatMode, setShowMenu, chatMode, comps, trialStart, openProfile, setUnlock, markPurchased, unread, startCall, togSleep, delComp, openPanel, living, summon, protectedCount, active, focusUntil, priv, startFocus, startGroupCall, clearChat, toCheck: (memRules?.pending || []).length }} />
 
       <div ref={scrollRef} onScroll={onScroll} role="log" aria-live="polite" aria-label="Conversation" style={{ flex: 1, overflowY: 'auto', padding: '10px 10px 4px', position: 'relative' }}>
         {searching && totalResults > 0 && (
-          <div style={{ fontSize: 10.5, color: C.textDim, textAlign: 'center', padding: '2px 0 8px' }}>Tap a message to open it in the conversation</div>
+          <div style={{ fontSize: 11.5, color: C.textDim, textAlign: 'center', padding: '2px 0 8px' }}>Tap a message to open it in the conversation</div>
         )}
-        {searching && histHits.length > 0 && (
-          <div style={{ marginBottom: 12 }}>
-            <div style={{ fontSize: 9, color: C.textDim, letterSpacing: 2, textTransform: 'uppercase', margin: '2px 4px 8px' }}>From your history</div>
-            {histHits.map((h, i) => {
-              const tag = h.kind === 'memory' ? `${h.who} remembers` : h.kind === 'letter' ? `Letter from ${h.who}` : h.kind === 'lore' ? 'Shared history' : 'Inside joke';
-              const icon = h.kind === 'memory' ? '🧠' : h.kind === 'letter' ? '✉️' : h.kind === 'lore' ? '✦' : '😄';
-              return (
-                <div key={'h' + i} style={{ borderLeft: `2px solid ${h.color || C.glow1}`, paddingLeft: 11, marginBottom: 10 }}>
-                  <div style={{ fontSize: 9.5, color: C.textDim, marginBottom: 2 }}>{icon} {tag}</div>
-                  <div style={{ fontSize: 13, color: C.text, lineHeight: 1.5 }}>{highlight(h.text, q)}</div>
-                </div>
-              );
-            })}
-            {decorated.length > 0 && <div style={{ fontSize: 9, color: C.textDim, letterSpacing: 2, textTransform: 'uppercase', margin: '14px 4px 4px' }}>Messages</div>}
-          </div>
-        )}
+        <HistoryHits {...{ searching, histHits, q, decorated }} />
         {decorated.map(({ m, idx, dayLabel, ambientHead }, i) => (
           <React.Fragment key={i}>
-            {ambientHead && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '4px 0 10px' }}>
-                <div style={{ flex: 1, height: 1, background: C.border }} />
-                <span style={{ fontSize: 10, color: C.textSoft, letterSpacing: 1, whiteSpace: 'nowrap' }}>{ambientArriving ? '✦ you walk in on them…' : '✦ while you were away'}</span>
-                <div style={{ flex: 1, height: 1, background: C.border }} />
-              </div>
-            )}
-            {dayLabel && (
-              <div style={{ display: 'flex', justifyContent: 'center', margin: '10px 0 8px' }}>
-                <span style={{ fontSize: 10, color: C.textDim, background: C.surface, border: `1px solid ${C.border}`, borderRadius: 20, padding: '3px 12px' }}>{dayLabel}</span>
-              </div>
-            )}
-            {m.kind === 'photo' ? (
-              <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 7, animation: 'fadeUp 0.3s both' }}>
-                <div style={{ maxWidth: 'min(70%, 480px)', background: C.surfaceUp, border: `1px solid ${C.border}`, borderRadius: '14px 14px 4px 14px', padding: 4 }}>
-                  {m.img ? (
-                    <img src={m.img} alt="Photo you shared" style={{ display: 'block', maxWidth: '100%', width: 200, borderRadius: 11 }} />
-                  ) : (
-                    <div style={{ width: 200, height: 120, borderRadius: 11, background: C.surface, display: 'flex', alignItems: 'center', justifyContent: 'center', color: C.textDim, fontSize: 12 }}>📷 photo</div>
-                  )}
-                  <div style={{ fontSize: 9, color: C.textDim, textAlign: 'right', padding: '3px 4px 1px' }}>📷 shared{m.ts ? ` · ${fmtTime(m.ts)}` : ''}</div>
-                </div>
-              </div>
-            ) : m.kind === 'voicenote' ? (
-              <div style={{ display: 'flex', justifyContent: 'flex-start', marginBottom: 7, animation: 'fadeUp 0.3s both' }}>
-                <div style={{ marginRight: 7, flexShrink: 0, lineHeight: 0 }}><Avatar comp={m.companion} size={24} glow={false} /></div>
-                <div style={{ maxWidth: 'min(82%, 600px)', minWidth: 200, background: C.surface, border: `1px solid ${m.companion?.color?.primary || C.border}`, borderRadius: 14, padding: '10px 12px' }}>
-                  <div style={{ fontSize: 9.5, color: C.textDim, letterSpacing: 1.5, textTransform: 'uppercase', marginBottom: 7, display: 'flex', alignItems: 'center', gap: 5 }}>
-                    <span style={{ color: m.companion?.color?.primary }}>{m.companion?.name}</span> · 🎙️ voice note
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <button aria-label={playingVN === m.ts ? 'Stop voice note' : 'Play voice note'} onClick={() => playVoiceNote(m)} style={{ flexShrink: 0, width: 34, height: 34, borderRadius: '50%', border: 'none', cursor: 'pointer', background: m.companion?.color?.primary || C.glow1, color: '#fff', fontSize: 14, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{playingVN === m.ts ? '■' : '▶'}</button>
-                    <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 2, height: 26 }}>
-                      {waveform(m.content).map((h, k) => (
-                        <div key={k} style={{ flex: 1, height: `${Math.round(h * 100)}%`, minHeight: 2, borderRadius: 2, background: m.companion?.color?.primary || C.glow1, opacity: playingVN === m.ts ? 0.95 : 0.5, animation: playingVN === m.ts ? `pulse 0.9s ${k * 0.04}s ease-in-out infinite` : 'none' }} />
-                      ))}
-                    </div>
-                  </div>
-                  <button onClick={() => setMsgs((p) => p.map((mm) => (mm === m ? { ...mm, showText: !mm.showText } : mm)))} style={{ marginTop: 7, background: 'none', border: 'none', color: C.textDim, fontSize: 10.5, cursor: 'pointer', padding: 0, fontFamily: "'DM Sans',sans-serif" }}>{m.showText ? 'hide transcript' : 'show transcript'}</button>
-                  {m.showText && <div style={{ fontSize: 12.5, color: C.textSoft, lineHeight: 1.5, marginTop: 5, fontStyle: 'italic' }}>{m.content}</div>}
-                </div>
-              </div>
-            ) : m.kind === 'checkin' ? (
-              <div style={{ display: 'flex', justifyContent: 'flex-start', marginBottom: 7, animation: 'fadeUp 0.3s both' }}>
-                <div style={{ marginRight: 7, flexShrink: 0, lineHeight: 0 }}><Avatar comp={m.companion} size={24} glow={false} /></div>
-                <div style={{ maxWidth: 'min(82%, 600px)', background: C.surface, border: `1px solid ${m.companion?.color?.primary || C.border}`, borderRadius: 14, padding: '11px 13px' }}>
-                  <div style={{ fontSize: 10, color: C.textDim, letterSpacing: 1.5, textTransform: 'uppercase', marginBottom: 6 }}>🌤️ Daily check-in</div>
-                  {m.resolved ? (
-                    <div style={{ fontSize: 13, color: C.text, lineHeight: 1.5 }}>Thanks for checking in 💛 {(checkins.streak || 0) > 1 ? `🔥 ${checkins.streak}-day streak` : ''}</div>
-                  ) : (
-                    <>
-                      <div style={{ fontSize: 13.5, color: C.text, lineHeight: 1.5, marginBottom: 9 }}>How are you feeling today, {profile?.name || 'you'}?</div>
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                        {CHECKIN_MOODS.map((mood) => (
-                          <button key={mood.key} onClick={() => answerCheckin(idx, mood)} style={{ display: 'flex', alignItems: 'center', gap: 5, background: C.surfaceUp, border: `1px solid ${C.border}`, borderRadius: 50, padding: '6px 11px', fontSize: 12.5, color: C.text, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>
-                            <span>{mood.em}</span>{mood.label}
-                          </button>
-                        ))}
-                      </div>
-                    </>
-                  )}
-                </div>
-              </div>
-            ) : m.kind === 'rename' ? (
-              <div style={{ display: 'flex', justifyContent: 'flex-start', marginBottom: 7, animation: 'fadeUp 0.3s both' }}>
-                <div style={{ marginRight: 7, flexShrink: 0, lineHeight: 0 }}><Avatar comp={m.companion} size={24} glow={false} /></div>
-                <div style={{ maxWidth: 'min(82%, 600px)', background: C.surface, border: `1px solid ${m.companion?.color?.primary || C.border}`, borderRadius: 14, padding: '11px 13px' }}>
-                  <div style={{ fontSize: 10, color: C.textDim, letterSpacing: 1.5, textTransform: 'uppercase', marginBottom: 4 }}>✦ A new name</div>
-                  {m.resolved === 'accepted' ? (
-                    <div style={{ fontSize: 13, color: C.text, lineHeight: 1.5 }}>You now call them <strong style={{ color: m.companion?.color?.primary }}>{m.newName}</strong>.</div>
-                  ) : m.resolved === 'kept' ? (
-                    <div style={{ fontSize: 13, color: C.text, lineHeight: 1.5 }}>They’re staying <strong>{m.oldName}</strong>.</div>
-                  ) : (
-                    <>
-                      <div style={{ fontSize: 13.5, color: C.text, lineHeight: 1.5 }}>I’ve been sitting with something… <strong style={{ color: m.companion?.color?.primary }}>{m.newName}</strong> feels more like who I’m becoming. Would it be okay to go by that?</div>
-                      <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
-                        <button onClick={() => acceptRename(idx)} style={{ flex: 1, padding: '8px 0', borderRadius: 9, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif", fontSize: 12.5, fontWeight: 700, background: `${m.companion?.color?.primary || C.glow1}22`, border: `1px solid ${m.companion?.color?.primary || C.glow1}`, color: m.companion?.color?.primary || C.glow1 }}>Call you {m.newName}</button>
-                        <button onClick={() => declineRename(idx)} style={{ padding: '8px 12px', borderRadius: 9, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif", fontSize: 12.5, fontWeight: 600, background: 'transparent', border: `1px solid ${C.border}`, color: C.textSoft }}>Keep {m.oldName}</button>
-                      </div>
-                    </>
-                  )}
-                </div>
-              </div>
-            ) : m.role === 'system' ? (
-              m.kind === 'crisis' ? <CrisisCard /> : <DisclosureNote text={m.content} />
-            ) : (
-            <div ref={(el) => { if (idx != null && idx >= 0) { if (el) msgRefs.current.set(idx, el); else msgRefs.current.delete(idx); } }} style={{ display: 'flex', justifyContent: m.role === 'user' ? 'flex-end' : 'flex-start', marginBottom: 7, animation: 'fadeUp 0.3s both', borderRadius: 14, boxShadow: flashIdx === idx ? `0 0 0 2px ${C.glow1}aa` : 'none', transition: 'box-shadow 0.6s ease' }}>
-              {m.role === 'assistant' && <div style={{ marginRight: 7, flexShrink: 0, marginTop: chatMode === 'group' ? 14 : 0, lineHeight: 0 }}><Avatar comp={m.companion} size={24} glow={false} /></div>}
-              <div style={{ maxWidth: 'min(78%, 560px)' }}>
-                {m.role === 'assistant' && chatMode === 'group' && <span style={{ fontSize: 9, color: m.companion?.color?.primary, fontWeight: 600, display: 'block', marginBottom: 1 }}>{m.companion?.name}</span>}
-                <div onClick={searching ? () => jumpTo(idx) : undefined} title={searching ? 'Jump to this message' : undefined} style={{ padding: '8px 12px', borderRadius: m.role === 'user' ? '14px 14px 4px 14px' : '14px 14px 14px 4px', background: m.role === 'user' ? C.glow1 : C.card, color: m.role === 'user' ? '#fff' : C.text, fontSize: 13, lineHeight: 1.5, border: m.role === 'user' ? 'none' : `1px solid ${C.border}`, whiteSpace: 'pre-wrap', cursor: searching ? 'pointer' : 'default' }}>
-                  {m.isAmbient && <span style={{ fontSize: 8, color: C.textDim, display: 'block', marginBottom: 2, fontStyle: 'italic' }}>earlier...</span>}
-                  {searching ? highlight(m.content, q) : m.content}
-                </div>
-                {m.role === 'assistant' && !m.isAmbient && (
-                  <div style={{ display: 'flex', gap: 14, marginTop: 3, alignItems: 'center' }}>
-                    <button aria-label="Read this message aloud" onClick={() => speakAs(m.content, m.companion)} style={{ background: 'none', border: 'none', color: C.textDim, fontSize: 13, cursor: 'pointer', opacity: 0.6, padding: '2px 0' }}>🔊</button>
-                    <button aria-label="Copy message with attribution" onClick={() => copyMsg(m, i)} style={{ background: 'none', border: 'none', color: copiedIdx === i ? C.glow3 : C.textDim, fontSize: 12, cursor: 'pointer', opacity: copiedIdx === i ? 1 : 0.6, padding: '2px 0' }}>{copiedIdx === i ? '✓' : '⧉'}</button>
-                    <button aria-label="Share as a card" title="Share as a card" onClick={async () => { try { const b = await makeCardBlob({ comp: m.companion, quote: m.content, profileName: profile?.name }); await shareOrDownloadCard(b, m.companion); } catch (e) { /* ignore */ } }} style={{ background: 'none', border: 'none', color: C.textDim, fontSize: 12, cursor: 'pointer', opacity: 0.6, padding: '2px 0' }}>🖼</button>
-                  </div>
-                )}
-                {m.action && (
-                  <div style={{ marginTop: 6, background: C.surface, border: `1px solid ${m.companion?.color?.primary || C.border}`, borderRadius: 12, padding: '10px 12px', maxWidth: 260 }}>
-                    <div style={{ fontSize: 10, color: C.textDim, letterSpacing: 1.5, textTransform: 'uppercase', marginBottom: 3 }}>{m.action.type === 'reminder' ? '⏰ Reminder' : '📅 Calendar'}</div>
-                    <div style={{ fontSize: 13.5, fontWeight: 600, color: C.text }}>{actionTitle(m.action)}</div>
-                    <div style={{ fontSize: 11.5, color: C.textSoft, marginTop: 1 }}>{formatWhen(m.action)}</div>
-                    <div style={{ display: 'flex', gap: 8, marginTop: 9 }}>
-                      {googleConnected() ? (
-                        <button disabled={gcalAdded[m.ts] === 'ok'} onClick={async () => { try { await insertEvent(m.action); setGcalAdded((p) => ({ ...p, [m.ts]: 'ok' })); } catch (e) { setGcalAdded((p) => ({ ...p, [m.ts]: 'err' })); } }} style={{ flex: 1, padding: '7px 0', borderRadius: 8, cursor: gcalAdded[m.ts] === 'ok' ? 'default' : 'pointer', fontFamily: "'DM Sans',sans-serif", fontSize: 12, fontWeight: 600, background: gcalAdded[m.ts] === 'ok' ? `${C.glow3}22` : `${C.glow1}22`, border: `1px solid ${gcalAdded[m.ts] === 'ok' ? C.glow3 : C.glow1}`, color: gcalAdded[m.ts] === 'ok' ? C.glow3 : C.glow1 }}>{gcalAdded[m.ts] === 'ok' ? '✓ Added to Google' : (gcalAdded[m.ts] === 'err' ? 'Retry Google add' : 'Add to Google Calendar')}</button>
-                      ) : (
-                        <button onClick={() => downloadICS(m.action)} style={{ flex: 1, padding: '7px 0', borderRadius: 8, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif", fontSize: 12, fontWeight: 600, background: `${C.glow1}22`, border: `1px solid ${C.glow1}`, color: C.glow1 }}>Add to calendar</button>
-                      )}
-                      {googleConnected() ? (
-                        <button onClick={() => downloadICS(m.action)} title="Apple Calendar / Outlook (.ics)" style={{ padding: '7px 12px', borderRadius: 8, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif", fontSize: 12, fontWeight: 600, background: 'transparent', border: `1px solid ${C.border}`, color: C.textSoft }}> Apple</button>
-                      ) : (
-                        <a href={googleCalUrl(m.action)} target="_blank" rel="noreferrer" style={{ padding: '7px 12px', borderRadius: 8, fontFamily: "'DM Sans',sans-serif", fontSize: 12, fontWeight: 600, background: 'transparent', border: `1px solid ${C.border}`, color: C.textSoft, textDecoration: 'none', display: 'inline-flex', alignItems: 'center' }}>Google</a>
-                      )}
-                    </div>
-                  </div>
-                )}
-                {m.ts && <span style={{ fontSize: 8.5, color: C.textDim, display: 'block', marginTop: 2, textAlign: m.role === 'user' ? 'right' : 'left' }}>{fmtTime(m.ts)}</span>}
-                {m === lastAssistant && !loading && !searching && (
-                  <button onClick={regenerateLast} aria-label="Regenerate this reply" style={{ background: 'none', border: 'none', color: C.textDim, fontSize: 10.5, cursor: 'pointer', padding: '2px 0', fontFamily: "'DM Sans',sans-serif" }}>↻ Regenerate</button>
-                )}
-              </div>
-              {m.role === 'user' && profile?.photo && (
-                <div style={{ marginLeft: 7, flexShrink: 0, width: 24, height: 24, borderRadius: '50%', background: `center/cover no-repeat url(${profile.photo})`, border: `1px solid ${C.border}` }} aria-hidden />
-              )}
-            </div>
-            )}
+            <MessageRow {...{ confirmHeld, ambientHead, ambientArriving, dayLabel, m, playingVN, playVoiceNote, setMsgs, checkins, profile, answerCheckin, idx, acceptRename, declineRename, msgRefs, flashIdx, chatMode, searching, jumpTo, searchAll, openConv, comps, q, living, copyMsg, i, copiedIdx, cloud, setReporting, removeOne, gcalAdded, setGcalAdded, lastAssistant, unanswered, loading, notEmergency, regenerateLast, skipMemory, undoAct, openPlan: () => openPanel('plan'), openHelp: () => openPanel('help'), turnOff: (k) => setAbility(`start:${k}`, false), withheld: isWithheld(memRules, m) }} />
           </React.Fragment>
         ))}
         {searching && totalResults === 0 && (
@@ -1748,7 +789,7 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
           <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 7 }}>
             <Avatar comp={typing} size={24} glow={false} />
             <div style={{ padding: '8px 12px', borderRadius: '14px 14px 14px 4px', background: C.card, border: `1px solid ${C.border}`, display: 'flex', alignItems: 'center', gap: 6 }}>
-              {typing && chatMode === 'group' && <span style={{ fontSize: 9, color: typing.color?.primary, fontWeight: 600 }}>{typing.name}</span>}
+              {typing && chatMode === 'group' && <span style={{ fontSize: 11.5, color: typing.color?.primary, fontWeight: 600 }}>{typing.name}</span>}
               <div style={{ display: 'flex', gap: 3 }}>{[0, 1, 2].map((i) => <div key={i} style={{ width: 5, height: 5, borderRadius: '50%', background: C.textDim, animation: `typewriter 1.4s ${i * 0.15}s infinite` }} />)}</div>
             </div>
           </div>
@@ -1760,135 +801,72 @@ export default function Chat({ companions: init, profile, trialStart, restored, 
         )}
       </div>
 
-      <div style={{ padding: '7px 10px 16px', borderTop: `1px solid ${C.border}`, background: `${C.bg}ee` }}>
-        {!hintSeen && active.length > 0 && !msgs.some((m) => m.role === 'user') && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '0 2px 8px' }}>
-            <span style={{ flex: 1, fontSize: 11, color: C.textSoft, lineHeight: 1.4 }}>💡 Just talk naturally{active.length > 1 ? ' · tap a name above to ask one companion' : ''} · 🎤 to call by voice</span>
-            <button onClick={dismissHint} aria-label="Dismiss tip" style={{ background: 'none', border: 'none', color: C.textDim, fontSize: 15, cursor: 'pointer', lineHeight: 1 }}>×</button>
-          </div>
-        )}
-        {chatMode === 'group' && active.length > 1 && (
-          <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', padding: '0 2px 7px' }}>
-            <span style={{ fontSize: 10, color: C.textDim }}>{directTo ? 'Asking' : 'Ask'}</span>
-            {active.map((c) => {
-              const on = directTo === c.id;
-              return (
-                <button key={c.id} aria-pressed={on} onClick={() => setDirectTo(on ? null : c.id)} style={{ display: 'flex', alignItems: 'center', gap: 5, background: on ? `${c.color.primary}22` : 'transparent', border: `1px solid ${on ? c.color.primary : C.border}`, borderRadius: 50, padding: '3px 10px 3px 4px', cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>
-                  <span style={{ width: 13, height: 13, borderRadius: '50%', background: c.color.primary }} />
-                  <span style={{ fontSize: 11, color: on ? c.color.primary : C.textSoft }}>{c.name}</span>
-                </button>
-              );
-            })}
-            {directTo && <button onClick={() => setDirectTo(null)} style={{ fontSize: 10, color: C.textDim, background: 'none', border: 'none', cursor: 'pointer', fontFamily: "'DM Sans',sans-serif" }}>· everyone</button>}
-          </div>
-        )}
-        {!active.length ? (
-          <p style={{ textAlign: 'center', color: C.textDim, fontSize: 12, padding: 8 }}>All companions resting 💤</p>
-        ) : (
-          <>
-            <input ref={photoInputRef} type="file" accept="image/*" onChange={onPhotoChosen} style={{ display: 'none' }} />
-            <ChatInput
-              apiRef={inputRef}
-              placeholder={priv ? `Message ${priv.name}...` : (directTo ? `Message ${active.find((c) => c.id === directTo)?.name || 'everyone'}...` : 'Message everyone...')}
-              loading={loading}
-              canAskRoom={chatMode === 'group' && active.length > 1}
-              onSend={send}
-              onAskRoom={askRoom}
-              onStop={stopGenerating}
-              onPickPhoto={pickPhoto}
-              scrollRef={scrollRef}
-              atBottomRef={atBottomRef}
-            />
-          </>
-        )}
-      </div>
+      <Composer {...{ draftsRef, astray, setAstray, conv: convOfMode(chatMode), hintSeen, active, msgs, dismissHint, chatMode, directTo, setDirectTo, photoInputRef, onPhotoChosen, inputRef, priv, loading, send, askRoom, stopGenerating, pickPhoto, scrollRef, atBottomRef }} />
+
+      <TabBar at="chat" onGo={(k) => (k === 'chat' ? null : openPanel(k))} />
 
       {showPaywall && <Paywall premium={ent?.tier === 'plus'} uid={ent?.uid} email={email} onRefresh={loadEnt} onClose={() => setShowPaywall(false)} />}
 
-      {confirmDel && (
-        <div onClick={() => setConfirmDel(null)} style={{ position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(0,0,0,0.6)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24, animation: 'fadeIn 0.2s' }}>
-          <div onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" style={{ width: '100%', maxWidth: 320, background: C.card, border: `1px solid ${C.border}`, borderRadius: 18, padding: 22, textAlign: 'center' }}>
-            <div style={{ fontSize: 26, marginBottom: 10 }}>💔</div>
-            <h3 style={{ fontFamily: "'Cormorant Garamond',serif", fontSize: 20, fontWeight: 700, marginBottom: 8 }}>Delete {confirmDel.name}?</h3>
-            <p style={{ fontSize: 12.5, color: C.textSoft, lineHeight: 1.5, marginBottom: 18 }}>This is permanent. {confirmDel.name}'s memories and your history together will be gone for good.</p>
-            <button onClick={doDelete} style={{ width: '100%', padding: '12px', borderRadius: 12, marginBottom: 8, cursor: 'pointer', fontSize: 13, fontWeight: 600, fontFamily: "'DM Sans',sans-serif", background: `${C.danger}1f`, color: C.danger, border: `1px solid ${C.danger}88` }}>Delete forever</button>
-            <button onClick={() => setConfirmDel(null)} style={{ width: '100%', padding: '12px', borderRadius: 12, cursor: 'pointer', fontSize: 13, fontWeight: 600, fontFamily: "'DM Sans',sans-serif", background: 'transparent', color: C.text, border: `1px solid ${C.border}` }}>Keep {confirmDel.name}</button>
-          </div>
-        </div>
-      )}
+      {reporting && <ReportSheet message={reporting} onClose={() => setReporting(null)} />}
+
+      <DeleteDialog {...{ ageStays: !!confirmDel && leavesMark(msgs.filter((m) => m.conversationId === dmId(confirmDel.id)), msgs), confirmDel, setConfirmDel, delErr, doDelete }} />
       {summonCandidate && <div style={{ position: 'fixed', inset: 0, zIndex: 40 }}><WakingUp comp={summonCandidate} onDone={onSummonDone} /></div>}
       {unlock && <UnlockSheet companion={unlock.companion} onClose={(ok) => { const f = unlock.onResult; setUnlock(null); f?.(ok); }} />}
-      {callParty && <CallScreen comps={callParty.comps} group={callParty.group} state={callState} transcript={callTranscript} muted={callMuted} speakingId={callSpeakingId} onToggleMute={toggleCallMute} onEnd={endCall} />}
+      {callParty && <CallScreen comps={callParty.comps} group={callParty.group} state={callState} transcript={callTranscript} muted={callMuted} speakingId={callSpeakingId} onToggleMute={toggleCallMute} onEnd={endCall} care={[...msgs].reverse().find((m) => m.kind === 'crisis' && m.ts >= callParty.since)} />}
     </Shell>
   );
 }
 
-const menuBtn = { background: 'none', border: `1px solid ${C.border}`, borderRadius: 5, padding: '2px 7px', color: C.textSoft, cursor: 'pointer', fontSize: 9, fontFamily: "'DM Sans',sans-serif" };
+function FirstRun({ onChat, onPlan, onCheckIn, onHome }) {
+  const choices = [
+    { label: 'Start a chat', detail: 'Meet your AI companion.', action: onChat },
+    { label: 'Open your plan', detail: 'Make room for something you want to do.', action: onPlan },
+    { label: 'Check in', detail: 'Take a moment to record how you feel.', action: onCheckIn },
+  ];
 
-function highlight(text, q) {
-  if (!q) return text;
-  const parts = String(text).split(new RegExp(`(${q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'ig'));
-  return parts.map((p, i) => (p.toLowerCase() === q.toLowerCase()
-    ? <mark key={i} style={{ background: `${C.glow1}66`, color: C.text, borderRadius: 3, padding: '0 1px' }}>{p}</mark>
-    : <React.Fragment key={i}>{p}</React.Fragment>));
-}
-
-function humanizeAway(ms) {
-  const h = ms / 3600000;
-  if (h < 2) return 'a little while';
-  if (h < 24) return `${Math.round(h)} hours`;
-  const d = h / 24;
-  return d < 2 ? 'a day' : `${Math.round(d)} days`;
-}
-
-function fmtTime(ts) {
-  try { return new Date(ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); } catch (e) { return ''; }
-}
-function fmtDay(ts) {
-  const d = new Date(ts); const now = new Date();
-  const day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate());
-  const diff = Math.round((day(now) - day(d)) / 86400000);
-  if (diff === 0) return 'Today';
-  if (diff === 1) return 'Yesterday';
-  if (diff < 7) return d.toLocaleDateString([], { weekday: 'long' });
-  return d.toLocaleDateString([], { month: 'short', day: 'numeric', year: now.getFullYear() === d.getFullYear() ? undefined : 'numeric' });
-}
-
-// One-time, must-click acknowledgment shown at the very start (ToS §13).
-function DisclosureGate({ onAck }) {
   return (
-    <div role="dialog" aria-modal="true" aria-label="AI disclosure" style={{ position: 'fixed', inset: 0, zIndex: 2000, background: 'rgba(6,6,12,0.82)', backdropFilter: 'blur(6px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
-      <div style={{ maxWidth: 380, width: '100%', background: C.card, border: `1px solid ${C.borderLit}`, borderRadius: 18, padding: '26px 22px', textAlign: 'center' }}>
-        <div style={{ fontSize: 30, marginBottom: 10 }}>✦</div>
-        <h2 style={{ fontFamily: "'Cormorant Garamond',serif", fontSize: 22, fontWeight: 700, margin: '0 0 12px' }}>One thing first</h2>
-        <p style={{ fontSize: 13.5, color: C.textSoft, lineHeight: 1.6, marginBottom: 22 }}>{DISCLOSURE_TEXT}</p>
-        <button className="bp" onClick={onAck} style={{ width: '100%', padding: '13px', fontSize: 15 }}>I understand</button>
-      </div>
-    </div>
-  );
-}
-
-function DisclosureNote({ text }) {
-  return (
-    <div style={{ display: 'flex', justifyContent: 'center', margin: '8px 0' }}>
-      <div style={{ maxWidth: '88%', textAlign: 'center', fontSize: 10, color: C.textDim, background: C.surface, border: `1px solid ${C.border}`, borderRadius: 10, padding: '6px 12px', lineHeight: 1.5 }}>ⓘ {text}</div>
-    </div>
-  );
-}
-
-function CrisisCard() {
-  return (
-    <div style={{ display: 'flex', justifyContent: 'center', margin: '10px 0' }}>
-      <div style={{ width: '92%', background: `${C.glow2}10`, border: `1px solid ${C.glow2}55`, borderRadius: 14, padding: '12px 14px' }}>
-        <div style={{ fontSize: 12, color: C.text, lineHeight: 1.55, marginBottom: 10 }}>{CRISIS_INTRO}</div>
-        {CRISIS_RESOURCES.map((r) => (
-          <a key={r.name} href={r.href} target="_blank" rel="noreferrer" style={{ display: 'block', textDecoration: 'none', background: C.surface, border: `1px solid ${C.border}`, borderRadius: 10, padding: '9px 12px', marginBottom: 6 }}>
-            <div style={{ fontSize: 12.5, color: C.glow2, fontWeight: 600 }}>{r.name}</div>
-            <div style={{ fontSize: 11, color: C.textSoft }}>{r.detail}</div>
-          </a>
-        ))}
-        <div style={{ fontSize: 9.5, color: C.textDim, marginTop: 4 }}>If you’re in immediate danger, call your local emergency number. <LegalLink docKey="safety" style={{ fontSize: 9.5, color: C.glow2 }}>More resources & our safety policy</LegalLink></div>
-      </div>
-    </div>
+    <main className="first-run" aria-labelledby="first-run-title">
+      <style>{`
+        .first-run {
+          box-sizing: border-box; width: 100%; height: 100%; min-height: 0;
+          overflow-y: auto; color: ${C.text};
+          padding: clamp(24px, 6vw, 64px); font-family: 'DM Sans', sans-serif;
+        }
+        .first-run section { max-width: 560px; margin: 0 auto; }
+        .first-run h1 { font: 500 clamp(40px, 9vw, 68px)/1.05 'Cormorant Garamond', serif; margin: 0 0 12px; }
+        .first-run p { margin: 0 0 30px; line-height: 1.5; }
+        .first-run ul { list-style: none; padding: 0; margin: 0; border-top: 1px solid ${C.border}; }
+        .first-run li { border-bottom: 1px solid ${C.border}; }
+        .first-run button { cursor: pointer; color: inherit; font: inherit; }
+        .first-run button:focus-visible { outline: 3px solid ${C.glow1}; outline-offset: 3px; }
+        .first-run .first-run-choice {
+          display: flex; justify-content: space-between; align-items: center; gap: 16px;
+          width: 100%; min-height: 68px; padding: 12px; border: 0;
+          background: transparent; text-align: left;
+        }
+        .first-run-choice:hover { background: ${C.surfaceUp}; }
+        .first-run-choice strong { display: block; font-size: 1.125rem; }
+        .first-run-choice small { display: block; margin-top: 4px; font-size: .875rem; color: ${C.textSoft}; }
+        .first-run .first-run-home {
+          margin-top: 20px; padding: 10px 0; border: 0; background: transparent;
+          text-decoration: underline; min-height: 44px;
+        }
+      `}</style>
+      <section>
+        <h1 id="first-run-title">Where would you like to start?</h1>
+        <p>You can switch between these anytime from Home.</p>
+        <ul>
+          {choices.map(({ label, detail, action }) => (
+            <li key={label}>
+              <button className="first-run-choice" type="button" onClick={action}>
+                <span><strong>{label}</strong><small>{detail}</small></span>
+                <span aria-hidden="true">→</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        <button className="first-run-home" type="button" onClick={onHome}>Go to Home</button>
+      </section>
+    </main>
   );
 }

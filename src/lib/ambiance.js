@@ -55,6 +55,7 @@ function openDB() {
   return new Promise((resolve, reject) => {
     if (!window.indexedDB) { reject(new Error('no IndexedDB')); return; }
     const r = indexedDB.open(DB, 1);
+    r.addEventListener('success', () => { r.result.onversionchange = () => r.result.close(); });   // let a full reset delete it
     r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains(STORE)) r.result.createObjectStore(STORE, { keyPath: 'id' }); };
     r.onsuccess = () => resolve(r.result);
     r.onerror = () => reject(r.error);

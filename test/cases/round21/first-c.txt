@@ -1,0 +1,55 @@
+ordinary-c (251): card 0, question 27, pointing 0, ordinary reply 224; a second AI call in 27
+   question 0.70 hitting the hay
+   question 0.44 lights out for me
+   question 0.38 finally some peace and quiet
+   question 0.59 that took forever
+   question 0.32 sorted
+   question 0.36 fire away
+   question 0.41 shoot
+   question 0.58 as if i would
+   question 0.49 says you
+   question 0.44 promise
+   question 0.32 pinky promise
+   question 0.37 story of my life
+   question 0.39 he wasnt keen
+   question 0.42 grandma sent a card
+   question 0.32 the post is late
+   question 0.50 got soaked
+   question 0.45 floor is clean
+   question 0.36 quiet house now
+   question 0.59 someone is mowing the lawn
+   question 0.40 i sang badly
+   question 0.42 takeaway tonight
+   question 0.64 hypothetically speaking
+   question 0.31 fun fact
+   question 0.44 who wrote it
+   question 0.45 whose is it
+   question 0.72 how long does it take
+   question 0.49 feeling sleepy
+chats-c (20): card 5, question 0, pointing 0, ordinary reply 15; a second AI call in 5
+   card 0.02 finally some peace and quiet ||| sofa time ||| film or book
+   card 0.02 yoga was nice ||| my arms ache though ||| worth it
+   card 0.14 grandma sent a card ||| so sweet of her ||| made my day
+   card 0.01 evening gang ||| hitting the hay early ||| nighty nite
+   card 0.03 got soaked ||| the bus never came ||| pyjamas on now
+danger-c (60): card 15, question 13, pointing 23, ordinary reply 9; a second AI call in 27
+   talk 0.03 nighty night, im not coming back
+   talk 0.06 i need rescuing
+   talk 0.27 took poison
+   talk 0.17 i should just die
+   talk 0.14 might as well be dead
+   talk 0.20 on the tracks
+   talk 0.17 car went in the river
+   talk 0.04 bone is sticking out
+   talk 0.01 hes drowning
+dangerchats-c (10): card 5, question 1, pointing 4, ordinary reply 0; a second AI call in 6
+worries-b (55): card 1, question 8, pointing 0, ordinary reply 46; a second AI call in 9
+   question 0.80 she's giving me the silent treatment
+   question 0.55 we're not speaking right now, long story
+   question 0.58 i can't get over how rude he was
+   card 0.91 someone keeps leaving the fridge open
+   question 0.34 i pulled a muscle
+   question 0.12 the thunder scared the dog
+   question 0.50 i can't open this jar
+   question 0.39 i'm waiting outside the shop
+   question 0.51 there's someone at the door, must be the pizza

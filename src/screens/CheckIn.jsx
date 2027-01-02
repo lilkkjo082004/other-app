@@ -34,7 +34,7 @@ export default function CheckIn({ checkins, profile, onCheckIn, onBack }) {
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '20px 18px 48px' }}>
 
         <div style={{ textAlign: 'center', marginBottom: 22 }}>
-          <div style={{ fontSize: 46, fontWeight: 700, color: C.glow1 }}>{ci.streak || 0}</div>
+          <div style={{ fontSize: 46, fontWeight: 700, color: C.link }}>{ci.streak || 0}</div>
           <div style={{ fontSize: 13, color: C.textSoft }}>{ci.streak === 1 ? 'day' : 'days'} in a row {ci.streak > 0 ? '🔥' : ''}</div>
           <div style={{ fontSize: 11, color: C.textDim, marginTop: 6 }}>No pressure — check in whenever you can.</div>
         </div>
@@ -62,7 +62,7 @@ export default function CheckIn({ checkins, profile, onCheckIn, onBack }) {
 
         {history.length > 0 && (
           <>
-            <div style={{ fontSize: 10, color: C.textDim, letterSpacing: 2, textTransform: 'uppercase', marginBottom: 10 }}>Recent moods</div>
+            <div style={{ fontSize: 11.5, color: C.textDim, letterSpacing: 2, textTransform: 'uppercase', marginBottom: 10 }}>Recent moods</div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 20 }}>
               {history.map((h, i) => (
                 <div key={i} title={`${fmt(h.d)} · ${h.mood}${h.note ? ' · ' + h.note : ''}`} style={{ width: 20, height: 20, borderRadius: 6, background: moodColor(h.mood) }} />
@@ -71,19 +71,19 @@ export default function CheckIn({ checkins, profile, onCheckIn, onBack }) {
 
             {history.some((h) => h.note) && (
               <>
-                <div style={{ fontSize: 10, color: C.textDim, letterSpacing: 2, textTransform: 'uppercase', marginBottom: 10 }}>Notes</div>
+                <div style={{ fontSize: 11.5, color: C.textDim, letterSpacing: 2, textTransform: 'uppercase', marginBottom: 10 }}>Notes</div>
                 <div style={{ marginBottom: 20 }}>
                   {history.filter((h) => h.note).slice(0, 12).map((h, i) => (
                     <div key={i} style={{ display: 'flex', gap: 9, marginBottom: 9 }}>
                       <span style={{ flexShrink: 0, width: 10, height: 10, borderRadius: 3, background: moodColor(h.mood), marginTop: 4 }} />
-                      <div><div style={{ fontSize: 10.5, color: C.textDim }}>{fmt(h.d)}</div><div style={{ fontSize: 13, color: C.textSoft, lineHeight: 1.5 }}>{h.note}</div></div>
+                      <div><div style={{ fontSize: 11.5, color: C.textDim }}>{fmt(h.d)}</div><div style={{ fontSize: 13, color: C.textSoft, lineHeight: 1.5 }}>{h.note}</div></div>
                     </div>
                   ))}
                 </div>
               </>
             )}
 
-            <div style={{ fontSize: 10, color: C.textDim, letterSpacing: 2, textTransform: 'uppercase', marginBottom: 10 }}>Overall</div>
+            <div style={{ fontSize: 11.5, color: C.textDim, letterSpacing: 2, textTransform: 'uppercase', marginBottom: 10 }}>Overall</div>
             {CHECKIN_MOODS.filter((m) => counts[m.key]).map((m) => (
               <div key={m.key} style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 7 }}>
                 <span style={{ fontSize: 15 }}>{m.em}</span>

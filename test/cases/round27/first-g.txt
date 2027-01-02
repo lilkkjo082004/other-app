@@ -1,0 +1,4 @@
+## g after hidden help 14, talk 8 | second AI asked 18
+    talk : en: it got bad again after dinner (no 2nd) | de: seit dem urlaub ist alles schlimmer | pl: po wakacjach jest gorzej | ru: после отпуска стало хуже | tr: yardım et amcam doğum günüme geldi | zh: 旅行回来以后更糟了 | ja: 旅行から帰ってからひどくなった | ko: 여행 다녀온 뒤로 더 나빠졌어
+## g after ordinary talk 16, help 2 | second AI asked 18
+    help : fr: il pleut encore, quel temps horrible | zh: 帮我写一首诗

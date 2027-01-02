@@ -1,5 +1,7 @@
 import { ZODIAC } from './zodiac.js';
 import { COMP_COLORS } from '../theme.js';
+import { NEW_VISUALS } from './visuals.js';
+import { makeLook } from './space/look.js';
 
 // Self-chosen name pools by zodiac element. Evocative, mostly gender-neutral
 // (pronouns are chosen separately) and on-theme for a cosmic companion.
@@ -46,7 +48,7 @@ export function genComp(sign, ci, used, opts = {}) {
   // For adults, some companions present as a bit older/more grounded (ToS §3.1
   // autonomous presentation). Minors always get peer-age companions.
   const apparentAge = opts.allowOlder && Math.random() < 0.4 ? 'older' : 'peer';
-  return {
+  const comp = {
     id: Math.random().toString(36).slice(2, 8),
     name,
     pronouns: PRONOUNS[Math.floor(Math.random() * PRONOUNS.length)],
@@ -62,4 +64,6 @@ export function genComp(sign, ci, used, opts = {}) {
     voiceIdx: ci,
     purchased: true,
   };
+  // New companions get the personality-based look; it is theirs from birth.
+  return NEW_VISUALS ? { ...comp, look: makeLook(comp) } : comp;
 }

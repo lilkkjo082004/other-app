@@ -1,10 +1,11 @@
+import { NEW_VISUALS } from './lib/visuals.js';
 // Design tokens — the visual identity of OTHER. Keep these stable; the whole
 // app's look derives from them.
 export const C = {
   void: '#06060c', bg: '#0b0b14', surface: '#111119', surfaceUp: '#17171f',
   card: '#141420', border: '#222236', borderLit: '#3d3d6a',
   glow1: '#7c5bf5', glow2: '#e84393', glow3: '#00cec9',
-  text: '#eae8f4', textSoft: '#9590b0', textDim: '#716d96',
+  text: '#eae8f4', textSoft: '#9590b0', textDim: '#8d89b0', link: '#a08cff',
   white: '#fff', danger: '#ff6b6b',
 };
 
@@ -17,6 +18,18 @@ export const COMP_COLORS = [
   { primary: '#4f9dff', glow: 'rgba(79,157,255,0.35)', name: 'Azure Pulse' },
   { primary: '#ff7a59', glow: 'rgba(255,122,89,0.35)', name: 'Coral Ember' },
   { primary: '#b388ff', glow: 'rgba(179,136,255,0.35)', name: 'Lavender Haze' },
+  // Gem tones from the visual design bible, released with the new visuals.
+  // Appended, so existing companions and first-three assignment are unchanged.
+  ...(NEW_VISUALS ? [
+    { primary: '#8e74dc', glow: 'rgba(142,116,220,0.35)', name: 'Amethyst' },
+    { primary: '#f09db4', glow: 'rgba(240,157,180,0.35)', name: 'Rose Quartz' },
+    { primary: '#6fc7dc', glow: 'rgba(111,199,220,0.35)', name: 'Aquamarine' },
+    { primary: '#94b896', glow: 'rgba(148,184,150,0.35)', name: 'Sage' },
+    { primary: '#f8b08c', glow: 'rgba(248,176,140,0.35)', name: 'Peach' },
+    { primary: '#f2b14c', glow: 'rgba(242,177,76,0.35)', name: 'Golden Amber' },
+    { primary: '#4b4a9c', glow: 'rgba(75,74,156,0.35)', name: 'Midnight Indigo' },
+    { primary: '#ddd6ec', glow: 'rgba(221,214,236,0.35)', name: 'Pearl' },
+  ] : []),
 ];
 
 export const CSS = `@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=Cormorant+Garamond:wght@400;500;600;700&display=swap');
@@ -41,6 +54,8 @@ input,textarea,select{font-family:'DM Sans',sans-serif}input::placeholder,textar
 .bp:hover{transform:translateY(-2px);box-shadow:0 8px 30px rgba(124,91,245,0.4)}.bp:disabled{opacity:0.4;cursor:default;transform:none;box-shadow:none}
 .bg2{background:transparent;border:1px solid ${C.border};color:${C.text};border-radius:50px;padding:12px 28px;font-size:14px;font-weight:500;cursor:pointer;transition:all 0.3s;font-family:'DM Sans',sans-serif}
 .bg2:hover{border-color:${C.borderLit};background:${C.surfaceUp}}
+button,summary,[role=switch]{min-width:24px;min-height:24px}input[type=range]{min-height:28px}button[aria-label=Back],button[aria-label=Menu]{min-width:40px;min-height:40px}
+@media (pointer:coarse){.app-col:has(textarea:focus) .tab-bar{display:none !important}}
 :focus-visible{outline:2px solid ${C.glow1};outline-offset:2px;border-radius:4px}
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:0.001ms !important;animation-iteration-count:1 !important;transition-duration:0.001ms !important;scroll-behavior:auto !important}}
 /* Calm Mode: low-stimulation — stop motion, dim the moving background, soften. */
