@@ -96,6 +96,10 @@ for (const [label, makeStore] of [['memory', memoryStore], ['sqlite', sqliteStor
     ok(last.status === 429 && last.data.error === 'ai_budget' && last.data.scope === 'day' && last.data.resets_at > Date.now(), 'then calls stop, with a reason and a reset time');
     ok(await t.today() <= 0.25, 'and spending stays under the limit');
     ok(t.hooks.filter((x) => x.includes('80%')).length === 1 && t.hooks.filter((x) => x.includes('95%')).length === 1 && t.hooks.filter((x) => x.includes('reached')).length === 1, 'the owner hears once each at 80%, 95% and the limit');
+    // What is left belongs to the two safety checks, up to the limit and never past it.
+    const before = t.sent(), check = await t.chat({ feature: 'safety_check' }, { ip: '9.9.8.1' }); ok(check.status === 200 && t.sent() === before + 1, 'chat is stopped, and a safety check still runs', JSON.stringify(check.data));
+    let end; for (let i = 0; i < 60; i++) end = await t.chat({ feature: 'safety_check' }, { ip: `9.9.7.${i}` }); ok(await t.today() <= 0.25, `and together they never pass the limit ($${(await t.today()).toFixed(3)} of $0.25, last answer ${end.status})`);
+
     const n = t.sent(); await t.call('/state', { method: 'GET' });
     ok(t.sent() === n, 'nothing else reaches the provider');
   }

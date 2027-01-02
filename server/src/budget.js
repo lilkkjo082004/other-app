@@ -24,6 +24,9 @@ export const MICRO = 1_000_000;
 export const LEVELS = [80, 95, 100];
 // Background companion activity stops here, leaving the rest for conversations.
 export const BACKGROUND_SHARE = 0.8;
+// Ordinary chat stops a little before each limit, and only the two safety checks may use the rest: when the day's money is
+// gone, the word checks alone found 13 of 60 unseen emergencies (docs/SAFETY.md). The limits themselves don't move.
+export const CHAT_SHARE = { all: 0.95, person: 0.95, guest: 0.85 };
 export const MAX_INPUT_BYTES = 100_000;
 export const GUEST_MAX_BYTES = 60_000;
 
@@ -113,20 +116,20 @@ export function actualCost(price, u) {
 }
 
 // Try to set money aside. Returns { ok, res } or { ok: false, scope, resetsAt }.
-export async function reserve(env, { cost, model, feature, uid, companionId, callerKey, guestNetwork = null }, now = Date.now()) {
+export async function reserve(env, { cost, model, feature, uid, companionId, callerKey, guestNetwork = null, safety = false }, now = Date.now()) {
   const kind = FEATURES[feature] || 'live';
   try {
     const L = await limits(env);
     const p = periodsAt(now, timeZone(env));
-    const share = kind === 'background' ? BACKGROUND_SHARE : 1;
+    const share = kind === 'background' ? BACKGROUND_SHARE : safety ? 1 : CHAT_SHARE.all, mine = safety ? 1 : guestNetwork ? CHAT_SHARE.guest : CHAT_SHARE.person;
     const cap = (x, s = 1) => Math.floor(x * MICRO * s);
     const checks = [
       { period: `d:${p.day}`, limit: cap(L.daily, share), scope: 'day', resetsAt: p.dayEnds },
       { period: `m:${p.month}`, limit: cap(L.monthly, share), scope: 'month', resetsAt: p.monthEnds },
-      { period: `u:${callerKey}:${p.day}`, limit: cap(guestNetwork ? L.guest : L.caller), scope: guestNetwork ? 'guest' : 'person', resetsAt: p.dayEnds },
+      { period: `u:${callerKey}:${p.day}`, limit: cap(guestNetwork ? L.guest : L.caller, mine), scope: guestNetwork ? 'guest' : 'person', resetsAt: p.dayEnds },
       ...(guestNetwork ? [
-        { period: `u:${guestNetwork}:${p.day}`, limit: cap(L.guestNetwork), scope: 'guest', resetsAt: p.dayEnds },
-        { period: `u:guests:${p.day}`, limit: cap(L.daily, L.guestShare), scope: 'guest', resetsAt: p.dayEnds },
+        { period: `u:${guestNetwork}:${p.day}`, limit: cap(L.guestNetwork, mine), scope: 'guest', resetsAt: p.dayEnds },
+        { period: `u:guests:${p.day}`, limit: cap(L.daily, L.guestShare * mine), scope: 'guest', resetsAt: p.dayEnds },
       ] : []),
     ];
     const id = crypto.randomUUID();
@@ -164,7 +167,7 @@ async function noteLevels(env, now, blockedScope = null) {
   for (const [scope, period, limit] of list) {
     const pct = limit > 0 ? ((used[period] || 0) / (limit * MICRO)) * 100 : 0;
     for (const level of LEVELS) {
-      if (pct < level && !(level === 100 && blockedScope === scope && limit > 0)) continue;
+      if (pct < level && !(level >= 95 && blockedScope === scope && limit > 0)) continue;
       fresh = (await env.store.alertClaim(period, level, now, `${(used[period] || 0) / MICRO}|${limit}`)) || fresh;
     }
   }

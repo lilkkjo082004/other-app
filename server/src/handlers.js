@@ -385,11 +385,14 @@ async function tts(request, env) {
   }
   await settle(env, hold.res, up.ok ? hold.res.cost : 0, {}, up.ok ? 'done' : 'failed');
   if (!up.ok) {
-    console.error('tts refused', up.status, (await up.text().catch(() => '')).slice(0, 200));
+    console.error('tts refused', up.status, await whyOf(up));
     return json({ error: 'tts error' }, 502, env);
   }
   return new Response(up.body, { status: 200, headers: { 'content-type': 'audio/mpeg', ...cors(env) } });
 }
+
+// For the log: the provider's own code for what went wrong, never its message, which may quote what somebody wrote.
+async function whyOf(up) { const d = await up.json().catch(() => null); return String(d?.error?.type || d?.detail?.status || 'no reason').replace(/[^a-z0-9_ ]/gi, '').slice(0, 40); }
 
 // Reserve, then ask one model. Returns { up, price, payload, res } when it
 // answers, or { stop: Response, status } when it doesn't.
@@ -412,7 +415,7 @@ async function askModel(env, req, who, model, stream) {
   }
   if (!up.ok || !up.body) {
     await settle(env, hold.res, 0, {}, 'failed');     // rejected requests aren't billed
-    console.error('model refused the request', model, up.status, (await up.text().catch(() => '')).slice(0, 200));
+    console.error('model refused the request', model, up.status, await whyOf(up));
     return { status: up.status, stop: json({ error: 'AI is unavailable right now.', status: up.status }, up.status || 502, env) };
   }
   return { up, price, payload, res: hold.res };
@@ -617,18 +620,19 @@ async function ai(request, env) {
   // The server's own rules go in front. Romance needs a signed-in adult, by the
   // server's own record as well as the app's.
   const age = uid ? await rulesFor(env.store, uid) : { adult: false };
-  if (age.tooYoung) return json({ error: 'Other is for people 13 and older.', code: 'under_age' }, 403, env);
   const claimedAdult = b.ageGroup === '18+';
   const plans = feature === 'plan_check', judge = plans || feature === 'safety_check';
+  if (age.tooYoung && !judge) return json({ error: 'Other is for people 13 and older.', code: 'under_age' }, 403, env);      // whoever is in danger is still looked at
   if (!judge && adultsOnly(env) && !(await grownUp(env.store, uid, b.ageGroup))) return json(ADULTS_ONLY, 403, env);
   if (judge && b.stream) return json({ error: 'not available' }, 400, env);
   req.payload = plans ? asPlanJudge(req.payload) : judge ? asJudge(req.payload) : withSafety(req.payload, { adult: age.adult && claimedAdult, claimedAdult, care: b.care === true && ['chat', 'photo'].includes(feature), region: typeof b.region === 'string' ? b.region.slice(0, 2) : null });
-  req.bytes += SAFETY_BYTES;
+  // What a check really sends, so that its reservation fits into what is kept for it.
+  if (judge) req.bytes = new TextEncoder().encode(JSON.stringify([req.payload.system, req.payload.messages])).length; else req.bytes += SAFETY_BYTES;
   const who = {
     // Kept as an ordinary call: a record that someone's message was doubted says something about them.
     // So it counts towards every limit, and belongs to nobody's record.
     uid: judge ? null : uid, feature: judge ? 'chat' : feature, companionId: !judge && typeof b.companionId === 'string' ? b.companionId.slice(0, 64) : null,
-    callerKey: uid || guest, guestNetwork: guest ? await networkOf(request, env) : null,
+    safety: judge, callerKey: uid || guest, guestNetwork: guest ? await networkOf(request, env) : null,
   };
   // A second check is asked once. If it fails, the app asks the person instead (src/lib/ai.js):
   // that is the safe way out, and it can't turn into a row of paid tries.
