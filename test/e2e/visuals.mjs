@@ -17,7 +17,8 @@ const browser = await launch();
 console.log('switch off (what a release builds today)');
 {
   const srv = await startServer(off), p = await newPage(browser, { session: session() });
-  ok(await p.getByRole('button', { name: 'The Space', exact: true }).count() === 1 && !await p.locator('[data-room-preview]').count(), 'Home has the world entry but no gated artwork when the visual switch is off'); await space(p);
+  const entry = p.getByRole('button', { name: /^The Space/ });
+  ok(await entry.count() === 1 && !await p.locator('[data-room-preview]').count(), 'Home has the world entry but no gated artwork when the visual switch is off'); await entry.focus(); await p.keyboard.press('Enter'); await p.waitForTimeout(2200);
   ok(await p.locator('.sp-scene').count() === 0 && await p.locator('text=tap to pet').count() === 1, 'The Space is the current one');
   await p.getByRole('button', { name: 'profile' }).first().dispatchEvent('click'); await p.waitForTimeout(500);
   ok(await p.getByRole('radiogroup').count() === 0 && await p.locator('button[title="Amethyst"]').count() === 0, 'no new choices or colours appear'); ok(!errs(p).length, 'no page errors', p.errors); srv.close();
