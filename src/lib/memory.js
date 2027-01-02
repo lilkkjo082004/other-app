@@ -7,6 +7,7 @@ import { sameThing, words, namesIn, reveals } from './memoryrules.js';
 import { mayBeOld } from './memorychange.js';
 import { sensitive } from './subjects.js';
 import { fieldOf } from './identity.js';
+import { limitFor } from './limits.js';
 
 export const MEMORY_KINDS = ['fact', 'preference', 'event', 'relationship', 'goal', 'emotion', 'trait', 'activity'];
 
@@ -150,8 +151,10 @@ export function pickMemories(memories = [], about = '', now = nowMs(), max = { c
     let s = hit * 4 + close + w.filter((x) => names.has(x)).length * 3 + (WEIGHT[m.kind] || 0.5) + (m.verified ? 1 : 0) + 2 / (1 + age / 14);
     if (away !== null) s += away >= 0 && away < 14 ? 4 : away < 0 && away > -14 && !m.followed ? 3 : 0;
     const over = m.kind === 'event' && (away !== null ? away < -30 : age > 90);
-    // Something sensitive waits until it is the subject. Allergies always count.
-    const hold = !hit && !close && !!sensitive(m.text) && !/allerg|intoleran/i.test(m.text);
+    // Something sensitive waits until it is the subject. Allergies always count, and what
+    // they can't have does when it matters for the talk (limits.js).
+    const limit = limitFor(m.text, about); if (limit) s += 6;
+    const hold = !hit && !close && !!sensitive(m.text) && !/allerg|intoleran/i.test(m.text) && !limit;
     return { m, i, s, out: (over && !hit) || hold };
   }).filter((x) => !x.out);
   const top = (list, n) => list.sort((a, b) => b.s - a.s || a.i - b.i).slice(0, n).sort((a, b) => a.i - b.i).map((x) => x.m);
@@ -182,7 +185,7 @@ export function relevant(memories = [], about = '', { all = false, now = nowMs()
   const list = (memories || []).filter((m) => m?.text); if (all) return list;
   const topic = new Set(words(about)), near = subjects(about), fits = (m) => words(m.text).some((w) => topic.has(w)) || [...subjects(m.text)].some((x) => near.has(x));
   const always = (m) => m.kind === 'trait' || m.kind === 'emotion' || m.kind === 'activity' || /allerg|intoleran/i.test(m.text) || (!!m.at && m.at > now - 14 * DAY && m.at < now + 14 * DAY && !(m.at < now && m.followed));
-  const keep = new Set(list.filter((m) => always(m) || fits(m)));
+  const keep = new Set(list.filter((m) => always(m) || fits(m) || limitFor(m.text, about)));
   if (!near.size && topic.size < 2) for (const m of list.filter((x) => !keep.has(x)).sort((a, b) => (b.ts || 0) - (a.ts || 0)).slice(0, few)) keep.add(m);
   return list.filter((m) => keep.has(m));
 }
@@ -212,6 +215,7 @@ export function memoryBlock(memories = [], name = 'them', now = nowMs(), about =
     else if (mayBeOld(m, now)) line += ' (heard long ago, it may have changed; don\'t state it as current)';
     if (m.confidence === 'guess' && !m.verified) line += ' (you\'re not certain of this)';
     if (m.source === 'overheard' && m.from) line += ` (you actually heard this from ${m.from}, not ${name} directly)`;
+    if (limitFor(m.text, about)) line += ' (keep to this in anything you suggest, without making a point of it)';
     return line + again(m);
   };
   const personaLine = (m) => `- ${m.text}${m.source === 'overheard' && m.from ? ` (${m.from} mentioned this about ${name})` : ''}${again(m)}`;

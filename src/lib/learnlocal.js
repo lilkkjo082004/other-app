@@ -13,13 +13,14 @@ import { readWhen } from './work.js';
 import { relation, settle } from './memorychange.js';
 import { admit, holdSensitive, memoryOn, rulesOf, sameThing, tooClose, words } from './memoryrules.js';
 import { neverKeep } from './subjects.js';
+import { grim } from './grimnote.js';
 import { mergeMemories } from './memory.js';
 
 const tidy = (t) => String(t || '').replace(/[’‘`´]/g, "'").replace(/\s+/g, ' ').trim();
 // Not meant, or not theirs: the whole message gives nothing.
 const PLAY = /\*[^*]+\*|\b(?:role-?play\w*|pretend\w*|imagin(?:e|ing)|in character|let's play|(?:you be|you're|you are|i'm|i am|i'll be|i will be|play(?:ing)?) (?:the|a|an) (?:\w+ )?(?:villain|wizard|king|queen|knight|pirate|dragon|vampire|detective|character|hero|witch|alien|princess|prince)|my character|our (?:campaign|story)|once upon a time|hypothetically|would you rather)\b/i;
 const STOP_PLAY = /\b(?:out of character|ooc|stop (?:the )?(?:role-?play|game|pretending)|for real now|(?:game|scene) over|back to (?:real life|reality))\b/i;
-const JOKE = /\b(?:lol|lmao|rofl|jk|just kidding|kidding|joking|haha+|hehe+|as if|sarcasm)\b|\/s\b|😂|🤣|🙃|😜|😉/i;
+const JOKE = /\b(?:lol|lmao|rofl|jk|just kidding|kidding|joking|haha+|hehe+|as if|sarcasm|said (?:no ?one|no-one|nobody)(?: ever)?|yeah,? right)\b|\/s\b|😂|🤣|🙃|😜|😉/i;
 const BORROWED = /["“”]|\b(?:translate|proofread|rewrite|reword|lyrics?|essay|poem|quote|caption|cover letter|write (?:me |us )?(?:a|an|the|my)|draft (?:a|an|the|my)|says?:|said:)\b/i;
 // A guess, a wish, a condition or something for now only: that part gives nothing.
 const HEDGE = /\b(?:if|unless|maybe|perhaps|probably|possibly|might|may (?:be|have|not)|guess|suppose|think|thinking|wonder|wish|would|could|should|almost|kind of|kinda|sort of|sometimes|not sure|apparently|supposedly|except|only when|until|feel like|felt like|as a joke)\b/i;
@@ -101,8 +102,10 @@ const SWAP = /^(?:(?:i meant|i mean|it's|it is|it was)\s+)?([\p{L}\p{N}' -]{2,40
 
 // Going off living, eating or people is never written down as a taste.
 const BLEAK = /^(?:No longer|Doesn't|Hates|Can't|Dislikes)\b.*\b(?:living|life|alive|exist\w*|breathing|waking|eat anything|eating|food|sleeping|talking|going out|leaving|home|school|body|face|family|kids?|husband|wife|mom|mum|dad|parents?)\b/i;
+// Nor is going off a whole group of people.
+const GROUPS = /^(?:Doesn't like|No longer likes|Hates|Can't stand|Dislikes)\b.*\b(?:people|persons?|men|women|guys|girls|boys|folks?|immigrants?|migrants?|foreigners?|refugees?|races?|blacks|whites|asians|arabs|africans|mexicans|indians|americans|jews|muslims|christians|hindus|gays|lesbians|(?:the )(?:french|english|british|irish|dutch|chinese|japanese|poor|homeless|disabled|elderly))$/i;
 function read(part, now) {
-  for (const [form, says] of FORMS) { const m = part.match(form), f = m && says(m); if (f) return BLEAK.test(f.text) ? null : f; }
+  for (const [form, says] of FORMS) { const m = part.match(form), f = m && says(m); if (f) return BLEAK.test(f.text) || GROUPS.test(f.text) ? null : f; }
   return null;
 }
 function coming(part, now) {
@@ -127,6 +130,7 @@ export function factsIn(text, { now = Date.now(), before = [], names = [] } = {}
       let p = raw.replace(/[\s.!…]+$/, '').trim(), fix = fixing; fixing = false;
       for (let i = 0; i < 4; i++) { const q = p; if (called) p = p.replace(called, ''); p = p.replace(LEAD, ''); if (FIX.test(`${p} `)) { fix = true; p = `${p} `.replace(FIX, '').trim(); } if (p === q) break; }
       if (!p) { fixing = fix; continue; }                       // "No." and then what it is
+      if (grim(p)) return [];                                  // helped, not studied: nothing of this message is noted
       if (HEDGE.test(p) || neverKeep(p)) continue;
       const day = coming(p, now); if (day) { out.push({ ...day, ...(fix ? { fix: true } : {}) }); continue; }
       if (FOR_NOW.test(p)) continue;

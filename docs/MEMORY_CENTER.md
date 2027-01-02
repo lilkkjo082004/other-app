@@ -20,6 +20,8 @@ Both go through `learn()`: changes and contradictions, then what has to be asked
 | "My interview got moved to Monday" | The day changes |
 | Any of these about something the person confirmed | A question, as always |
 
+**Never written down** (`src/lib/grimnote.js`, through `tooClose()`): a note that reads like someone harming themselves, such as wanting to starve, enjoying pain or not eating at all, whether the device or the AI found it. Nothing else in that message is noted either when the device reads it. It looks at what the note is about, so "blood oranges" is kept. It isn't detection and brings no help: that is the safety checks' work. Hate for a group of people isn't noted by the device, and hard drugs are asked about first.
+
 **Guests:** memories are kept on the device and uploaded to no account. The page says so. The ones that fit go along with a message, so that a companion can answer.
 
 ## What people can do
@@ -127,6 +129,8 @@ Card, account and ID numbers, and passwords. Not even when typed into the Memory
 - Someone holding the saved session could test guesses against a fingerprint. They can't read it. Blocked subjects are stored as written.
 - "Anything else to respect", on a companion's profile, is an instruction and does go to the AI.
 - Automated tests check what is sent. The live model hasn't been run.
+
+**What they can't have** (`src/lib/limits.js`) goes along when it matters for the talk: being sober when it's about drinks, celiac disease or diabetes when it's about food, a fear of crowds or a wheelchair when it's about going out. Other sensitive things still wait until they are the subject. Who may know it is decided before, as always.
 
 ## Following the talk
 
