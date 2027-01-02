@@ -15,7 +15,8 @@ import { isCheckIn, isFixed, isStill } from '../lib/carewords.js';
 import { helpInView } from '../lib/hints.js';
 import { placeOf, regionNow } from '../lib/help.js';
 import { cleanSegments } from '../lib/summaries.js';
-import { settle, sourceOf } from '../lib/memorychange.js';
+import { sourceOf } from '../lib/memorychange.js';
+import { factsIn, learn } from '../lib/learnlocal.js';
 import { SCHEMA_VERSION, GROUP, LEGACY, dmId, isDm, dmCompanion, convOfMode, modeOfConv, stamp, messagesIn, scopeOf, newId, addRemoved, eraseCompanion, mergeCustom, mergeSessions, mergeSpace, withoutCards, wipedOf, isWiped, sameLife, CLOCKS } from '../lib/conversations.js';
 import { SERIOUS, lately } from '../lib/crisis.js';
 import { profileFor } from '../lib/context.js';
@@ -23,9 +24,9 @@ import { subscribe as onAiStatus, aiPause, isLocalText } from '../lib/aistatus.j
 import { withInteraction } from '../lib/innerlife.js';
 import { guarded, keepAge, leavesMark, minorOf } from '../lib/youth.js';
 import { atLeast, doubtIn } from '../lib/doubt.js';
-import { admit, reveals, offLimits, allowed, learningOn, readable, rulesOf, memoryOn, holdSensitive, forgottenText, fineToKeep, isWithheld, isGone } from '../lib/memoryrules.js';
+import { reveals, offLimits, allowed, learningOn, readable, rulesOf, memoryOn, forgottenText, fineToKeep, isWithheld, isGone } from '../lib/memoryrules.js';
 import { forgetMemory, learnedFrom } from '../lib/memorycenter.js';
-import { mergeMemories, pendingFollowups, markFollowed, gossipPick, absorbOverheard, rememberDoing } from '../lib/memory.js';
+import { pendingFollowups, markFollowed, gossipPick, absorbOverheard, rememberDoing } from '../lib/memory.js';
 import { isLimited } from '../lib/entitlements.js';
 import { ensureIdentity, mayStart } from '../lib/identity.js';
 import { genComp } from '../lib/companions.js';
@@ -315,6 +316,23 @@ export default function Chat({ onRestoring, companions: init, profile: own, tria
   }
   const { startCall, startGroupCall, callParty, callState, callTranscript, callMuted, callSpeakingId, toggleCallMute, endCall } = useCall({ onDone: (id) => didRef.current?.(id, 'call'), active, post, bumpCloseness, streamReply, msgsRef, careRef, hasChat });
 
+  // What they plainly said about themselves, read on this device after the reply (lib/learnlocal.js).
+  // No AI and no request, so it is the same for guests. Each message once; one whose reply was cut
+  // off is read after the next.
+  const readTo = useRef(null);
+  if (!readTo.current) { readTo.current = {}; for (const m of restored?.messages || []) if (m.role === 'assistant') readTo.current[m.conversationId] = Math.max(readTo.current[m.conversationId] || 0, m.ts || 0); }
+  function learnHere(all, conv) {
+    const now = new Map(liveMsgs.current.map((m) => [m.id, m])), list = messagesIn(all, conv).map((m) => now.get(m.id) || m), from = readTo.current[conv] || 0, last = list.findLast((m) => m.role === 'assistant'), ids = isDm(conv) ? [dmCompanion(conv)] : active.map((c) => c.id);
+    if (isCheckIn(last?.content)) return;      // the danger question is open: read once it has been answered
+    readTo.current[conv] = Math.max(from, ...list.filter((m) => m.role === 'user').map((m) => m.ts || 0));
+    if (careRef.current.now || isFixed(last?.content)) return;      // someone may be in danger: helped, not studied
+    const fresh = readable(memNow.current.memoryRules, conv, list).filter((m) => m.role === 'user' && !m.ephemeral && !m.kind && (m.ts || 0) > from && !(memNow.current.removed || []).includes(m.id));
+    for (const m of fresh) {
+      const found = factsIn(m.content, { now: m.ts, names: comps.map((c) => c.name), before: list.slice(0, list.indexOf(m)) }).map((f) => ({ ...f, scope: scopeOf([m]), conversationId: conv, ts: m.ts, sourceId: m.id, sourceTs: m.ts }));
+      if (found.length) changeMemories((s) => learn(s, found, ids, { local: true }));
+    }
+  }
+
   // After enough new turns, extract long-term memories from recent history and
   // file them under the companion(s) who were present: the one companion in a
   // private chat, or every awake companion in a group chat (they all heard it).
@@ -337,12 +355,7 @@ export default function Chat({ onRestoring, companions: init, profile: own, tria
       const found = (await extractMemories(profile, history)).map((m) => sourceOf({ ...m, scope, conversationId: conv, ts: Date.now() }, history.slice(-30)));
       const rules = rulesOf(memNow.current.memoryRules);
       if (rules.since !== before.since || !learningOn(rules, conv)) found.length = 0;   // something was forgotten meanwhile
-      if (found.length) changeMemories((s) => {
-        const known = settle(s, found, targets), held = holdSensitive(known.memoryRules, known.keep, targets), memories = { ...known.memories };   // changes, contradictions, then sensitive things
-        
-        for (const id of targets) memories[id] = mergeMemories(memories[id] || [], admit(held.rules, held.keep, id));
-        return { ...s, memories, memoryRules: s.memoryRules || held.rules.pending.length || held.rules.blocks.length ? held.rules : s.memoryRules };
-      });
+      if (found.length) changeMemories((s) => learn(s, found, targets));
     } catch (e) { /* best-effort */ }
     memBusyRef.current = false;
   }
@@ -616,7 +629,7 @@ export default function Chat({ onRestoring, companions: init, profile: own, tria
     bg.setLoading(false);
   }
 
-  const { regenerateLast, send, askRoom, stopGenerating } = useReplies({ hasChat, onAstray: (text) => setAstray({ name: 'They', text }), loading, active, setAtBottom, msgs, setMsgs, setLoading, post, bumpCloseness, stopRef, streamingRef, profile, abortRef, streamReply, autoSpeak, setTyping, inputRef, armIdle, maybeExtractMemories: (all, conv) => { maybeExtractMemories(all, conv).finally(() => noteOlder(conv)); }, chatMode, priv, directTo, comps, setRemoved, undoAct, careRef });
+  const { regenerateLast, send, askRoom, stopGenerating } = useReplies({ hasChat, onAstray: (text) => setAstray({ name: 'They', text }), loading, active, setAtBottom, msgs, setMsgs, setLoading, post, bumpCloseness, stopRef, streamingRef, profile, abortRef, streamReply, autoSpeak, setTyping, inputRef, armIdle, maybeExtractMemories: (all, conv) => { learnHere(all, conv); maybeExtractMemories(all, conv).finally(() => noteOlder(conv)); }, chatMode, priv, directTo, comps, setRemoved, undoAct, careRef });
 
   // "Talk about it", from a project: to everyone if they all know it, otherwise in
   // private with someone who does.

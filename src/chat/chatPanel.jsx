@@ -111,7 +111,7 @@ export function chatPanel({ onRestoring, panel, msgs, comps, profile, checkins, 
     );
   }
   if (panel === 'memories' || panel?.memories) {
-    return <MemoryCenter key={panel.memories || 'all'} start={panel.memories || 'all'} memories={memStore} memoryRules={memRules} comps={comps} msgs={msgs} onDeleteMessage={removeOne} summaries={summaries} onRemoveSummary={(id) => { setSummaries((l) => l.filter((x) => x.id !== id)); forgetIdsOf([id]); }} onChange={changeMemories} onBack={panel.memories ? () => setPanel({ profile: panel.memories }) : goBack} />;
+    return <MemoryCenter hereOnly={!authed} canSignIn={cloud} key={panel.memories || 'all'} start={panel.memories || 'all'} memories={memStore} memoryRules={memRules} comps={comps} msgs={msgs} onDeleteMessage={removeOne} summaries={summaries} onRemoveSummary={(id) => { setSummaries((l) => l.filter((x) => x.id !== id)); forgetIdsOf([id]); }} onChange={changeMemories} onBack={panel.memories ? () => setPanel({ profile: panel.memories }) : goBack} />;
   }
   // From a profile: the same thing in every companion's memory, not one copy.
   const onMemory = (compId, id, fn) => changeMemories((st) => { const g = listMemories(st.memories, comps).find((x) => x.copies.some((c) => c.comp === compId && c.id === id)); return g ? fn(st, g) : st; });

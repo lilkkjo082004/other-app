@@ -158,6 +158,35 @@ export function pickMemories(memories = [], about = '', now = nowMs(), max = { c
   return [...top(scored.filter((x) => !PERSONA_KINDS.has(x.m.kind) && x.m.kind !== 'activity'), max.core), ...top(scored.filter((x) => x.m.kind === 'activity'), 3), ...top(scored.filter((x) => PERSONA_KINDS.has(x.m.kind)), max.persona)];
 }
 
+// Which of them belong in this moment at all. Something unrelated isn't sent along just
+// because there is room: it costs, and it gets brought up at the wrong time. How someone is
+// (their humour, how they talk) always counts, and so does what is coming up or just was.
+// `all`: they asked what is remembered. Nothing to go by yet, as in "hey": a few of the latest.
+const NEAR = [
+  /\b(?:eat|eats|food|hungry|dinner|lunch|breakfast|brunch|snack\w*|cook\w*|bak(?:e|es|ing)|recipe\w*|restaurant\w*|takeout|takeaway|meal\w*|grocer\w+|cuisine|sushi|ramen|pizza|pasta|tacos?|curry|noodles?|burgers?|salad|soup|cheese|chocolate|dessert|cake|spicy|seafood|meat|pork|beef|chicken|fish|cilantro|mushrooms?|olives|vegetarian|vegan|pescatarian|gluten|dairy|lactose|allerg\w+|thai|italian|mexican|indian food|korean food|chinese food|japanese food)\b/i,
+  /\b(?:drink\w*|coffee|caf[eé]|latte\w*|espresso|tea|matcha|juice|wine|beer|cocktails?|bar|pub|barista)\b/i,
+  /\b(?:pets?|dogs?|pupp(?:y|ies)|cats?|kittens?|rabbit|hamster|horse|parrot|vet|walkies|leash|aquarium)\b/i,
+  /\b(?:works?|working|job|boss|shifts?|office|career|coworkers?|colleagues?|clients?|interview|resume|salary|promotion)\b/i,
+  /\b(?:stud(?:y|ies|ying)|school|college|university|exams?|classes|homework|professor|degree|thesis|student)\b/i,
+  /\b(?:music|songs?|albums?|bands?|guitar|piano|violin|drums|concerts?|playlists?|sing\w*)\b/i,
+  /\b(?:movies?|films?|shows?|series|netflix|watch\w*|cinema|anime|documentar\w+)\b/i,
+  /\b(?:books?|read(?:s|ing)?|novels?|author|library|poetry|writing)\b/i,
+  /\b(?:games?|gaming|chess|board games|minecraft|playstation|xbox|nintendo)\b/i,
+  /\b(?:run(?:s|ning)?|gym|workout|exercise|yoga|hik(?:e|es|ing)|swim\w*|marathon|training|cycling|football|soccer|basketball|tennis|sports?)\b/i,
+  /\b(?:lives?|living|moved|moving|town|city|neighbou?rhood|apartment|house|weekend|nearby|local|visit\w*|trip|travel\w*|flight|vacation|holiday)\b/i,
+  /\b(?:sister|brother|mom|mum|mother|dad|father|parents?|family|son|daughter|kids?|wife|husband|partner|boyfriend|girlfriend|married|engaged|wedding|friends?|cousin|aunt|uncle)\b/i,
+  /\b(?:birthday|present|gift|celebrat\w+)\b/i,
+];
+const subjects = (t) => new Set([...fieldOf(t), ...NEAR.flatMap((r, i) => (r.test(String(t || '')) ? [i] : []))]);
+export function relevant(memories = [], about = '', { all = false, now = nowMs(), few = 5 } = {}) {
+  const list = (memories || []).filter((m) => m?.text); if (all) return list;
+  const topic = new Set(words(about)), near = subjects(about), fits = (m) => words(m.text).some((w) => topic.has(w)) || [...subjects(m.text)].some((x) => near.has(x));
+  const always = (m) => m.kind === 'trait' || m.kind === 'emotion' || m.kind === 'activity' || /allerg|intoleran/i.test(m.text) || (!!m.at && m.at > now - 14 * DAY && m.at < now + 14 * DAY && !(m.at < now && m.followed));
+  const keep = new Set(list.filter((m) => always(m) || fits(m)));
+  if (!near.size && topic.size < 2) for (const m of list.filter((x) => !keep.has(x)).sort((a, b) => (b.ts || 0) - (a.ts || 0)).slice(0, few)) keep.add(m);
+  return list.filter((m) => keep.has(m));
+}
+
 // System-prompt block, in two sections: concrete recall + a personality read.
 // Concise; flags past-dated events for follow-up. Never tells the model to
 // recite it — companions should just *know* these and relate accordingly.

@@ -25,6 +25,7 @@ const SLOTS = [
   ['birthplace', /\b(?:born|grew up) in\s+(.+)$/, false],
 ];
 const KIND_OF = /\bhas an? ([\p{L}-]+) (?:named|called) ([\p{L}-]+)/u;
+const FAVORITE = /^favou?rite (.+?) (?:is|are) (.+)$/;
 const NUMBERS = /\b(?:one|two|three|four|five|six|seven|eight|nine|ten|\d+)\b/g;
 const PLUS = /\b(?:likes?|loves?|enjoys?|adores?|prefers?|is into|fan of)\b/, MINUS = /\b(?:hates?|dislikes?|can't stand|doesn't (?:like|enjoy)|no longer (?:likes?|loves?|enjoys?)|stopped (?:liking|enjoying)|is over)\b/;
 const NOT = /\b(?:not|never|isn't|doesn't|no longer|can't|won't|stopped)\b/;
@@ -47,6 +48,7 @@ export function relation(next, old) {
     if (x.name === 'age') return Number(x.value) === Number(y.value) + 1 ? 'changed' : 'conflict';
     return x.moves && CUE.test(a) ? 'changed' : 'conflict';
   }
+  const fa = a.match(FAVORITE), fb = b.match(FAVORITE); if (fa && fb) return words(fa[1]).sort().join() !== words(fb[1]).sort().join() || same(fa[2], fb[2]) ? null : CUE.test(a) ? 'changed' : 'conflict';
   const p = a.match(KIND_OF), q = b.match(KIND_OF); if (p && q && p[2] === q[2] && p[1] !== q[1]) return 'conflict';
   const bare = (t) => t.replace(PLUS, '').replace(MINUS, '').replace(NOT, '');
   if ((PLUS.test(a) && !MINUS.test(a) && MINUS.test(b)) || (MINUS.test(a) && PLUS.test(b) && !MINUS.test(b))) return sameThing(bare(a), bare(b)) ? (CUE.test(a) ? 'changed' : 'conflict') : null;
@@ -66,6 +68,8 @@ export const KEEP_VERSIONS = 20;
 export const revise = (m, next, why, now = Date.now()) => ({ ...m, ...next, text: next.text, history: [{ text: m.text, until: now, why, scope: m.scope }, ...(m.history || [])].slice(0, KEEP_VERSIONS), textAt: now + 1, editedAt: now + 1 });
 
 // Sort new findings against what these companions already hold.
+// `found`: with `change` (life moved on), `fix` (the old one was never true) and `instead`
+// (the exact old wording) where the message said so.
 // `s`: { memories, memoryRules }. Returns the new s and what is left to add.
 export function settle(s, found, ids, now = Date.now()) {
   let memories = { ...s.memories }, rules = rulesOf(s.memoryRules); const keep = [];
@@ -74,16 +78,16 @@ export function settle(s, found, ids, now = Date.now()) {
     const f = { ...one };
     if (neverKeep(f.text) || tooClose(f.text)) continue;                        // secrets, and anything about someone being in danger
     // Life can change back ("works nights again"): news outranks the note of what used to be true.
-    if (!ids.some((id) => allowed(rules, f, id))) { const back = { ...f, auto: true, editedAt: now + 1 }; if (!(f.change || CUE.test(low(f.text)) || /\bagain\b/.test(low(f.text))) || f.confidence === 'guess' || !ids.some((id) => allowed(rules, back, id))) continue; f.auto = true; f.editedAt = now + 1; }
+    if (!ids.some((id) => allowed(rules, f, id))) { const back = { ...f, auto: true, editedAt: now + 1 }; if (!(f.change || f.fix || CUE.test(low(f.text)) || /\bagain\b/.test(low(f.text))) || f.confidence === 'guess' || !ids.some((id) => allowed(rules, back, id))) continue; f.auto = true; f.editedAt = now + 1; }
     if (sensitive(f.text) && ids.every((id) => (memories[id] || []).some((m) => m.verified && sameThing(m.text, f.text)))) continue;      // already approved
-    const olds = ids.flatMap((id) => (memories[id] || []).map((m) => ({ id, m, how: relation(f, m) })).filter((x) => x.how));
+    const olds = ids.flatMap((id) => (memories[id] || []).map((m) => ({ id, m, how: f.instead && low(f.instead) === low(m.text) ? 'changed' : relation(f, m) })).filter((x) => x.how));
     if (!olds.length) { keep.push(f); continue; }
     const how = olds.some((x) => x.how === 'conflict') ? 'conflict' : olds[0].how, sure = olds.some((x) => x.m.verified), old = olds.find((x) => x.how === how).m;
     if (how === 'done') { memories = put(memories, olds, (m) => ({ ...m, done: now, doneScope: f.scope || 'private', textAt: textTime(m), editedAt: now + 1 })); keep.push(f); continue; }
     const asked = rules.pending.find((p) => p.vs && sameThing(p.text, f.text));
     const again = asked && f.confidence !== 'guess' && (f.sourceId && asked.sourceId ? f.sourceId !== asked.sourceId : f.ts !== asked.ts);                                  // said a second time
-    if (!sure && !(reviewOn(rules) && sensitive(f.text)) && f.confidence !== 'guess' && ((how === 'changed') || f.change || again)) {
-      memories = put(memories, olds, (m) => ({ ...revise(m, { text: f.text, kind: f.kind || m.kind, at: f.at ?? m.at, scope: m.scopeAt ? m.scope : f.scope || m.scope, conversationId: f.conversationId, sourceId: f.sourceId, sourceTs: f.sourceTs, confidence: f.confidence || 'said', ts: now }, 'changed', now), auto: true, mineAt: 0 }));
+    if (!sure && !(reviewOn(rules) && sensitive(f.text)) && f.confidence !== 'guess' && ((how === 'changed') || f.change || f.fix || again)) {
+      memories = put(memories, olds, (m) => ({ ...revise(m, { text: f.text, kind: f.kind || m.kind, at: f.at ?? m.at, scope: m.scopeAt ? m.scope : f.scope || m.scope, conversationId: f.conversationId, sourceId: f.sourceId, sourceTs: f.sourceTs, confidence: f.confidence || 'said', ts: now }, f.fix ? 'corrected' : 'changed', now), auto: true, mineAt: 0 }));
       rules = addBlock(rules, old.text, [], now, true, f.text, { was: true, only: f.scope === 'private' ? ids : null });
       keep.push(f);                                                                                          // for anyone who heard it and had no earlier version
       if (asked) rules = { ...rules, pending: rules.pending.filter((p) => p !== asked) };

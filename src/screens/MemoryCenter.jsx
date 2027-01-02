@@ -164,7 +164,8 @@ function Limits({ rules, comps, groups, act, onChange }) {
   );
 }
 
-export default function MemoryCenter({ memories, memoryRules, comps: all, msgs = [], onDeleteMessage, summaries = [], onRemoveSummary, start = 'all', onChange, onBack }) {
+// `hereOnly`: no account, so what companions remember is on this device and nowhere else.
+export default function MemoryCenter({ hereOnly = false, canSignIn = false, memories, memoryRules, comps: all, msgs = [], onDeleteMessage, summaries = [], onRemoveSummary, start = 'all', onChange, onBack }) {
   const comps = all.filter((c) => c.status !== 'deleted'), rules = rulesOf(memoryRules);
   const [who, setWho] = useState(start), [what, setWhat] = useState('all'), [query, setQuery] = useState(''), [open, setOpen] = useState(null), [adding, setAdding] = useState(false), [note, setNote] = useState('');
   const groups = useMemo(() => listMemories(memories, all), [memories, all]);
@@ -183,6 +184,7 @@ export default function MemoryCenter({ memories, memoryRules, comps: all, msgs =
           <span style={{ fontSize: 15, fontWeight: 600 }}>Memory<span style={{ display: 'block', fontSize: 12.5, fontWeight: 400, color: C.textSoft, lineHeight: 1.5, marginTop: 2 }}>{on ? 'Companions learn from your chats and use what they know.' : 'Off. Companions learn nothing and don’t use anything below. They still see recent messages in the chat you’re in. Nothing was deleted.'}</span></span>
           <Toggle label="Use memory" on={on} onClick={() => { onChange((s) => ({ ...s, memoryRules: setLearning(s.memoryRules, '*', !on) })); setNote(on ? 'Memory is off.' : 'Memory is on. Nothing said while it was off will be learned.'); }} />
         </div>
+        {hereOnly && <p style={{ fontSize: 13, color: C.textSoft, lineHeight: 1.55, margin: '0 2px 14px' }}><b style={{ color: C.text }}>Kept on this device only.</b> You aren’t signed in, so what companions learn from now on is noted here and not uploaded to an account. Clearing this browser’s data erases it. When a memory fits what you’re talking about, it goes along with your message so a companion can answer.{canSignIn ? ' If you make an account, these memories become part of its synced copy.' : ''}</p>}
         <ToCheck pending={rules.pending} comps={comps} act={act} />
         {adding && <div style={box}><Editor withAudience start={{ text: '', kind: 'fact', at: null }} comps={comps} onCancel={() => setAdding(false)} onSave={(v, w) => { act((s) => addMemory(s, v, w, comps.map((c) => c.id)), 'Added.'); setAdding(false); }} /></div>}
         <input type="search" aria-label="Search memories" placeholder="Search what they remember" value={query} onChange={(e) => setQuery(e.target.value)} style={{ ...input, marginBottom: 10 }} />
@@ -203,7 +205,7 @@ export default function MemoryCenter({ memories, memoryRules, comps: all, msgs =
           <details style={{ marginTop: 14, fontSize: 13, color: C.textSoft, lineHeight: 1.6 }}><summary style={{ cursor: 'pointer', padding: '6px 0', fontSize: 14, color: C.text }}>What is kept where</summary>
             <p style={{ margin: '4px 0 8px' }}><b style={{ color: C.text }}>While you talk:</b> your message and recent ones are sent to the AI so it can answer. That includes sensitive things you type.</p>
             <p style={{ margin: '0 0 8px' }}><b style={{ color: C.text }}>Chat history:</b> messages stay on your devices, and in your synced copy if you signed in, until you delete them.</p>
-            <p style={{ margin: 0 }}><b style={{ color: C.text }}>Memories:</b> the short notes on this page. Sensitive ones are kept only after you say yes, unless you turned that off.</p></details>
+            <p style={{ margin: 0 }}><b style={{ color: C.text }}>Memories:</b> the short notes on this page. Sensitive ones are kept only after you say yes, unless you turned that off.{hereOnly ? ' While you’re signed out, new ones stay on this device.' : ' They’re part of your synced copy. Those waiting for your yes stay on this device.'}</p></details>
         </section>
         <Limits rules={rules} comps={comps} groups={groups} act={act} onChange={onChange} />
       </div>

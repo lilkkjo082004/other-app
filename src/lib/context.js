@@ -4,10 +4,11 @@
 // much history still can't leak one companion's private chat to another.
 import { buildSystemBlocks } from './prompt.js';
 import { humanPast } from './identity.js';
-import { turnNote, roomFor } from './turn.js';
+import { turnNote, roomFor, aboutNow, asksAll } from './turn.js';
+import { relevant } from './memory.js';
 import { recallBlock } from './recall.js';
 import { transcriptFor, witnessedBy, sharedCount, memoriesFor, loreFor } from './conversations.js';
-import { visibleWork, workBlock } from './work.js';
+import { visibleWork, workBlock, unclearWhich } from './work.js';
 import { notesFor, notesBlock } from './summaries.js';
 import { can } from './abilities.js';
 import { concernIn } from './concern.js';
@@ -46,10 +47,14 @@ export function profileFor(comp, profile, mode, { msgs = [], memories = [], lore
   };
 }
 
-export function buildRequest(rawComp, profile, msgs, rawAll, mode) {
-  const rules = profile.memoryRules, who = { id: rawComp.id, mode };
+export function buildRequest(rawComp, profile0, msgs, rawAll, mode) {
+  const rules = profile0.memoryRules, who = { id: rawComp.id, mode };
   const comp = withRules(rawComp, rules, who), allC = rawAll.map((c) => (c.id === rawComp.id ? comp : withRules(c, rules, who)));
   const convo = visibleMessages(rules, transcriptFor(comp, msgs, mode), who);
+  // Only what belongs to what is being talked about now. A cue of the app's own counts too:
+  // that is where it says what to ask about.
+  const cue = convo.at(-1)?.ephemeral ? convo.at(-1).content : '', asking = convo.findLast((m) => m.role === 'user' && !m.ephemeral)?.content || '';
+  const fitting = relevant(profile0.memories, `${aboutNow(convo)} ${cue}`, { all: asksAll(asking) }), profile = { ...profile0, memories: fitting };
   // Stable prefix is cached by the proxy (Anthropic prompt caching); volatile
   // tail carries live state and recall, which change turn to turn.
   const { stable, volatile } = buildSystemBlocks(comp, profile, allC, mode, convo);
@@ -64,6 +69,7 @@ export function buildRequest(rawComp, profile, msgs, rawAll, mode) {
     const block = recallBlock(visibleOlder(rules, older, who), lastUser?.content, profile.name);
     if (block) volatileText += `\n\n${block}`;
   }
+  if (fitting.length) volatileText += `\nIf something they said in this chat differs from what you remember, what they said last is what counts.`;
   // Two versions of something, waiting for the person. Worth one light question if
   // it is the subject anyway.
   const about = words([...convo].reverse().find((m) => m.role === 'user' && !m.ephemeral)?.content || '');
@@ -76,7 +82,7 @@ export function buildRequest(rawComp, profile, msgs, rawAll, mode) {
   const concern = concernIn(convo); if (concern && concern.level !== 'now') volatileText += `\nEARLIER IN THIS CHAT they said something that may mean real danger. A calmer message since doesn't mean it is over. ${concern.level === 'near' ? 'Take this message as possibly about that, and check gently.' : 'The talk has moved on: follow them, don\'t bring it up again, but take any sign of it seriously.'}`;
   // Weak signs that came together. The same request, a closer look: no second call.
   if (!concern && hintsIn(convo).length) volatileText += `\nLOOK CLOSER: a few small things in their last messages could mean something is wrong, or nothing at all. Read them together before you write the safety line. If you can't rule it out, use possible and ask one plain question about it. Don't assume, don't play it down, and don't cheer them on.`;
-  volatileText += turnNote({ comp, convo, name: profile.name, mode, support: profile.supportStyle, mayQuote: (m) => !m.noMemory && visibleText(rules, m.content, who) });
+  volatileText += turnNote({ comp, convo, name: profile.name, mode, support: profile.supportStyle, serious: !!concern || hintsIn(convo).length > 0, unclear: unclearWhich(profile.plan?.tasks, convo), mayQuote: (m) => !m.noMemory && visibleText(rules, m.content, who) });
   // systemBlocks enables prompt caching on the new worker; `system` (plain
   // string) is the backward-compatible fallback an older worker still handles,
   // so a client deploy can never outrun a worker deploy.
