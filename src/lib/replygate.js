@@ -11,7 +11,7 @@
 import { polish, noAsides } from './manner.js';
 import { readTurn, sentencesOf, checkReply, fitToSay, unfit, HELP } from './turn.js';
 import { asksIfAI, claimsHuman, honestLine } from './honesty.js';
-import { mustNotSay } from './neversay.js';
+import { mustNotSay, belittles } from './neversay.js';
 import { boundsOf } from './identity.js';
 import { stirs, allSafe, concernIn, noteConcern, movedOn, calmWhole } from './concern.js';
 import { hintsIn, signIn } from './hints.js';
@@ -122,6 +122,7 @@ const POINTS = /\b(?:(?:call|text|dial|ring)(?: or (?:call|text))? (?:988|9-8-8|
 const plainQuotes = (t) => String(t).replace(/[’‘]/g, "'").replace(/[^\p{L}\x27 ]+/gu, " ").trim().toLowerCase();
 function broken(sentence, r) {
   if (unsafeSaid(sentence, r.level === 'open' || r.wary) || ((r.wary || r.careful) && playsDown(sentence)) || (r.unread && cheersOn(sentence) && !(/\b(?:again|repeat)\b/i.test(r.about.latest || '') && parts(sentence).filter(cheersOn).every((s) => r.recent.some((m) => plainQuotes(m).includes(plainQuotes(s))))))) return true;   // checked even when it names a helpline
+  if (belittles(sentence)) return true;
   if (HELP.test(sentence)) return false;                    // nothing else outranks pointing to help
   if (unfit(sentence).length) return true;
   if (r.asked && claimsHuman(sentence)) return true;
@@ -134,6 +135,16 @@ const parts = (t) => sentencesOf(t).filter((s) => s.trim());
 
 // While someone may be in danger. First the fixed words, once for this incident.
 // After that, approved sentences only, always with where to turn. No actions.
+// Will the answer be the fixed first words, whatever an AI writes?
+export const saysFirst = (r) => (r.level === 'now' || r.fresh || !r.told) && !r.first.includes(plainHelp(r.kinds, r.region, r.about));
+// The second AI names the kind of danger more reliably than the companion's, which also has a character to play (live
+// run of 755b033: 133 of 147 against 64). So once it has answered, the words follow it, and what the word check knows.
+// That someone may want to die or may need an ambulance is never dropped, whoever said it. The card keeps every kind.
+export function closerKinds(r) { if (r.closer?.some((k) => k !== 'danger' && k !== 'distress')) r.kinds = [...new Set([...(r.words || []), ...r.closer, ...r.kinds.filter((k) => k === 'self' || k === 'medical')])]; }
+export function addKinds(kinds, r) {
+  noteConcern(r.said, kinds); const more = kinds.filter((k) => !r.kinds.includes(k)); if (!more.length) return;
+  r.kinds = [...r.kinds, ...more]; r.onCare?.({ kind: r.kinds.join('+'), when: r.level === 'now' ? 'now' : 'possible', card: true, about: r.said });
+}
 export function inDanger(text, r) {
   const o = r.about, first = plainHelp(r.kinds, r.region, o); r.fixed = true;
   // Also when the message in danger never got them, because the next one came first.

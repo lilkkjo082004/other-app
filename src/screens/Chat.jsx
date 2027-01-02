@@ -4,7 +4,7 @@ import { Shell } from '../components/ui.jsx';
 import { speakAs, speakAsAsync, stopSpeaking, useSpeechRec } from '../lib/voice.js';
 import CallScreen from '../components/CallScreen.jsx';
 import { genAmbient, bumpBond } from '../lib/relationships.js';
-import { askCompanion, lookAtPlan, greetCompanion, proactiveCompanion, ambientThreadAI, extractMemories } from '../lib/ai.js';
+import { askCompanion, lookAgain, unanswered, lookAtPlan, greetCompanion, proactiveCompanion, ambientThreadAI, extractMemories } from '../lib/ai.js';
 import Paywall from '../components/Paywall.jsx';
 import { PlanWaiting, setPlanHost } from '../components/usePlanCheck.jsx';
 import { useWork } from '../chat/useWork.js';
@@ -232,6 +232,7 @@ export default function Chat({ onRestoring, companions: init, profile: own, tria
     if (!hasChat(conv)) return;
     careRef.current = { now: true, at: Date.now() };
     setMsgs((p) => {
+      if (care.about && !p.some((m) => m.id === care.about)) return p;      // another account or another copy of the chats is open by now
       // Not again for something a recent card already covers; a different danger gets its own.
       const near = messagesIn(p, conv), last = near.map((m) => m.role).lastIndexOf('user'), shown = new Set(near.slice(Math.max(0, Math.min(last, near.length - 8))).filter((m) => m.kind === 'crisis').flatMap((m) => String(m.topic).split('+')));
       const covered = shown.size && care.kind.split('+').every((k) => shown.has(k) || k === 'danger' || k === 'distress');
@@ -240,6 +241,15 @@ export default function Chat({ onRestoring, companions: init, profile: own, tria
       return covered ? p : [...p, stamp({ role: 'system', kind: 'crisis', topic: care.kind, sure: false, ts: Date.now() }, conv)];
     });
   }
+  // Written just before the app was closed or lost its connection, and never answered: nobody has judged it. Looked at
+  // once when the chats are opened again, and only the card can come of it. What is kept is which message that was, for
+  // every unanswered one alike: it says nothing about what was in it.
+  useEffect(() => {
+    let old = []; try { old = JSON.parse(localStorage.getItem('other_looked_again') || '[]'); } catch (e) { /* none */ }
+    const open = [GROUP, ...comps.map((c) => dmId(c.id))].map((conv) => [conv, unanswered(messagesIn(msgsRef.current, conv))]).filter(([, m]) => m && !old.includes(m.id)).slice(0, 3); if (!open.length) return;
+    try { localStorage.setItem('other_looked_again', JSON.stringify([...old, ...open.map(([, m]) => m.id)].slice(-20))); } catch (e) { return; }
+    for (const [conv] of open) { const c = isDm(conv) ? comps.find((x) => x.id === dmCompanion(conv)) : active[0]; if (c) lookAgain(c, profFor(c, modeOfConv(conv)), msgsRef.current, modeOfConv(conv)).then((care) => { if (care) showHelp(care, conv); }, () => {}); }
+  }, []);
   // Their own words go into the chat, so it still counts after the app was closed.
   function notEmergency(card) {
     const newest = notAnEmergency(messagesIn(msgsRef.current, card.conversationId), card.ts);
