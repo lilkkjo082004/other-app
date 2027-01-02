@@ -35,7 +35,7 @@ for (const [w, hgt] of [[320, 568], [1280, 820]]) {
   mock.reply = 'glad you are here.'; await p.locator('textarea').first().fill('hello there'); await p.locator('textarea').first().press('Enter'); await p.waitForTimeout(3000);
   ok(/glad you are here/.test(await p.locator('body').innerText()), 'and a companion answers the first message');
   await p.reload(); await p.waitForTimeout(1500); ok(!await title.count(), 'the first screen doesn’t come back');
-  ok(await p.getByRole('button', { name: 'The Space', exact: true }).count() === 1, 'Home gives the world a prominent entry');
+  ok(await p.getByRole('button', { name: /^The Space/ }).count() === 1, 'Home gives the world a prominent entry');
   ok(await p.getByText('Simulated activities', { exact: true }).count() === 1, 'companion status is explicitly simulated');
   ok(await p.evaluate(() => JSON.parse(localStorage.other_session_v2).profile.astrologyMatching) === astrology, 'matching preference survives reload');
   ok(!p.errors.filter((e) => !/waiting/.test(e)).length, 'no page errors', p.errors.join()); await p.context().close();

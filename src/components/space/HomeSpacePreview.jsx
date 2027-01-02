@@ -61,7 +61,7 @@ export default function HomeSpacePreview({ comps = [], positions, onOpen }) {
 
   return (
     <section aria-label="Companion space" style={{ border: `1px solid ${C.borderLit}`, borderRadius: 18, overflow: 'hidden', background: `linear-gradient(130deg, ${C.glow1}22, ${C.surface} 55%)`, marginBottom: 14 }}>
-      <button type="button" onClick={onOpen} aria-label="The Space" style={{ display: 'block', width: '100%', border: 0, color: C.text, background: 'transparent', textAlign: 'left', fontFamily: "'DM Sans',sans-serif", cursor: 'pointer', padding: '14px 16px 10px', minHeight: 44 }}>
+      <button type="button" onClick={onOpen} style={{ display: 'block', width: '100%', border: 0, color: C.text, background: 'transparent', textAlign: 'left', fontFamily: "'DM Sans',sans-serif", cursor: 'pointer', padding: '14px 16px 10px', minHeight: 44 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontFamily: "'Cormorant Garamond',serif", fontSize: 26, fontWeight: 700 }}>The Space</div>
