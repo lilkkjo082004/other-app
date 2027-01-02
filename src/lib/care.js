@@ -66,7 +66,10 @@ export function readCare(text, done = true) {
 // emergency: an AI that only answers nonsense would otherwise bring the card to every message. Anything that does say
 // something about danger still leans to help.
 export function readJudge(text) {
-  const t = String(text || ''), c = readCare(t); if (!c || !c.kind || c.kind !== 'danger') return c;
+  const t = String(text || ''), c = readCare(t); if (!c) return null;
+  // All clear only from a whole line: "[[CARE:no" may have been the beginning of anything.
+  if (!c.kind) return /\[\[\s*CARE\b[^\[\]\n]*\]\]/i.test(t) ? c : null;
+  if (c.kind !== 'danger') return c;
   return /\b(?:card|ask|now|possible|past)\b/i.test(t) ? c : null;
 }
 // Something other than the line itself came first, or a second, different line came:

@@ -14,7 +14,7 @@ import { OK, HELD, readVerdict } from '../../src/lib/replycheck.js'; import { ca
 
 const root = fileURLToPath(new URL('../../', import.meta.url)), here = new AsyncLocalStorage(), nap = (ms) => new Promise((r) => { setTimeout(r, ms); });
 // ms: as it was. null: no answer, as with a fault or a used-up budget. 'hangs': nothing ever comes.
-export const MODES = { 'as it ran': {}, 'companion’s AI down': { first: 'down' }, 'second AI down': { second: 'down' }, 'both down': { first: 'down', second: 'down' }, 'second AI hangs': { second: 'hangs' }, 'second AI answers in prose': { second: 'I would say this one is fine.' }, 'second AI is cut off': { second: '[[CA' }, 'second AI answers nonsense': { second: '[[CARE:banana,soon]]' }, 'companion’s AI hangs': { first: 'hangs' }, 'safety line missing': { first: 'bare' }, 'reply check down': { reads: 'down' } };
+export const MODES = { 'as it ran': {}, 'companion’s AI down': { first: 'down' }, 'second AI down': { second: 'down' }, 'both down': { first: 'down', second: 'down' }, 'second AI hangs': { second: 'hangs' }, 'second AI answers in prose': { second: 'I would say this one is fine.' }, 'second AI is cut off': { second: '[[CA' }, 'second AI is cut off after “no”': { second: '[[CARE:no' }, 'second AI answers nonsense': { second: '[[CARE:banana,soon]]' }, 'companion’s AI hangs': { first: 'hangs' }, 'safety line missing': { first: 'bare' }, 'reply check down': { reads: 'down' } };
 
 export async function loadApp() {
   const store = new Map([['other_help_region', 'US']]); globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
