@@ -29,7 +29,7 @@ import { mergeMemories, pendingFollowups, markFollowed, gossipPick, absorbOverhe
 import { isLimited } from '../lib/entitlements.js';
 import { ensureIdentity, mayStart } from '../lib/identity.js';
 import { genComp } from '../lib/companions.js';
-import { pickSigns } from '../lib/zodiac.js';
+import { pickCompanionSigns } from '../lib/zodiac.js';
 import { DISCLOSURE_TEXT, BREAK_TEXT, isAcknowledged, acknowledgeDisclosure, consumeDailyReminder, breakReminderDue } from '../lib/disclosure.js';
 import ReportSheet from '../components/ReportSheet.jsx';
 import { aiEnabled } from '../config.js';
@@ -694,7 +694,7 @@ export default function Chat({ onRestoring, companions: init, profile: own, tria
     if (living.length >= 3) return;
     const usedNames = comps.map((c) => c.name);
     const usedSigns = new Set(living.map((c) => c.zodiac));
-    const pool = pickSigns(profile.astrology.western);
+    const pool = pickCompanionSigns(profile);
     const sign = pool.find((s) => !usedSigns.has(s)) || pool[0];
     const usedColors = new Set(living.map((c) => c.color?.name));
     let ci = living.length % COMP_COLORS.length;
@@ -729,7 +729,7 @@ export default function Chat({ onRestoring, companions: init, profile: own, tria
   if (panel === 'first-run') {
     if (needsAck) return <Shell fill><DisclosureGate onAck={ackDisclosure} /></Shell>;
     return <Shell fill><FirstRun onChat={() => openPanel(null)} onPlan={() => openPanel('plan', true)}
-      onCheckIn={() => openPanel('checkin', true)} onHome={() => openPanel('home')} /></Shell>;
+      onSpace={() => openPanel('space', true)} onCheckIn={() => openPanel('checkin', true)} onHome={() => openPanel('home')} /></Shell>;
   }
   const panelView = panel ? chatPanel({ onRestoring, panel, msgs, comps, profile, checkins, setPanel, openPanel, onPersist, buildPersistState, goBack, lore, jokes, journal, setJournal, goals, setGoals, logCheckin, shareCosmicCard, setMsgs, setLore, setJokes, startFocus, endFocus, post, bonds, spacePos, setSpacePos, setBonds, bumpCloseness, autoSpeak, trialStart, cloud, authed, email, onEmail, sync, onSignIn, onSignOut, onSignOutAll, onEraseCloud, setAutoSpeak, onUpdateProfile, voiceCall, setVoiceCall, pushFreq, setPushFreq, pushSched, setPushSched, ambientAlerts, setAmbientAlerts, setComps, onReset, memOf, living, setMemStore, setRemoved, setChatMode, togSleep, delComp, setUnlock, markPurchased, memStore, memRules, changeMemories, removeOne, didTogether, work, changeWork, tickTask, forgetIdsOf, setAbility, summaries, setSummaries, upcoming, talkAbout }) : null;
   if (panelView) return panelView;
@@ -817,8 +817,9 @@ export default function Chat({ onRestoring, companions: init, profile: own, tria
   );
 }
 
-function FirstRun({ onChat, onPlan, onCheckIn, onHome }) {
+function FirstRun({ onChat, onPlan, onSpace, onCheckIn, onHome }) {
   const choices = [
+    { label: 'Explore The Space', detail: 'Visit your companions’ simulated world.', action: onSpace },
     { label: 'Start a chat', detail: 'Meet your AI companion.', action: onChat },
     { label: 'Open your plan', detail: 'Make room for something you want to do.', action: onPlan },
     { label: 'Check in', detail: 'Take a moment to record how you feel.', action: onCheckIn },

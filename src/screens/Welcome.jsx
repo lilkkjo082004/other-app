@@ -17,7 +17,7 @@ export default function Welcome({ onStart, onSignIn }) {
         <div style={{ width: 90, height: 90, borderRadius: '50%', background: `linear-gradient(135deg,${C.glow1},${C.glow2})`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 40, animation: 'pulse 4s ease-in-out infinite', boxShadow: '0 0 60px rgba(124,91,245,0.3)', marginBottom: 40 }}>✦</div>
         <p style={{ fontFamily: "'Cormorant Garamond',serif", fontSize: 13, fontWeight: 500, letterSpacing: 4, textTransform: 'uppercase', color: C.link, marginBottom: 16 }}>Introducing</p>
         <h1 style={{ fontFamily: "'Cormorant Garamond',serif", fontSize: 52, fontWeight: 700, margin: '0 0 16px', letterSpacing: -1 }}>Other</h1>
-        <p style={{ color: C.textSoft, fontSize: 16, lineHeight: 1.7, maxWidth: 320, marginBottom: 48 }}>Companions who choose their own names, form their own opinions, and grow alongside you.</p>
+        <p style={{ color: C.textSoft, fontSize: 16, lineHeight: 1.7, maxWidth: 320, marginBottom: 48 }}>Your own little world with AI companions. Make it yours, talk, create, and find time for everyday life.</p>
         {needsCode ? (
           <form onSubmit={enter} style={{ width: '100%', maxWidth: 320 }}>
             <label htmlFor="invite" style={{ display: 'block', color: C.textSoft, fontSize: 13, marginBottom: 8 }}>Other is in a closed beta. Enter your invite code.</label>

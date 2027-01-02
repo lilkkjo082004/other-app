@@ -1,6 +1,6 @@
 import { clearHeard } from './lib/memoryrules.js';
 import React, { useState, useEffect, useRef } from 'react';
-import { getUserAstro, pickSigns } from './lib/zodiac.js';
+import { getUserAstro, pickCompanionSigns } from './lib/zodiac.js';
 import { genComp } from './lib/companions.js';
 import { wasMissed, restoring, whoSaved, isMark, seen, newEra, finishRestore, loadSession, saveSession, backupSession, STORAGE_SOFT_LIMIT } from './lib/storage.js';
 import { clearPlanJobs } from './components/usePlanCheck.jsx';
@@ -144,7 +144,7 @@ export default function App() {
   };
 
   const handlePref = (r) => {
-    const signs = pickSigns(profile.astrology.western);
+    const signs = pickCompanionSigns(profile);
     const used = [];
     const allowOlder = profile.ageGroup !== 'under18';
     const cs = signs.map((s, i) => {
@@ -288,8 +288,8 @@ export default function App() {
   if (screen === 'chat') return <Chat key={epoch} companions={live ? live.companions : selC} profile={profile} trialStart={live ? live.trialStart || null : trialStart} restored={live ? forChat(live) : restored} onPersist={persist} onFresh={fresh} onReset={reset} onUpdateProfile={updateProfile} storageWarn={storageWarn} onDismissStorageWarn={() => setStorageWarn(null)} {...accountProps} />;
   if (screen === 'welcome') return <Welcome onStart={() => setScreen('onboarding')} onSignIn={cloudEnabled() ? () => setScreen('auth') : undefined} />;
   if (screen === 'onboarding') return <Onboarding onComplete={handleOB} />;
-  if (screen === 'zodiac') return <ZodiacReveal profile={profile} onContinue={() => setScreen('preference')} />;
-  if (screen === 'preference') return <CompanionPreference onChoice={handlePref} ageGroup={profile?.ageGroup} />;
+  if (screen === 'zodiac') return <ZodiacReveal profile={profile} onContinue={(matching) => { setProfile(editProfile(profile, { astrologyMatching: matching })); setScreen('preference'); }} />;
+  if (screen === 'preference') return <CompanionPreference onChoice={handlePref} ageGroup={profile?.ageGroup} astrologyMatching={profile?.astrologyMatching !== false} />;
   if (screen === 'waking') return <WakingUp comp={allC[wI]} key={wI} onDone={() => (wI < allC.length - 1 ? setWI(wI + 1) : setScreen('select'))} />;
   if (screen === 'select') return <CompanionSelect comps={allC} onSelect={(s) => {
     // First chosen companion is free forever; any extras start a 14-day trial.

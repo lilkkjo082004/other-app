@@ -2,19 +2,18 @@ import React, { useState } from 'react';
 import { C } from '../theme.js';
 import { Shell } from '../components/ui.jsx';
 import TabBar from '../components/TabBar.jsx';
-import Avatar from '../components/Avatar.jsx';
-import { dailyGuidance, companionOfDay } from '../lib/horoscope.js';
+import HomeSpacePreview from '../components/space/HomeSpacePreview.jsx';
+import { dailyGuidance } from '../lib/horoscope.js';
 import { checkinDue } from '../lib/checkin.js';
 import { initHabits, saveHabits, toggleToday, doneToday, dueToday } from '../lib/habits.js';
 
 // Home — the app's landing screen: a warm launcher that surfaces everything
 // (chat, cowork, the space, the "for you" tools) instead of burying them in a
 // menu. Everything routes back into the Chat screen's panels.
-export default function Home({ profile, comps, checkins, lastMsg, onOpenChat, onNav, onTab, plan, onTick, onHabitsChange }) {
+export default function Home({ profile, comps, positions, checkins, lastMsg, onOpenChat, onNav, onTab, plan, onTick, onHabitsChange }) {
   const awake = (comps || []).filter((c) => c.status === 'awake');
-  const sign = profile?.astrology?.western;
+  const sign = profile?.astrologyMatching === false ? null : profile?.astrology?.western;
   const g = sign ? dailyGuidance(sign) : null;
-  const cod = companionOfDay(comps, sign);
   const dueCheckin = checkinDue(checkins);
 
   // Today's habits, glanceable + checkable right from Home (mobile & desktop).
@@ -28,7 +27,7 @@ export default function Home({ profile, comps, checkins, lastMsg, onOpenChat, on
   const tiles = [
     { key: 'chat', em: '💬', title: 'Chat', sub: lastMsg ? `${lastMsg.who}: ${lastMsg.text}` : (awake.length ? `${awake.map((c) => c.name).join(', ')}` : 'Your companions'), accent: C.glow1, onClick: onOpenChat },
     { key: 'cowork', em: '🧑‍💻', title: 'Cowork', sub: 'Focus together', accent: C.glow3 || C.glow1, onClick: () => onNav('cowork') },
-    { key: 'space', em: '✦', title: 'The Space', sub: 'Where they hang out', accent: C.glow2, onClick: () => onNav('space') },
+    { key: 'journal', em: '📓', title: 'Journal', sub: 'Your own pages', accent: C.glow2, onClick: () => onNav('journal') },
     { key: 'breathe', em: '🌬️', title: 'Breathe', sub: 'Calm in a minute', accent: C.glow3 || C.glow1, onClick: () => onNav('breathe') },
   ];
 
@@ -44,16 +43,7 @@ export default function Home({ profile, comps, checkins, lastMsg, onOpenChat, on
           {g && <div style={{ fontSize: 12, color: C.textDim, marginTop: 4 }}>{g.sym} {g.headline} · focus: {g.focus}</div>}
         </div>
 
-        {cod && (
-          <button onClick={() => onNav({ profile: cod.comp.id })} style={{ width: '100%', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 12, background: `linear-gradient(120deg, ${cod.accent}22, ${C.surface})`, border: `1px solid ${cod.accent}55`, borderRadius: 16, padding: '13px 14px', marginBottom: 8, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif", color: C.text }}>
-            <Avatar comp={cod.comp} size={44} />
-            <div style={{ flex: 1 }}>
-              <div style={{ fontSize: 11.5, color: C.textDim, letterSpacing: 1.5, textTransform: 'uppercase' }}>Companion of the day</div>
-              <div style={{ fontSize: 14, fontWeight: 600, marginTop: 1 }}><span style={{ color: cod.accent }}>{cod.comp.name}</span> {cod.note}</div>
-            </div>
-            <span style={{ color: cod.accent }}>›</span>
-          </button>
-        )}
+        <HomeSpacePreview comps={comps} positions={positions} onOpen={() => onNav('space')} />
 
         {dueCheckin && (
           <button onClick={() => onNav('checkin')} style={{ width: '100%', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 10, background: C.surface, border: `1px solid ${C.glow3 || C.glow1}55`, borderRadius: 14, padding: '11px 14px', marginBottom: 14, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif", color: C.text }}>

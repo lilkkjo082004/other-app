@@ -37,7 +37,7 @@ export function chatPanel({ onRestoring, panel, msgs, comps, profile, checkins, 
     const lastMsg = lm && isDm(lm.conversationId)
       ? { who: 'Private', text: `chat with ${comps.find((c) => c.id === dmCompanion(lm.conversationId))?.name || 'a companion'}` }   // never preview private words on Home
       : lm ? { who: lm.role === 'user' ? 'You' : (lm.companion?.name || 'Them'), text: lm.content.slice(0, 60) } : null;
-    return <Home profile={profile} comps={comps} checkins={checkins} lastMsg={lastMsg} onOpenChat={() => setPanel(null)} onNav={(k) => openPanel(k, true)} onTab={goTab} plan={agenda(work, goals)} onTick={tickTask} onHabitsChange={() => onPersist?.(buildPersistState())} />;
+    return <Home profile={profile} comps={comps} positions={spacePos} checkins={checkins} lastMsg={lastMsg} onOpenChat={() => setPanel(null)} onNav={(k) => openPanel(k, true)} onTab={goTab} plan={agenda(work, goals)} onTick={tickTask} onHabitsChange={() => onPersist?.(buildPersistState())} />;
   }
   if (panel === 'places') return <PlacesNearby onBack={goBack} />;
   if (panel === 'story') return <StorySoFar lore={lore} jokes={jokes} comps={comps} onBack={goBack} />;

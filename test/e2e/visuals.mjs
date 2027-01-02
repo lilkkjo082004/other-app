@@ -16,14 +16,21 @@ const browser = await launch();
 
 console.log('switch off (what a release builds today)');
 {
-  const srv = await startServer(off), p = await newPage(browser, { session: session() }); await space(p);
+  const srv = await startServer(off), p = await newPage(browser, { session: session() });
+  ok(await p.getByRole('button', { name: 'The Space', exact: true }).count() === 1 && !await p.locator('[data-room-preview]').count(), 'Home has the world entry but no gated artwork when the visual switch is off'); await space(p);
   ok(await p.locator('.sp-scene').count() === 0 && await p.locator('text=tap to pet').count() === 1, 'The Space is the current one');
   await p.getByRole('button', { name: 'profile' }).first().dispatchEvent('click'); await p.waitForTimeout(500);
   ok(await p.getByRole('radiogroup').count() === 0 && await p.locator('button[title="Amethyst"]').count() === 0, 'no new choices or colours appear'); ok(!errs(p).length, 'no page errors', p.errors); srv.close();
 }
 console.log('switch on');
 {
-  const srv = await startServer(on), first = session(), before = first.companions.map(keep); const p = await newPage(browser, { session: first }); await space(p);
+  const srv = await startServer(on), first = session(), before = first.companions.map(keep); const p = await newPage(browser, { session: first });
+  const preview = p.locator('[data-room-preview][data-preview-ready=true]');
+  await preview.waitFor({ state: 'visible', timeout: 20000 });
+  ok(await preview.evaluate((c) => c.width > 10 && c.height > 10 && c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some((v, i) => i % 4 === 3 && v > 0)), 'Home renders the saved room’s artwork');
+  ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'Home preview does not create horizontal overflow');
+  ok(!((await saved(p))?.spacePos?._room), 'viewing Home does not create or save a room');
+  await space(p);
   ok(await p.locator('.sp-body').count() === 2, 'both companions are in the room'); ok((await saved(p)).companions.every((c) => !c.look), 'existing companions are not redesigned, and nothing is written to them');
   const open = async (n) => { if (await p.locator('.sp-card button[aria-pressed="false"]', { hasText: n }).count()) await p.locator('.sp-card button', { hasText: n }).first().click(); await p.getByRole('button', { name: `Open ${n}'s profile` }).click(); await p.waitForTimeout(500); };
   await open('Ava'); const radio = (n) => p.getByRole('radio', { name: n });

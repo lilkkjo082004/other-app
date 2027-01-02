@@ -4,6 +4,7 @@ import { Shell } from '../components/ui.jsx';
 import TabBar from '../components/TabBar.jsx';
 import Avatar from '../components/Avatar.jsx';
 import { dailyGuidance, companionOfDay } from '../lib/horoscope.js';
+import { currentActivity } from '../lib/presence.js';
 
 // "For you" — a hub for the user-centric tools (their own wellbeing, reflection,
 // keepsakes and settings). The You tab. Each tile opens a full panel.
@@ -23,9 +24,9 @@ const TILES = [
 ];
 
 export default function ForYou({ profile, comps = [], onNav, onTab, toCheck = 0, onOpenCompanion }) {
-  const sign = profile?.astrology?.western;
+  const sign = profile?.astrologyMatching === false ? null : profile?.astrology?.western;
   const g = sign ? dailyGuidance(sign) : null;
-  const cod = companionOfDay(comps, sign);
+  const cod = sign ? companionOfDay(comps, sign) : null;
   return (
     <Shell fill>
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '18px 16px 44px' }}>
@@ -37,8 +38,8 @@ export default function ForYou({ profile, comps = [], onNav, onTab, toCheck = 0,
           <button onClick={() => onOpenCompanion?.(cod.comp.id)} style={{ width: '100%', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 12, background: `linear-gradient(120deg, ${cod.accent}22, ${C.surface})`, border: `1px solid ${cod.accent}55`, borderRadius: 16, padding: '13px 14px', marginBottom: 14, cursor: 'pointer', fontFamily: "'DM Sans',sans-serif", color: C.text }}>
             <Avatar comp={cod.comp} size={44} />
             <div style={{ flex: 1 }}>
-              <div style={{ fontSize: 11.5, color: C.textDim, letterSpacing: 1.5, textTransform: 'uppercase' }}>Companion of the day</div>
-              <div style={{ fontSize: 14, fontWeight: 600, marginTop: 1 }}><span style={{ color: cod.accent }}>{cod.comp.name}</span> {cod.note}</div>
+              <div style={{ fontSize: 11.5, color: C.textDim, letterSpacing: 1.5, textTransform: 'uppercase' }}>Simulated companion activity</div>
+              <div style={{ fontSize: 14, fontWeight: 600, marginTop: 1 }}><span style={{ color: cod.accent }}>{cod.comp.name}</span> · {currentActivity(cod.comp)}</div>
             </div>
             <span style={{ color: cod.accent }}>›</span>
           </button>
