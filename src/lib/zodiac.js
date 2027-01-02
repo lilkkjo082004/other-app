@@ -94,7 +94,15 @@ export function getUserAstro(dob) {
 }
 
 export function pickSigns(userSign) {
-  return [...COMPAT[userSign]].sort(() => Math.random() - 0.5).slice(0, 3);
+  // A genuinely birthday-independent choice when astrology matching is skipped.
+  const pool = [...(COMPAT[userSign] || SIGN_KEYS)];
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  return pool.slice(0, 3);
 }
+
+export const pickCompanionSigns = (profile) => pickSigns(profile?.astrologyMatching === false ? null : profile?.astrology?.western);
 
 export const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);

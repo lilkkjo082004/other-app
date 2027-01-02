@@ -12,7 +12,7 @@ const VIBE_SUGGESTIONS = [
 ];
 const ROMANTIC_VIBES = ['Flirty', 'Romantic'];
 
-export default function CompanionPreference({ onChoice, ageGroup }) {
+export default function CompanionPreference({ onChoice, ageGroup, astrologyMatching = true }) {
   const [mode, setMode] = useState(null);
   const [bStep, setBStep] = useState(0);
   const [bT, setBT] = useState({});
@@ -33,8 +33,8 @@ export default function CompanionPreference({ onChoice, ageGroup }) {
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', padding: 32, textAlign: 'center' }}>
           <div style={{ fontSize: 28, marginBottom: 12 }}>✦</div>
           <h2 style={{ fontFamily: "'Cormorant Garamond',serif", fontSize: 24, fontWeight: 600, marginBottom: 8 }}>How do you want to meet your companions?</h2>
-          <p style={{ color: C.textSoft, fontSize: 13, marginBottom: 24, lineHeight: 1.6 }}>Either way, they choose their own names and grow into whoever they become.</p>
-          {[{ m: 'surprise', i: '✨', t: 'Surprise Me', d: 'Let the stars decide.' }, { m: 'builder', i: '🎨', t: 'Guide Me', d: 'Pick broad traits as seeds.' }].map((o) => (
+          <p style={{ color: C.textSoft, fontSize: 13, marginBottom: 24, lineHeight: 1.6 }}>Either way, you’ll meet simulated AI personalities with their own styles and interests.</p>
+          {[{ m: 'surprise', i: '✨', t: 'Surprise Me', d: astrologyMatching ? 'Explore astrology-inspired personalities.' : 'Meet a mix of different personalities.' }, { m: 'builder', i: '🎨', t: 'Guide Me', d: 'Pick broad traits as seeds.' }].map((o) => (
             <button key={o.m} onClick={() => setMode(o.m)} style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 16, padding: '18px', cursor: 'pointer', textAlign: 'left', transition: 'all 0.2s', fontFamily: "'DM Sans',sans-serif", marginBottom: 10 }}>
               <div style={{ fontSize: 16, fontWeight: 600, marginBottom: 3 }}>{o.i} {o.t}</div>
               <div style={{ fontSize: 12, color: C.textSoft }}>{o.d}</div>

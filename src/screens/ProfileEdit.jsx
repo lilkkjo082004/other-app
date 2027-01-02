@@ -69,6 +69,13 @@ export default function ProfileEdit({ profile, onSave, onBack }) {
           <div style={{ fontSize: 11, color: C.textDim, marginTop: 6 }}>Changing this updates your astrology and re-checks your age.</div>
         </div>
         <div style={card}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: 44, fontSize: 14, cursor: 'pointer' }}>
+            <input type="checkbox" checked={f.astrologyMatching !== false} onChange={(e) => set('astrologyMatching', e.target.checked)} style={{ width: 20, height: 20, accentColor: C.glow1 }} />
+            Use astrology matching for new companions
+          </label>
+          <div style={{ fontSize: 12, color: C.textSoft, lineHeight: 1.5 }}>Turn this off to choose new companions independently of your birthday and hide daily astrology suggestions from Home and You. Your existing companions stay the same. The astrology tools remain optional.</div>
+        </div>
+        <div style={card}>
           <div style={label}>Occupation</div>
           <input value={f.occupation || ''} onChange={(e) => set('occupation', e.target.value)} placeholder="Designer, student, nurse…" style={input} />
         </div>

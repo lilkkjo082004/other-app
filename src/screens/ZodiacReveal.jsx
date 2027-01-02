@@ -5,7 +5,20 @@ import { Shell } from '../components/ui.jsx';
 
 export default function ZodiacReveal({ profile, onContinue }) {
   const [shown, setShown] = useState(false);
+  const [explore, setExplore] = useState(false);
   useEffect(() => { const t = setTimeout(() => setShown(true), 200); return () => clearTimeout(t); }, []);
+  if (!explore) return (
+    <Shell>
+      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', padding: 28, textAlign: 'center' }}>
+        <span aria-hidden="true" style={{ fontSize: 36, color: C.link }}>✦</span>
+        <h1 style={{ fontFamily: "'Cormorant Garamond',serif", fontSize: 32, lineHeight: 1.1, margin: '12px 0' }}>Choose your companion matching</h1>
+        <p style={{ color: C.textSoft, fontSize: 14, lineHeight: 1.6, maxWidth: 340, marginBottom: 24 }}>Astrology is an optional, playful way to explore personalities, not a prediction about who you are.</p>
+        <button className="bp" style={{ width: '100%', maxWidth: 320, minHeight: 44, marginBottom: 10 }} onClick={() => setExplore(true)}>Explore astrology matching</button>
+        <button className="bg2" style={{ width: '100%', maxWidth: 320, minHeight: 44 }} onClick={() => onContinue(false)}>Skip astrology matching</button>
+        <p style={{ color: C.textSoft, fontSize: 12, lineHeight: 1.5, maxWidth: 320, marginTop: 14 }}>Skipping chooses companions independently of your birthday. Astrology tools remain available as optional entertainment.</p>
+      </div>
+    </Shell>
+  );
   const a = profile.astrology;
   const items = [
     { l: 'Western Zodiac', v: `${a.westernData.sym} ${cap(a.western)}`, s: `${a.westernData.el} · ${a.westernData.trait}` },
@@ -28,7 +41,8 @@ export default function ZodiacReveal({ profile, onContinue }) {
             </div>
           ))}
         </div>
-        <button className="bp" onClick={onContinue}>Meet Your Companions ✦</button>
+        <button className="bp" onClick={() => onContinue(true)}>Meet Your Companions ✦</button>
+        <button className="bg2" style={{ marginTop: 10, minHeight: 44 }} onClick={() => setExplore(false)}>Back</button>
       </div>
     </Shell>
   );

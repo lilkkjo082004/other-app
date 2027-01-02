@@ -29,6 +29,8 @@ Owner items are deferred (`OWNER_DECISIONS.md`) and tracked in `release-blockers
 
 ## Current phase
 
+The approved product direction and phased acceptance criteria are in [PRODUCT_EXPANSION_2027.md](PRODUCT_EXPANSION_2027.md). The existing dependency and release gates still apply; isolated draft product work is not a release candidate.
+
 Companion intelligence comes before more visual work (owner, 2026-12-24). Plan and progress: `COMPANION_INTELLIGENCE.md`.
 
 ## Visual work
