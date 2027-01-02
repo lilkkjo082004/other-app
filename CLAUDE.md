@@ -163,6 +163,10 @@ src/
 │   ├── disclosure.js        # recurring AI-disclosure reminder hook (ToS §13)
 │   ├── crisis.js            # self-harm/suicide detection + crisis resources (ToS §13)
 │   ├── evolution.js         # mood/familiarity/bond → system-prompt evolution block
+│   ├── identity.js          # who a companion is: lasting traits, manner, adjustments by hand
+│   ├── develop.js           # slow, bounded growth over many days (comp.dev, comp.grow), reset
+│   ├── address.js           # who a group message is spoken to
+│   ├── ownlines.js          # built-in small talk in seven manners (no AI)
 │   ├── entitlements.js      # trial/ownership rules (trialDaysLeft, isLimited)
 │   └── purchase.js          # simulated one-time unlock (swap for a real SDK)
 ├── chat/                    # Chat.jsx's pieces: hooks (calls, focus, replies, nudges,

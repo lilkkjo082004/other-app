@@ -4,6 +4,7 @@
 // much history still can't leak one companion's private chat to another.
 import { buildSystemBlocks } from './prompt.js';
 import { humanPast } from './identity.js';
+import { devWithout } from './develop.js';
 import { turnNote, roomFor } from './turn.js';
 import { recallBlock } from './recall.js';
 import { transcriptFor, witnessedBy, sharedCount, memoriesFor, loreFor } from './conversations.js';
@@ -25,7 +26,7 @@ export function withRules(comp, rules, who) {
   const ok = (x) => mayUseWriting(rules, x?.text, who), fine = (l) => (l || []).filter((x) => !offLimits(rules, x, who));
   const own = (x) => !offLimits(rules, x, who) && !humanPast(x);
   const self = comp.self && { ...comp.self, values: fine(comp.self.values), dreams: fine(comp.self.dreams), opinions: fine(comp.self.opinions), secret: own(comp.self.secret) ? comp.self.secret : '', history: own(comp.self.history) ? comp.self.history : '' };
-  return { ...comp, ...(self ? { self } : {}), journal: (comp.journal || []).filter(ok), growth: (comp.growth || []).filter(ok), shift: ok(comp.shift) ? comp.shift : undefined, want: comp.want && !offLimits(rules, comp.want.text, who) ? comp.want : undefined, adopted: memoryOn(rules) && !offLimits(rules, comp.adopted || '', who) ? comp.adopted : undefined };
+  return { ...comp, dev: memoryOn(rules) ? devWithout(comp.dev, (s) => offLimits(rules, s, who)) : undefined, ...(self ? { self } : {}), journal: (comp.journal || []).filter(ok), growth: (comp.growth || []).filter(ok), shift: ok(comp.shift) ? comp.shift : undefined, want: comp.want && !offLimits(rules, comp.want.text, who) ? comp.want : undefined, adopted: memoryOn(rules) && !offLimits(rules, comp.adopted || '', who) ? comp.adopted : undefined };
 }
 
 // The user's profile as one companion may know it in one kind of chat.

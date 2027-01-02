@@ -23,9 +23,11 @@ import { released, HeldError, replyRule, replyAsData, readVerdict, unmarked } fr
 import { fitToSay, unfit } from './turn.js';
 import { sentTo, finish, inDanger, replyGate, replyRules, takeCare, saysFirst, addKinds, closerKinds } from './replygate.js';
 import { planTalk, smallReply } from './builtin.js';
+import { HELLO } from './ownlines.js';
+import { quirkAs } from './companions.js';
 import { tooClose } from './memoryrules.js';
 import { langOf, isCheckIn, pointing } from './carewords.js';
-import { steadyGrowth } from './identity.js';
+import { mannerOf, steadyGrowth } from './identity.js';
 import { closedTo, closedLine, isClosedLine } from './adults.js';
 
 // ── Real responses via the Cloudflare Worker proxy ──
@@ -84,18 +86,15 @@ function placeholderText(comp, profile, userMsg, msgs = []) {
   // Safety first: respond with care to self-harm/suicidal ideation even offline.
   if (helpKind(userMsg)) return plainHelp(helpKinds(userMsg), regionNow(), { text: userMsg, minor: profile?.ageGroup === 'under18' });
   if (asksIfAI(userMsg)) return honestLine(comp);
-  return planTalk(userMsg, { plan: profile?.plan, abilities: profile?.abilities, msgs, minor: minorOf(profile) }) || smallReply(userMsg, msgs.slice(-12).map((m) => m.content));
+  return planTalk(userMsg, { plan: profile?.plan, abilities: profile?.abilities, msgs, minor: minorOf(profile) }) || smallReply(userMsg, msgs.slice(-12).map((m) => m.content), comp);
 }
 
 const placeholderGreeting = (...a) => markLocal(placeholderGreetingText(...a));   // labelled as built-in
 function placeholderGreetingText(comp, profile) {
   if (closedTo(profile)) return closedLine();
   const name = profile.name || 'there';
-  return pick([
-    `Hey ${name}! I'm ${comp.name}. ${comp.personality.split(',')[0]} — fair warning. So what's on your mind?`,
-    `Well well, ${name}. I'm ${comp.name}. Fun fact: I ${comp.quirk}. What are you up to?`,
-    `${name}! I'm ${comp.name}. I think we'll get on. What should I know first?`,
-  ]);
+  const fill = { name, me: comp.name, quirk: quirkAs(comp) };
+  return HELLO[mannerOf(comp)].replace(/\{(\w+)\}/g, (_, k) => fill[k]);
 }
 
 const delay = (ms) => new Promise((r) => setTimeout(r, ms));

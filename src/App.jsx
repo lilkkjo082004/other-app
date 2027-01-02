@@ -145,11 +145,11 @@ export default function App() {
 
   const handlePref = (r) => {
     const signs = pickSigns(profile.astrology.western);
-    const used = [];
+    const used = [], taken = [];
     const allowOlder = profile.ageGroup !== 'under18';
     const cs = signs.map((s, i) => {
-      const c = genComp(s, i, used, { allowOlder });
-      used.push(c.name);
+      const c = genComp(s, i, used, { allowOlder, taken });
+      used.push(c.name); taken.push(c.personality);
       if (r.mode === 'builder') c.builderTraits = r.builderTraits;
       if (r.freeText) c.freeText = r.freeText;
       return c;

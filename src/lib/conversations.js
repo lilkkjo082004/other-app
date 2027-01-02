@@ -13,6 +13,7 @@
 // treated as protected. Pure module — no storage, no React.
 
 import { forgottenText } from './memoryrules.js';
+import { mergeGrown } from './develop.js';
 import { mergeChoices, mergeCompanionChoices, mergeProfile, mergeMoments } from './choices.js';
 import { mergeRules, mergeLists, forgetCompanion, addRemoved, isGone, overruled, staleNotes, dropBlocks, liveAsks } from './memoryrules.js';
 import { relearned, lostEdits } from './memorychange.js';
@@ -41,7 +42,7 @@ export function newId() {
 // Messages used to embed the whole companion object — including their journal
 // and letters — in every single message. Keep only what rendering, speech, and
 // attribution need.
-const HEAVY = ['self', 'journal', 'letters', 'gifts', 'growth', 'dream', 'want', 'shift', 'peerViews', 'peerViewsAt', 'look', 'customized', 'identity'];
+const HEAVY = ['self', 'journal', 'letters', 'gifts', 'growth', 'dream', 'want', 'shift', 'peerViews', 'peerViewsAt', 'look', 'customized', 'identity', 'dev', 'grow', 'selfWas'];
 export function slimCompanion(c) {
   if (!c) return c;
   const out = { ...c };
@@ -283,7 +284,7 @@ export function mergeSessions(newer, older) {
   let removed = addRemoved(older.removed, newer.removed || []);
   const gone = isGone(removed);
   const had = new Map((older.companions || []).map((c) => [c.id, c])), { out: settings, setAt } = mergeChoices(newer, older);
-  const companions = (newer.companions || []).map((c) => { const o = had.get(c.id); return o?.status === 'deleted' && c.status !== 'deleted' ? o : c.status === 'deleted' ? c : mergeCompanionChoices(mergeCustom(c, o), o, newer, older, setAt); });
+  const companions = (newer.companions || []).map((c) => { const o = had.get(c.id); return o?.status === 'deleted' && c.status !== 'deleted' ? o : c.status === 'deleted' ? c : mergeCompanionChoices(mergeGrown(mergeCustom(c, o), c, o), o, newer, older, setAt); });
   const have = new Set(companions.map((c) => c.id));
   companions.push(...(older.companions || []).filter((c) => !have.has(c.id)));
 

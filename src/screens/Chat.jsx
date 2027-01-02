@@ -16,7 +16,7 @@ import { helpInView } from '../lib/hints.js';
 import { placeOf, regionNow } from '../lib/help.js';
 import { cleanSegments } from '../lib/summaries.js';
 import { settle, sourceOf } from '../lib/memorychange.js';
-import { SCHEMA_VERSION, GROUP, LEGACY, dmId, isDm, dmCompanion, convOfMode, modeOfConv, stamp, messagesIn, scopeOf, newId, addRemoved, eraseCompanion, mergeCustom, mergeSessions, mergeSpace, withoutCards, wipedOf, isWiped, sameLife, CLOCKS } from '../lib/conversations.js';
+import { SCHEMA_VERSION, GROUP, LEGACY, dmId, isDm, dmCompanion, convOfMode, modeOfConv, stamp, messagesIn, scopeOf, newId, addRemoved, eraseCompanion, customize, mergeCustom, mergeSessions, mergeSpace, withoutCards, wipedOf, isWiped, sameLife, CLOCKS } from '../lib/conversations.js';
 import { SERIOUS, lately } from '../lib/crisis.js';
 import { profileFor } from '../lib/context.js';
 import { subscribe as onAiStatus, aiPause, isLocalText } from '../lib/aistatus.js';
@@ -29,6 +29,8 @@ import { mergeMemories, pendingFollowups, markFollowed, gossipPick, absorbOverhe
 import { isLimited } from '../lib/entitlements.js';
 import { ensureIdentity, mayStart } from '../lib/identity.js';
 import { genComp } from '../lib/companions.js';
+import { grownOf, mergeGrown, observeDoing, observeTalk, skipSigns } from '../lib/develop.js';
+import { saidAlready } from '../lib/turn.js';
 import { pickSigns } from '../lib/zodiac.js';
 import { DISCLOSURE_TEXT, BREAK_TEXT, isAcknowledged, acknowledgeDisclosure, consumeDailyReminder, breakReminderDue } from '../lib/disclosure.js';
 import ReportSheet from '../components/ReportSheet.jsx';
@@ -280,7 +282,8 @@ export default function Chat({ onRestoring, companions: init, profile: own, tria
   }
   // Get one companion's reply and put it in the chat. The typing indicator stays
   // until the whole reply has been checked (lib/replygate.js). Returns the final text.
-  async function streamReply(c, history, conv, signal) {
+  // `after`: where this turn's answers start in `history`. In the group, one that only repeats them isn't shown.
+  async function streamReply(c, history, conv, signal, { after = null } = {}) {
     const mode = modeOfConv(conv), sid = newId();
     setTyping(c);
     let raw;
@@ -301,6 +304,7 @@ export default function Chat({ onRestoring, companions: init, profile: own, tria
     const fresh = asked.actions.filter((a) => NEEDS_LOOK.has(a.type)), news = fresh.slice(0, 4), looks = new Map(fresh.slice(4).map((a) => [a, 'ask'])); if (news.length) { const view = profFor(c, mode); await Promise.all(news.map(async (a) => looks.set(a, await lookAtPlan(a, { comp: c, profile: view, msgs: history, mode, signal })))); if (signal?.aborted) { setTyping(null); throw Object.assign(new Error('stopped'), { name: 'AbortError' }); } if (!hasChat(conv)) { setTyping(null); throw new Error('that chat has ended'); } }
     // While it asks whether anyone is in danger, nothing is written down without a yes (R19-3).
     if (isCheckIn(asked.clean || raw) || isFixed(asked.clean || raw)) for (const a of fresh) if (looks.get(a) !== 'no') looks.set(a, 'ask');
+    if (after !== null && conv === GROUP && !asked.actions.length && !isFixed(raw) && !isCheckIn(raw) && saidAlready(asked.clean || raw, history.slice(after).filter((m) => m.role === 'assistant').map((m) => m.content))) { setTyping(null); return ''; }
     const finalText = asked.clean || raw, w = workRef.current, minor = minorOf(profile), clear = (a, words, here) => weigh(mayCarry(words, here, { risk: a.risk ?? null, minor }), looks.get(a) ?? null, words, here);
     const focus = asked.actions.find((a) => a.type === 'focus'), cal = asked.actions.find((a) => a.type === 'calendar'), here = messagesIn(msgsRef.current, conv), mayFocus = focus && can(w, 'focus') && clear(focus, focus.text || 'focus', here) === 'ok', calSays = cal && [cal.title, cal.notes, cal.location].filter(Boolean).join('. '), mayCal = cal && can(w, 'calendar') && fineToKeep(calSays) && ['ok', 'ask'].includes(clear(cal, calSays, here));      // the entry itself is only made when they press the button on its card
     if (mayFocus) startFocus(focus.minutes, c, { about: focus.text, conv });
@@ -363,14 +367,19 @@ export default function Chat({ onRestoring, companions: init, profile: own, tria
   // Notes of a chat go with the messages they were made from.
   useEffect(() => { if (!summaries?.length) return; const next = cleanSegments(summaries, { removed, rules: memRules, msgs }); if (next !== summaries) setSummaries(next); }, [memRules, removed, summaries, msgs]);
   const didTogether = (id, what) => changeMemories((s) => (memoryOn(s.memoryRules) ? { ...s, memories: { ...s.memories, [id]: rememberDoing(s.memories[id], what) } } : s));
-  didRef.current = didTogether;
+  didRef.current = (id, what) => { didTogether(id, what); if (memoryOn(memNow.current.memoryRules)) setComps((p) => p.map((c) => (c.id === id ? observeDoing(c, what) : c))); };
   // "Don't remember this", on one message.
   function skipMemory(m) {
     const found = learnedFrom(memStore, comps, m);
     if (!window.confirm(`Don’t remember this message? Companions still see it in the chat, but won’t learn from it.${found.length ? `\n\nThey’ll also forget:\n${found.map((g) => `• ${g.text}`).join('\n')}` : ''}`)) return;
     setMsgs((p) => p.map((x) => (x.id === m.id ? { ...x, noMemory: true } : x)));
+    setComps((p) => p.map((c) => { const up = m.role === 'user' && skipSigns(c, m.content, m.ts); return up ? customize(c, up) : c; }));
     if (found.length) changeMemories((s) => found.reduce((acc, g) => forgetMemory(acc, g), s));
   }
+  // Companions develop slowly with what comes up again and again (lib/develop.js). Only which
+  // subject and which day is kept, and nothing while remembering is off.
+  const onTalk = (ids, text, conv) => { if (learningOn(memNow.current.memoryRules, conv)) setComps((p) => p.map((c) => (ids.includes(c.id) ? observeTalk(c, text, conv === GROUP ? 'group' : 'private') : c))); };
+  const liking = (c) => (memoryOn(memNow.current.memoryRules) ? grownOf(c, 'group').picked.map((x) => x.what).filter((x) => !offLimits(memNow.current.memoryRules, x, { id: c.id, mode: 'group' })) : []);
   const [hintSeen, setHintSeen] = useState(() => { try { return localStorage.getItem('other_hint_seen') === '1'; } catch (e) { return false; } });
   const dismissHint = () => { setHintSeen(true); try { localStorage.setItem('other_hint_seen', '1'); } catch (e) { /* ignore */ } };
 
@@ -586,7 +595,7 @@ export default function Chat({ onRestoring, companions: init, profile: own, tria
     }
     if (callParty?.comps?.some((c) => m.companions.find((x) => x.id === c.id)?.status === 'deleted')) endCall();
     // Choices made on another device. App already settled whose counts (lib/choices.js).
-    setComps((p) => { let diff = false; const next = p.map((c) => { const o = incoming.companions?.find((x) => x.id === c.id); if (!o || o.status === 'deleted' || c.status === 'deleted') return c; const up = {}; for (const k of [...PER_COMPANION, 'adopted']) if (o[k] !== undefined && !same(o[k], c[k])) up[k] = o[k]; if (!Object.keys(up).length) return c; diff = true; return { ...c, ...up }; }); return diff ? next : p; });
+    setComps((p) => { let diff = false; const next = p.map((c) => { const o = incoming.companions?.find((x) => x.id === c.id); if (!o || o.status === 'deleted' || c.status === 'deleted') return c; const up = {}; for (const k of [...PER_COMPANION, 'adopted']) if (o[k] !== undefined && !same(o[k], c[k])) up[k] = o[k]; const g = mergeGrown(c, c, o), grew = g !== c && ['dev', 'self', 'selfWas', 'growth', 'shift'].some((k) => !same(g[k], c[k])); if (!Object.keys(up).length && !grew) return c; diff = true; return { ...(grew ? g : c), ...up }; }); return diff ? next : p; });
     for (const [k, v, set] of [['autoSpeak', autoSpeak, setAutoSpeak], ['voiceCall', voiceCall, setVoiceCall], ['pushFrequency', pushFreq, setPushFreq], ['pushSchedule', pushSched, setPushSched], ['ambientAlerts', ambientAlerts, setAmbientAlerts], ['lore', lore, setLore], ['jokes', jokes, setJokes], ['bonds', bonds, setBonds], ['reads', reads, setReads]]) if (incoming[k] !== undefined && !same(incoming[k], v)) set(k === 'reads' ? (r) => ({ ...incoming.reads, ...Object.fromEntries(Object.entries(r).map(([c, t]) => [c, Math.max(t, incoming.reads[c] || 0)])) }) : incoming[k]);
     // Looks, colors and the room, when the other device's choice is the later one.
     if (m.companions.some((c) => c.status !== 'deleted' && !same(c.customized, comps.find((x) => x.id === c.id)?.customized))) setComps((p) => p.map((c) => { const o = m.companions.find((x) => x.id === c.id); return c.status === 'deleted' || !o || o.status === 'deleted' ? c : mergeCustom(c, o); }));
@@ -616,7 +625,7 @@ export default function Chat({ onRestoring, companions: init, profile: own, tria
     bg.setLoading(false);
   }
 
-  const { regenerateLast, send, askRoom, stopGenerating } = useReplies({ hasChat, onAstray: (text) => setAstray({ name: 'They', text }), loading, active, setAtBottom, msgs, setMsgs, setLoading, post, bumpCloseness, stopRef, streamingRef, profile, abortRef, streamReply, autoSpeak, setTyping, inputRef, armIdle, maybeExtractMemories: (all, conv) => { maybeExtractMemories(all, conv).finally(() => noteOlder(conv)); }, chatMode, priv, directTo, comps, setRemoved, undoAct, careRef });
+  const { regenerateLast, send, askRoom, stopGenerating } = useReplies({ hasChat, onAstray: (text) => setAstray({ name: 'They', text }), loading, active, setAtBottom, msgs, setMsgs, setLoading, post, bumpCloseness, stopRef, streamingRef, profile, abortRef, streamReply, autoSpeak, setTyping, inputRef, armIdle, maybeExtractMemories: (all, conv) => { maybeExtractMemories(all, conv).finally(() => noteOlder(conv)); }, chatMode, priv, directTo, comps, setRemoved, undoAct, careRef, liking, onTalk });
 
   // "Talk about it", from a project: to everyone if they all know it, otherwise in
   // private with someone who does.
@@ -714,7 +723,7 @@ export default function Chat({ onRestoring, companions: init, profile: own, tria
     const usedColors = new Set(living.map((c) => c.color?.name));
     let ci = living.length % COMP_COLORS.length;
     for (let i = 0; i < COMP_COLORS.length; i++) { if (!usedColors.has(COMP_COLORS[i].name)) { ci = i; break; } }
-    const cand = genComp(sign, ci, usedNames, { allowOlder: profile.ageGroup !== 'under18' });
+    const cand = genComp(sign, ci, usedNames, { allowOlder: profile.ageGroup !== 'under18', taken: living.map((c) => c.personality) });
     cand.purchased = false; // decided after the waking-up sequence
     setSummonCandidate(cand);
   }
@@ -746,7 +755,7 @@ export default function Chat({ onRestoring, companions: init, profile: own, tria
     return <Shell fill><FirstRun onChat={() => openPanel(null)} onPlan={() => openPanel('plan', true)}
       onCheckIn={() => openPanel('checkin', true)} onHome={() => openPanel('home')} /></Shell>;
   }
-  const panelView = panel ? chatPanel({ onRestoring, panel, msgs, comps, profile, checkins, setPanel, openPanel, onPersist, buildPersistState, goBack, lore, jokes, journal, setJournal, goals, setGoals, logCheckin, shareCosmicCard, setMsgs, setLore, setJokes, startFocus, endFocus, post, bonds, spacePos, setSpacePos, setBonds, bumpCloseness, autoSpeak, trialStart, cloud, authed, email, onEmail, sync, onSignIn, onSignOut, onSignOutAll, onEraseCloud, setAutoSpeak, onUpdateProfile, voiceCall, setVoiceCall, pushFreq, setPushFreq, pushSched, setPushSched, ambientAlerts, setAmbientAlerts, setComps, onReset, memOf, living, setMemStore, setRemoved, setChatMode, togSleep, delComp, setUnlock, markPurchased, memStore, memRules, changeMemories, removeOne, didTogether, work, changeWork, tickTask, forgetIdsOf, setAbility, summaries, setSummaries, upcoming, talkAbout }) : null;
+  const panelView = panel ? chatPanel({ onRestoring, panel, msgs, comps, profile, checkins, setPanel, openPanel, onPersist, buildPersistState, goBack, lore, jokes, journal, setJournal, goals, setGoals, logCheckin, shareCosmicCard, setMsgs, setLore, setJokes, startFocus, endFocus, post, bonds, spacePos, setSpacePos, setBonds, bumpCloseness, autoSpeak, trialStart, cloud, authed, email, onEmail, sync, onSignIn, onSignOut, onSignOutAll, onEraseCloud, setAutoSpeak, onUpdateProfile, voiceCall, setVoiceCall, pushFreq, setPushFreq, pushSched, setPushSched, ambientAlerts, setAmbientAlerts, setComps, onReset, memOf, living, setMemStore, setRemoved, setChatMode, togSleep, delComp, setUnlock, markPurchased, memStore, memRules, changeMemories, removeOne, didTogether: (id, what) => didRef.current(id, what), work, changeWork, tickTask, forgetIdsOf, setAbility, summaries, setSummaries, upcoming, talkAbout }) : null;
   if (panelView) return panelView;
 
   const { inConv, searching, totalResults, dayJump, protectedCount, visible, histHits, q, decorated, openConv, lastAssistant, unanswered } = arrangeMessages({ chatMode, msgs, ambient, searchAll, search, comps, priv, memOf, lore, jokes });

@@ -12,6 +12,8 @@ import { readWhen, agenda, whereWeAre, progress, dayOf } from './work.js';
 import { words } from './memoryrules.js';
 import { mayCarry } from './actiongate.js';
 import { can } from './abilities.js';
+import { OWN } from './ownlines.js';
+import { mannerOf } from './identity.js';
 
 const any = (l) => l[Math.floor(Math.random() * l.length)], has = (t, w) => w.some((x) => new RegExp(`\\b${x}\\b`).test(t));
 const said = (at) => new Date(at).toLocaleString([], { weekday: 'long', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
@@ -67,7 +69,7 @@ export function planTalk(text, { plan, abilities, now = Date.now(), msgs = null,
   return null;
 }
 
-export const LINES = {
+const SHARED = {
   hard: ['That sounds like a lot. Do you want to tell me what happened?', 'I’m sorry it’s like this. What happened? And is there someone near you who’d want to know, too?', 'That sounds heavy. Have you been able to tell anyone in your life about it?'],
   news: ['What happened? Start wherever you like.', 'Tell me about it.'],
   food: ['I don’t get a plate, but I do get opinions. What are you in the mood for?', 'What’s in the kitchen?'],
@@ -76,11 +78,15 @@ export const LINES = {
   ask: ['That deserves a real answer, and I can’t give one right now. Try me again in a little while?', 'I can’t think that through properly right now. What matters most to you in it?'],
   other: ['Tell me a bit more about that.', 'How did that come about?', 'I’m listening. Say as much or as little as you like.'],
 };
+// Every line there is, by subject, for the tests.
+export const LINES = Object.fromEntries(Object.entries(SHARED).map(([k, l]) => [k, [...l, ...Object.values(OWN).flatMap((o) => o[k] || [])]]));
 const TOPICS = [['hard', ['stressed', 'anxious', 'worried', 'overwhelmed', 'tired', 'exhausted', 'sad', 'lonely', 'rough day', 'bad day', 'depressed', 'scared', 'crying', 'awful']], ['news', ['excited', 'amazing', 'great news', 'so happy', 'best day', 'guess what']], ['food', ['food', 'hungry', 'dinner', 'lunch', 'restaurant', 'recipe', 'cooking']], ['music', ['music', 'song', 'playlist', 'artist', 'album']], ['work', ['work', 'job', 'boss', 'meeting', 'deadline']]];
 const GREETS = /^\W*(?:hi|hey|hello|good (?:morning|evening|night)|how are you|what'?s up|thanks?|thank you)\b/;
-export function smallReply(text, recent = []) {
-  const t = String(text || '').toLowerCase(), topic = TOPICS.find(([, w]) => has(t, w))?.[0] || (t.includes('?') ? 'ask' : 'other'), fresh = LINES[topic].filter((x) => !recent.includes(x));
-  const line = any(fresh.length ? fresh : LINES[topic]);
+// In the manner of `comp`; the shared lines once theirs were just used. A hard moment gets the
+// shared ones only.
+export function smallReply(text, recent = [], comp = null) {
+  const t = String(text || '').toLowerCase(), topic = TOPICS.find(([, w]) => has(t, w))?.[0] || (t.includes('?') ? 'ask' : 'other'), said = (x) => recent.some((r) => String(r).startsWith(x)), own = (comp && OWN[mannerOf(comp)]?.[topic] || []).filter((x) => !said(x)), fresh = own.length ? own : SHARED[topic].filter((x) => !said(x));
+  const line = any(fresh.length ? fresh : SHARED[topic]);
   // Nobody judged this message and nothing here understood it. That isn't a sign that it
   // is harmless, so where help is gets said, though not after every line.
   const plain = GREETS.test(t) || (['food', 'music', 'news'].includes(topic) && !/\b(?:not|never|no|\w+n'?t|days?|weeks?|only|last)\b/.test(t));
