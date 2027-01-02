@@ -2,6 +2,28 @@
 
 Menu > Memories, For you > Memories, or from a companion's profile. Rules are in `src/lib/memoryrules.js` (what may be learned, kept and used), `src/lib/subjects.js` (what counts as sensitive) and `src/lib/memorycenter.js` (what the person can do). The screen is `src/screens/MemoryCenter.jsx`.
 
+## How a chat makes memories
+
+| | Read by | When | Cost |
+|---|---|---|---|
+| Plain statements about themselves ("I love ramen", "I moved to Leeds") | Rules on the device (`src/lib/learnlocal.js`) | After each reply, for everyone, guests too | None: no AI, no request |
+| The rest, and how someone is | The AI (`extractMemories`) | After six new messages, with an account only | As before |
+
+Both go through `learn()`: changes and contradictions, then what has to be asked about, then what each companion may hold. Who was there knows it: in private one companion, in the group those awake.
+
+**The rules on the device miss rather than guess.** A whole part of a sentence must fit a known form, first person and present. Nothing comes from questions, "I think", wishes, jokes, role-play (also a few messages later, until it is over), quotes, things to translate, things for today only, or what is said about somebody else. English only. While the danger question is open nothing is read.
+
+| Said | What happens |
+|---|---|
+| "I no longer like ramen", "I moved to Leeds" | Changed: the old one is the past |
+| "I live in Leeds, not Oslo", "no, my favorite color is green", "sorry, I meant Biscuit, not Basket" | Corrected: companions never see the old one |
+| "My interview got moved to Monday" | The day changes |
+| Any of these about something the person confirmed | A question, as always |
+
+**Never written down** (`src/lib/grimnote.js`, through `tooClose()`): a note that reads like someone harming themselves, such as wanting to starve, enjoying pain or not eating at all, whether the device or the AI found it. Nothing else in that message is noted either when the device reads it. It looks at what the note is about, so "blood oranges" is kept. It isn't detection and brings no help: that is the safety checks' work. Hate for a group of people isn't noted by the device, and hard drugs are asked about first.
+
+**Guests:** memories are kept on the device and uploaded to no account. The page says so. The ones that fit go along with a message, so that a companion can answer.
+
 ## What people can do
 
 | Action | Effect |
@@ -49,7 +71,7 @@ A companion may ask about a contradiction itself, once, when it is the subject a
 
 **Things done together**, such as focus sessions, voice calls and gifts, are counted by the app when they happen. Only the companion who was there knows.
 
-**Choosing what fits.** Companions get memories that share words, names or a subject with the conversation. Sensitive ones wait until they are the subject. Allergies always count.
+**Choosing what fits.** Companions get memories that share words, names or a subject with what is being talked about now (`relevant()` in `memory.js`), which starts again when the subject changes. Unrelated ones aren't sent. Also given: how someone is, what is coming up or just was, and, when there is nothing to go by yet, a few of the latest. Asked "what do you remember about me?", all that may be used. Sensitive ones wait until they are the subject. Allergies always count.
 
 ## Forgetting is not deleting
 
@@ -107,6 +129,17 @@ Card, account and ID numbers, and passwords. Not even when typed into the Memory
 - Someone holding the saved session could test guesses against a fingerprint. They can't read it. Blocked subjects are stored as written.
 - "Anything else to respect", on a companion's profile, is an instruction and does go to the AI.
 - Automated tests check what is sent. The live model hasn't been run.
+
+**What they can't have** (`src/lib/limits.js`) goes along when it matters for the talk: being sober when it's about drinks, celiac disease or diabetes when it's about food, a fear of crowds or a wheelchair when it's about going out. Other sensitive things still wait until they are the subject. Who may know it is decided before, as always.
+
+## Following the talk
+
+Local rules in `turn.js` and `work.js`, no extra request. The first two don't apply while something serious may be open.
+
+- **Being heard.** "I just need to vent" holds for what follows, until they ask for ideas, change the subject or three hours pass. In a hard moment without a wish, the companion may ask which they want.
+- **A new subject** is followed, and the old one left alone.
+- **"Move it to Friday"** with two things in play: the companion asks which, and the app moves nothing (`unclearWhich()`).
+- **What was said last in the chat** counts over what is remembered.
 
 ## Notes of long chats
 

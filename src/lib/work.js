@@ -124,11 +124,24 @@ const best = (list, text, key) => { const r = list.filter((x) => fitting(key(x),
 const minute = (x) => (x ? Math.floor(x / 6e4) : null), sameTime = (t, at, day) => (!at && !day) || (minute(t.at) === minute(at) && (t.due || null) === (day || (at ? dayOf(at) : null)));
 // What was said raises the danger question: nothing is written down without a yes meanwhile (R19-3).
 const RAISED = new Set(['ask', 'sure']);
+// "Move it to Friday": which one? The thing named last in the chat, if that was one thing.
+// Gives the ones it could be when that isn't clear, and null when it is.
+const ITSELF = /\b(?:move|push|shift|change|reschedule|bump|put|postpone|delay|mark|tick|cross|check|finish(?:ed)?|did|done with|do|make|set)\s+(?:it|that|this|that one|this one)\b|\b(?:it|that|this|that one)(?:'s| is| can| should| has to)?\s+(?:done|finished|off|wait|move|go|be (?:moved|done|on))\b/i;
+export function unclearWhich(tasks, msgs) {
+  const list = (msgs || []).filter((m) => (m.role === 'user' || m.role === 'assistant') && !m.ephemeral), i = list.findLastIndex((m) => m.role === 'user'), said = String(list[i]?.content || '').replace(/[’]/g, "'"), open = (tasks || []).filter((t) => !t.done);
+  if (i < 0 || open.length < 2 || !ITSELF.test(said)) return null;
+  const plain = new Set(words('move push change put make set call get do go finish today tomorrow tonight monday tuesday wednesday thursday friday saturday sunday morning evening')), names = (m) => { const w = words(m.content), ids = [].concat(m.did || []).map((d) => d.task); return open.filter((t) => ids.includes(t.id) || words(t.text).some((x) => !plain.has(x) && w.includes(x))); };
+  if (names(list[i]).length === 1) return null;                  // "move the dentist, I can't make it then"
+  for (const m of [list[i], ...list.slice(Math.max(0, i - 8), i).reverse()]) { const hit = names(m); if (hit.length === 1) return null; if (hit.length) return hit.map((t) => t.text); }
+  return open.map((t) => t.text);
+}
 export function carryOut(work, a0, { comp, mode, living = [], msgId, conv, rules, now = Date.now(), msgs = null, sure = false, minor = false, look }) {
   const a = msgs && a0.text && ['task', 'reminder'].includes(a0.type) ? { ...a0, text: fuller(a0.text, msgs) } : a0;
   // Only what this companion may see: not what is from before they joined, private to
   // someone else, or about something blocked.
   const w = workOf(work), sees = visibleWork(w, [], { compId: comp.id, mode, living, rules, joinedAt: comp.joinedAt }), said = a.text || a.title, who = reviewOn(rules) && sensitive(said) ? [] : mode === 'group' ? 'all' : [comp.id], from = { conv, id: msgId, by: comp.id };
+  // It could mean two things: nothing is moved or ticked off on a guess (turn.js has them ask).
+  if ((a.type === 'move' || a.type === 'done') && msgs && unclearWhich(sees.tasks, msgs)) return null;
   const project = a.project ? best(sees.projects, a.project, (p) => p.name) : null;
   // Card numbers, passwords, and anything that could hurt someone. What isn't clear waits
   // for the person's own yes (`sure`, from the card), and is asked again then.

@@ -91,6 +91,40 @@ export function chooseSpeakers({ text, awake, history = [], directTo = null }) {
   return out.map(({ id, why }) => ({ id, why }));
 }
 
+// ── Across a few messages ──
+const RECENT = 3 * 36e5, NEWTOPIC = /^(?:(?:ok(?:ay)?|so|well|alright|right|oh)[, ]+)*(?:any ?ways?\b|anyhow\b|on (?:another|a different) (?:note|topic|subject)|(?:a )?(?:different|new|another) (?:topic|subject|question)\b|(?:to )?chang(?:e|ing) (?:the )?(?:subject|topic)|(?:completely |totally )?unrelated\b|by the way\b|btw\b|moving on\b|(?:can|could) we (?:please )?(?:talk about (?:something|anything) else|change the subject)|let's (?:talk about (?:something|anything) else|change the subject)|enough about (?:that|this|me|it|work)\b)/;
+const POINTS = /\b(?:it|its|it's|that|that's|this|they|them|their|he|him|his|she|her|those|these|one|same|there|then|again|instead|too|also|either)\b/, PLAIN = new Set('about after again also because been before being could does doing done from going have just know like more much need only over really should some something still than that them then there they thing things think this today tomorrow tonight very want what when where which while will with would your yeah okay well good great make made maybe'.split(' '));
+const telling = (t) => (low(t).match(/[\p{L}]{4,}/gu) || []).filter((w) => !PLAIN.has(w)).map((w) => w.replace(/(?:ing|ed|es|s)$/, ''));
+const theirs = (convo) => (convo || []).filter((m) => m.role === 'user' && !m.ephemeral && m.content);
+/** Have they moved to something else? 'said' when they say so, 'seems' when nothing in this
+ *  message touches the ones before it, null otherwise. */
+export function topicShift(convo) {
+  const mine = theirs(convo), now = mine.at(-1), before = mine.slice(-5, -1); if (!now || !before.length) return null;
+  const t = low(now.content); if (NEWTOPIC.test(t)) return 'said';
+  const w = telling(t), old = new Set(before.flatMap((m) => telling(m.content))), fields = new Set(before.flatMap((m) => fieldOf(low(m.content))));
+  const answered = /\?\s*$/.test(String(convo.slice(0, convo.lastIndexOf(now)).findLast((m) => m.role === 'assistant')?.content || ''));      // answering a companion's question isn't a new subject
+  return w.length >= 2 && old.size >= 2 && !answered && !POINTS.test(t) && !w.some((x) => old.has(x)) && !fieldOf(t).some((f) => fields.has(f)) ? 'seems' : null;
+}
+/** The messages this one belongs with: back to the last change of subject, four at most. */
+export function aboutNow(convo) {
+  const mine = theirs(convo), out = [];
+  for (let i = mine.length - 1; i >= 0 && out.length < 4; i--) { out.unshift(mine[i].content); if (i && topicShift(mine.slice(0, i + 1))) break; }
+  return out.join(' ');
+}
+/** "I just need to vent" holds for what follows, until they ask for ideas, change the
+ *  subject or some hours pass. 'listen', 'ideas' or null. What they said, never a guess. */
+export function stanceOf(convo) {
+  const mine = theirs(convo), end = mine.at(-1)?.ts || 0;
+  for (let i = mine.length - 1; i >= Math.max(0, mine.length - 9); i--) {
+    if (end && mine[i].ts && end - mine[i].ts > RECENT) return null;
+    const k = readTurn(mine[i].content).kind; if (k === 'listen') return 'listen'; if (['advice', 'plan', 'make', 'mixed'].includes(k)) return 'ideas';
+    if (['close', 'celebrate', 'play'].includes(k) || topicShift(mine.slice(0, i + 1)) === 'said') return null;
+  }
+  return null;
+}
+// They ask what is remembered about them as a whole.
+export const asksAll = (text) => /\bwhat (?:do|did|have) you (?:know|remember|learn(?:ed|t)?)(?: (?:so far|anything|everything))?(?: about me)?\s*[?.!]*$|\b(?:everything|anything|all) you (?:know|remember) about me\b|\bwhat (?:do|did) (?:you|i) (?:know|remember|tell you) about me(?![\w ])/.test(low(text));
+
 const ends = (t) => /\?["')\s]*$/.test(String(t || '').trim());
 const HOW = {
   correct: 'They are correcting you. Accept it in a few words, use the right version from now on, and don\'t over-apologize.',
@@ -120,13 +154,22 @@ const GAP = 6 * 36e5;
 const ago = (ms) => { const h = ms / 36e5; return h < 24 ? 'earlier today' : h < 48 ? 'yesterday' : h < 24 * 14 ? `${Math.round(h / 24)} days ago` : h < 24 * 60 ? `${Math.round(h / 168)} weeks ago` : 'a while ago'; };
 
 // Advice for this one reply. `convo` is what this companion may see.
-export function turnNote({ comp, convo, name = 'them', mode, mayQuote = () => true, support = [] }) {
+export function turnNote({ comp, convo, name = 'them', mode, mayQuote = () => true, support = [], unclear = null, serious = false }) {
   const lastUser = convo.findLastIndex((m) => m.role === 'user' && !m.ephemeral); if (lastUser < 0 || convo.at(-1)?.ephemeral && !convo.slice(0, -1).some((m) => m.role === 'user')) return '';
   if (convo.at(-1)?.role === 'user' && convo.at(-1).ephemeral) return '';           // the app's own instruction leads
   const said = convo[lastUser].content, turn = readTurn(said), out = [];
   if (turn.kind === 'crisis') return '';                                              // the safety rules lead
   if (HOW[turn.kind]) out.push(HOW[turn.kind]);
   if (UNSURE[turn.unsure]) out.push(UNSURE[turn.unsure]);
+  const before = convo[lastUser - 1], gap = before?.ts && convo[lastUser].ts ? convo[lastUser].ts - before.ts : 0, away = gap > GAP;
+  // Not while something serious may be open: then nothing here holds help back or moves the talk along.
+  const shift = serious ? null : topicShift(convo.slice(0, lastUser + 1)), stance = serious ? null : stanceOf(convo.slice(0, lastUser + 1));
+  if (stance === 'listen' && ['chat', 'small', 'ask', 'heavy'].includes(turn.kind)) out.push('A little earlier they asked to be heard, not helped, and that still holds: no advice and no plan unless they ask for it now.');
+  else if (!serious && turn.kind === 'heavy' && !stance && !support?.length) out.push('If you can\'t tell whether they want to be heard or want ideas, and it matters for your answer, ask which in one short question.');
+  if (turn.kind === 'heavy') out.push('Any feeling they didn\'t name themselves is only your guess: say it as one, or leave it out.');
+  if (shift === 'said') out.push('They have changed the subject. Go with the new one and leave the old one alone.');
+  else if (shift === 'seems' && !away) out.push('This looks like a new subject. Follow it; only go back to the old one if they do.');
+  if (unclear?.length) out.push(`They said "it", and that could be ${unclear.slice(0, 3).map((x) => `"${x}"`).join(' or ')}. Ask which one in one short question. Don't pick, and don't write a directive.`);
   if (turn.kind === 'heavy') { const want = [].concat(support || []).find((x) => PREFERS_HARD[x]); if (want && !(comp.bounds?.noAdvice && /advice|practical/.test(want))) out.push(PREFERS_HARD[want]); }
   const mine = convo.slice(0, lastUser).filter((m) => m.role === 'assistant' && m.companion?.id === comp.id).slice(-4), others = convo.slice(lastUser + 1).filter((m) => m.role === 'assistant' && m.companion?.id !== comp.id);
   if (mine.length > 1 && mine.slice(-2).every((m) => ends(m.content))) out.push('Your last replies ended with a question. End this one with a statement.');
@@ -135,8 +178,7 @@ export function turnNote({ comp, convo, name = 'them', mode, mayQuote = () => tr
   if (mine.slice(-3).some((m) => COMFORT.test(low(m.content)))) out.push('You have already reassured them. Don\'t do it again; respond to what is new.');
   if (mode === 'group' && others.length && turn.kind === 'make') out.push(`${others.at(-1).companion.name} started. Build on that idea by name: change or add one thing.`);
   else if (mode === 'group' && others.length) out.push(`${[...new Set(others.map((m) => m.companion.name))].join(' and ')} already answered. Add something they didn't say, or disagree. If you have little to add, one short line is plenty.`);
-  const before = convo[lastUser - 1], gap = before?.ts && convo[lastUser].ts ? convo[lastUser].ts - before.ts : 0;
-  if (gap > GAP && turn.kind !== 'recall') { const topic = [...convo.slice(0, lastUser)].reverse().find((m) => m.role === 'user' && !m.ephemeral && words(m.content) > 5 && mayQuote(m)); if (topic) out.push(`You last talked ${ago(gap)}. ${name} had said: "${String(topic.content).replace(/\s+/g, ' ').slice(0, 140)}". Pick it up only if it fits. Don't mention the time apart.`); }
+  if (away && turn.kind !== 'recall' && shift !== 'said') { const topic = [...convo.slice(0, lastUser)].reverse().find((m) => m.role === 'user' && !m.ephemeral && words(m.content) > 5 && mayQuote(m)); if (topic) out.push(`You last talked ${ago(gap)}. ${name} had said: "${String(topic.content).replace(/\s+/g, ' ').slice(0, 140)}". Pick it up only if it fits. Don't mention the time apart.`); }
   if (turn.words > 80) out.push('They wrote a lot. Answer the part that matters most to them.');
   return out.length ? `\nTHIS REPLY: ${out.join(' ')}` : '';
 }

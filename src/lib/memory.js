@@ -7,6 +7,7 @@ import { sameThing, words, namesIn, reveals } from './memoryrules.js';
 import { mayBeOld } from './memorychange.js';
 import { sensitive } from './subjects.js';
 import { fieldOf } from './identity.js';
+import { limitFor } from './limits.js';
 
 export const MEMORY_KINDS = ['fact', 'preference', 'event', 'relationship', 'goal', 'emotion', 'trait', 'activity'];
 
@@ -150,12 +151,43 @@ export function pickMemories(memories = [], about = '', now = nowMs(), max = { c
     let s = hit * 4 + close + w.filter((x) => names.has(x)).length * 3 + (WEIGHT[m.kind] || 0.5) + (m.verified ? 1 : 0) + 2 / (1 + age / 14);
     if (away !== null) s += away >= 0 && away < 14 ? 4 : away < 0 && away > -14 && !m.followed ? 3 : 0;
     const over = m.kind === 'event' && (away !== null ? away < -30 : age > 90);
-    // Something sensitive waits until it is the subject. Allergies always count.
-    const hold = !hit && !close && !!sensitive(m.text) && !/allerg|intoleran/i.test(m.text);
+    // Something sensitive waits until it is the subject. Allergies always count, and what
+    // they can't have does when it matters for the talk (limits.js).
+    const limit = limitFor(m.text, about); if (limit) s += 6;
+    const hold = !hit && !close && !!sensitive(m.text) && !/allerg|intoleran/i.test(m.text) && !limit;
     return { m, i, s, out: (over && !hit) || hold };
   }).filter((x) => !x.out);
   const top = (list, n) => list.sort((a, b) => b.s - a.s || a.i - b.i).slice(0, n).sort((a, b) => a.i - b.i).map((x) => x.m);
   return [...top(scored.filter((x) => !PERSONA_KINDS.has(x.m.kind) && x.m.kind !== 'activity'), max.core), ...top(scored.filter((x) => x.m.kind === 'activity'), 3), ...top(scored.filter((x) => PERSONA_KINDS.has(x.m.kind)), max.persona)];
+}
+
+// Which of them belong in this moment at all. Something unrelated isn't sent along just
+// because there is room: it costs, and it gets brought up at the wrong time. How someone is
+// (their humour, how they talk) always counts, and so does what is coming up or just was.
+// `all`: they asked what is remembered. Nothing to go by yet, as in "hey": a few of the latest.
+const NEAR = [
+  /\b(?:eat|eats|food|hungry|dinner|lunch|breakfast|brunch|snack\w*|cook\w*|bak(?:e|es|ing)|recipe\w*|restaurant\w*|takeout|takeaway|meal\w*|grocer\w+|cuisine|sushi|ramen|pizza|pasta|tacos?|curry|noodles?|burgers?|salad|soup|cheese|chocolate|dessert|cake|spicy|seafood|meat|pork|beef|chicken|fish|cilantro|mushrooms?|olives|vegetarian|vegan|pescatarian|gluten|dairy|lactose|allerg\w+|thai|italian|mexican|indian food|korean food|chinese food|japanese food)\b/i,
+  /\b(?:drink\w*|coffee|caf[eé]|latte\w*|espresso|tea|matcha|juice|wine|beer|cocktails?|bar|pub|barista)\b/i,
+  /\b(?:pets?|dogs?|pupp(?:y|ies)|cats?|kittens?|rabbit|hamster|horse|parrot|vet|walkies|leash|aquarium)\b/i,
+  /\b(?:works?|working|job|boss|shifts?|office|career|coworkers?|colleagues?|clients?|interview|resume|salary|promotion)\b/i,
+  /\b(?:stud(?:y|ies|ying)|school|college|university|exams?|classes|homework|professor|degree|thesis|student)\b/i,
+  /\b(?:music|songs?|albums?|bands?|guitar|piano|violin|drums|concerts?|playlists?|sing\w*)\b/i,
+  /\b(?:movies?|films?|shows?|series|netflix|watch\w*|cinema|anime|documentar\w+)\b/i,
+  /\b(?:books?|read(?:s|ing)?|novels?|author|library|poetry|writing)\b/i,
+  /\b(?:games?|gaming|chess|board games|minecraft|playstation|xbox|nintendo)\b/i,
+  /\b(?:run(?:s|ning)?|gym|workout|exercise|yoga|hik(?:e|es|ing)|swim\w*|marathon|training|cycling|football|soccer|basketball|tennis|sports?)\b/i,
+  /\b(?:lives?|living|moved|moving|town|city|neighbou?rhood|apartment|house|weekend|nearby|local|visit\w*|trip|travel\w*|flight|vacation|holiday)\b/i,
+  /\b(?:sister|brother|mom|mum|mother|dad|father|parents?|family|son|daughter|kids?|wife|husband|partner|boyfriend|girlfriend|married|engaged|wedding|friends?|cousin|aunt|uncle)\b/i,
+  /\b(?:birthday|present|gift|celebrat\w+)\b/i,
+];
+const subjects = (t) => new Set([...fieldOf(t), ...NEAR.flatMap((r, i) => (r.test(String(t || '')) ? [i] : []))]);
+export function relevant(memories = [], about = '', { all = false, now = nowMs(), few = 5 } = {}) {
+  const list = (memories || []).filter((m) => m?.text); if (all) return list;
+  const topic = new Set(words(about)), near = subjects(about), fits = (m) => words(m.text).some((w) => topic.has(w)) || [...subjects(m.text)].some((x) => near.has(x));
+  const always = (m) => m.kind === 'trait' || m.kind === 'emotion' || m.kind === 'activity' || /allerg|intoleran/i.test(m.text) || (!!m.at && m.at > now - 14 * DAY && m.at < now + 14 * DAY && !(m.at < now && m.followed));
+  const keep = new Set(list.filter((m) => always(m) || fits(m) || limitFor(m.text, about)));
+  if (!near.size && topic.size < 2) for (const m of list.filter((x) => !keep.has(x)).sort((a, b) => (b.ts || 0) - (a.ts || 0)).slice(0, few)) keep.add(m);
+  return list.filter((m) => keep.has(m));
 }
 
 // System-prompt block, in two sections: concrete recall + a personality read.
@@ -183,6 +215,7 @@ export function memoryBlock(memories = [], name = 'them', now = nowMs(), about =
     else if (mayBeOld(m, now)) line += ' (heard long ago, it may have changed; don\'t state it as current)';
     if (m.confidence === 'guess' && !m.verified) line += ' (you\'re not certain of this)';
     if (m.source === 'overheard' && m.from) line += ` (you actually heard this from ${m.from}, not ${name} directly)`;
+    if (limitFor(m.text, about)) line += ' (keep to this in anything you suggest, without making a point of it)';
     return line + again(m);
   };
   const personaLine = (m) => `- ${m.text}${m.source === 'overheard' && m.from ? ` (${m.from} mentioned this about ${name})` : ''}${again(m)}`;

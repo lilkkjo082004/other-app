@@ -23,6 +23,7 @@
 import { SUBJECTS, subjectOf, sensitive, neverKeep } from './subjects.js';
 import { gauge } from './gauge.js';
 import { namedIn, everyday } from './naming.js';
+import { grim } from './grimnote.js';
 import { crisisKind, riskNote, forgetJudged, SERIOUS } from './crisis.js';
 import { isFixed, isCheckIn } from './carewords.js';
 import { wasFlagged, clearConcerns } from './concern.js';
@@ -175,7 +176,7 @@ export const visibleText = (rules, text, who) => !!text && memoryOn(rules) && !o
 // also if no listed word is in it, and it is never asked about. People can write their own.
 const NOTE_DOUBT = .5, seemed = new Map();
 const reads = (text, at) => { const k = String(text || ''); let g = seemed.get(k); if (g === undefined) { if (seemed.size > 4000) seemed.clear(); seemed.set(k, g = gauge(k)); } return g >= at; };
-export const tooClose = (text) => riskNote(text) || crisisKind(text) !== null || reads(text, sensitive(text) ? .75 : NOTE_DOUBT);      // an illness or a therapist isn't danger: those are asked about, as before
+export const tooClose = (text) => grim(text) || riskNote(text) || crisisKind(text) !== null || reads(text, sensitive(text) ? .75 : NOTE_DOUBT);      // an illness or a therapist isn't danger: those are asked about, as before
 export const fineToKeep = (text) => !!text && !neverKeep(text) && !riskNote(text) && crisisKind(text) === null;
 export const mayUseWriting = (rules, text, who) => visibleText(rules, text, who) && fineToKeep(text);
 // What used to be true may be mentioned as the past, unless it was forgotten.
