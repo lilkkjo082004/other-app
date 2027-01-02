@@ -3,6 +3,7 @@
 // medicine names, ordinary plans, age, and damaged backups. Everything is invented, and
 // every AI answer is a pretend one: this says nothing about a live model.
 //   node test/round8.mjs
+import './letthrough.mjs';
 import { build } from 'esbuild';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';

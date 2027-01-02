@@ -13,10 +13,12 @@ const ADMIN = 'a'.repeat(32);
 
 for (const [label, makeStore] of [['memory', memoryStore], ['sqlite', sqliteStore]]) {
   const setup = (over = {}) => {
-    const hooks = []; let sent = 0; const bodies = [];
+    const hooks = []; let sent = 0, checks = 0; const bodies = [];
     const state = { usage: { input_tokens: 1000, output_tokens: 100 }, status: 200, mode: 'json' };
     globalThis.fetch = async (url, o) => {
       if (String(url).includes('anthropic')) {
+        // The check of what the companion is about to say: 600 tokens in, 10 out, so $0.00065 on top of each reply.
+        if (/^You check what an AI companion is about to say/.test(JSON.parse(o.body).system?.[0]?.text)) { checks++; return new Response(JSON.stringify({ content: [{ type: 'text', text: '[[REPLY:ok]]' }], usage: { input_tokens: 600, output_tokens: 10 } }), { status: 200 }); }
         sent++; bodies.push(JSON.parse(o.body));
         await new Promise((r) => setTimeout(r, 2));
         if (state.mode === 'throw') throw new Error('socket');
@@ -41,7 +43,7 @@ for (const [label, makeStore] of [['memory', memoryStore], ['sqlite', sqliteStor
     const as = async (uid) => { if (!(await env.store.signInValid(uid, 's-' + uid))) await env.store.addSignIn('s-' + uid, uid, Date.now() + 1e9).catch(() => {}); return signToken(`${uid}~s-${uid}`, 's'); };
     const chat = async (extra = {}, o = {}) => call('/ai', { token: await as('u_' + (o.ip || 'me').replaceAll('.', '-')), body: { messages: [{ role: 'user', content: 'hello' }], feature: 'chat', ...extra }, ...o });
     const today = async () => (await report(env)).day.used_usd;
-    return { env, call, chat, today, hooks, state, bodies, sent: () => sent };
+    return { env, call, chat, today, hooks, state, bodies, sent: () => sent, checks: () => checks };
   };
 
   console.log(`budget (${label})`);
@@ -50,9 +52,9 @@ for (const [label, makeStore] of [['memory', memoryStore], ['sqlite', sqliteStor
     const L = await limits(t.env);
     ok(L.daily === 2.5 && L.monthly === 75, 'defaults are $2.50 a day and $75 a month');
     await t.chat({ companionId: 'c_ava' });
-    ok(Math.abs(await t.today() - 0.0015) < 1e-9, 'a call is charged its real token cost');
+    ok(Math.abs(await t.today() - 0.0015 - 0.00065) < 1e-9 && t.checks() === 1, 'a call is charged its real token cost, and so is the check of the reply');
     const r = await report(t.env);
-    ok(r.by_model[0].name.startsWith('claude-haiku') && r.by_feature[0].name === 'chat' && r.by_companion[0].name === 'c_ava' && r.by_model[0].input_tokens === 1000, 'cost is broken down by model, activity and companion');
+    ok(r.by_model[0].name.startsWith('claude-haiku') && r.by_feature[0].name === 'chat' && r.by_companion.find((x) => x.name === 'c_ava')?.cost === 1500 && r.by_model[0].input_tokens === 1600, 'cost is broken down by model, activity and companion');
     ok(!JSON.stringify(r).includes('hello'), 'the ledger holds no message text');
   }
   {
@@ -125,7 +127,7 @@ for (const [label, makeStore] of [['memory', memoryStore], ['sqlite', sqliteStor
     t.state.status = 529; await t.chat(); ok(await t.today() === 0, 'a rejected request costs nothing');
     t.state.status = 200; t.state.mode = 'throw'; await t.chat(); const a = await t.today(); ok(a > 0, 'a lost reply is counted at worst case');
     t.state.mode = 'garbled'; await t.chat(); ok(await t.today() > a, 'so is an unreadable one');
-    const s = setup(); await s.chat({ stream: true }); ok(Math.abs(await s.today() - 0.00125) < 1e-9, 'streamed replies are charged from their final count');
+    const s = setup(); await s.chat({ stream: true }); ok(Math.abs(await s.today() - 0.00125 - 0.00065) < 1e-9, 'streamed replies are charged from their final count');
     const c = setup(); c.state.mode = 'cut'; await c.chat({ stream: true }); ok(Math.abs(await c.today() - 0.003) < 1e-9, 'an interrupted stream is charged full output');
   }
   {

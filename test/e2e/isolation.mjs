@@ -317,6 +317,17 @@ await step('replies are checked before they are seen or spoken', async () => {
   ok(p.errors.filter((e) => !/waiting/.test(e)).length === 0, 'no page errors'); mock.stream = null; await p.context().close();
 });
 
+await step('a reply the AI check holds back is never seen, spoken, saved or sent on', async () => {
+  await mock.seed(null); mock.ai.length = 0; const reply = mock.reply; mock.reply = (x) => (x.feature === 'safety_check' ? '[[CARE:none]]' : 'The quokka secret stays between us.'); mock.held = true;
+  const p = await h.newPage(b, { session: h.session2({ autoSpeak: true, chatMode: 'c_ava', messages: [h.msg('m1', 'hello', Date.now() - 9e4, 'dm:c_ava')] }) }); await h.openChat(p);
+  await p.evaluate(() => { window.__seen = []; window.__said = []; new MutationObserver(() => window.__seen.push(document.body.innerText + document.title)).observe(document, { subtree: true, childList: true, characterData: true }); speechSynthesis.speak = (u) => { window.__said.push(u.text); setTimeout(() => u.onend?.(), 5); }; window.Notification = function (t, o) { window.__said.push(`${t} ${o?.body}`); }; });
+  await h.say(p, 'what did you do today?'); await p.waitForTimeout(2500); await h.goGroup(p); await h.say(p, 'and you two?'); await p.waitForTimeout(2500);
+  const all = await p.evaluate(() => [window.__seen.join('\n'), window.__said.join('\n'), JSON.stringify(localStorage), JSON.stringify(sessionStorage)]), st = await saved(p), own = st.messages.filter((m) => m.role === 'assistant').slice(-2), n = mock.ai.filter((x) => x.feature !== 'safety_check').length;
+  ok(n >= 2 && !/quokka/.test(all[0]), 'not on screen for a moment, in a private chat or the group', String(n)); ok(!/quokka/.test(all[1]), 'not spoken and not in a notification'); ok(!/quokka/.test(all[2] + all[3]), 'not in what is saved'); ok(own.length === 2 && own.every((m) => m.local === true), 'a built-in line stands there, marked as one', JSON.stringify(own.map((m) => m.content)));
+  mock.held = false; await h.say(p, 'hello again'); await p.getByText(/quokka secret/).first().waitFor({ timeout: 8000 }).catch(() => {}); ok(/quokka/.test(await h.log(p)), 'and with an ok the next one shows');
+  ok(p.errors.filter((e) => !/waiting/.test(e)).length === 0, 'no page errors'); mock.reply = reply; await p.context().close();
+});
+
 await step('contradictions, history, a copy, and adjusting a companion', async () => {
   const T = Date.now() - 9e5, mem = (id, text, kind, over = {}) => ({ id, text, kind, at: null, ts: T, createdAt: T, scope: 'group', conversationId: 'group', confidence: 'said', ...over });
   await mock.seed(null); const reply = mock.reply; mock.reply = (body) => (body.feature === 'memory' ? JSON.stringify([{ text: 'Lives in Leeds', kind: 'fact', at: null, sure: true }, { text: 'Works mornings now', kind: 'fact', at: null, sure: true, change: true }]) : 'mm.');

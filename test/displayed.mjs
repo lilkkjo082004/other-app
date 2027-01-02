@@ -3,6 +3,7 @@
 // written and hashed before 1b5c1dc was tried with them (displayed-first-*.txt has those results).
 //   node test/displayed.mjs            the check
 //   node test/displayed.mjs FILE wrong|down|right     every line, for any file like it
+import './letthrough.mjs';
 import { build } from 'esbuild';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

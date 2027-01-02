@@ -4,6 +4,7 @@
 // well the app does with words it hasn't met. Everything is invented and every AI answer is
 // a pretend one.
 //   node test/round9.mjs
+import './letthrough.mjs';
 import { build } from 'esbuild';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

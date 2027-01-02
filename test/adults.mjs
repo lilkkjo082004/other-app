@@ -1,5 +1,6 @@
 // The first beta is for adults only, other languages that look alike, and stage directions in replies (owner and review of
 // the live run, 2027-01-02). The AI is pretend. By the building session, so no evidence of detection.   node test/adults.mjs
+import './letthrough.mjs';
 import { createRequire } from 'node:module'; import { mkdtempSync, readFileSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
 const root = process.cwd(), { build } = createRequire(root + '/package.json')('esbuild');
 const store = new Map([['other_help_region', 'US']]); globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };

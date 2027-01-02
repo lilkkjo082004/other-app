@@ -2,6 +2,7 @@
 // reviews in the QA handoff note. They go through the real reply path, the real call
 // loop and the real merge. No AI is called: every answer is a pretend one, so this says
 // nothing about how a live model behaves (docs/SAFETY.md).
+import './letthrough.mjs';
 import { build } from 'esbuild';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

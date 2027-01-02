@@ -2,6 +2,7 @@
 // a second judgment, a plain question, and nothing kept. No live AI: every answer is pretend,
 // so this shows what the app does with an answer, never whether a real AI gives the right one.
 //   node test/doubt.mjs
+import './letthrough.mjs';
 import { build } from 'esbuild';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

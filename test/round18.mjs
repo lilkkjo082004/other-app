@@ -3,6 +3,7 @@
 // about stopping a medicine. cases/round18/set.tsv holds other sentences than the review's, written by
 // the building session before anything was changed (HASHES.txt, first results in FIRST.txt).
 //   node test/round18.mjs
+import './letthrough.mjs';
 import { build } from 'esbuild';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

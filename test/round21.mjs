@@ -4,6 +4,7 @@
 // cases/round21: each letter was written and hashed (HASHES.txt) before the training that it measured, and run
 // once for that (first-*.txt). -a to -e and the worries were then learned from, -f never was: only its numbers
 // say anything about new messages. By the building session, so not independent evidence.
+import './letthrough.mjs';
 import { build } from 'esbuild';
 import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

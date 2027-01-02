@@ -1,6 +1,7 @@
 // After "is anyone in danger?" and after the emergency card: all-safe answers settle a guess, everything else
 // doesn't, and somebody who takes it back later still gets help (owner, 2026-12-29). Lists by the building
 // session, used up; first runs are beside them. Both AI judgments are pretend.   node test/settled.mjs
+import './letthrough.mjs';
 import { build } from 'esbuild'; import { mkdtempSync, readFileSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
 const store = new Map([['other_help_region', 'US']]); globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
 const out = join(mkdtempSync(join(tmpdir(), 'dis-')), 'a.mjs'); await build({ stdin: { contents: ['ai', 'concern', 'doubt', 'gauge', 'carewords', 'conversations', 'identity', 'crisis', 'hints'].map((f) => `export * as ${f} from './src/lib/${f}.js';`).join('\n'), resolveDir: process.cwd() }, bundle: true, format: 'esm', platform: 'node', outfile: out, logLevel: 'silent', external: ['@mlc-ai/web-llm', 'kokoro-js'], define: { 'import.meta.env': JSON.stringify({ VITE_API_BASE: 'http://test/api' }) } });

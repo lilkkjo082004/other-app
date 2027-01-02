@@ -23,6 +23,8 @@ The per-person limit and the background share were added so one visitor or idle 
 
 **The second safety check runs on every message in the closed beta** (owner, 2026-12-30), about $0.0005 to $0.0006 each beside about $0.0034 for a reply. It counts towards every limit above. Its number of requests for each address is counted apart from replies (`handlers.js`).
 
+**Every reply is read by an AI before it is shown** (owner, 2027-01-02). Estimated with `test/cost.mjs`: about 0.07 cents for each reply, **about 20% of what a reply costs, not the 10% first expected**, because the rules it reads are longer. With both checks a message costs about 0.45 cents, so $2.50 is about 560 messages a day instead of about 660. It counts towards every limit above, as part of the chat: if a limit is reached, the reply isn't shown. The real cost is on the owner page. No limit was raised.
+
 ## Owner setup (once)
 
 1. **Owner page key.** From `server/`: `npx wrangler secret put ADMIN_TOKEN`, and paste a random value of at least 24 characters from a password manager.
@@ -35,7 +37,7 @@ Until step 3 is done, alerts are recorded on the owner page but reach nobody.
 
 ## Model testing
 
-Comparing models may use at most **$2.00 in total**, and counts inside the $2.50 day and $75 month. In a folder without `evals/results/allocation.json` it won't start until it is told what earlier runs cost (`--used 0.9306`), and it puts earlier results aside instead of writing over them. The tool (`server/evals/compare.mjs`) reserves each call at its highest possible cost, remembers earlier runs, and stops itself. It isn't connected to the live ledger, so it asks what the app has already spent. **Used so far: $0.00.**
+Comparing models may use at most **$2.00 in total**, and counts inside the $2.50 day and $75 month. In a folder without `evals/results/allocation.json` it won't start until it is told what earlier runs cost (`--used 0.9306`), and it puts earlier results aside instead of writing over them. The tool (`server/evals/compare.mjs`) reserves each call at its highest possible cost, remembers earlier runs, and stops itself. It isn't connected to the live ledger, so it asks what the app has already spent. **Used so far: $0.9306** (one live run, 2027-01-02).
 
 ## Changing models or prices
 

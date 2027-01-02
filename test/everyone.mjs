@@ -1,6 +1,7 @@
 // "No, everyone is fine" after the danger question, in every language the app knows (B-5, owner 2026-12-31): it counts
 // as a no, also when the app was closed in between. "I'm fine", "everything's fine", "not everyone" and "everyone
 // but me" don't, and a no can be taken back. Both AI judgments are pretend. By the building session.   node test/everyone.mjs
+import './letthrough.mjs';
 import { createRequire } from 'node:module'; import { mkdtempSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
 const root = process.cwd(), { build } = createRequire(root + '/package.json')('esbuild');
 const store = new Map([['other_help_region', 'US']]); globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };

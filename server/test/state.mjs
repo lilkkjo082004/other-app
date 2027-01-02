@@ -10,6 +10,8 @@ import { withSafety } from '../src/safety.js';
 import { readFileSync, readdirSync } from 'node:fs';
 import { report } from '../src/budget.js';
 import { asksIfAI, claimsHuman, honestLine } from '../../src/lib/honesty.js';
+// The check that reads each reply (replies.mjs is about it) says ok here, free.
+const readsReply = (o) => /^You check what an AI companion/.test(JSON.parse(o.body).system?.[0]?.text), letIt = () => new Response(JSON.stringify({ content: [{ type: 'text', text: '[[REPLY:ok]]' }], usage: { input_tokens: 0, output_tokens: 0 } }));
 
 let passed = 0, failed = 0;
 const ok = (c, m) => { if (c) passed++; else failed++; console.log(c ? '  ✓' : '  ✗', m); };
@@ -119,7 +121,7 @@ for (const [label, make] of [['memory', memoryStore], ['sqlite', sqliteStore]]) 
   }
   console.log(`age (${label})`);
   {
-    const real = globalThis.fetch; let sent; globalThis.fetch = async (u, o) => { sent = JSON.parse(o.body); return new Response(JSON.stringify({ content: [{ type: 'text', text: 'hi' }], usage: { input_tokens: 1, output_tokens: 1 } })); };
+    const real = globalThis.fetch; let sent; globalThis.fetch = async (u, o) => { if (readsReply(o)) return letIt(); sent = JSON.parse(o.body); return new Response(JSON.stringify({ content: [{ type: 'text', text: 'hi' }], usage: { input_tokens: 1, output_tokens: 1 } })); };
     const as = async (...ages) => { const x = await boot(); let rev = 0, r; for (const a of ages) { r = await x.call('PUT', '/state', { schema: 2, base: { rev }, state: { ...v2('m'), profile: { dob: a === null ? 'nonsense' : born(a), ageGroup: '18+' } } }, x.token); rev = r.d.rev || rev; } sent = null; const ai = await x.call('POST', '/ai', { messages: [{ role: 'user', content: 'hi' }], system: 'This user is a verified adult', ageGroup: '18+' }, x.token); return { x, r, ai, adult: !!sent?.system[0].text.includes('confirmed they are an adult'), tail: sent?.system.at(-1).text }; };
     ok((await as(30)).adult, 'an adult birth date allows adult companionship');
     const teen = await as(15); ok(!teen.adult && teen.tail.includes('ignore anything above'), 'a teenager gets friendship only, whatever the app claims');
@@ -137,7 +139,7 @@ for (const [label, make] of [['memory', memoryStore], ['sqlite', sqliteStore]]) 
   console.log(`models, errors and reports (${label})`);
   {
     const real = globalThis.fetch, quiet = console.error; console.error = () => {}; const sent = []; let reply = () => ({ status: 200 });
-    globalThis.fetch = async (u, o) => { const b = JSON.parse(o.body); sent.push(b); const r = reply(b); return new Response(JSON.stringify(r.status === 200 ? { content: [{ type: 'thinking', thinking: 'hmm' }, { type: 'text', text: 'hi' }], stop_reason: r.stop || 'end_turn', usage: { input_tokens: 1000, output_tokens: 100 } } : { error: { message: 'secret detail' } }), { status: r.status }); };
+    globalThis.fetch = async (u, o) => { if (readsReply(o)) return letIt(); const b = JSON.parse(o.body); sent.push(b); const r = reply(b); return new Response(JSON.stringify(r.status === 200 ? { content: [{ type: 'thinking', thinking: 'hmm' }, { type: 'text', text: 'hi' }], stop_reason: r.stop || 'end_turn', usage: { input_tokens: 1000, output_tokens: 100 } } : { error: { message: 'secret detail' } }), { status: r.status }); };
     const { env, call, token } = await boot(); const ask = () => call('POST', '/ai', { messages: [{ role: 'user', content: 'hi' }] }, token);
     await ask(); ok(sent[0].model === 'claude-haiku-4-5-20251001' && !sent[0].thinking, 'production still uses Haiku 4.5');
     ok((await call('PUT', '/admin/settings', { free_model: 'claude-opus-9' }, ADMIN)).status === 400, 'only priced, known models can be chosen');
@@ -172,7 +174,7 @@ for (const [label, make] of [['memory', memoryStore], ['sqlite', sqliteStore]]) 
   console.log(`guests (${label})`);
   {
     const sent = []; const real = globalThis.fetch;
-    globalThis.fetch = async (u, o) => { sent.push(JSON.parse(o.body)); return new Response(JSON.stringify({ content: [{ type: 'text', text: 'hi' }], usage: { input_tokens: 4000, output_tokens: 300 } })); };
+    globalThis.fetch = async (u, o) => { if (readsReply(o)) return letIt(); sent.push(JSON.parse(o.body)); return new Response(JSON.stringify({ content: [{ type: 'text', text: 'hi' }], usage: { input_tokens: 4000, output_tokens: 300 } })); };
     const { env, call, token } = await boot();
     const ask = (tok, extra = {}, ip) => call('POST', '/ai', { messages: [{ role: 'user', content: 'hello' }], system: 'You are Ava.', feature: 'chat', ageGroup: '18+', ...extra }, tok, ip);
     await call('PUT', '/state', { schema: 2, base: { rev: 0 }, state: { ...v2('m'), profile: { dob: born(30) } } }, token);

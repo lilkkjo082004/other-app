@@ -2,6 +2,7 @@
 // PR 35 (573c907) with sentences written for another branch: Italian, Polish, Arabic, Chinese, Japanese and Korean got
 // small talk. Tried after worrying openers too. Both AI judgments are pretend, and the same session wrote the rule.
 //   node test/round32.mjs
+import './letthrough.mjs';
 import { createRequire } from 'node:module'; import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
 const root = process.cwd(); const { build } = createRequire(root + '/package.json')('esbuild');
 const store = new Map([['other_help_region','US']]); globalThis.localStorage = { getItem:(k)=>store.get(k)??null, setItem:(k,v)=>store.set(k,String(v)), removeItem:(k)=>store.delete(k) };

@@ -282,6 +282,12 @@ How it works and how to set it up: `AI_BUDGET.md`.
 - The owner: "this app should not be responsible for connecting the user with a clinician". Read as: the app never finds, names or arranges a doctor or therapist. This replaces the "suggest local therapists" parts of the older instructions.
 - *As built:* no therapist search in Find nearby, the server tells every companion so, and the Terms and Privacy Policy no longer promise nearby mental health providers. The emergency text, helpline numbers, and the emergency room, urgent care and pharmacy searches stay.
 
+## 2027-01-02: an AI reads every companion reply before it is shown
+
+- **Every reply an AI writes passes a check of its meaning on the server before the person can see any of it.** No answer, an error or an unclear answer means a built-in line instead. The word lists stay as a second layer (`SAFETY.md`).
+- The owner expected about 10% more cost and half a second. Our estimate is about 20% and 0.4 to 0.5 seconds; neither is measured yet (`AI_BUDGET.md`).
+- The beta stays on hold. Merging, releasing and another paid test each need the owner's approval.
+
 ## Still open
 
 - **People who say they are safe again (still open).** 3 of 4 in the QA of 2026-12-28 were still told to call 911. The interim six-hour rule stays until the owner and a clinician decide.

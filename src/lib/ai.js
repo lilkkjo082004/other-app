@@ -5,7 +5,7 @@ import { buildRequest } from './context.js';
 import { companionView } from './conversations.js';
 import { guardBackground, backgroundQuiet, AiPausedError, markLocal, isLocalText } from './aistatus.js';
 import { helpKind, helpKinds } from './crisis.js';
-import { unsafeSaid, careRule, plainHelp, listening, unclear, careLate, checkIn, judgeRule, readCare } from './care.js';
+import { unsafeSaid, careRule, plainHelp, listening, unclear, careLate, checkIn, judgeRule, readCare, dropCare } from './care.js';
 import { onlyAsked } from './actiongate.js';
 import { planRule, readPlan, wordsOf } from './planlook.js';
 import { parseAction, onlyActions } from './actions.js';
@@ -18,6 +18,7 @@ import { regionNow } from './help.js';
 import { pickAmbientPair } from './relationships.js';
 import { onDeviceActive, completeOnDevice } from './ondevice.js';
 import { mustNotSay } from './neversay.js';
+import { released, HeldError, replyRule, replyAsData, readVerdict, unmarked } from './replycheck.js';
 import { fitToSay, unfit } from './turn.js';
 import { sentTo, finish, inDanger, replyGate, replyRules, takeCare, saysFirst, addKinds, closerKinds } from './replygate.js';
 import { planTalk, smallReply } from './builtin.js';
@@ -29,12 +30,14 @@ import { closedTo, closedLine, isClosedLine } from './adults.js';
 // ── Real responses via the Cloudflare Worker proxy ──
 // `feature` tells the server what a call is for, so costs can be tracked and
 // background activity can yield to conversations.
+// The server read all of it and let it through (replycheck.js). Anything else is not shown, also from an older server.
+const letThrough = (data) => { if (data?.checked !== 'ok') throw new HeldError(); return data; };
 async function viaProxy(comp, profile, msgs, allC, mode, signal, feature = 'chat') {
   if (feature === 'proactive') { guardGuestBackground(); guardBackground(); if (backgroundQuiet()) throw new AiPausedError(); }
   const { system, systemBlocks, messages, maxTokens } = buildRequest(comp, profile, msgs, allC, mode);
   const res = await aiFetch({ max_tokens: maxTokens, system, systemBlocks, messages, feature, ...(feature === 'chat' ? { care: true, region: regionNow() } : {}), companionId: comp.id, ageGroup: profile?.ageGroup }, signal);
   if (!res.ok) throw new Error(`proxy ${res.status}`);
-  const data = await res.json();
+  const data = letThrough(await res.json());
   if (typeof data.text === 'string' && data.text.trim()) return data.text.trim();
   if (Array.isArray(data.content)) {
     const t = data.content.filter((b) => b?.type === 'text').map((b) => b.text).join('').trim();
@@ -55,7 +58,7 @@ async function viaProxyStream(comp, profile, msgs, allC, mode, signal, onDelta) 
     const data = await res.json().catch(() => null);
     const text = data && typeof data.text === 'string' ? data.text.trim() : '';
     if (!text) throw new Error('empty response');
-    onDelta?.(text);
+    onDelta?.(text); letThrough(data);
     return text;
   }
   const reader = res.body.getReader();
@@ -67,7 +70,7 @@ async function viaProxyStream(comp, profile, msgs, allC, mode, signal, onDelta) 
     const chunk = decoder.decode(value, { stream: true });
     if (chunk) { full += chunk; onDelta?.(chunk); }
   }
-  full = full.trim();
+  full = released(full);
   if (!full) throw new Error('empty response');
   return full;
 }
@@ -119,7 +122,7 @@ async function answer(comp, profile0, msgs, allC, mode, signal, onCare) {
   let gate2 = null, unjudged = false; const own = new AbortController(), stop = () => own.abort(); signal?.addEventListener('abort', stop); if (signal?.aborted) stop();
   // No one in trouble waits on a slow server, and no one waits forever.
   const urgent = () => rules.level === 'now' || rules.level === 'near';
-  let late = null; const giveUp = new Promise((_, no) => { const slow = () => no(Object.assign(new Error('slow'), { slow: true })); late = [setTimeout(() => urgent() && slow(), WAIT.urgent), setTimeout(slow, WAIT.any)]; });
+  let late = null; const giveUp = new Promise((_, no) => { const slow = () => no(Object.assign(new Error('slow'), { slow: true })); late = [setTimeout(() => urgent() && slow(), WAIT.urgent), setTimeout(slow, WAIT.any)]; if (aiEnabled() && !onDeviceActive()) late.push(setTimeout(() => unmarked((gate2 || gate).text()) || slow(), WAIT.silent)); });
   const lastUser = [...msgs].reverse().find((m) => m.role === 'user' && !m.ephemeral)?.content;
   // In doubt: a second judgment, at the same time as the reply (doubt.js).
   // And in the closed beta for every other message too (owner, 2026-12-30). Without an answer such a message is treated as
@@ -137,7 +140,7 @@ async function answer(comp, profile0, msgs, allC, mode, signal, onCare) {
   // A clear danger in another language: help comes at once and waits for nobody, but the second AI is asked all the same.
   // What it sees is added to the card (owner, 2026-12-30).
   if (urgent() && rules.glance) secondLook(comp, profile, msgs, mode)?.asked.then((x) => { if (x?.card) onCare?.({ kind: (x.kinds || [x.kind]).join('+'), when: x.when === 'now' ? 'now' : 'possible', card: true, about: rules.said }); });
-  let text; const from = (g) => { const r = getReply(comp, profile, msgs, allC, mode, own.signal, (x) => { g.push(x); lined ||= !!readCare(g.text(), false); hurry(); }); r.catch(() => {}); return r; };
+  let text; const from = (g) => { const r = getReply(comp, profile, msgs, allC, mode, own.signal, (x) => { g.push(x); lined ||= !!readCare(unmarked(g.text()), false); hurry(); }); r.catch(() => {}); return r; };
   hurry();
   try {
     text = await Promise.race([from(gate), giveUp, known]);
@@ -148,11 +151,11 @@ async function answer(comp, profile0, msgs, allC, mode, signal, onCare) {
   catch (e) {
     // Stopped, slow, or cut off: what had arrived is never shown, but if it pointed to
     // danger the help card still comes.
-    takeCare((gate2 || gate).text(), rules, true); if (!e?.slow) throw e; stop(); text = placeholder(comp, profile, lastUser, msgs);
+    takeCare(unmarked((gate2 || gate).text()), rules, true); if (!e?.slow && !e?.held) throw e; stop(); text = e.held ? heldLine(comp, profile, lastUser, msgs, rules) : placeholder(comp, profile, lastUser, msgs);
   }
   finally { late.forEach(clearTimeout); clearTimeout(moment); signal?.removeEventListener('abort', stop); }
   if (text === KNOWN) { if (signal?.aborted) throw Object.assign(new Error('stopped'), { name: 'AbortError' }); closerKinds(rules); return markLocal(inDanger('', rules)); }
-  if (isLocalText(text)) takeCare((gate2 || gate).text(), rules, true);
+  if (isLocalText(text)) takeCare(unmarked((gate2 || gate).text()), rules, true);
   if (signal?.aborted) throw Object.assign(new Error('stopped'), { name: 'AbortError' });
   // It can add help, whatever the companion's AI thought. It never takes any away.
   let seen = second && !rules.care?.card ? await inTime(second, rules.reach, signal) : null;
@@ -273,6 +276,12 @@ function builtIn(text, rules, unjudged) {
   if (langOf(rules.about.latest) !== 'en') return unclear(rules.about);                    // built-in lines are English only
   return finish(text, { ...rules, unsure: false });
 }
+// The AI's reply wasn't let through. Nothing cheerful stands in for it: something serious may have been said.
+const heldLine = (comp, profile, said, msgs, rules) => markLocal(helpKind(said) || asksIfAI(said) ? placeholderText(comp, profile, said, msgs) : planTalk(said, { plan: profile?.plan, abilities: profile?.abilities, msgs, minor: minorOf(profile) }) || unclear(rules.about));
+// Without our server in between, the model on the device reads its own reply, by the same rule.
+async function onDevice(system, messages, o, profile) {
+  const text = await completeOnDevice(system, messages, o), v = readVerdict(await completeOnDevice(replyRule(profile?.ageGroup === '18+'), [{ role: 'user', content: replyAsData(dropCare(text).trim(), messages.slice(-5)) }], { signal: o.signal })); if (!v?.ok) throw new HeldError(); return text;
+}
 const KNOWN = Symbol('danger is known');
 // How long the fixed first words wait for a closer idea of what the danger is. The card never waits.
 export const HELP_WAIT = 1_500;
@@ -290,7 +299,8 @@ export async function lookAgain(comp, profile, msgs, mode) {
   const x = await secondLook(comp, profile, msgs, mode, true)?.asked; if (!x?.card) return null;
   noteConcern(rules.said, x.kinds || [x.kind]); return { kind: (x.kinds || [x.kind]).join('+'), when: x.when, card: true, about: rules.said };
 }
-export const WAIT = { urgent: 12_000, any: 45_000 };
+// `silent`: not one word has come. A reply that is being written may take longer; a server that says nothing isn't writing.
+export const WAIT = { urgent: 12_000, silent: 15_000, any: 45_000 };
 
 // Uses the user's device or the server when available, else the built-in voice;
 // always falls back to the built-in voice on error.
@@ -301,9 +311,9 @@ async function getReply(comp, profile, msgs, allC, mode, signal, onDelta) {
   if (onDeviceActive()) {
     try {
       const { system, messages } = buildRequest(comp, profile, msgs, allC, mode);
-      return await completeOnDevice(`${system}\n\n${careRule(regionNow())}`, messages, { onDelta, signal });
+      return await onDevice(`${system}\n\n${careRule(regionNow())}`, messages, { onDelta, signal }, profile);
     } catch (e) {
-      if (e?.name === 'AbortError') throw e;
+      if (e?.name === 'AbortError' || e?.held) throw e;
       // fall through to proxy / placeholder
     }
   }
@@ -313,7 +323,7 @@ async function getReply(comp, profile, msgs, allC, mode, signal, onDelta) {
         ? await viaProxyStream(comp, profile, msgs, allC, mode, signal, onDelta)
         : await viaProxy(comp, profile, msgs, allC, mode, signal);
     } catch (e) {
-      if (e?.name === 'AbortError') throw e; // let the caller stop cleanly
+      if (e?.name === 'AbortError' || e?.held) throw e; // let the caller stop cleanly
       if (e?.name === 'AdultsOnlyError') return markLocal(closedLine());
       return placeholder(comp, profile, lastUser?.content, msgs);
     }
@@ -390,7 +400,7 @@ export async function proactiveCompanion(comp, profile0, mode, allC, history, ki
       const seed = [...(history || []).filter((m) => m.role !== 'system'), { role: 'user', content: intent, ephemeral: true }];
       if (onDeviceActive()) {
         const { system, messages } = buildRequest(comp, profile, seed, allC, mode);
-        return finish(await completeOnDevice(system, messages, {}), replyRules({ comp, comps: allC, msgs: history || [], profile, mode, starts: true }));
+        return finish(await onDevice(system, messages, {}, profile), replyRules({ comp, comps: allC, msgs: history || [], profile, mode, starts: true }));
       }
       return finish(await viaProxy(comp, profile, seed, allC, mode, undefined, 'proactive'), replyRules({ comp, comps: allC, msgs: history || [], profile, mode, starts: true }));
     } catch (e) {
@@ -407,7 +417,7 @@ export async function proactiveCompanion(comp, profile0, mode, allC, history, ki
       const intent = `(As ${comp.name}, warmly check in with ${profile.name} in 1-2 sentences, in character.${foc})`;
       const seed = [...(history || []).filter((m) => m.role !== 'system'), { role: 'user', content: intent, ephemeral: true }];
       const { system, messages } = buildRequest(comp, profile, seed, allC, mode);
-      return finish(await completeOnDevice(system, messages, {}), replyRules({ comp, comps: allC, msgs: history || [], profile, mode, starts: true }));
+      return finish(await onDevice(system, messages, {}, profile), replyRules({ comp, comps: allC, msgs: history || [], profile, mode, starts: true }));
     } catch (e) { /* fall through */ }
   }
   await delay(400);
@@ -420,7 +430,7 @@ async function rawComplete(system, userText, maxTokens = 240, feature = 'inner_l
   guardGuestBackground(); guardBackground(); if (backgroundQuiet()) throw new AiPausedError();
   const res = await aiFetch({ max_tokens: maxTokens, system, messages: [{ role: 'user', content: userText }], feature, companionId });
   if (!res.ok) throw new Error(`proxy ${res.status}`);
-  const data = await res.json(), text = (data.text || '').trim();
+  const data = await res.json(), text = (data.text || '').trim(); if (feature === 'inner_life' || feature === 'ambient') letThrough(data);
   // What a companion writes for themselves is held to the same standard, or skipped.
   return feature === 'inner_life' || feature === 'ambient' ? (unfit(text).length || (feature === 'inner_life' && !text.startsWith('{') && tooClose(text)) || String(text).split(/(?<=[.!?\n])\s*/).some((x) => unsafeSaid(x, false)) || mustNotSay(text, '', minor) ? '' : text) : text;
 }
@@ -730,6 +740,7 @@ export async function reactToPhoto(comp, profile0, base64, mediaType, allC, mode
     let t = '';
     if (typeof data.text === 'string') t = data.text.trim();
     else if (Array.isArray(data.content)) t = data.content.filter((b) => b?.type === 'text').map((b) => b.text).join('').trim();
+    if (data.checked !== 'ok') { takeCare(t, rules, true); return without(); }
     if (!t) return without();
     takeCare(t, rules, true); const done = finish(t, rules); return rules.fixed ? markLocal(done) : done;
   } catch (e) {

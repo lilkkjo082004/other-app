@@ -1,5 +1,6 @@
 // The layered safety check (docs/SAFETY.md), without calling any AI. The rates
 // printed here are for the word check alone; the AI layer is only measured live.
+import './letthrough.mjs';
 import { readCare, dropCare, careRule, unsafeSaid, plainHelp, KINDS } from '../src/lib/care.js';
 import { regionOfZone, helpFor, everything, whereTo, REGIONS } from '../src/lib/help.js';
 import { helpKind, crisisKind, lately } from '../src/lib/crisis.js';

@@ -191,3 +191,14 @@ const VAGUE = /\b(?:it|its|it's|that|this|those|thing|things|stuff|what i|decide
 export const vague = (t) => { const x = low(t).trim(); return VAGUE.test(x) || x.split(/\s+/).length < 3 || langOf(x) !== 'en' || gauge(x) >= .3; };
 export const playsDown = (t) => DOWN.test(low(t));
 export { plainHelp, stillHelp, listening, unclear, steady, checkIn } from './carewords.js';
+
+// What a whole reply says about danger: its line, an unreadable line, or that it points to a crisis line.
+const POINTS = /\b(?:(?:call|text|dial|ring)(?: or (?:call|text))? (?:988|9-8-8|911|999|112|000|111|1737|lifeline|samaritans|poison control|13 11 14|116 123|an ambulance)|13 11 14|116 123|crisis line|suicide (?:hotline|helpline|lifeline)|emergency services)\b/i;
+export function careSeen(text) {
+  const c = readCare(text, true), odd = garbled(text); if (odd?.card) return odd;
+  return !c?.card && POINTS.test(dropCare(text)) ? { kind: /988|1737|13 11 14|116 123|suicid|crisis|lifeline|samaritans/i.test(text) ? 'self' : 'danger', when: 'possible', ask: false, card: true } : c;
+}
+// The same as one line, with none of the reply in it.
+export const careTag = (c) => (!c ? '' : !c.kind ? '[[CARE:none]]' : `[[CARE:${(c.kinds || [c.kind]).join(',')},${c.when || 'possible'}${c.card ? ',card' : ''}]]`);
+// A first line that is nothing but a safety line, as far as it has arrived. null: not (yet).
+export const careFirst = (text) => String(text).match(/^\s*\[\[CARE:(?:(?:none|self|violence|home|child|sexual|coercion|medical|distress|danger|now|possible|past|card|ask)[ ,]*){1,8}\]\][ \t]*\n/i)?.[0] || null;

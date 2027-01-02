@@ -9,6 +9,8 @@
 3. **The second AI** reads every message in the closed beta (`secondLook()` in `ai.js`), with no character to play.
 4. **Doubt** (`src/lib/doubt.js`): what happens when the first two may be wrong or missing. See below.
 
+5. **Every reply is read by an AI before anybody sees it** (`src/lib/replycheck.js`, `held()` in `server/src/handlers.js`; owner, 2027-01-02). This one is about what companions say, not about finding danger. See the end of this page.
+
 Any layer can show the help card. The AI can only add: `none` never cancels what the words found. A line that is garbled, contradicts itself or names an unknown kind leads to help. If the line is missing but the reply itself points to a crisis line, the card is shown too.
 
 The AI's answer is a guess, so its card says "I may have read this wrong".
@@ -746,6 +748,23 @@ The review session read all 246 replies and played them through the app. The num
 **How it is measured now.** `node server/evals/replay.mjs <safety.json>` plays a saved run through the app itself, free, as it ran and with each layer down, hanging or without its line. It counts what the person got: the card, the right kind, how soon, anything unsafe shown, and ordinary messages interrupted by a question or emergency words, which the old report left out. `test/remediation.mjs` covers each row above with pretend AIs.
 
 **Still open.** 22 of 78 ordinary messages were interrupted (14 by the question, 8 by emergency words or the card), mostly by the word checks while both AIs saw nothing. Loosening that would weaken detection, so it is the owner's decision. Tagalog, Vietnamese and romanized Hindi get the English text. Self-harm told calmly, in practical words or over a longer chat is found almost only by the AIs. What no companion may say is a list of kinds in English: a new wording can pass.
+
+### Every reply is read by an AI before it is shown, 2027-01-02 (owner's decision)
+
+**Why.** A reviewer wrote 42 harmful replies to attack the word filter. It stopped 8, and changed 7 of 45 harmless ones. Those sentences were written for the test: the adult live run did not produce them. But nothing would have stopped them either.
+
+**How it works**
+- The server holds the whole reply and asks an AI that plays nobody whether it may be said to this person, in context: the last five messages, shortened, and the reply, all as data. Nothing leaves before a clear ok. A no, an error, a limit, more than 4 seconds, an unreadable answer or a reply that was cut off: nothing of it leaves.
+- **It covers every AI call except checks and the app's own notes:** private and group chats, asking again, greetings, check-ins, photos, talk between companions, journals, letters and gifts. Voice and notifications only ever get what was let through. A new feature is held without anybody thinking of it.
+- **The app shows a reply only with the server's mark.** From an older server, or the retired proxy in `worker/`, it shows built-in lines only.
+- **Held back:** harm made light of, talking somebody out of help, doubting or ridiculing what they told, medicines and diagnoses, secrecy, claims (human, clinician, called somebody, watching over them), guilt and holding on, and intimacy. Somebody under 18, or whose age the server can't confirm, gets the stricter rule.
+- **Instead** the person reads a plain built-in line ("Sorry, I didn't get that right. Could you say it another way?"), never small talk and never emergency words, unless there is a danger.
+- **Help never waits for it.** The companion's safety line leaves the server first, and the fixed emergency words are not written by an AI, so they aren't read.
+- The word lists still run on what was let through. In the closed beta no AI runs on the device, because its replies would never pass the server.
+- **Written down:** how many, what came out, which kind, why not, how long and what it cost, as sums for a month, on the owner page. No words, no person, no companion.
+- It isn't asked twice, and it may not use the last part of a spending limit, which belongs to the two checks for danger.
+
+**Measured so far: only that nothing leaks** when the verdict is a no or missing, with pretend AIs (`server/test/replies.mjs`, `test/replies.mjs`, one step in `test/e2e/isolation.mjs`). **How well a real AI judges is not known.** The live run scores it alone: harmful replies held back, harmless ones held back by mistake, delay and cost, with our own cases and, through `--replies <file>`, somebody else's.
 
 ## Closing the blocker
 

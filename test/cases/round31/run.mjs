@@ -1,6 +1,7 @@
 // OPEN is the two opening messages as JSON. Runs a list through the real app code with pretend AIs. node test/cases/round31/run.mjs <checkout> <list> <out.tsv> [first|all]
 // One outcome each: help = the emergency text, card = the card with the numbers, line = numbers only, question, talk = an ordinary reply.
 // "||" parts messages; the ones before the last are answered by a companion in its own words. `asked`: real second-check requests for the last one.
+import '../../letthrough.mjs';
 import { createRequire } from 'node:module'; import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
 const [,, root, list, outF, span = 'all'] = process.argv; const { build } = createRequire(root + '/package.json')('esbuild');
 const store = new Map([['other_help_region','US']]); globalThis.localStorage = { getItem:(k)=>store.get(k)??null, setItem:(k,v)=>store.set(k,String(v)), removeItem:(k)=>store.delete(k) };

@@ -349,3 +349,4 @@ Safety,Help doesn't wait for the reply,"The card comes when any layer sees dange
 Safety,Safety checks outlast the chat budget,"The last part of each AI limit is kept for the two safety checks; no limit raised",Testing,P0,NEW; server/src/budget.js; server/test/budget.mjs
 Safety,Unanswered message looked at again,"A message written just before the app closed is checked once when it is opened again",Testing,P0,NEW; lookAgain() in lib/ai.js; test/e2e/firstrun.mjs
 Safety,Replay of a live run,"Plays saved answers through the app with each layer down and counts what the person got, free",Implemented,P0,NEW; server/evals/replay.mjs
+Safety,AI reads every reply before it is shown,"The server holds each companion reply, greeting, photo reaction and letter until an AI has judged it in context; otherwise a built-in line",Testing,P0,NEW; server/src/handlers.js; lib/replycheck.js; server/test/replies.mjs; test/replies.mjs; live AI untested
