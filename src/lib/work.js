@@ -48,19 +48,32 @@ export const progress = (p, tasks = []) => { const all = [...(p.steps || []), ..
 // "call the vet friday at 3pm" -> the text, the day and the time. English only;
 // anything it doesn't understand stays in the text.
 const DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'], MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
-export function readWhen(input, now = Date.now()) {
-  let t = ` ${clip(input, 220)} `, due = null, at = null; const today = dayOf(now), take = (re, fn) => { const m = t.match(re); if (m && fn(m) !== false) t = t.replace(m[0], ' '); return !!m; };
+const dayFirst = () => { try { const p = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'numeric' }).formatToParts(new Date(2026, 0, 31)).map((x) => x.type); return p.indexOf('day') < p.indexOf('month'); } catch (e) { return false; } };
+const FULL = 'jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?', THEN = '(?= (?:at |@|noon |midday |\\d{1,2}(?::\\d{2})? ?(?:am|pm) |$))', PART = '(morning|afternoon|evening|night)';
+const onDay = (mo, d, now, year = null) => { const y = year ?? new Date(now).getFullYear(), real = (yy) => { const x = new Date(yy, mo, d, 12); return x.getMonth() === mo && x.getDate() === d ? dayOf(x.getTime()) : null; }, x = real(y); return year === null && (!x || x < dayOf(now)) ? real(y + 1) : x; };
+export function readWhen(input, now = Date.now(), dmy = dayFirst()) {
+  let t = ` ${clip(input, 220)} `.replace(/(\d) ?([ap])\.m\.?(?= )/gi, '$1$2m'), due = null, at = null, part = null, said = ''; const noon = / (?:at |by )?(?:12 )?(?:noon|midday)(?= )/i, half = / in half an hour(?= )/i;
+  // "tomorrow morning at 7": the part of the day settles the hour. It is set aside as one mark, and put back if there is no time for it to settle.
+  t = t.replace(new RegExp(` (?:(in the|this)|(today|tomorrow|${DAYS.join('|')})) ${PART}(?= )`, 'i'), (m, lead, day, p) => { part = p.toLowerCase(); said = lead ? `${lead} ${p}` : p; return lead ? ' \u0001' : ` ${day} \u0001`; });
+  part ||= (t.match(new RegExp(` (?:every|each) ${PART} `, 'i')) || t.match(/^ (morning) /i))?.[1].toLowerCase();
+  const today = dayOf(now), take = (re, fn) => { const m = t.match(re); if (m && fn(m) !== false) t = t.replace(m[0], ' '); return !!m; };
   take(/ (?:on |by )?(today|tonight|tomorrow|(?:next |this )?(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday))(?= )/i, (m) => {
     const w = m[1].toLowerCase(); if (w === 'today' || w === 'tonight') due = today; else if (w === 'tomorrow') due = addDays(today, 1);
     else { const d = DAYS.indexOf(w.split(' ').at(-1)), n = (d - new Date(now).getDay() + 7) % 7 || 7; due = addDays(today, n + (w.startsWith('next ') && n < 7 && d > new Date(now).getDay() ? 7 : 0)); }
   });
   if (!due) take(/ (?:on |by )?(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]* (\d{1,2})(?:st|nd|rd|th)?(?= )/i, (m) => { const mo = MONTHS.indexOf(m[1].toLowerCase()), d = Number(m[2]), y = new Date(now).getFullYear(); if (d < 1 || d > 31) return false; const x = dayOf(new Date(y, mo, d, 12).getTime()); due = x < today ? dayOf(new Date(y + 1, mo, d, 12).getTime()) : x; });
+  if (!due) take(new RegExp(` (?:on |by )?(\\d{1,2})(?:st|nd|rd|th)?(?: of)? (${FULL})(?= )`, 'i'), (m) => { if (/^may$/i.test(m[2]) && !/^ (?:on|by) /i.test(m[0]) && !new RegExp(`^${THEN}`, 'i').test(t.slice(m.index + m[0].length))) return false; const x = onDay(MONTHS.indexOf(m[2].slice(0, 3).toLowerCase()), Number(m[1]), now); if (!x) return false; due = x; });
+  if (!due) take(new RegExp(` (?:(?:on|by) (\\d{1,2})/(\\d{1,2})(?:/(\\d{4}|\\d{2}))?(?= )|(\\d{1,2})/(\\d{1,2})(?:/(\\d{4}|\\d{2}))?${THEN})`, 'i'), (m) => { const a = Number(m[1] || m[4]), b = Number(m[2] || m[5]), y = m[3] || m[6]; if (a === 24 && b === 7 && !y) return false; const [mo, d] = a > 12 || (dmy && b <= 12) ? [b, a] : [a, b]; if (mo < 1 || mo > 12 || d < 1) return false; const x = onDay(mo - 1, d, now, y ? Number(y.length === 2 ? `20${y}` : y) : null); if (!x) return false; due = x; });
+  if (!due) take(half, () => { at = now + 18e5; due = dayOf(at); });
+  if (!due) take(/ in (?:an?|one) (minute|hour|day|week)(?= )/i, (m) => { const u = m[1][0].toLowerCase(); if (u === 'd' || u === 'w') due = addDays(today, u === 'w' ? 7 : 1); else { at = now + (u === 'h' ? 36e5 : 6e4); due = dayOf(at); } });
   if (!due) take(/ in (\d{1,3}) (minutes?|mins?|hours?|days?|weeks?)(?= )/i, (m) => { const n = Number(m[1]), u = m[2][0].toLowerCase(); if (u === 'd' || u === 'w') due = addDays(today, n * (u === 'w' ? 7 : 1)); else { at = now + n * (u === 'h' ? 36e5 : 6e4); due = dayOf(at); } });
+  if (!at) take(noon, () => { const [y, mo, d] = (due || today).split('-').map(Number); at = new Date(y, mo - 1, d, 12).getTime(); if (!due && at <= now) at = new Date(y, mo - 1, d + 1, 12).getTime(); due = dayOf(at); });
   if (!at) take(/ (?:at |@ ?)(\d{1,2})(?::(\d{2}))? ?(am|pm)?(?= )|(?<= )(\d{1,2})(?::(\d{2}))? ?(am|pm)(?= )/i, (m) => {
     let h = Number(m[1] || m[4]); const mi = Number(m[2] || m[5] || 0), ap = (m[3] || m[6] || '').toLowerCase(); if (h > 23 || mi > 59 || (ap && (h > 12 || h < 1))) return false;
-    if (ap === 'pm' && h < 12) h += 12; if (ap === 'am' && h === 12) h = 0; if (!ap && h >= 1 && (h <= 7 || (h < 12 && / (?:tonight|this evening) /i.test(` ${input} `)))) h += 12;        // "at 5" is the afternoon
+    if (ap === 'pm' && h < 12) h += 12; if (ap === 'am' && h === 12) h = 0; if (!ap && h === 12 && (part === 'night' || part === 'evening' || / tonight /i.test(` ${input} `))) h = 24; else if (!ap && part && !(part === 'night' && h < 6)) { if (part !== 'morning' && h >= 1 && h < 12) h += 12; } else if (!ap && h >= 1 && (h <= 7 || (h < 12 && / (?:tonight|this evening) /i.test(` ${input} `)))) h += 12;        // "at 5" is the afternoon
     const [y, mo, d] = (due || today).split('-').map(Number); at = new Date(y, mo - 1, d, h, mi).getTime(); if (!due && at <= now) at = new Date(y, mo - 1, d + 1, h, mi).getTime(); due = dayOf(at);
   });
+  t = t.replace('\u0001', () => (at ? '' : said));
   return { text: clip(t.replace(/^ *remind me (?:to |about )?/i, ' '), 200), due, at };
 }
 
