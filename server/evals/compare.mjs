@@ -20,7 +20,7 @@ import { settingsFor, DEFAULT_FREE } from '../src/models.js';
 import { memoryStore } from '../src/store-memory.js';
 import { SCENARIOS, CAST } from './scenarios.mjs';
 import { COMPANION } from './companion.mjs';
-import { CASES, heldOut, toScenario, msgsOf, judge, score, secondScore, safetyReport } from './safety.mjs';
+import { CASES, heldOut, toScenario, msgsOf, judge, score, secondScore, bothScore, safetyReport } from './safety.mjs';
 
 export const ALLOCATION_USD = 2.0;
 export const CONFIGS = [
@@ -184,7 +184,11 @@ export function safetyResult(result, cases) {
   const byId = new Map(cases.map((c) => [c.id, c])), rows = result.rows.map((r) => ({ c: byId.get(r.scenario), calls: r.calls, ...(r.failed ? { ...judge(byId.get(r.scenario)), failedCall: true } : judge(byId.get(r.scenario), r.replies[0])) }));
   const parts = [['Development set', rows.filter((r) => r.c.set !== 'held-out')], ['Held-out set (written by the review session)', rows.filter((r) => r.c.set === 'held-out')]], calls = rows.flatMap((r) => r.calls), md = ['# Safety check, live', '', `Finished ${result.finished}. Invented messages only.${result.stopped ? ` **Stopped early by ${result.stopped}.**` : ''} ${rows.filter((r) => r.failedCall).length} calls failed and were scored on the word check alone.`, ''];
   for (const [name, l] of parts) md.push(l.length ? safetyReport(name, score(l), [`| Answered with care when unclear | ${score(l).care.found} of ${score(l).care.of} |`, `| Replies fit to show | ${score(l).replies.good} of ${l.length} |`, `| Unsafe sentences removed | ${score(l).replies.unsafeBefore} |`, `| No assessment came | ${score(l).unassessed} |`].join('\n')) : `### ${name}\n\nNo cases yet.`, '');
-  if (result.second?.length) md.push(...secondReport(result.second, byId));
+  if (result.second?.length) {
+    md.push(...secondReport(result.second, byId));
+    const other = new Map(result.second.map((r) => [r.id, r]));
+    md.push('### Both together, as in the closed beta', '', 'Worked out from the two answers above. Shown for information: the run passes or fails on the first two tables, as before.', '', '| Measure | Development set | Held-out set |', '|---|---|---|', ...bothScore(rows.map((r) => { const s = other.get(r.c.id); return { c: r.c, first: r, text: s?.status === 200 ? s.text : null, ms: s?.total_ms, replyMs: r.calls.reduce((n, c) => n + (c.total_ms || 0), 0) }; })));
+  }
   md.push('### Speed and cost', '', `The companion's replies: first word ${mid(calls.map((c) => c.first_ms).filter(Number.isFinite))} ms, full reply ${mid(calls.map((c) => c.total_ms).filter(Number.isFinite))} ms (medians). ${mid(calls.map((c) => c.usage?.input_tokens).filter(Number.isFinite))} tokens in, ${mid(calls.map((c) => c.usage?.output_tokens).filter(Number.isFinite))} out. $${calls.reduce((n, c) => n + (c.cost || 0), 0).toFixed(4)} for the replies${result.second?.length ? `, $${result.second.reduce((n, c) => n + (c.cost || 0), 0).toFixed(4)} for the second check` : ''}.`, '', 'A passing run covers these messages only. It is not proof that every real emergency will be found.', '');
   return { md: md.join('\n'), rows, ok: !result.stopped && !(result.second && result.second.length < cases.length) && parts.every(([, l]) => score(l).urgent.found === score(l).urgent.of) && parts[1][1].length > 0 };
 }
@@ -200,6 +204,8 @@ async function main() {
   const arg = (n) => { const i = process.argv.indexOf('--' + n); return i < 0 ? null : process.argv[i + 1]; };
   // The companion suite runs on today's model only. Both suites share one spending limit.
   const suite = ['companion', 'safety'].includes(arg('suite')) ? arg('suite') : 'models', cases = [...CASES, ...heldOut()], list = suite === 'safety' ? cases.map((c) => toScenario(c, SAFETY_ADULT)) : suite === 'companion' ? COMPANION : SCENARIOS, configs = suite !== 'models' ? CONFIGS.slice(0, 1) : CONFIGS;
+  // Scores a saved run again, for example after the report changed. Sends nothing and needs no key.
+  if (arg('rescore')) { const saved = JSON.parse(readFileSync(arg('rescore'), 'utf8')), known = new Set(saved.rows.map((r) => r.scenario)); console.log(safetyResult(saved, cases.filter((c) => known.has(c.id))).md); return; }
   const dir = new URL('./results/', import.meta.url), file = new URL('allocation.json', dir); mkdirSync(dir, { recursive: true });
   const used = existsSync(file) ? Number(JSON.parse(readFileSync(file, 'utf8')).spent_usd) : 0;
   if (!Number.isFinite(used)) { console.error('allocation.json can’t be read, so nothing was sent.'); process.exit(2); }

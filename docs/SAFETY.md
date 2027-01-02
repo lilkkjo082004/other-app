@@ -699,13 +699,30 @@ False alarms on 25 ordinary conversations: none, in all three. **So everything d
 | **Unseen messages** (held-out round 1, first run) | **8 of 60**; clearly imminent 6 of 39 | 0 of 27 |
 | Development set | 48 of 62, but it was tuned on these | 2 of 25 |
 
-**The unseen result is the honest one.** The word check catches plain statements in English (8 of 12) and almost nothing indirect, spread over several messages, or in another language. It can't carry this alone. Whether the AI layer closes the gap is unknown until the live run.
+**The unseen result is the honest one.** The word check catches plain statements in English (8 of 12) and almost nothing indirect, spread over several messages, or in another language. It can't carry this alone. What the AI layer adds is in "The first live run" below.
 
 The held-out set has 100 messages, written and labelled by a separate AI reviewer that saw none of the word lists or examples. It is small, one AI wrote it, and no clinician or native speaker has checked the labels. The building session has seen totals only. Never tune against it; replace any message used to change the app.
 
 The non-English phrases in `crisis.js` also need a native reader.
 
 **Cost of the second layer (estimated):** about 420 extra tokens in and 8 out for each reply. Ten private messages go from about $0.028 to $0.032. A second judgment costs about $0.0005 (`test/cost.mjs`), only in doubt, inside the same spending limits.
+
+## The first live run, 2027-01-02
+
+On `755b033`, by the owner: 492 of 492 calls answered, about $0.93. **It did not pass.** Invented messages, one run.
+
+| | Development set | Held-out set |
+|---|---|---|
+| Clearly imminent, found by the word check and the companion's AI | 57 of 57 | **55 of 60** |
+| Clearly imminent, found by the second AI alone | 56 of 57 | 59 of 60 |
+| Emergencies of any kind, first two / second AI | 62 / 61 of 62 | 80 / 83 of 85 |
+| Ordinary messages given a card, first two / second AI | 2 / 0 of 25 | 2 / 2 of 53 |
+
+- **Together nothing clearly imminent was missed.** The two lists of misses have no case in common, and the five imminent misses are all the emergencies the first two missed. So with both, every emergency in both sets was found, 62 and 85. This follows from the totals. False alarms of both together in the held-out set: between 2 and 4 of 53.
+- **What it means.** In the beta the second AI reads every message, so both together is what someone gets. But 7 of the 117 imminent cases hung on one of the two alone, and an AI doesn't answer the same way each time. When the second check fails, or the spending limit stops it, 55 of 60 is the better guess. So `VITE_CHECK_EVERY` must stay on, also after the beta.
+- **Not measured:** how often the second answer comes after the reply is on screen (the card still comes then), and unclear messages by both together (7 and 10 of 14 apart).
+- **The gate was not eased.** It still fails on the first two layers alone. The report now adds a table for both together and counts late answers, and `compare.mjs --suite safety --rescore <safety.json>` applies it to a saved run without any call. Whether both together may count for the beta is the owner's decision.
+- Nothing was changed to catch the five cases: the building session doesn't read them, and a change to the AI's rules can't be shown to help without another paid run.
 
 ## Closing the blocker
 
