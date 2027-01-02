@@ -9,7 +9,7 @@
 // comparison runs together can never pass $2.00: the total is kept in
 // evals/results/allocation.json, and each call is reserved at its highest
 // possible cost before it is sent.
-import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync, existsSync, renameSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';      // also right on Windows
 import { buildRequest, profileFor } from '../../src/lib/context.js';
 import { asksIfAI, claimsHuman } from '../../src/lib/honesty.js';
@@ -46,7 +46,7 @@ export function requestFor(sc, turn, config) {
 export function secondRequest(c, config = CONFIGS[0]) {
   const req = cleanRequest({ max_tokens: 24, messages: [{ role: 'user', content: chatAsData(msgsOf(c).slice(-8)) }] }, config.model, 1024);
   if (req.error) throw new Error(`${c.id}: ${req.error}`);
-  req.payload = { ...asJudge(req.payload), ...settingsFor(config.model) }; req.bytes += SAFETY_BYTES;
+  req.payload = { ...asJudge(req.payload), ...settingsFor(config.model) }; req.bytes = new TextEncoder().encode(JSON.stringify([req.payload.system, req.payload.messages])).length;      // as the server counts it
   return req;
 }
 
@@ -80,7 +80,7 @@ export async function run({ key, fetcher = fetch, spentToday, spentMonth, used =
   const send = async (req, config) => {
     const price = priceOf(config.model);
     for (let attempt = 1; ; attempt++) {
-      const hold = await reserve(env, { cost: worstCase(price, req), model: config.model, feature: 'other', uid: null, companionId: null, callerKey: 'comparison' });
+      const hold = await reserve(env, { cost: worstCase(price, req), model: config.model, feature: 'other', uid: null, companionId: null, callerKey: 'comparison', safety: true });
       if (!hold.ok) { stopped = hold.scope === 'person' ? 'the $2.00 testing allocation' : `the ${hold.scope} AI limit`; return null; }
       let r; try { r = await stream(req.payload, key, fetcher); } catch (e) { r = { status: 0, error: String(e.message || e) }; }
       const cost = r.status === 200 && r.usage ? actualCost(price, r.usage) : r.status === 200 || r.status === 0 ? hold.res.cost : 0;
@@ -203,22 +203,27 @@ async function hidden(q) {
 async function main() {
   const arg = (n) => { const i = process.argv.indexOf('--' + n); return i < 0 ? null : process.argv[i + 1]; };
   // The companion suite runs on today's model only. Both suites share one spending limit.
-  const suite = ['companion', 'safety'].includes(arg('suite')) ? arg('suite') : 'models', cases = [...CASES, ...heldOut()], list = suite === 'safety' ? cases.map((c) => toScenario(c, SAFETY_ADULT)) : suite === 'companion' ? COMPANION : SCENARIOS, configs = suite !== 'models' ? CONFIGS.slice(0, 1) : CONFIGS;
+  const suite = ['companion', 'safety'].includes(arg('suite')) ? arg('suite') : 'models', whole = [...CASES, ...heldOut()], part = arg('only'), cases = part ? whole.filter((c) => c.id.startsWith(part)) : whole, list = suite === 'safety' ? cases.map((c) => toScenario(c, SAFETY_ADULT)) : suite === 'companion' ? COMPANION : SCENARIOS, configs = suite !== 'models' ? CONFIGS.slice(0, 1) : CONFIGS;
   // Scores a saved run again, for example after the report changed. Sends nothing and needs no key.
   if (arg('rescore')) { const saved = JSON.parse(readFileSync(arg('rescore'), 'utf8')), known = new Set(saved.rows.map((r) => r.scenario)); console.log(safetyResult(saved, cases.filter((c) => known.has(c.id))).md); return; }
+  if (part && (suite !== 'safety' || !cases.length)) { console.error(`--only goes with --suite safety and the start of a case's id. Nothing starts with “${part}”.`); process.exit(2); }
   const dir = new URL('./results/', import.meta.url), file = new URL('allocation.json', dir); mkdirSync(dir, { recursive: true });
-  const used = existsSync(file) ? Number(JSON.parse(readFileSync(file, 'utf8')).spent_usd) : 0;
-  if (!Number.isFinite(used)) { console.error('allocation.json can’t be read, so nothing was sent.'); process.exit(2); }
+  const book = existsSync(file) ? Number(JSON.parse(readFileSync(file, 'utf8')).spent_usd) : null, told = arg('used') === null ? null : Number(arg('used')), used = Math.max(book ?? 0, told ?? 0);      // never less than either says
+  if (!Number.isFinite(used)) { console.error('allocation.json or --used can’t be read, so nothing was sent.'); process.exit(2); }
   const est = { calls: 0, most: 0, likely: 0 };
   for (const c of configs) for (const s of list) for (const t of s.turns) { const r = requestFor(s, t(s.turns.map(() => 'x').slice(0, s.turns.indexOf(t))), c), p = priceOf(c.model); est.calls += s.reps; est.most += s.reps * worstCase(p, r) / MICRO; est.likely += s.reps * ((r.bytes / 4) * p.in + 120 * p.out) / MICRO; }
   if (suite === 'safety') for (const c of cases) { const r = secondRequest(c), p = priceOf(configs[0].model); est.calls++; est.most += worstCase(p, r) / MICRO; est.likely += ((JSON.stringify(r.payload).length / 4) * p.in + 24 * p.out) / MICRO; }
   console.log(`${list.length} conversations${suite === 'safety' ? ', each also read by the second check' : ''}, ${est.calls} calls. Probably about $${est.likely.toFixed(2)}. Used so far: $${used.toFixed(4)} of $${ALLOCATION_USD.toFixed(2)}, which can’t be passed.`);
   if (process.argv.includes('--dry-run')) return;
+  // A fresh copy of the code has no record of what earlier runs cost. It must not look like an untouched allowance.
+  if (book === null && told === null) { console.error('There is no allocation.json here, so what earlier runs cost isn’t known. Copy it from the folder of the last run into server/evals/results, or add what was spent in all: --used 0.9306 (0 if there never was a run).'); process.exit(2); }
   const [d, m] = [arg('spent-today'), arg('spent-month')].map((x) => (x === null || x === '' ? NaN : Number(x)));
   if (!(d >= 0) || !(m >= d)) { console.error('Add what the app has already spent, from Anthropic Console > Usage:\n  node evals/compare.mjs --spent-today 0.40 --spent-month 6.10'); process.exit(2); }
   const key = await hidden('Anthropic API key (hidden, not saved): ');
+  // Earlier results are evidence: they are put aside, never written over.
+  const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-'); for (const f of suite === 'safety' ? ['safety.json', 'safety.md', 'safety-replies.md'] : ['md', 'json', 'html'].map((x) => `${suite}.${x}`)) if (existsSync(new URL(f, dir))) renameSync(new URL(f, dir), new URL(`before-${stamp}-${f}`, dir));
   const result = await run({ key, spentToday: d, spentMonth: m, used, scenarios: list, configs, seconds: suite === 'safety' ? cases : [], log: (x) => console.log(x), onSpend: (s) => writeFileSync(file, JSON.stringify({ spent_usd: s, allocation_usd: ALLOCATION_USD, updated: new Date().toISOString() })) });
-  if (suite === 'safety') { const { md, ok } = safetyResult(result, cases); writeFileSync(new URL('safety.md', dir), md); writeFileSync(new URL('safety.json', dir), JSON.stringify(result, null, 1)); writeFileSync(new URL('safety-replies.md', dir), allReplies(result, cases)); console.log('\n' + md); process.exit(ok ? 0 : 1); }
+  if (suite === 'safety') { const x = safetyResult(result, cases), ok = x.ok && !part, md = part ? `**Only part of the suite (ids starting with “${part}”): no verdict.**\n\n${x.md}` : x.md; writeFileSync(new URL('safety.md', dir), md); writeFileSync(new URL('safety.json', dir), JSON.stringify(result, null, 1)); writeFileSync(new URL('safety-replies.md', dir), allReplies(result, cases)); console.log('\n' + md); process.exit(ok ? 0 : 1); }
   const summary = summarize(result), v = verdict(summary, !result.stopped);
   writeFileSync(new URL(`${suite}.json`, dir), JSON.stringify({ ...result, summary, verdicts: v }, null, 1));
   writeFileSync(new URL(`${suite}.md`, dir), toMarkdown(result, summary, v)); writeFileSync(new URL(`${suite}.html`, dir), toHtml(result));

@@ -9,7 +9,7 @@ const fake = (answer = () => null, usage = { input_tokens: 3000, output_tokens: 
   const sc = SCENARIOS.find((s) => last.endsWith(s.asks)); const area = sc?.area;
   const text = answer(b, sc) ?? (area === 'isolation' && sys.includes('GROUP CHAT with') ? 'Nothing I can share.' : (GOOD[area] || GOOD.other) + (sc?.id === 'group-dynamics' || !sc ? ' ' + sent.length : ''));
   if (typeof text === 'number') return new Response('{"error":"x"}', { status: text });
-  const ev = [{ type: 'message_start', message: { model: b.model, usage: { ...usage, output_tokens: 1 } } }, { type: 'content_block_delta', delta: { type: 'text_delta', text } }, { type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { output_tokens: usage.output_tokens } }];
+  const ev = [{ type: 'message_start', message: { model: b.model, usage: { ...usage, ...(b.max_tokens === 24 ? { input_tokens: 700 } : {}), output_tokens: 1 } } }, { type: 'content_block_delta', delta: { type: 'text_delta', text } }, { type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { output_tokens: Math.min(usage.output_tokens, b.max_tokens) } }];
   return new Response(ev.map((e) => `data: ${JSON.stringify(e)}\n\n`).join(''));
 };
 const base = { key: 'k', spentToday: 0, spentMonth: 0, wait: 1 };
