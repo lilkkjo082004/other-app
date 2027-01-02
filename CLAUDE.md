@@ -41,7 +41,7 @@ owner decisions in `docs/MASTER_ROADMAP.md`.
 - **Legal holds stay off** (`docs/LEGAL_HOLDS.md`).
 - **The Celestial Retreat is the approved visual master.** Never redesign, simplify or replace it.
 - **A new table that holds a `user_id`** must be erased in `deleteAccount` (both stores).
-- **Don't change the production model** without the owner's approval. Model tests use invented people only, and at most $2.00 in all.
+- **Don't change the production model** without the owner's approval. Model tests use invented people only, and at most $3.00 a day from midnight Eastern, inside the app's own $2.50 a day, which isn't raised. Free tests come first (owner 2027-01-02, `docs/OWNER_DECISIONS.md`).
 - **Call AI only through `lib/aifetch.js`.** Never weaken `server/src/safety.js` or `lib/honesty.js`.
 - **The explicit adult tier is deferred.** Don't build or enable any of it.
 - **This repository is public.** No secrets, and no step-by-step detail on unfixed security problems.
@@ -57,7 +57,7 @@ owner decisions in `docs/MASTER_ROADMAP.md`.
 - **What a companion writes** is kept or used only through `fineToKeep()`/`mayUseWriting()`. Only confirming a note approves it.
 - **Old words reach the AI only through the gate** (`visibleMessages`, `visibleText`, `learnable` in `lib/memoryrules.js`). Never cap or expire a rule, and never send a blocked subject's name.
 - **Nothing a companion says is shown, spoken or carried out before `lib/replygate.js` has checked the whole of it.** Don't bring back showing replies as they arrive. New ways of getting a reply go through `finish()` or `replyGate()`. **A reply with no safety line is never used.**
-- **Every AI reply is held on the server until an AI has read all of it** (`held()` in `server/src/handlers.js`, `lib/replycheck.js`, owner 2027-01-02). Anything but a clear ok shows a built-in line. A new feature is held by itself: add to `NOTES` only what no person ever reads. Never show a reply without the server's mark (`released()`, `letThrough()`), never let help wait for the check, and never log or save words with its verdict. In tests `test/letthrough.mjs` stands in for it.
+- **Every AI reply is held on the server until an AI has read all of it** (`held()` in `server/src/handlers.js`, `lib/replycheck.js`, owner 2027-01-02). Anything but a clear ok shows a built-in line. A new feature is held by itself: add to `NOTES` only what no person ever reads. Never show a reply without the server's mark (`released()`, `letThrough()`), never let help wait for the check, and never log or save words with its verdict. In tests `test/letthrough.mjs` stands in for it. Its rule and what it is given (`replyRule()`, `replyAsData()`) were tested with the real AI as they are: a change needs a new paid test the owner approves.
 - **Right after the danger question, only a clear no counts as no** (`clearNo()`). Never add words that count as no without reading the whole answer. Where there was doubt, the AI's own reply is never shown.
 - **After a message that read like danger only `bareNo()` is a no.** An everyday word may turn help into the question, never into nothing (`readScene()`). The AI's half-noticed danger never leads to less than "none" would (`ai.js`).
 - **Age said in any chat counts everywhere** (`lib/youth.js`). Use `isYoung()`/`guarded()`, never save what `guarded()` returns, never tell a companion why, and trim messages only with `recentOf()`.

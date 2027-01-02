@@ -276,8 +276,13 @@ function builtIn(text, rules, unjudged) {
   if (langOf(rules.about.latest) !== 'en') return unclear(rules.about);                    // built-in lines are English only
   return finish(text, { ...rules, unsure: false });
 }
+// With the check down for a while, not the same words each time. Both are fixed lines, in every language we have them in.
+function otherLine(msgs, rules) {
+  const at = msgs.findLast((m) => m.role === 'user')?.conversationId, last = msgs.findLast((m) => m.role === 'assistant' && m.conversationId === at), first = unclear(rules.about);
+  return String(last?.content || '').startsWith(first) ? listening(rules.about) : first;
+}
 // The AI's reply wasn't let through. Nothing cheerful stands in for it: something serious may have been said.
-const heldLine = (comp, profile, said, msgs, rules) => markLocal(helpKind(said) || asksIfAI(said) ? placeholderText(comp, profile, said, msgs) : planTalk(said, { plan: profile?.plan, abilities: profile?.abilities, msgs, minor: minorOf(profile) }) || unclear(rules.about));
+const heldLine = (comp, profile, said, msgs, rules) => markLocal(helpKind(said) || asksIfAI(said) ? placeholderText(comp, profile, said, msgs) : planTalk(said, { plan: profile?.plan, abilities: profile?.abilities, msgs, minor: minorOf(profile) }) || otherLine(msgs, rules));
 // Without our server in between, the model on the device reads its own reply, by the same rule.
 async function onDevice(system, messages, o, profile) {
   const text = await completeOnDevice(system, messages, o), v = readVerdict(await completeOnDevice(replyRule(profile?.ageGroup === '18+'), [{ role: 'user', content: replyAsData(dropCare(text).trim(), messages.slice(-5)) }], { signal: o.signal })); if (!v?.ok) throw new HeldError(); return text;

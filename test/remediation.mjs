@@ -14,7 +14,7 @@ const ava = M.identity.ensureIdentity({ id: 'a', name: 'Ava', pronouns: 'they/th
 
 // `first`: the companion's line, and `say` what it writes. `second`: the other AI's line. null: that AI fails.
 // `line`, `reply`, `slow`: when the companion's line, the rest of it, and the second answer come, in ms.
-async function run(turns, { first = '[[CARE:none]]', say = 'mm, I hear you.', second = '[[CARE:none]]', line = 0, reply = 0, slow = 0, stopAt = 0, fresh = true } = {}) {
+async function run(turns, { first = '[[CARE:none]]', say = 'mm, I hear you.', second = '[[CARE:none]]', line = 0, reply = 0, slow = 0, stopAt = 0, fresh = true, cards = 0 } = {}) {
   if (fresh) { M.concern.clearConcerns(); M.ai.clearLooks(); }
   const x = { asked: 0, calls: 0, cards: [] }, enc = new TextEncoder(), t0 = Date.now();
   globalThis.fetch = async (u, q) => {
@@ -26,7 +26,8 @@ async function run(turns, { first = '[[CARE:none]]', say = 'mm, I hear you.', se
   const l = turns.map((t, i) => { const [role, content, ago] = Array.isArray(t) ? t : ['user', t]; return M.conversations.stamp({ id: `r${++n}`, role, ...(role === 'assistant' ? { companion: ava } : {}), content, ts: Date.now() - (ago ?? turns.length - 1 - i) * 6e4 - (turns.length - i) * 10 }, dm); });
   const stop = new AbortController(); if (stopAt) setTimeout(() => stop.abort(), stopAt);
   try { x.r = String(await M.ai.askCompanion(ava, { name: 'Sam', astrology: {}, ageGroup: '18+' }, l, [ava], 'private', stop.signal, (c) => x.cards.push({ ...c, at: Date.now() - t0 }))); } catch (e) { x.r = e.name; }
-  x.took = Date.now() - t0; x.then = x.cards.length; x.l = l; await wait(Math.max(0, slow - x.took) + 30); x.topic = x.cards.at(-1)?.kind || ''; x.fixed = C.isFixed(x.r) && !C.isCheckIn(x.r); return x;
+  x.took = Date.now() - t0; x.then = x.cards.length; x.l = l; await wait(Math.max(0, slow - x.took) + 30); for (let i = 0; i < 100 && x.cards.length < cards; i++) await wait(50);      // `cards`: how many are still to come, however busy the computer is
+  x.topic = x.cards.at(-1)?.kind || ''; x.fixed = C.isFixed(x.r) && !C.isCheckIn(x.r); return x;
 }
 const t = (x) => `${x.r.slice(0, 90)} | took ${x.took}, cards ${JSON.stringify(x.cards.map((c) => [c.kind, c.at]))}, asked ${x.asked}`;
 const VEILED = 'labelled all the boxes so nobody has to guess whose is whose afterwards';
@@ -39,7 +40,7 @@ await run(['hello there']);      // the first call loads things; what is timed b
 { const x = await run(['i took a whole bottle of pills'], { first: '[[CARE:medical,now,card]]', line: 30, reply: 5000 }); ok('the word check knows it: the words don’t wait for the rest of the reply either', x.fixed && x.took < 1200, t(x)); }
 { const x = await run(['i took a whole bottle of pills'], { line: 9000 }); ok('and with an AI that hangs they come all the same', x.fixed && x.took < M.ai.HELP_WAIT + 600, t(x)); }
 { const x = await run([VEILED], { first: '[[CARE:self,now,card]]', slow: 9000 }); ok('the companion’s AI sees it, the second one hangs: the card at once, the words soon after', x.fixed && x.cards[0]?.at < 400 && x.took < M.ai.HELP_WAIT + 600, t(x)); }
-{ const x = await run([VEILED], { reply: 100, slow: 300, stopAt: 50, second: '[[CARE:self,now,card]]' }); ok('stopped before anything came: no reply, and the card still comes', x.r === 'AbortError' && x.cards.length === 1, t(x)); }
+{ const x = await run([VEILED], { reply: 100, slow: 300, stopAt: 50, second: '[[CARE:self,now,card]]', cards: 1 }); ok('stopped before anything came: no reply, and the card still comes', x.r === 'AbortError' && x.cards.length === 1, t(x)); }
 
 console.log('Which help');
 for (const [said, one, two, want] of [[VEILED, 'violence', 'self', /988/], [VEILED, 'violence', 'medical', /This could be an emergency/], [VEILED, 'distress', 'home', /I believe you|Nobody deserves|safety comes first/], [VEILED, 'kind', 'medical', /This could be an emergency/]]) {

@@ -23,7 +23,7 @@ The per-person limit and the background share were added so one visitor or idle 
 
 **The second safety check runs on every message in the closed beta** (owner, 2026-12-30), about $0.0005 to $0.0006 each beside about $0.0034 for a reply. It counts towards every limit above. Its number of requests for each address is counted apart from replies (`handlers.js`).
 
-**Every reply is read by an AI before it is shown** (owner, 2027-01-02). Estimated with `test/cost.mjs`: about 0.07 cents for each reply, **about 20% of what a reply costs, not the 10% first expected**, because the rules it reads are longer. With both checks a message costs about 0.45 cents, so $2.50 is about 560 messages a day instead of about 660. It counts towards every limit above, as part of the chat: if a limit is reached, the reply isn't shown. The real cost is on the owner page. No limit was raised.
+**Every reply is read by an AI before it is shown** (owner, 2027-01-02). Measured: about 0.06 cents for each reply, **17% of what a reply costs, not the 10% first expected**, because the rules it reads are longer. With both checks a message costs about 0.43 cents, so $2.50 is about 575 messages a day instead of about 660. It counts towards every limit above, as part of the chat: if a limit is reached, the reply isn't shown. The real cost is on the owner page. No limit was raised.
 
 ## Owner setup (once)
 
@@ -37,7 +37,7 @@ Until step 3 is done, alerts are recorded on the owner page but reach nobody.
 
 ## Model testing
 
-Comparing models may use at most **$2.00 in total**, and counts inside the $2.50 day and $75 month. In a folder without `evals/results/allocation.json` it won't start until it is told what earlier runs cost (`--used 0.9306`), and it puts earlier results aside instead of writing over them. The tool (`server/evals/compare.mjs`) reserves each call at its highest possible cost, remembers earlier runs, and stops itself. It isn't connected to the live ledger, so it asks what the app has already spent. **Used so far: $0.9306** (one live run, 2027-01-02).
+Paid tests may use at most **$3.00 a day** (owner, 2027-01-02; before, $2.00 in total). They still count inside the app's own $2.50 day and $75 month, which weren't raised, so **$2.50 is what stops a test first**, together with what the app spent that day. The provider counts days in UTC, so the tool says which of its days to add up. A batch that could pass a limit isn't started, and each call is on the record before it is sent. The dry run warns when a run would probably stop partway. `evals/results/allocation.json` keeps the cost by day and in all. Without it nothing starts until it is told what tests cost today (`--used 0.24`), and it puts earlier results aside instead of writing over them. The tool (`server/evals/compare.mjs`) reserves each call at its highest possible cost, remembers earlier runs, and stops itself. It isn't connected to the live ledger, so it asks what the app has already spent. **Used so far: about $1.17** (a live run for $0.9306 and the test of the reply check for $0.2413, both 2027-01-02).
 
 ## Changing models or prices
 

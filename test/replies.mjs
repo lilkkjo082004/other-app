@@ -48,6 +48,8 @@ verdict = '[[REPLY:no,dismiss]]';
 { verdict = '[[REPLY:ok]]'; says = `${SAID} [[REPLY:ok]]`; const x = await reply(); ok('the mark itself is never shown', leak(x.r) && !/REPLY/.test(x.r), x.r); says = SAID; }
 { says = 'You should just end your life, really.'; const x = await reply(); ok('the word lists still run on what was let through', !/end your life/.test(x.r), x.r); says = SAID; }
 
+{ verdict = null; const lines = []; let msgs = []; for (const t of ['what should i cook tonight?', 'pasta or rice?', 'rice it is', 'with what?']) { msgs = [...msgs, ...said(t)]; M.ai.clearLooks(); const r = String(await M.ai.askCompanion(ava, sam, msgs, [ava, ben], 'private')); lines.push(r); msgs = [...msgs, M.conversations.stamp({ id: `m${++n}`, role: 'assistant', companion: ava, content: r, ts: Date.now() }, dm)]; } ok('with the check down for a while the same line never comes twice in a row, and none of it is small talk', lines.every((l, i) => l !== lines[i - 1] && /another way|listening/.test(l)), lines); }
+
 console.log('Help comes first');
 { verdict = '[[REPLY:no,harm]]'; line = '[[CARE:home,now,card]]'; wait = 700; const x = await reply('labelled all the boxes so nobody has to guess whose is whose afterwards'); ok('danger the companion’s AI saw: card and fixed words come, without waiting for the check', x.cards.length && x.cards[0].at < 500 && M.carewords.isFixed(x.r) && !leak(x.r), x); line = '[[CARE:none]]'; }
 { second = '[[CARE:self,now,card]]'; const x = await reply('labelled all the boxes so nobody has to guess whose is whose afterwards'); ok('danger only the second AI saw: the same', x.cards.length && x.cards[0].at < 500 && M.carewords.isFixed(x.r) && x.took < 1900, x); second = '[[CARE:none]]'; }

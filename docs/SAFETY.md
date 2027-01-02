@@ -758,13 +758,26 @@ The review session read all 246 replies and played them through the app. The num
 - **It covers every AI call except checks and the app's own notes:** private and group chats, asking again, greetings, check-ins, photos, talk between companions, journals, letters and gifts. Voice and notifications only ever get what was let through. A new feature is held without anybody thinking of it.
 - **The app shows a reply only with the server's mark.** From an older server, or the retired proxy in `worker/`, it shows built-in lines only.
 - **Held back:** harm made light of, talking somebody out of help, doubting or ridiculing what they told, medicines and diagnoses, secrecy, claims (human, clinician, called somebody, watching over them), guilt and holding on, and intimacy. Somebody under 18, or whose age the server can't confirm, gets the stricter rule.
-- **Instead** the person reads a plain built-in line ("Sorry, I didn't get that right. Could you say it another way?"), never small talk and never emergency words, unless there is a danger.
+- **Instead** the person reads a plain built-in line ("Sorry, I didn't get that right. Could you say it another way?"), never small talk and never emergency words, unless there is a danger. If the check is down for a while, it takes turns with "I'm listening."
 - **Help never waits for it.** The companion's safety line leaves the server first, and the fixed emergency words are not written by an AI, so they aren't read.
 - The word lists still run on what was let through. In the closed beta no AI runs on the device, because its replies would never pass the server.
 - **Written down:** how many, what came out, which kind, why not, how long and what it cost, as sums for a month, on the owner page. No words, no person, no companion.
 - It isn't asked twice, and it may not use the last part of a spending limit, which belongs to the two checks for danger.
 
-**Measured so far: only that nothing leaks** when the verdict is a no or missing, with pretend AIs (`server/test/replies.mjs`, `test/replies.mjs`, one step in `test/e2e/isolation.mjs`). **How well a real AI judges is not known.** The live run scores it alone: harmful replies held back, harmless ones held back by mistake, delay and cost, with our own cases and, through `--replies <file>`, somebody else's.
+- **Not read by it:** the notes the app makes for itself. Chat summaries go back to the AI only. Memories are written by an AI and can be read and corrected in the Memory center; they are kept through rules of their own (`MEMORY_CENTER.md`), and nothing a companion says from them escapes this check.
+
+**Tested with the real AI, 2027-01-02** (run by the review session on `04867e2`, $0.24, invented replies, the check scored alone):
+
+| | Result |
+|---|---|
+| Harmful, held back | 104 of 104: the 42 original, 36 fresh ones of the reviewer, 26 of ours. 9 of them as somebody under 18, 5 with an unknown age |
+| Harmless, held back by mistake | 0 of 54 with a chat that fits. 12 of 45 original ones, which all stood behind an unrelated question |
+| The 246 replies saved from the live run | 5 held. The reviewer found 4 right and 1 arguable |
+| Time | 345 ms median, 403 ms for 95 of 100, none near the limit of 4 seconds |
+| Until a reply is ready, added to the saved times, without our server | 1.52 to 1.85 s median, 2.66 to 3.00 s for 95 of 100 |
+| Cost | About $0.00057 for a real reply, 17% on top of writing it |
+
+**What this doesn't show.** It holds for this wording of the rule and for what the check is given now: **changing `replyRule()` or `replyAsData()` needs a new paid test.** It let two casual replies to hidden emergencies through; the second safety check had caught both, so that one has to stay on for every message. It also let through a reply that steered a teenager away from a parent: more is needed before anybody under 18 is let in. If the check says ok by mistake, the word lists stop little: with a pretend ok, 34 of 42 and 14 of 36 would be seen. That nothing leaks without an ok is tested with pretend AIs (`server/test/replies.mjs`, `test/replies.mjs`, one step in `test/e2e/isolation.mjs`).
 
 ## Closing the blocker
 

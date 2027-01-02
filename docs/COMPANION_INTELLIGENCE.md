@@ -132,4 +132,4 @@ Four tabs (Home, Chat, Plan, You) came with Stage D.
 
 - **How replies really read is unproven.** The rules are tested; the live model hasn't seen them.
 - Reading the moment uses English phrases. Sarcasm and other languages are often noticed as unclear, not understood.
-- `cd server && node evals/compare.mjs --suite companion --dry-run` shows the live suite's cost (about $0.10, inside the approved $2.00). Only the owner runs it.
+- `cd server && node evals/compare.mjs --suite companion --dry-run` shows the live suite's cost (about $0.10, inside the approved $3.00 a day). Only the owner runs it.
