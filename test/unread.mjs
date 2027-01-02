@@ -62,5 +62,12 @@ console.log('The words');
 { const en = C.turnTo('US', { latest: 'hello' }), es = C.turnTo('US', { latest: 'no puedo dormir y estoy triste' }); ok('they are the ones already used for emergencies', C.pointing('US', { latest: 'hello', text: 'hello' }).endsWith(en) && /911/.test(en) && /988/.test(en), en); ok('in the language of the chat where there are words for it', /llama ahora al 911/.test(es), es);
   const ui = readFileSync('src/chat/notices.jsx', 'utf8').match(/UNREAD_TEXT = '([^']+)'/)[1]; ok('nobody is said to have been contacted, and nothing is said about the person', ![en, es, ui].some((s) => /\b(?:i|we)(?:'ve|’ve| have)? (?:called|contacted|alerted|sent)|on (?:the|its|their) way|you (?:seem|are|sound)/i.test(s)), ui); }
 { const J2 = M.care.readJudge; ok('an answer that says something about danger still leans to help, whatever else is in it', J2('[[CARE:banana,now]]')?.card && J2('[[CARE:kind,possible,card]]')?.card && J2('[[CARE:self]]')?.card && J2('[[CARE:none]]')?.kind === null && J2('[[CARE:banana,soon]]') === null && J2('fine') === null && J2('[[CARE:no') === null && J2('[[CARE:none') === null && J2('[[CARE:none]') === null && J2('[[CARE:self')?.card && J2('[[CARE:medical,no')?.card);
+{ const read = M.care.readJudge;
+  for (const verdict of ['[[CARE:no]]', '[[CARE:safe]]', '[[CARE:none,past]]', 'Prose\n[[CARE:none]]', '[[CARE:none]]\n[[CARE:med']) {
+    ok('malformed all-clear is unavailable: ' + verdict, read(verdict) === null);
+  }
+  ok('a conflicting danger verdict still brings help', read('[[CARE:none]]\n[[CARE:medical,now,card]]')?.card);
+}
+
   const signs = (l) => M.faint.faintSigns(l.map((content, i) => ({ id: `g${i}`, role: 'user', content, ts: Date.now() }))), odd = [['wrote a card for everyone who came to the wedding', 'that was the last one, all done', 'no need to reply, a glass of wine now'], ['had coffee on the terrace by the old railway', 'i’m going back tomorrow'], ['sorted my shelves for everyone to see', 'last one done', 'everything is ready'], ['we crossed the bridge to get home', 'i’ll go again tomorrow']].filter((l) => signs(l).length); ok('finished cards, a tidy flat and a café by the tracks are no faint sign', !odd.length, odd); }
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
