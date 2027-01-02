@@ -255,6 +255,11 @@ How it works and how to set it up: `AI_BUDGET.md`.
 - **Adults who talk about school** aren't taken for children.
 - **One builder at a time.** Unfinished work of another session is judged fix by fix, never merged whole. Pull request 22 isn't merged into 21. All four release blockers stay open.
 
+## 2027-01-02: adults only, and the safety remediation
+
+- **The first beta is for adults only.** Nobody under 18 gets replies: not at sign-up, as a guest, or in an account that exists. *Built:* `ADULTS_ONLY` on the server (missing means on), `VITE_ADULTS_ONLY` in the app. Safety checks, downloading and deleting stay open to them, and the rules for under 18 stay underneath. No enrollment under 13.
+- **Safety remediation directive:** correct what the live run showed, in general and not for its five misses; a separate branch and draft pull request; the limits ($2.50, $75, $2.00 for tests) and the gate stay. Another paid run needs approval of its scope and cost. Nothing is merged or deployed, and no blocker is closed.
+
 ## 2026-12-30, 8:23 pm: the second check on every message, for the closed beta
 
 - **Every message a person writes is also read by the second safety check,** not only messages in doubt. It is for the closed beta; whether it stays for launch is a new decision, with real usage.

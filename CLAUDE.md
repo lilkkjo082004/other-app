@@ -95,6 +95,11 @@ owner decisions in `docs/MASTER_ROADMAP.md`.
 - **What is typed into Plan or Habits and not saved yet is kept on the device** (`other_plan_waiting`) as words and time only, never what a check thought, and never once refused.
 - **A closed beta needs an invite code** (`server/src/invites.js`), checked on the server for guests and new accounts. Never put a code in the repository.
 - **Every setting the server reads is handed on by hand in `worker.js`**: a new one is missing on the live server until it is added there (`server/test/invites.mjs` checks). Test the door through `worker.js`, not only `handle()`.
+- **The first beta is for adults only** (`lib/adults.js`, `grownUp()` in `server/src/age.js`, owner 2027-01-02). Never close the safety checks, downloading or deleting to somebody under 18.
+- **Help never waits for a reply** (`heed()`, `HELP_WAIT` in `lib/ai.js`): a card comes the moment any layer sees danger. What the second AI calls it decides the words (`closerKinds()`), and never takes a kind off the card.
+- **Only the two safety checks may use the last part of each AI limit** (`CHAT_SHARE` in `server/src/budget.js`).
+- **Never log what a provider answers** (`whyOf()` in `server/src/handlers.js`): it can quote a message.
+- **Emergency text in another language only if the spelling fits it** (`spelledLike()` in `lib/carewords.js`). Otherwise English.
 - **What no companion may say is replaced whole** (`lib/neversay.js`), in every chat. Give each new pattern an ordinary neighbour in `test/unasked.mjs`.
 - **The app never finds, names or arranges a doctor or therapist** (owner 2026-12-31). Helplines and the emergency text stay.
 - **Days are the person's own** (`dayOf()`), never `toISOString()`.

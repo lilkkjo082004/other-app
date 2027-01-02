@@ -35,7 +35,7 @@ Until step 3 is done, alerts are recorded on the owner page but reach nobody.
 
 ## Model testing
 
-Comparing models may use at most **$2.00 in total**, and counts inside the $2.50 day and $75 month. The tool (`server/evals/compare.mjs`) reserves each call at its highest possible cost, remembers earlier runs, and stops itself. It isn't connected to the live ledger, so it asks what the app has already spent. **Used so far: $0.00.**
+Comparing models may use at most **$2.00 in total**, and counts inside the $2.50 day and $75 month. In a folder without `evals/results/allocation.json` it won't start until it is told what earlier runs cost (`--used 0.9306`), and it puts earlier results aside instead of writing over them. The tool (`server/evals/compare.mjs`) reserves each call at its highest possible cost, remembers earlier runs, and stops itself. It isn't connected to the live ledger, so it asks what the app has already spent. **Used so far: $0.00.**
 
 ## Changing models or prices
 
@@ -52,3 +52,7 @@ For each paid call: time, account id, companion id, model, activity, tokens, cos
 - The key also works outside this app. Only Anthropic's own limit covers that.
 - Reserved amounts are generous, so the last few cents of a day may go unused.
 - Guests on the same network, such as an office or a family, share one allowance.
+
+## Kept for the safety checks
+
+Chat stops at 95% of the day, the month and a person's own limit, and at 85% of a guest's. Only the two safety checks (`safety_check`, `plan_check`) may use the rest, never past the limit (`CHAT_SHARE` in `server/src/budget.js`, 2027-01-02). Without it, the check that finds most emergencies stopped with the chat. No limit was raised.

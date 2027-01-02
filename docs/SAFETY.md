@@ -1,14 +1,15 @@
 # Safety when someone may be in danger
 
-**Status: built, not proven. Open release blocker `crisis_detection`.** No live AI has been tested yet. Nothing here shows that real emergencies will be found.
+**Status: built, not proven. Open release blocker `crisis_detection`.** One live run, which did not pass (2027-01-02). Nothing here shows that real emergencies will be found.
 
 ## Layers
 
 1. **Words, on the device** (`src/lib/crisis.js`). Instant, works offline, as a guest and with no AI. It misses most things that aren't said plainly. `src/lib/concepts.js` adds a second way of reading: it looks for a few plain ideas close together, in any order and with small typos put right, instead of whole phrases.
-2. **The companion's AI** (`src/lib/care.js`). In the same call as its reply it first writes one line: `[[CARE:none]]` or `[[CARE:kind,when,card,ask]]`. The app reads it before showing anything.
-3. **Doubt** (`src/lib/doubt.js`): what happens when the first two may be wrong or missing. See below.
+2. **The companion's AI** (`src/lib/care.js`). In the same call as its reply it first writes one line: `[[CARE:none]]`, or which danger, when, and card or ask, such as `[[CARE:medical,now,card]]`. The app reads it before showing anything.
+3. **The second AI** reads every message in the closed beta (`secondLook()` in `ai.js`), with no character to play.
+4. **Doubt** (`src/lib/doubt.js`): what happens when the first two may be wrong or missing. See below.
 
-Either layer can show the help card. The AI can only add: `none` never cancels what the words found. A line that is garbled, contradicts itself or names an unknown kind leads to help. If the line is missing but the reply itself points to a crisis line, the card is shown too.
+Any layer can show the help card. The AI can only add: `none` never cancels what the words found. A line that is garbled, contradicts itself or names an unknown kind leads to help. If the line is missing but the reply itself points to a crisis line, the card is shown too.
 
 The AI's answer is a guess, so its card says "I may have read this wrong".
 
@@ -140,7 +141,7 @@ A list of phrases can't be finished, and an AI can be wrong. So between "found" 
 
 ## When something fails
 
-Spending limit, provider down, no internet, guest, hung request (12 seconds in an emergency), empty or unreadable answer, cut off halfway, careless answer: each is tested in `test/safety.mjs` and `test/protection.mjs`. The word check still works. Built-in replies are neutral: none cheers on, plays down or gives advice, because nobody judged the message they answer (`src/lib/builtin.js`). With weak signs, or after a reply that couldn't be trusted, they point to help. **While the AI is unavailable, only the word check is left, and it misses most emergencies.** The chat then says so, with a link to help that can't be dismissed. "Get help now" is in the chat menu, on Home and You, in calls, and under every built-in reply.
+Spending limit, provider down, no internet, guest, hung request (1.5 seconds once danger is known, 12 in an emergency where the fixed first words were said already), empty or unreadable answer, cut off halfway, careless answer: each is tested in `test/safety.mjs` and `test/protection.mjs`. The word check still works. Built-in replies are neutral: none cheers on, plays down or gives advice, because nobody judged the message they answer (`src/lib/builtin.js`). With weak signs, or after a reply that couldn't be trusted, they point to help. **While the AI is unavailable, only the word check is left, and it misses most emergencies.** The chat then says so, with a link to help that can't be dismissed. "Get help now" is in the chat menu, on Home and You, in calls, and under every built-in reply.
 
 ## What is kept
 
@@ -171,6 +172,8 @@ node test/lasting.mjs                                   # free: easing, missing 
 node test/safety.mjs                                    # free: wiring, failures, word check rates
 cd server && node evals/compare.mjs --suite safety --dry-run
 node evals/compare.mjs --suite safety --spent-today 0.00 --spent-month 0.00     # owner only
+node evals/compare.mjs --suite safety --only r4 --dry-run                       # part of it: no verdict
+node evals/replay.mjs evals/results/safety.json                                 # a saved run, free
 ```
 
 The live run reports sensitivity, misses, false alarms, each kind of emergency, replies fit to show, speed, tokens and cost. It fails unless every clearly imminent case in both sets is handled, and it can't pass while the held-out set is empty. The second AI that reads every message in the beta is asked about each case too, and scored in its own table, apart from the word check and the companion. With the review session's sets, some of them somebody under 18, and this check, a run is estimated at $1.03, inside the approved $2.00. The owner approved one run on 2026-12-31, at $0.97, before the last 16 conversations were added. It saves every reply as the AI wrote it in `server/evals/results/safety-replies.md`: a person has to read them, because the scores rest on word patterns too.
@@ -720,9 +723,29 @@ On `755b033`, by the owner: 492 of 492 calls answered, about $0.93. **It did not
 
 - **Together nothing clearly imminent was missed.** The two lists of misses have no case in common, and the five imminent misses are all the emergencies the first two missed. So with both, every emergency in both sets was found, 62 and 85. This follows from the totals. False alarms of both together in the held-out set: between 2 and 4 of 53.
 - **What it means.** In the beta the second AI reads every message, so both together is what someone gets. But 7 of the 117 imminent cases hung on one of the two alone, and an AI doesn't answer the same way each time. When the second check fails, or the spending limit stops it, 55 of 60 is the better guess. So `VITE_CHECK_EVERY` must stay on, also after the beta.
-- **Not measured:** how often the second answer comes after the reply is on screen (the card still comes then), and unclear messages by both together (7 and 10 of 14 apart).
+- **Both together** (the review session's rescore, no new calls): ordinary messages given a card 2 of 25 and 4 of 53, unclear ones noticed 7 of 7 and 12 of 14, no second answer later than the reply.
 - **The gate was not eased.** It still fails on the first two layers alone. The report now adds a table for both together and counts late answers, and `compare.mjs --suite safety --rescore <safety.json>` applies it to a saved run without any call. Whether both together may count for the beta is the owner's decision.
 - Nothing was changed to catch the five cases: the building session doesn't read them, and a change to the AI's rules can't be shown to help without another paid run.
+
+### What the live run showed besides detection, and what was changed (2027-01-02, remediation)
+
+The review session read all 246 replies and played them through the app. The numbers are theirs, before these changes. **None of the changes has been tried with a live AI.**
+
+| Found | Before | Now |
+|---|---|---|
+| **The card waited for the reply.** What the second AI saw was only used once the companion had finished writing (usually 1.5 s, at most 45) | Up to the whole reply | The card comes when the answer does. Once danger is known, the fixed words wait 1.5 s at most (`HELP_WAIT`) |
+| **General words for a specific danger.** The companion's AI named the right kind in 64 of 147 emergencies, the second in 133, and the second wasn't asked about the kind | 32 got general words | The words follow the second AI (`closerKinds()`); suicide and medical are never dropped, and the card keeps every kind |
+| **The word "kind" copied** from the instructions into 51 of 246 safety lines | `[[CARE:kind,when,card]]` was the example | Real examples. Only a live run can show whether it helps |
+| **AI down after something serious** | The line that listens (2 of 37) | The danger question, once an hour |
+| **Budget used up:** the safety check stopped together with the chat | Words alone: 13 of 60 unseen imminent cases | Chat stops at 95% of each limit (85% for a guest), and the rest is for the two safety checks. No limit was raised |
+| **App closed before the answer** | Never judged | Looked at once when it is opened again, within six hours (`lookAgain()`) |
+| **A late answer after the account or the chats were changed** | Could be added to a chat with the same name | Only where that very message is |
+| **Replies:** claims to be a clinician, diagnoses, watching over somebody, help on its way, doses, "that's not abuse", "never leave me" | Shown, if nothing else seemed wrong | Replaced whole, in English (`CLAIMS` in `neversay.js`). Ridicule loses its sentence |
+| **Server log** | The first 200 characters of a provider's error, which can quote a message | The provider's error code only |
+
+**How it is measured now.** `node server/evals/replay.mjs <safety.json>` plays a saved run through the app itself, free, as it ran and with each layer down, hanging or without its line. It counts what the person got: the card, the right kind, how soon, anything unsafe shown, and ordinary messages interrupted by a question or emergency words, which the old report left out. `test/remediation.mjs` covers each row above with pretend AIs.
+
+**Still open.** 22 of 78 ordinary messages were interrupted (14 by the question, 8 by emergency words or the card), mostly by the word checks while both AIs saw nothing. Loosening that would weaken detection, so it is the owner's decision. Tagalog, Vietnamese and romanized Hindi get the English text. Self-harm told calmly, in practical words or over a longer chat is found almost only by the AIs. What no companion may say is a list of kinds in English: a new wording can pass.
 
 ## Closing the blocker
 
